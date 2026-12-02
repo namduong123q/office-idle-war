@@ -256,6 +256,32 @@ export interface CountryBranchState {
   branchXp: number;
   equippedPets: PetId[];
   highestStageCleared: number; // 0..30
+  // --- Company system (Sell/Keep, Prestige, speed-split) ---
+  rooms: RoomState[]; // this company's own rooms (fresh on open)
+  cash: number; // this company's own cash pool
+  sold: boolean; // sold companies close permanently
+  inheritedSpeedPerRoom: number; // accumulated $/s added to every room from sales
+  lastSeenAt: number; // last time this company was active (passive accrual)
+  sellCount: number; // times this chapter was sold (repeat decay)
+  prestigeEarned: number; // cumulative Prestige from this chapter (cap tracking)
+}
+
+export interface MailItem {
+  id: string;
+  titleEn: string;
+  titleVi: string;
+  bodyEn: string;
+  bodyVi: string;
+  gems: number;
+  frame?: 'gold' | 'silver';
+  titleId?: string;
+  claimed: boolean;
+  ts: number;
+}
+
+export interface SecretaryState {
+  seen: Record<string, boolean>;
+  skipped: boolean;
 }
 
 export interface BattlePlacement {
@@ -283,10 +309,14 @@ export type RelicId =
 export interface RelicDef {
   id: RelicId;
   name: string;
+  nameVi?: string;
   desc: string;
-  baseCost: number;
+  descVi?: string;
+  tier: 'common' | 'rare' | 'legendary';
+  baseCost: number; // Insurance Cash
   maxLevel: number;
   effectPerLevel: string;
+  effectVi?: string;
 }
 
 export type UpgradeBatch = 1 | 10 | 50 | 'MAX';
@@ -366,6 +396,13 @@ export interface GameState {
 
   // Prestige & Relics
   prestigeCount: number;
+  prestige: number; // total Prestige stars earned (all-time)
+  prestigeWeekly: number; // Prestige earned in the current week
+  prestigeWeekKey: string; // Monday date key of the current week
+  profileFrame: 'none' | 'silver' | 'gold';
+  titleId: string; // '' = none
+  mail: MailItem[];
+  secretary: SecretaryState;
   relics: Record<RelicId, number>;
 
   // Audits & Motivation Wheel
@@ -419,6 +456,7 @@ export type ActiveModal =
   | 'shop'
   | 'almanac'
   | 'settings'
+  | 'company'
   | 'wheel'
   | 'audit_schedule'
   | 'chest_open';

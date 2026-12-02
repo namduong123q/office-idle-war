@@ -75,9 +75,34 @@ export function roomStaffCap(def: RoomDef, level: number): number {
 }
 
 export function getCostDiscountRatio(state: Pick<GameState, 'relics' | 'vipLevel'>): number {
-  const relicLv = state.relics.guild_discount ?? 0;
   const vipDiscount = state.vipLevel >= 6 ? 0.1 : 0;
-  return Math.min(0.6, relicLv * 0.05 + vipDiscount);
+  return Math.min(0.6, vipDiscount);
+}
+
+// ---- Relic effects (bought with Insurance Cash; modest, hard-capped) ----
+export function relicIncomeMult(relics: Record<RelicId, number>): number {
+  return 1 + Math.min(0.5, (relics.golden_charter ?? 0) * 0.05);
+}
+export function relicHpMult(relics: Record<RelicId, number>): number {
+  return 1 + Math.min(0.4, (relics.iron_contract ?? 0) * 0.04);
+}
+export function relicAtkMult(relics: Record<RelicId, number>): number {
+  return 1 + Math.min(0.4, (relics.audit_bounty ?? 0) * 0.04);
+}
+export function relicCritBonus(relics: Record<RelicId, number>): number {
+  return Math.min(0.1, (relics.turbo_clock ?? 0) * 0.01);
+}
+export function relicOfflineRateBonus(relics: Record<RelicId, number>): number {
+  return Math.min(0.25, (relics.midnight_vault ?? 0) * 0.05);
+}
+export function relicShardBonusPct(relics: Record<RelicId, number>): number {
+  return Math.min(0.5, (relics.guild_discount ?? 0) * 0.05);
+}
+export function bonusShards(gained: number, relics: Record<RelicId, number>): number {
+  const pct = relicShardBonusPct(relics);
+  if (pct <= 0) return gained;
+  const exact = gained * pct;
+  return gained + Math.floor(exact) + (Math.random() < exact - Math.floor(exact) ? 1 : 0);
 }
 
 export function roomUpgradeCost(def: RoomDef, level: number, discountRatio = 0, countryId: CountryId = 'global'): number {
@@ -109,7 +134,7 @@ export function roomBatchUpgradePlan(
     totalCost += stepCost;
     levelsBought += 1;
     lv += 1;
-    if (lv >= 500) break;
+    if (lv >= 50) break; // room level cap 50 (matches Prestige max-scale)
   }
 
   return { levelsBought, totalCost };
@@ -153,7 +178,8 @@ export function getAssignedStaffForRoom(
 
 export function getHeroCombatStats(
   hero: HeroDef,
-  owned?: Partial<OwnedHero>
+  owned?: Partial<OwnedHero>,
+  relics?: Record<RelicId, number>
 ): {
   hp: number;
   atk: number;
@@ -191,10 +217,10 @@ export function getHeroCombatStats(
   }
 
   const hp = Math.round(
-    hero.baseHp * Math.pow(1.12, lv - 1) * rarityMult * starMult * homeMult * (1 + eqHp) * tierMult * focus.def
+    hero.baseHp * Math.pow(1.12, lv - 1) * rarityMult * starMult * homeMult * (1 + eqHp) * tierMult * focus.def * (relics ? relicHpMult(relics) : 1)
   );
   const atk = Math.round(
-    hero.baseAtk * Math.pow(1.11, lv - 1) * rarityMult * starMult * homeMult * (1 + eqAtk) * tierMult * focus.atk
+    hero.baseAtk * Math.pow(1.11, lv - 1) * rarityMult * starMult * homeMult * (1 + eqAtk) * tierMult * focus.atk * (relics ? relicAtkMult(relics) : 1)
   );
   const income = Number(
     (
@@ -206,7 +232,7 @@ export function getHeroCombatStats(
       (1 + eqInc)
     ).toFixed(1)
   );
-  const crit = Math.min(0.6, hero.critChance + (stars - 1) * 0.02 + (lv - 1) * 0.003 + eqCrit);
+  const crit = Math.min(0.6, hero.critChance + (stars - 1) * 0.02 + (lv - 1) * 0.003 + eqCrit + (relics ? relicCritBonus(relics) : 0));
   const aspd = Number((hero.attackSpeed * (1 + Math.min(0.25, (lv - 1) * 0.01))).toFixed(2));
   const power = Math.round(hp * 0.35 + atk * 4.5 + aspd * 40 + stars * 35);
 
@@ -244,7 +270,7 @@ export function roomEffectiveCycleSec(
       speedFactor *= 1.05;
     }
   }
-  speedFactor *= 1 + (relics.turbo_clock ?? 0) * 0.1;
+  speedFactor *= 1 + (relics.turbo_clock ?? 0) * 0; // turbo_clock is a crit relic now
   if (vipLevel >= 7) speedFactor *= 1.15;
   if (speedBoostActive) speedFactor *= 2.0;
 
@@ -283,7 +309,7 @@ export function roomCyclePayout(
   }
   staffIncomeBoost = Math.min(3.8, staffIncomeBoost);
 
-  const charterMult = 1 + (state.relics.golden_charter ?? 0) * 0.5;
+  const charterMult = relicIncomeMult(state.relics);
   const vipMult =
     state.vipLevel >= 10
       ? 2.5
@@ -307,7 +333,7 @@ export function roomCyclePayout(
     vipMult *
     monthlyMult *
     wheelMult *
-    countryMult * focusMult * 0.75;
+    countryMult * focusMult * 0.375; // tuned 3 Dec: money generation halved (was 0.75)
 
   return Math.max(1, Math.round(total));
 }
@@ -346,12 +372,14 @@ export function roomEffectiveIncomePerSec(
   const cyc = roomEffectiveCycleSec(def, roomState, staff, state.relics, speedBoost, state.vipLevel);
   const pay = roomCyclePayout(def, roomState, staff, state);
     const bossBase = def.id === 'security' ? 1 : 0;
-  return Number((pay / cyc + bossBase).toFixed(2));
+  const inherited = def.id === 'gate' ? 0 : state.branches[state.activeCountry]?.inheritedSpeedPerRoom ?? 0;
+  return Number((pay / cyc + bossBase + inherited).toFixed(2));
 }
 
 export function getCompanyIncomePerSec(state: GameState): number {
   const now = Date.now();
   const speedBoost = state.motivationSpeedUntil > now;
+  const inherited = state.branches[state.activeCountry]?.inheritedSpeedPerRoom ?? 0;
   let sum = 1; // Boss baseline $1/s even when idle
   for (const r of state.rooms) {
     if (!r.unlocked) continue;
@@ -359,7 +387,7 @@ export function getCompanyIncomePerSec(state: GameState): number {
     const staff = getAssignedStaffForRoom(r.id, state.ownedHeroes);
     const cyc = roomEffectiveCycleSec(def, r, staff, state.relics, speedBoost, state.vipLevel);
     const pay = roomCyclePayout(def, r, staff, state);
-    sum += pay / cyc;
+    sum += pay / cyc + (def.id === 'gate' ? 0 : inherited);
   }
   return Number(sum.toFixed(1));
 }
@@ -383,10 +411,9 @@ export function computeOfflineEarnings(
   const hasMonthly = state.monthlyCardExpiresAt > Date.now();
   const maxHours = hasMonthly ? 24 : 12;
   const vipRate = state.vipLevel >= 2 ? 0.1 : 0;
-  const relicMult = 1 + (state.relics.midnight_vault ?? 0) * 0.6;
-  const rate = Math.min(1.0, (hasMonthly ? 0.75 : 0.5) + vipRate);
+  const rate = Math.min(1.0, (hasMonthly ? 0.75 : 0.5) + vipRate + relicOfflineRateBonus(state.relics));
   const cappedSeconds = Math.min(elapsedSeconds, maxHours * 3600);
-  const earned = Math.floor(incomePerSec * cappedSeconds * rate * relicMult);
+  const earned = Math.floor(incomePerSec * cappedSeconds * rate);
   return { earned, cappedSeconds, rate };
 }
 
@@ -588,3 +615,171 @@ export function heroUnlockCash(rarity: Rarity, countryId: CountryId): number {
                                                     return (rest.length > 0 ? rest[(idx - 1) % rest.length] : heroics[0]).id;
                                                     }
                                                     
+// ---- Companies: Sell/Keep, Prestige, speed-split, Insurance ----
+// Owner spec (2-3 Dec 2026):
+//  Prestige = round(scale × 0.5 × 2.2^(chapter−1) × repeatFactor)
+//  Insurance = round(scale × 5 × 2.2^(chapter−1) × repeatFactor)
+//  scale = total room levels (cap 50/room) + total staff levels (cap 20)
+//  repeat decay ×1.0/×0.5/×0.25/×0.1; per-chapter Prestige cap = 3× max-scale sale
+//  speed-split: V = sold $/s ÷ opened rooms × repeat-decay, split equally
+//  among remaining companies, added to every room.
+export const MAX_SCALE = 770; // 11 rooms × 50 + 11 staff × 20
+export const REPEAT_DECAY = [1.0, 0.5, 0.25, 0.1];
+
+export function chapterOf(countryId: CountryId): number {
+  return getCountryOrder(countryId) + 1; // Global = chapter 1
+}
+
+export function repeatFactor(sellCount: number): number {
+  return REPEAT_DECAY[Math.min(sellCount, REPEAT_DECAY.length - 1)];
+}
+
+export function companyScale(rooms: RoomState[], ownedHeroes: Record<string, OwnedHero>): number {
+  let scale = 0;
+  for (const r of rooms) {
+    if (!r.unlocked || r.id === 'gate') continue;
+    scale += Math.min(50, r.level);
+    const person = getRoomPerson(r.id, ownedHeroes);
+    if (person) scale += Math.min(20, person.level);
+  }
+  return scale;
+}
+
+export function prestigeForSale(scale: number, chapter: number, sellCount: number): number {
+  return Math.round(scale * 0.5 * Math.pow(2.2, chapter - 1) * repeatFactor(sellCount));
+}
+
+export function prestigeChapterCap(chapter: number): number {
+  return 3 * Math.round(MAX_SCALE * 0.5 * Math.pow(2.2, chapter - 1));
+}
+
+export function insuranceForSale(scale: number, chapter: number, sellCount: number): number {
+  return Math.round(scale * 5 * Math.pow(2.2, chapter - 1) * repeatFactor(sellCount));
+}
+
+export function openedRoomCount(rooms: RoomState[]): number {
+  return rooms.filter((r) => r.unlocked && r.id !== 'gate').length;
+}
+
+// Income $/s of an arbitrary company (used for passive accrual + sale math).
+export function getBranchIncomePerSec(state: GameState, branch: { country: CountryId; rooms: RoomState[]; inheritedSpeedPerRoom: number }): number {
+  const speedBoost = state.motivationSpeedUntil > Date.now();
+  const branchState = { ...state, activeCountry: branch.country } as GameState;
+  let sum = 1;
+  for (const r of branch.rooms) {
+    if (!r.unlocked) continue;
+    const def = ROOM_BY_ID[r.id];
+    if (!def) continue;
+    const staff = getAssignedStaffForRoom(r.id, state.ownedHeroes);
+    const cyc = roomEffectiveCycleSec(def, r, staff, state.relics, speedBoost, state.vipLevel);
+    const pay = roomCyclePayout(def, r, staff, branchState);
+    sum += pay / cyc + (def.id === 'gate' ? 0 : branch.inheritedSpeedPerRoom ?? 0);
+  }
+  return Number(sum.toFixed(1));
+}
+
+export interface SalePreview {
+  scale: number;
+  prestige: number; // after chapter-cap clamp
+  prestigeRaw: number;
+  insurance: number;
+  speedPerRoomEach: number; // $/s added to every room of each remaining company
+  remainingCount: number;
+  sellable: boolean;
+}
+
+export function previewSale(state: GameState, countryId: CountryId): SalePreview {
+  const branch = state.branches[countryId];
+  const rooms = countryId === state.activeCountry ? state.rooms : branch?.rooms ?? [];
+  const scale = companyScale(rooms, state.ownedHeroes);
+  const chapter = chapterOf(countryId);
+  const sellCount = branch?.sellCount ?? 0;
+  const prestigeRaw = prestigeForSale(scale, chapter, sellCount);
+  const capLeft = Math.max(0, prestigeChapterCap(chapter) - (branch?.prestigeEarned ?? 0));
+  const prestige = Math.min(prestigeRaw, capLeft);
+  const insurance = insuranceForSale(scale, chapter, sellCount);
+  const remaining = Object.values(state.branches).filter(
+    (b) => b.unlocked && !b.sold && b.country !== countryId
+  );
+  const soldRate = getBranchIncomePerSec(state, {
+    country: countryId,
+    rooms,
+    inheritedSpeedPerRoom: branch?.inheritedSpeedPerRoom ?? 0,
+  });
+  const opened = Math.max(1, openedRoomCount(rooms));
+  const v = (soldRate / opened) * repeatFactor(sellCount);
+  const speedPerRoomEach = remaining.length > 0 ? v / remaining.length : 0;
+  return {
+    scale,
+    prestige,
+    prestigeRaw,
+    insurance,
+    speedPerRoomEach: Number(speedPerRoomEach.toFixed(2)),
+    remainingCount: remaining.length,
+    sellable: Boolean(branch?.unlocked && !branch.sold && (branch.highestStageCleared ?? 0) >= 30),
+  };
+}
+
+// ---- Prestige leaderboard (simulated bots in the web build) ----
+export function mondayWeekKey(ts: number): string {
+  const d = new Date(ts);
+  const day = (d.getDay() + 6) % 7; // 0 = Monday
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - day);
+  return d.toISOString().slice(0, 10);
+}
+
+function seededRand(seedStr: string): () => number {
+  let h = 2166136261;
+  for (let i = 0; i < seedStr.length; i++) {
+    h ^= seedStr.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return () => {
+    h = Math.imul(h ^ (h >>> 15), 2246822519);
+    h ^= h >>> 13;
+    return ((h >>> 0) % 100000) / 100000;
+  };
+}
+
+const BOT_NAMES = [
+  'KenjiDev', 'MartaOps', 'PixelBoss', 'QuietQuinn', 'LedgerFox', 'NoodleNina',
+  'CaptainCash', 'SofiaRuns', 'DeskDragon', 'TuanTrade', 'MomoWorks', 'IvyInc',
+  'RaviBuilds', 'LenaLoops', 'OmarOffice', 'GretaGold', 'PiotrPro', 'AnaAudit',
+  'FelixFloor', 'YukiYield', 'CarlosCorp', 'MinaMint', 'HugoHQ', 'ZaraZen',
+  'BenBalance', 'ClaraCoin', 'DarioDesk', 'ElinEmpire', 'FaridFunds', 'GwenGrowth',
+];
+
+export interface LeaderboardEntry {
+  name: string;
+  prestige: number;
+  isPlayer: boolean;
+}
+
+export function leaderboardBots(seedKey: string, allTime: boolean): LeaderboardEntry[] {
+  const rand = seededRand(seedKey + (allTime ? ':all' : ':week'));
+  const bots: LeaderboardEntry[] = [];
+  const count = 120;
+  for (let i = 0; i < count; i++) {
+    const name = BOT_NAMES[i % BOT_NAMES.length] + (i >= BOT_NAMES.length ? `_${Math.floor(i / BOT_NAMES.length)}` : '');
+    // Long-tail distribution: a few whales, many small scores.
+    const u = rand();
+    const base = allTime ? 26000 : 4200;
+    const prestige = Math.max(1, Math.round(base * Math.pow(u, 3.2) * (0.55 + rand() * 0.9)));
+    bots.push({ name, prestige, isPlayer: false });
+  }
+  return bots.sort((a, b) => b.prestige - a.prestige);
+}
+
+export function playerRank(playerPrestige: number, bots: LeaderboardEntry[]): number {
+  return 1 + bots.filter((b) => b.prestige > playerPrestige).length;
+}
+
+export function weeklyRewardForRank(rank: number, weeklyPrestige: number): { gems: number; frame?: 'gold' | 'silver'; titleId?: string } {
+  if (rank === 1) return { gems: 1000, frame: 'gold', titleId: 'weekly_tycoon' };
+  if (rank <= 10) return { gems: 500, frame: 'silver' };
+  if (rank <= 100) return { gems: 200 };
+  if (rank <= 1000) return { gems: 50 };
+  if (weeklyPrestige > 0) return { gems: 10 };
+  return { gems: 0 };
+}

@@ -16,6 +16,7 @@ interface SettingsModalProps {
   onSwitchMode: (testMode: boolean) => void;
   onSimulateOffline8h: () => void;
   onResetSave: () => void;
+  onReplayTutorial: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -30,6 +31,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onSwitchMode,
   onSimulateOffline8h,
   onResetSave,
+  onReplayTutorial,
 }) => {
   const [showLegal, setShowLegal] = useState(false);
   const lang = state.language;
@@ -190,6 +192,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </TactileButton>
           <TactileButton variant="blue" onClick={onSimulateOffline8h} className="text-xs">
             {t(lang, 'simulateOffline')}
+          </TactileButton>
+          <TactileButton variant="gold" onClick={onReplayTutorial} className="text-xs">
+            👩‍💼 {t(lang, 'replayTutorial')}
           </TactileButton>
           <TactileButton variant="red" onClick={onResetSave} className="text-xs">
             <span className="flex items-center justify-center gap-1">

@@ -135,6 +135,11 @@ const candidateHeroes = [selectedHero];
           <span className="text-xs text-[#B8A6D9] font-bold">
             {t(lang, 'signature')}: {HERO_BY_ID[roomDef.signatureHeroId]?.name} (+25% {t(lang, 'income')})
           </span>
+          {(state.branches[state.activeCountry]?.inheritedSpeedPerRoom ?? 0) > 0 && (
+            <span className="text-xs text-[#34D399] font-bold">
+              {t(lang, 'inheritedSpeed')}: +{formatMoney(state.branches[state.activeCountry].inheritedSpeedPerRoom)}/s
+            </span>
+          )}
         </div>
 
         {tab === 'trap' ? (

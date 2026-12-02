@@ -40,6 +40,7 @@ interface BattleScreenProps {
   lang: Language;
   config: BattleLaunchConfig;
   ownedHeroes: Record<string, OwnedHero>;
+  relics?: Record<string, number>;
   onFinishAndExit: (result: {
     won: boolean;
     goldEarned: number;
@@ -52,6 +53,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
   lang,
   config,
   ownedHeroes,
+  relics,
   onFinishAndExit,
   onCancel,
 }) => {
@@ -126,7 +128,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
 
   const teamPower = placements.reduce((sum, pl) => {
     const h = HERO_BY_ID[pl.heroId];
-    return h ? sum + getHeroCombatStats(h, ownedHeroes[pl.heroId]).power : sum;
+    return h ? sum + getHeroCombatStats(h, ownedHeroes[pl.heroId], relics as any).power : sum;
   }, 0);
 
   const enemySummary = Array.from(
@@ -203,6 +205,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
           placements={placements}
           selectedHeroToPlace={selectedHero}
           ownedHeroes={ownedHeroes}
+          relics={relics}
           waves={config.waves}
           enemyLevel={config.enemyLevel}
           isArena={config.mode === 'arena'}
@@ -345,7 +348,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
           <div className="flex items-center gap-2.5 overflow-x-auto pb-1 pt-1">
             {unlockedHeroes.map((hero) => {
               const owned = ownedHeroes[hero.id];
-              const stats = getHeroCombatStats(hero, owned);
+              const stats = getHeroCombatStats(hero, owned, relics as any);
               const isPlaced = placements.some((p) => p.heroId === hero.id);
               const isSelected = selectedHero === hero.id;
               const anyHero = hero as any;

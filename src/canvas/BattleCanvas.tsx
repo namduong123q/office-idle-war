@@ -70,6 +70,7 @@ interface BattleCanvasProps {
   placements: BattlePlacement[];
   selectedHeroToPlace: string | null;
   ownedHeroes: Record<string, OwnedHero>;
+  relics?: Record<string, number>;
   waves: StageWave[];
   enemyLevel: number;
   isArena?: boolean;
@@ -106,6 +107,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
   placements,
   selectedHeroToPlace,
   ownedHeroes,
+  relics,
   waves,
   enemyLevel,
   isArena,
@@ -154,7 +156,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     const units: BattleUnit[] = placements.map((pl, idx) => {
       const def = HERO_BY_ID[pl.heroId];
       const owned = ownedHeroes[pl.heroId];
-      const stats = getHeroCombatStats(def, owned);
+      const stats = getHeroCombatStats(def, owned, relics as any);
       return {
         uid: `u_${idx}_${pl.heroId}`,
         heroId: pl.heroId,

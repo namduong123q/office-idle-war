@@ -69,7 +69,7 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
                 onClick={() => {
                   setSelectedCountry(c.id);
                   setPreviewStage(null);
-                  if (b.unlocked) onSelectCountry(c.id);
+                  if (b.unlocked && !b.sold) onSelectCountry(c.id);
                 }}
                 className={`px-3 py-1.5 border-[2.5px] border-[#09040F] font-display font-extrabold text-xs whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 btn-3d ${
                   active
@@ -81,7 +81,9 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
               >
                 <span>{c.flag}</span>
                 <span>{lang === 'vi' ? c.nameVi : c.name}</span>
-                {b.unlocked ? (
+                {b.sold ? (
+                  <span className="opacity-85">({t(lang, 'soldCompany')})</span>
+                ) : b.unlocked ? (
                   <span className="opacity-85">({b.highestStageCleared}/30)</span>
                 ) : (
 <span className="opacity-85 flex items-center gap-1"><Lock className="w-3 h-3" />{progress.clearedStage}/30</span>

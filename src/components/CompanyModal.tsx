@@ -1,0 +1,343 @@
+import React, { useMemo, useState } from 'react';
+import { CountryId, GameState, RelicId } from '../types/game';
+import { COUNTRIES, COUNTRY_BY_ID } from '../data/countries';
+import { RELICS } from '../data/shop';
+import {
+  formatExactMoney,
+  formatMoney,
+  getBranchIncomePerSec,
+  leaderboardBots,
+  mondayWeekKey,
+  playerRank,
+  previewSale,
+  relicUpgradeCost,
+} from '../utils/balance';
+import { getCountryName, t } from '../utils/i18n';
+import { sfx } from '../utils/sound';
+import { TactileButton, WoodModal } from './ChunkyUI';
+
+interface CompanyModalProps {
+  state: GameState;
+  onClose: () => void;
+  onSwitchCompany: (country: CountryId) => void;
+  onSellCompany: (country: CountryId) => void;
+  onBuyRelic: (relicId: RelicId) => void;
+  onClaimMail: (mailId: string) => void;
+  onViewLeaderboard: () => void;
+}
+
+type Tab = 'companies' | 'leaderboard' | 'relics' | 'mail';
+
+export const CompanyModal: React.FC<CompanyModalProps> = ({
+  state,
+  onClose,
+  onSwitchCompany,
+  onSellCompany,
+  onBuyRelic,
+  onClaimMail,
+  onViewLeaderboard,
+}) => {
+  const lang = state.language;
+  const vi = lang === 'vi';
+  const [tab, setTab] = useState<Tab>('companies');
+  const [board, setBoard] = useState<'weekly' | 'alltime'>('weekly');
+  const [confirmSell, setConfirmSell] = useState<CountryId | null>(null);
+
+  const activeCompanies = COUNTRIES.filter((c) => state.branches[c.id]?.unlocked && !state.branches[c.id]?.sold);
+  const unclaimedMail = state.mail.filter((m) => !m.claimed).length;
+
+  const weekKey = mondayWeekKey(Date.now());
+  const weeklyBots = useMemo(() => leaderboardBots(weekKey, false), [weekKey]);
+  const allBots = useMemo(() => leaderboardBots('alltime', true), []);
+  const bots = board === 'weekly' ? weeklyBots : allBots;
+  const playerScore = board === 'weekly' ? state.prestigeWeekly : state.prestige;
+  const rank = playerRank(playerScore, bots);
+  const boardRows = useMemo(() => {
+    const rows = [...bots, { name: state.account.managerName || 'Boss', prestige: playerScore, isPlayer: true }]
+      .sort((a, b) => b.prestige - a.prestige)
+      .slice(0, 15);
+    return rows;
+  }, [bots, playerScore, state.account.managerName]);
+
+  const tabBtn = (id: Tab, label: string, badge?: number) => (
+    <button
+      key={id}
+      onClick={() => {
+        sfx.click();
+        setTab(id);
+        if (id === 'leaderboard') onViewLeaderboard();
+      }}
+      className={`relative px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[11px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ${
+        tab === id ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]'
+      }`}
+    >
+      {label}
+      {badge ? (
+        <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-0.5 rounded-full bg-[#E53935] border-2 border-[#09040F] text-white text-[10px] font-extrabold flex items-center justify-center">
+          {badge}
+        </span>
+      ) : null}
+    </button>
+  );
+
+  return (
+    <WoodModal title={t(lang, 'companyTitle')} onClose={onClose} maxWidth="max-w-3xl">
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2 text-sm font-display font-extrabold">
+          <span className="text-[#FFD23F]">⭐ {t(lang, 'prestigeStars')}: {state.prestige.toLocaleString()}</span>
+          <span className="text-[#7DD3FC]">🛡️ {t(lang, 'insuranceCashLabel')}: {state.insuranceCash.toLocaleString()}</span>
+          {state.titleId === 'weekly_tycoon' && (
+            <span className="text-[#FFD23F]">👑 {t(lang, 'weeklyTycoonTitle')}</span>
+          )}
+        </div>
+
+        <div className="flex gap-1.5 overflow-x-auto pb-1">
+          {tabBtn('companies', `🏢 ${t(lang, 'tabCompanies')}`)}
+          {tabBtn('leaderboard', `🏆 ${t(lang, 'tabLeaderboard')}`)}
+          {tabBtn('relics', `🔮 ${t(lang, 'tabRelics')}`)}
+          {tabBtn('mail', `✉️ ${t(lang, 'tabMail')}`, unclaimedMail)}
+        </div>
+
+        {tab === 'companies' && (
+          <div className="space-y-2">
+            {COUNTRIES.map((c) => {
+              const b = state.branches[c.id];
+              if (!b) return null;
+              const isActive = state.activeCountry === c.id && !b.sold;
+              const preview = previewSale(state, c.id);
+              const rate = b.unlocked && !b.sold
+                ? getBranchIncomePerSec(state, {
+                    country: c.id,
+                    rooms: isActive ? state.rooms : b.rooms,
+                    inheritedSpeedPerRoom: b.inheritedSpeedPerRoom ?? 0,
+                  })
+                : 0;
+              const cashHere = isActive ? state.cash : b.cash;
+              return (
+                <div key={c.id} className="card-plum p-3 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="font-display font-extrabold text-sm sm:text-base text-[#FFD23F]">
+                      {c.flag} {getCountryName(lang, c)}
+                      {isActive && <span className="ml-2 text-[10px] bg-[#34C759] text-[#09040F] px-1.5 py-0.5 rounded">{t(lang, 'activeCompany')}</span>}
+                      {b.sold && <span className="ml-2 text-[10px] bg-[#E53935] text-white px-1.5 py-0.5 rounded">{t(lang, 'soldCompany')}</span>}
+                      {!b.unlocked && <span className="ml-2 text-[10px] bg-[#3B2A5A] text-[#B8A6D9] px-1.5 py-0.5 rounded">🔒 {b.highestStageCleared}/30</span>}
+                    </div>
+                    {b.unlocked && !b.sold && (
+                      <div className="text-[11px] font-bold text-[#B8A6D9] tabular-nums">
+                        {formatMoney(cashHere)} · {formatMoney(rate)}/s · {t(lang, 'campaignCleared')} {b.highestStageCleared}/30
+                        {(b.inheritedSpeedPerRoom ?? 0) > 0 && (
+                          <span className="text-[#34D399]"> · {t(lang, 'inheritedSpeed')}: +{formatMoney(b.inheritedSpeedPerRoom)}/s</span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  {b.unlocked && !b.sold && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {!isActive && (
+                        <TactileButton variant="blue" onClick={() => onSwitchCompany(c.id)} className="!px-2.5 !py-1 text-[11px]">
+                          {t(lang, 'switchCompany')}
+                        </TactileButton>
+                      )}
+                      {preview.sellable && activeCompanies.length >= 2 && (
+                        confirmSell === c.id ? (
+                          <>
+                            <TactileButton
+                              variant="red"
+                              onClick={() => {
+                                setConfirmSell(null);
+                                onSellCompany(c.id);
+                              }}
+                              className="!px-2.5 !py-1 text-[11px]"
+                            >
+                              {t(lang, 'confirmSell')}
+                            </TactileButton>
+                            <TactileButton variant="gray" onClick={() => setConfirmSell(null)} className="!px-2.5 !py-1 text-[11px]">
+                              {t(lang, 'cancelLabel')}
+                            </TactileButton>
+                          </>
+                        ) : (
+                          <TactileButton variant="gold" onClick={() => setConfirmSell(c.id)} className="!px-2.5 !py-1 text-[11px]">
+                            {t(lang, 'sellCompany')}
+                          </TactileButton>
+                        )
+                      )}
+                    </div>
+                  )}
+                  {b.unlocked && !b.sold && preview.sellable && (
+                    <div className="text-[11px] text-[#B8A6D9] font-semibold">
+                      {t(lang, 'sellPreview')}: ⭐ +{preview.prestige.toLocaleString()} · 🛡️ +{preview.insurance.toLocaleString()} · {t(lang, 'speedSplitLabel')} +{formatMoney(preview.speedPerRoomEach)}/s {t(lang, 'perRoomEach')}
+                    </div>
+                  )}
+                  {b.unlocked && !b.sold && !preview.sellable && (
+                    <div className="text-[11px] text-[#8B7BB8] font-semibold">{t(lang, 'sellLockedHint')}</div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {tab === 'leaderboard' && (
+          <div className="space-y-2">
+            <div className="flex gap-1.5">
+              <button
+                onClick={() => setBoard('weekly')}
+                className={`px-2.5 py-1 rounded-lg border-2 border-[#4C3575] text-[11px] font-display font-extrabold cursor-pointer ${board === 'weekly' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]'}`}
+              >
+                {t(lang, 'weeklyBoard')}
+              </button>
+              <button
+                onClick={() => setBoard('alltime')}
+                className={`px-2.5 py-1 rounded-lg border-2 border-[#4C3575] text-[11px] font-display font-extrabold cursor-pointer ${board === 'alltime' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]'}`}
+              >
+                {t(lang, 'allTimeBoard')}
+              </button>
+            </div>
+            <div className="text-[12px] font-bold text-[#FFD23F]">
+              {t(lang, 'yourRank')}: #{rank} · ⭐ {playerScore.toLocaleString()}
+            </div>
+            <div className="space-y-1">
+              {boardRows.map((row, i) => (
+                <div
+                  key={row.name + i}
+                  className={`flex items-center justify-between px-2.5 py-1.5 border-2 border-[#09040F] text-[12px] font-bold ${
+                    row.isPlayer ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#1B1030] text-[#F4ECFF]'
+                  }`}
+                >
+                  <span>
+                    #{i + 1} {row.name}
+                    {row.isPlayer && state.profileFrame === 'gold' ? ' 🥇' : row.isPlayer && state.profileFrame === 'silver' ? ' 🥈' : ''}
+                  </span>
+                  <span className="tabular-nums">⭐ {row.prestige.toLocaleString()}</span>
+                </div>
+              ))}
+            </div>
+            <p className="text-[11px] text-[#B8A6D9] font-semibold">{t(lang, 'weeklyRewardHint')}</p>
+          </div>
+        )}
+
+        {tab === 'relics' && (
+          <div className="space-y-2">
+            <p className="text-[11px] text-[#B8A6D9] font-semibold">{t(lang, 'relicShopHint')}</p>
+            {RELICS.map((r) => {
+              const lv = state.relics[r.id] ?? 0;
+              const maxed = lv >= r.maxLevel;
+              const cost = relicUpgradeCost(r, lv);
+              const afford = state.insuranceCash >= cost;
+              return (
+                <div key={r.id} className="card-plum p-3 flex items-center justify-between gap-2 flex-wrap">
+                  <div className="min-w-0">
+                    <div className="font-display font-extrabold text-sm text-[#FFD23F]">
+                      {vi ? r.nameVi ?? r.name : r.name}
+                      <span className="ml-2 text-[10px] text-[#B8A6D9]">{t(lang, r.tier === 'common' ? 'tierCommon' : r.tier === 'rare' ? 'tierRare' : 'tierLegendary')} · {t(lang, 'level')} {lv}/{r.maxLevel}</span>
+                    </div>
+                    <div className="text-[11px] text-[#B8A6D9] font-semibold">{vi ? r.descVi ?? r.desc : r.desc}</div>
+                    <div className="text-[11px] text-[#34D399] font-bold">{vi ? r.effectVi ?? r.effectPerLevel : r.effectPerLevel}</div>
+                  </div>
+                  <TactileButton
+                    variant={maxed ? 'gray' : afford ? 'green' : 'gray'}
+                    disabled={maxed || !afford}
+                    onClick={() => onBuyRelic(r.id)}
+                    className="!px-3 !py-1.5 text-[11px] shrink-0"
+                  >
+                    {maxed ? t(lang, 'maxedLabel') : `🛡️ ${cost.toLocaleString()}`}
+                  </TactileButton>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {tab === 'mail' && (
+          <div className="space-y-2">
+            {state.mail.length === 0 && (
+              <p className="text-sm text-[#B8A6D9] font-semibold">{t(lang, 'mailEmpty')}</p>
+            )}
+            {[...state.mail].reverse().map((m) => (
+              <div key={m.id} className="card-plum p-3 space-y-1">
+                <div className="font-display font-extrabold text-sm text-[#FFD23F]">{vi ? m.titleVi : m.titleEn}</div>
+                <p className="text-[12px] text-[#F4ECFF] font-semibold">{vi ? m.bodyVi : m.bodyEn}</p>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold text-[#7DD3FC] tabular-nums">
+                    💎 +{m.gems.toLocaleString()}
+                    {m.frame === 'gold' ? ' · 🥇' : m.frame === 'silver' ? ' · 🥈' : ''}
+                    {m.titleId === 'weekly_tycoon' ? ` · 👑 ${t(lang, 'weeklyTycoonTitle')}` : ''}
+                  </span>
+                  {m.claimed ? (
+                    <span className="text-[11px] font-extrabold text-[#34D399]">{t(lang, 'claimedLabel')}</span>
+                  ) : (
+                    <TactileButton variant="green" onClick={() => onClaimMail(m.id)} className="!px-3 !py-1 text-[11px]">
+                      {t(lang, 'claim')}
+                    </TactileButton>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </WoodModal>
+  );
+};
+
+interface BranchChoiceModalProps {
+  state: GameState;
+  newCountry: CountryId;
+  oldCountry: CountryId;
+  onSellAndOpen: () => void;
+  onKeepAndOpen: () => void;
+  onCancel: () => void;
+}
+
+// Sell-or-Keep decision shown when opening a new branch.
+export const BranchChoiceModal: React.FC<BranchChoiceModalProps> = ({
+  state,
+  newCountry,
+  oldCountry,
+  onSellAndOpen,
+  onKeepAndOpen,
+  onCancel,
+}) => {
+  const lang = state.language;
+  // Preview as if the new branch were already open: it counts as a
+  // remaining company receiving its share of the speed-split.
+  const hypothetical: GameState = {
+    ...state,
+    branches: {
+      ...state.branches,
+      [newCountry]: { ...state.branches[newCountry], unlocked: true, sold: false },
+    },
+  };
+  const preview = previewSale(hypothetical, oldCountry);
+  const newDef = COUNTRY_BY_ID[newCountry];
+  const oldDef = COUNTRY_BY_ID[oldCountry];
+  return (
+    <WoodModal title={t(lang, 'branchChoiceTitle')} onClose={onCancel} maxWidth="max-w-lg">
+      <div className="space-y-3">
+        <p className="text-sm font-semibold text-[#F4ECFF]">
+          {t(lang, 'branchChoiceDesc')} {newDef?.flag} {newDef ? getCountryName(lang, newDef) : newCountry}
+        </p>
+        <div className="card-plum p-3 space-y-1 text-[12px] font-semibold text-[#B8A6D9]">
+          <div className="font-display font-extrabold text-[#FFD23F] text-sm">
+            {oldDef?.flag} {oldDef ? getCountryName(lang, oldDef) : oldCountry} · {t(lang, 'companyScale')}: {preview.scale}
+          </div>
+          <div>⭐ {t(lang, 'prestigeStars')}: +{preview.prestige.toLocaleString()}</div>
+          <div>🛡️ {t(lang, 'insuranceCashLabel')}: +{preview.insurance.toLocaleString()}</div>
+          <div>
+            {t(lang, 'speedSplitLabel')}: +{formatExactMoney(preview.speedPerRoomEach, lang)}/s {t(lang, 'perRoomEach')}
+          </div>
+          <div>{t(lang, 'shardRefundNote')}</div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <TactileButton variant="gold" onClick={onSellAndOpen} className="w-full !py-2.5 text-sm">
+            {t(lang, 'sellAndOpen')}
+          </TactileButton>
+          <TactileButton variant="blue" onClick={onKeepAndOpen} className="w-full !py-2.5 text-sm">
+            {t(lang, 'keepAndOpen')}
+          </TactileButton>
+        </div>
+        <p className="text-[11px] text-[#8B7BB8] font-semibold">{t(lang, 'keepNote')}</p>
+      </div>
+    </WoodModal>
+  );
+};

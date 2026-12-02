@@ -14,6 +14,7 @@ import {
   PackCardResult,
   PetId,
   Rarity,
+  RelicId,
   RoomId,
   StageDef,
   UpgradeBatch,
@@ -22,7 +23,7 @@ import { COUNTRIES } from './data/countries';
 import { EQUIPMENT_CATALOG, HEROES, HERO_BY_ID } from './data/heroes';
 import { ROOMS, ROOM_BY_ID } from './data/rooms';
 import { ENEMY_BY_ID, buildScheduledAuditSquad, getScheduledChestTier } from './data/enemies';
-import { BATTLE_PASS_TIERS, WheelSlice, computeVipLevel } from './data/shop';
+import { BATTLE_PASS_TIERS, RELIC_BY_ID, WheelSlice, computeVipLevel } from './data/shop';
 import {
   computeOfflineEarnings,
   createDefaultRooms,
@@ -62,6 +63,16 @@ import {
   heroUnlockCash,
   rollEventRarity,
   rollRegularRarity,
+  // Companies / Prestige / Relics
+  bonusShards,
+  getBranchIncomePerSec,
+  getPreviousCountryId,
+  leaderboardBots,
+  mondayWeekKey,
+  playerRank,
+  previewSale,
+  relicUpgradeCost,
+  weeklyRewardForRank,
 } from './utils/balance';
 import { detectDeviceLanguage, formatLocaleNumber, getCountryName, t } from './utils/i18n';
 import { sfx } from './utils/sound';
@@ -99,6 +110,8 @@ import { ArenaModal } from './components/ArenaModal';
 import { ShopModal } from './components/ShopModal';
 import { AlmanacModal } from './components/AlmanacModal';
 import { SettingsModal } from './components/SettingsModal';
+import { BranchChoiceModal, CompanyModal } from './components/CompanyModal';
+import { SecretaryGuide } from './components/SecretaryGuide';
 import { KeyRound, ShieldAlert } from 'lucide-react';
 
 const SAVE_KEY = 'office_idle_war_rooms_v3';
@@ -139,6 +152,13 @@ function createInitialState(testMode: boolean, lang: Language = detectDeviceLang
       branchXp: 0,
       equippedPets: testMode && c.id === 'global' ? ['pepper', 'pico'] : [],
       highestStageCleared: testMode ? 6 : 0,
+      rooms: c.id === 'global' ? rooms : createDefaultRooms(),
+      cash: c.id === 'global' ? (testMode ? 1_000_000_000 : 0) : 0,
+      sold: false,
+      inheritedSpeedPerRoom: 0,
+      lastSeenAt: Date.now(),
+      sellCount: 0,
+      prestigeEarned: 0,
     };
   }
 
@@ -180,6 +200,13 @@ function createInitialState(testMode: boolean, lang: Language = detectDeviceLang
     upgradeBatch: 1,
 
     prestigeCount: 0,
+    prestige: 0,
+    prestigeWeekly: 0,
+    prestigeWeekKey: mondayWeekKey(Date.now()),
+    profileFrame: 'none',
+    titleId: '',
+    mail: [],
+    secretary: { seen: {}, skipped: testMode },
     relics: {
       golden_charter: 0,
       midnight_vault: 0,
@@ -247,6 +274,84 @@ function createInitialState(testMode: boolean, lang: Language = detectDeviceLang
   };
 }
 
+// Write the active company's live rooms/cash back into its branch record.
+function snapshotActive(state: GameState): GameState {
+  const b = state.branches[state.activeCountry];
+  if (!b) return state;
+  return {
+    ...state,
+    branches: {
+      ...state.branches,
+      [state.activeCountry]: { ...b, rooms: state.rooms, cash: state.cash, lastSeenAt: Date.now() },
+    },
+  };
+}
+
+// Kept companies earn 50% of their $/s while the player is elsewhere,
+// capped at 12h of absence (24h with an active Monthly Card).
+function accruePassiveIncome(state: GameState, now: number): GameState {
+  const hasMonthly = state.monthlyCardExpiresAt > now;
+  const capSec = (hasMonthly ? 24 : 12) * 3600;
+  let changed = false;
+  const branches = { ...state.branches };
+  for (const c of COUNTRIES) {
+    if (c.id === state.activeCountry) continue;
+    const b = branches[c.id];
+    if (!b || !b.unlocked || b.sold) continue;
+    const elapsedSec = Math.floor((now - (b.lastSeenAt ?? now)) / 1000);
+    if (elapsedSec < 30) continue;
+    const rate = getBranchIncomePerSec(state, b);
+    const earned = Math.floor(rate * Math.min(elapsedSec, capSec) * 0.5);
+    branches[c.id] = { ...b, cash: (b.cash ?? 0) + earned, lastSeenAt: now };
+    changed = true;
+  }
+  return changed ? { ...state, branches } : state;
+}
+
+// Sell a company: grants Prestige + Insurance Cash, splits its earning
+// speed among the remaining companies, refunds level-up shards 100%.
+// Caller guarantees another company remains (or one is being opened).
+function sellCompanyState(state: GameState, countryId: CountryId): GameState {
+  const snap = snapshotActive(state);
+  const preview = previewSale(snap, countryId);
+  if (!preview.sellable) return state;
+  const branches = { ...snap.branches };
+  const soldBranch = branches[countryId];
+  branches[countryId] = {
+    ...soldBranch,
+    sold: true,
+    cash: 0,
+    rooms: createDefaultRooms(),
+    sellCount: (soldBranch.sellCount ?? 0) + 1,
+    prestigeEarned: (soldBranch.prestigeEarned ?? 0) + preview.prestige,
+  };
+  for (const c of COUNTRIES) {
+    const b = branches[c.id];
+    if (b && b.unlocked && !b.sold && c.id !== countryId) {
+      branches[c.id] = { ...b, inheritedSpeedPerRoom: (b.inheritedSpeedPerRoom ?? 0) + preview.speedPerRoomEach };
+    }
+  }
+  const heroShards = { ...snap.heroShards };
+  for (const [heroId, spent] of Object.entries(snap.levelShardsSpent)) {
+    heroShards[heroId] = (heroShards[heroId] ?? 0) + spent;
+  }
+  const ownedHeroes = { ...snap.ownedHeroes };
+  for (const o of Object.values(ownedHeroes)) {
+    ownedHeroes[o.heroId] = { ...o, shards: heroShards[o.heroId] ?? o.shards };
+  }
+  return {
+    ...snap,
+    branches,
+    heroShards,
+    ownedHeroes,
+    levelShardsSpent: {},
+    prestige: snap.prestige + preview.prestige,
+    prestigeWeekly: snap.prestigeWeekly + preview.prestige,
+    prestigeCount: snap.prestigeCount + 1,
+    insuranceCash: snap.insuranceCash + preview.insurance,
+  };
+}
+
 function loadSavedState(): GameState {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
@@ -283,7 +388,47 @@ if (nowTs - eventSeasonStart >= EVENT_SEASON_MS) {
   eventMilestonesClaimed = [];
   eventFreePacks = 0;
 }
-return {
+// --- Company system migration: every branch owns rooms + cash ---
+const activeCountryId = (parsed.activeCountry ?? 'global') as CountryId;
+for (const c of COUNTRIES) {
+  const b = branches[c.id] as CountryBranchState;
+  if (!Array.isArray(b.rooms) || b.rooms.length === 0) {
+    b.rooms = c.id === activeCountryId ? migratedRooms : createDefaultRooms();
+  }
+  if (typeof b.cash !== 'number') b.cash = c.id === activeCountryId ? parsed.cash ?? 0 : 0;
+  b.sold = b.sold ?? false;
+  b.inheritedSpeedPerRoom = b.inheritedSpeedPerRoom ?? 0;
+  b.lastSeenAt = b.lastSeenAt ?? nowTs;
+  b.sellCount = b.sellCount ?? 0;
+  b.prestigeEarned = b.prestigeEarned ?? 0;
+}
+// --- Prestige weekly rollover: last week's reward arrives by mail ---
+let prestigeWeekly = parsed.prestigeWeekly ?? 0;
+let prestigeWeekKey = parsed.prestigeWeekKey ?? mondayWeekKey(nowTs);
+const mail = [...(parsed.mail ?? [])];
+const currentWeekKey = mondayWeekKey(nowTs);
+if (prestigeWeekKey !== currentWeekKey) {
+  const lastBots = leaderboardBots(prestigeWeekKey, false);
+  const lastRank = playerRank(prestigeWeekly, lastBots);
+  const reward = weeklyRewardForRank(lastRank, prestigeWeekly);
+  if (reward.gems > 0) {
+    mail.push({
+      id: `weekly_${prestigeWeekKey}`,
+      titleEn: 'Weekly Prestige Reward',
+      titleVi: 'Thưởng Prestige Tuần',
+      bodyEn: `You finished rank #${lastRank} with ${prestigeWeekly} Prestige last week.`,
+      bodyVi: `Tuần trước sếp đạt hạng #${lastRank} với ${prestigeWeekly} Prestige.`,
+      gems: reward.gems,
+      frame: reward.frame,
+      titleId: reward.titleId,
+      claimed: false,
+      ts: nowTs,
+    });
+  }
+  prestigeWeekly = 0;
+  prestigeWeekKey = currentWeekKey;
+}
+const migratedState: GameState = {
   ...freshState,
   ...parsed,
   wheelSpinsToday: (parsed.wheelLastDay ?? '') === new Date(nowTs).toISOString().slice(0, 10) ? parsed.wheelSpinsToday ?? 0 : 0,
@@ -300,7 +445,16 @@ return {
   eventSeasonIndex,
   eventMilestonesClaimed,
   eventFreePacks,
+  prestige: parsed.prestige ?? 0,
+  prestigeWeekly,
+  prestigeWeekKey,
+  profileFrame: parsed.profileFrame ?? 'none',
+  titleId: parsed.titleId ?? '',
+  mail,
+  secretary: parsed.secretary ?? { seen: {}, skipped: false },
 };
+// Kept (non-active) companies earned 50% while away, capped 12h (24h with Monthly Card).
+return accruePassiveIncome(migratedState, nowTs);
           } catch {
     return createInitialState(false);
   }
@@ -370,6 +524,7 @@ export default function App() {
 
   const stateRef = useRef(state);
   stateRef.current = state;
+  const lastPassiveRef = useRef(0);
 
   const lang = state.language;
   const branch = state.branches[state.activeCountry];
@@ -395,10 +550,9 @@ export default function App() {
       const roomDef = ROOM_BY_ID[owned.assignedRoomId];
       const heroDef = HERO_BY_ID[owned.heroId];
       if (!roomDef || !heroDef) continue;
-      const stats = getHeroCombatStats(heroDef, owned);
-      const relicCombat = 1 + (state.relics.iron_contract ?? 0) * 0.2;
-      const maxHp = Math.round(stats.hp * relicCombat);
-      const atk = Math.round(stats.atk * relicCombat);
+      const stats = getHeroCombatStats(heroDef, owned, state.relics);
+      const maxHp = stats.hp;
+      const atk = stats.atk;
 
       const prev = existingMap.get(owned.heroId);
       if (prev && prev.roomId === owned.assignedRoomId) {
@@ -460,12 +614,13 @@ dir: -1,
   useEffect(() => {
     const saveTimer = setInterval(() => {
       try {
+        const snap = snapshotActive(stateRef.current);
         localStorage.setItem(
           SAVE_KEY,
           JSON.stringify({
-            ...stateRef.current,
+            ...snap,
             lastActiveTimestamp: Date.now(),
-            account: { ...stateRef.current.account, cloudStatus: 'saved', lastSyncAt: Date.now() },
+            account: { ...snap.account, cloudStatus: 'saved', lastSyncAt: Date.now() },
           })
         );
       } catch {
@@ -537,7 +692,8 @@ dir: -1,
         const speedBoost = cur.motivationSpeedUntil > now;
         const cyc = roomEffectiveCycleSec(def, r, staff, cur.relics, speedBoost, cur.vipLevel);
         const pay = roomCyclePayout(def, r, staff, cur);
-        const roomRatePerSec = pay / cyc + (rIdx === 0 ? 1 : 0);
+        const inheritedSpeed = def.id === 'gate' ? 0 : cur.branches[cur.activeCountry]?.inheritedSpeedPerRoom ?? 0;
+        const roomRatePerSec = pay / cyc + (rIdx === 0 ? 1 : 0) + inheritedSpeed;
         let prog = r.cycleProgressSec + dt;
         if (prog >= cyc) {
           prog = prog % cyc;
@@ -869,7 +1025,7 @@ projectilesRef.current = projectilesRef.current.filter((p) => {
                   return p.x < pRoomStart + ROOM_W + 24;
         });
                 // Remove defeated enemies & check win/loss
-        const bountyMult = 1 + (cur.relics.audit_bounty ?? 0) * 0.3 + (cur.vipLevel >= 5 ? 0.2 : 0);
+        const bountyMult = 1 + (cur.vipLevel >= 5 ? 0.2 : 0);
         enemySimsRef.current = enemySimsRef.current.filter((e) => {
           if (e.hp <= 0) {
             const rew = Math.round(ENEMY_BY_ID[e.type].goldReward * bountyMult);
@@ -942,10 +1098,47 @@ for (const s of staffSimsRef.current) {
       // Persist cycle progress + per-room stored cash
       if (enteredGame) {
         setState((prev) => {
-          const todayKey = new Date(now).toISOString().slice(0, 10);
-          const wheelReset =
-            prev.wheelLastDay !== todayKey ? { wheelSpinsToday: 0, wheelLastDay: todayKey } : {};
-          return { ...prev, ...wheelReset, rooms: nextRooms };
+          let next: GameState = { ...prev, rooms: nextRooms };
+          // Every ~30s: kept companies accrue 50% passive income;
+          // weekly Prestige rollover sends Monday rewards by mail.
+          if (now - lastPassiveRef.current >= 30_000) {
+            lastPassiveRef.current = now;
+            const todayKey = new Date(now).toISOString().slice(0, 10);
+            if (next.wheelLastDay !== todayKey) {
+              next = { ...next, wheelSpinsToday: 0, wheelLastDay: todayKey };
+            }
+            next = accruePassiveIncome(next, now);
+            const wk = mondayWeekKey(now);
+            if (next.prestigeWeekKey !== wk) {
+              const lastBots = leaderboardBots(next.prestigeWeekKey, false);
+              const lastRank = playerRank(next.prestigeWeekly, lastBots);
+              const reward = weeklyRewardForRank(lastRank, next.prestigeWeekly);
+              next = {
+                ...next,
+                prestigeWeekly: 0,
+                prestigeWeekKey: wk,
+                mail:
+                  reward.gems > 0
+                    ? [
+                        ...next.mail,
+                        {
+                          id: `weekly_${next.prestigeWeekKey}`,
+                          titleEn: 'Weekly Prestige Reward',
+                          titleVi: 'Thưởng Prestige Tuần',
+                          bodyEn: `You finished rank #${lastRank} with ${next.prestigeWeekly} Prestige last week.`,
+                          bodyVi: `Tuần trước sếp đạt hạng #${lastRank} với ${next.prestigeWeekly} Prestige.`,
+                          gems: reward.gems,
+                          frame: reward.frame,
+                          titleId: reward.titleId,
+                          claimed: false,
+                          ts: now,
+                        },
+                      ]
+                    : next.mail,
+              };
+            }
+          }
+          return next;
         });
       }
     }, 150);
@@ -1026,7 +1219,7 @@ for (const s of staffSimsRef.current) {
           r.id === roomId ? { ...r, level: r.level + plan.levelsBought } : r
         ),
       };
-      next = grantXp(next, Math.max(8, plan.levelsBought * 6));
+      next = grantXp(next, Math.max(10, plan.levelsBought * 10));
       next = bumpMission(next, 'm_upgrade', plan.levelsBought);
       return next;
     });
@@ -1263,7 +1456,7 @@ for (const s of staffSimsRef.current) {
       picked = HEROES.find((h) => h.rarity === 'legendary') ?? picked;
     }
     // Chest hero drops yield shards like pack cards (Heroic only via Event Pack)
-    const shardsGained = SHARD_PER_CARD[picked.rarity] * (tier === 'super' ? 2 : 1);
+    const shardsGained = bonusShards(SHARD_PER_CARD[picked.rarity] * (tier === 'super' ? 2 : 1), state.relics);
     const cashGain = Math.max(
       120,
       Math.round(incomePerSec * (tier === 'super' ? 240 : tier === 'golden' ? 120 : tier === 'metallic' ? 60 : 30))
@@ -1299,7 +1492,7 @@ for (const s of staffSimsRef.current) {
     ownedHeroes: Record<string, OwnedHero>,
     hero: HeroDef
   ): PackCardResult => {
-    const gained = SHARD_PER_CARD[hero.rarity];
+    const gained = bonusShards(SHARD_PER_CARD[hero.rarity], state.relics);
     wallet[hero.id] = (wallet[hero.id] ?? 0) + gained;
     const owned = ownedHeroes[hero.id];
     if (owned) ownedHeroes[hero.id] = { ...owned, shards: wallet[hero.id] };
@@ -1515,6 +1708,139 @@ for (const s of staffSimsRef.current) {
     setActiveBattle(null);
   };
 
+  // ---- Companies: switch / open branch (Sell or Keep) / sell ----
+  const [branchChoice, setBranchChoice] = useState<{ newCountry: CountryId; oldCountry: CountryId } | null>(null);
+  const [secretaryScript, setSecretaryScript] = useState<string | null>(null);
+
+  const handleSwitchCompany = (country: CountryId) => {
+    setState((prev) => {
+      const target = prev.branches[country];
+      if (!target?.unlocked || target.sold || country === prev.activeCountry) return prev;
+      const snap = accruePassiveIncome(snapshotActive(prev), Date.now());
+      const t = snap.branches[country];
+      return {
+        ...snap,
+        activeCountry: country,
+        rooms: t.rooms,
+        cash: t.cash,
+        activeRoomIndex: 0,
+        branches: { ...snap.branches, [country]: { ...t, lastSeenAt: Date.now() } },
+      };
+    });
+    sfx.click();
+  };
+
+  const openFreshBranch = (prev: GameState, country: CountryId): GameState => {
+    const snap = snapshotActive(prev);
+    const freshRooms = createDefaultRooms();
+    return {
+      ...snap,
+      activeCountry: country,
+      rooms: freshRooms,
+      cash: 0,
+      activeRoomIndex: 0,
+      branches: {
+        ...snap.branches,
+        [country]: {
+          ...snap.branches[country],
+          unlocked: true,
+          sold: false,
+          rooms: freshRooms,
+          cash: 0,
+          lastSeenAt: Date.now(),
+        },
+      },
+    };
+  };
+
+  const handleOpenBranchChoice = (country: CountryId) => {
+    const prevCountry = getPreviousCountryId(country);
+    const oldBranch = prevCountry ? state.branches[prevCountry] : null;
+    if (prevCountry && oldBranch?.unlocked && !oldBranch.sold) {
+      setBranchChoice({ newCountry: country, oldCountry: prevCountry });
+    } else {
+      setState((p) => openFreshBranch(p, country));
+    }
+  };
+
+  const handleSellCompany = (country: CountryId) => {
+    const preview = previewSale(state, country);
+    if (!preview.sellable) return;
+    const remaining = Object.values(state.branches).filter((b) => b.unlocked && !b.sold && b.country !== country);
+    if (remaining.length === 0) {
+      showToast(t(lang, 'sellNeedsCompany'));
+      return;
+    }
+    sfx.victory();
+    setState((prev) => {
+      let next = sellCompanyState(prev, country);
+      if (next.activeCountry === country) {
+        const target = remaining[0].country;
+        const t = next.branches[target];
+        next = { ...next, activeCountry: target, rooms: t.rooms, cash: t.cash, activeRoomIndex: 0 };
+      }
+      return next;
+    });
+    showToast(`⭐ +${preview.prestige} · 🛡️ +${preview.insurance}`);
+  };
+
+  const handleBuyRelic = (relicId: RelicId) => {
+    const def = RELIC_BY_ID[relicId];
+    if (!def) return;
+    const lv = state.relics[relicId] ?? 0;
+    if (lv >= def.maxLevel) return;
+    const cost = relicUpgradeCost(def, lv);
+    if (state.insuranceCash < cost) return;
+    sfx.victory();
+    setState((prev) => ({
+      ...prev,
+      insuranceCash: prev.insuranceCash - cost,
+      relics: { ...prev.relics, [relicId]: (prev.relics[relicId] ?? 0) + 1 },
+    }));
+  };
+
+  const handleClaimMail = (mailId: string) => {
+    const item = state.mail.find((m) => m.id === mailId);
+    if (!item || item.claimed) return;
+    sfx.coin();
+    setState((prev) => ({
+      ...prev,
+      gems: prev.gems + item.gems,
+      profileFrame:
+        item.frame === 'gold' ? 'gold' : item.frame === 'silver' && prev.profileFrame !== 'gold' ? 'silver' : prev.profileFrame,
+      titleId: item.titleId ?? prev.titleId,
+      mail: prev.mail.map((m) => (m.id === mailId ? { ...m, claimed: true } : m)),
+    }));
+  };
+
+  // ---- Secretary triggers: teach each mechanic on first encounter ----
+  useEffect(() => {
+    if (!enteredGame || secretaryScript || state.secretary.skipped || state.testMode) return;
+    const seen = state.secretary.seen;
+    const show = (id: string) => {
+      if (!seen[id]) setSecretaryScript(id);
+    };
+    if (!seen.greeting) return show('greeting');
+    if (branchChoice) return show('branch');
+    if (activeModal === 'company') return show('leaderboard');
+    if (activeModal === 'adventure') return show('campaign');
+    if (activeModal === 'shop') return show('pack');
+    if (activeModal === 'arena') return show('arena');
+    if (state.tutorialStep === 0) return show('hire');
+    if (state.tutorialStep === 1) return show('collect');
+    if (state.tutorialStep === 2) return show('upgrade');
+  }, [enteredGame, secretaryScript, state.secretary, state.tutorialStep, activeModal, branchChoice, state.testMode]);
+
+  const handleSecretaryDone = (scriptId: string) => {
+    setSecretaryScript(null);
+    setState((p) => ({ ...p, secretary: { ...p.secretary, seen: { ...p.secretary.seen, [scriptId]: true } } }));
+  };
+
+  const handleSecretarySkipAll = () => {
+    setSecretaryScript(null);
+    setState((p) => ({ ...p, secretary: { ...p.secretary, skipped: true } }));
+  };
+
   const xpNeeded = xpRequiredForLevel(state.playerLevel);
   const xpPct = Math.min(100, Math.round((state.playerXp / xpNeeded) * 100));
   const totalKeys =
@@ -1608,6 +1934,22 @@ for (const s of staffSimsRef.current) {
               {b.icon}
             </button>
           ))}
+          <button
+            onClick={() => {
+              sfx.click();
+              setActiveModal('company');
+            }}
+            className={`relative w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-base sm:text-lg border-2 border-[#09040F] shadow-[0_2px_0_#09040F] cursor-pointer active:translate-y-0.5 ${activeModal === 'company' ? 'bg-[#FFD23F]' : 'bg-[#2A1B4A] hover:brightness-125'}`}
+            title={t(lang, 'navCompany')}
+            aria-label={t(lang, 'navCompany')}
+          >
+            🏢
+            {state.mail.some((m) => !m.claimed) && (
+              <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-0.5 rounded-full bg-[#E53935] border-2 border-[#09040F] text-white text-[10px] font-extrabold flex items-center justify-center">
+                {state.mail.filter((m) => !m.claimed).length}
+              </span>
+            )}
+          </button>
 
           <button
             onClick={() => {
@@ -1796,18 +2138,8 @@ for (const s of staffSimsRef.current) {
           branches={state.branches}
           ownedHeroes={state.ownedHeroes}
           onClose={() => setActiveModal(null)}
-          onSelectCountry={(country) => setState((p) => ({ ...p, activeCountry: country }))}
-          onUnlockCountry={(country) => {
-            const cost = COUNTRIES.find((c) => c.id === country)?.unlockCost ?? 0;
-            if (state.cash < cost) return;
-            sfx.victory();
-            setState((p) => ({
-              ...p,
-              cash: p.cash - cost,
-              activeCountry: country,
-              branches: { ...p.branches, [country]: { ...p.branches[country], unlocked: true } },
-            }));
-          }}
+          onSelectCountry={(country) => handleSwitchCompany(country)}
+          onUnlockCountry={(country) => handleOpenBranchChoice(country)}
           onLaunchStage={handleLaunchStage}
         />
       )}
@@ -1941,6 +2273,57 @@ for (const s of staffSimsRef.current) {
         />
       )}
 
+      {/* COMPANY / PRESTIGE / RELICS / MAIL MODAL */}
+      {activeModal === 'company' && (
+        <CompanyModal
+          state={state}
+          onClose={() => setActiveModal(null)}
+          onSwitchCompany={(country) => {
+            handleSwitchCompany(country);
+            setActiveModal(null);
+          }}
+          onSellCompany={handleSellCompany}
+          onBuyRelic={handleBuyRelic}
+          onClaimMail={handleClaimMail}
+          onViewLeaderboard={() => undefined}
+        />
+      )}
+
+      {/* SELL-OR-KEEP BRANCH CHOICE */}
+      {branchChoice && (
+        <BranchChoiceModal
+          state={state}
+          newCountry={branchChoice.newCountry}
+          oldCountry={branchChoice.oldCountry}
+          onCancel={() => setBranchChoice(null)}
+          onKeepAndOpen={() => {
+            const target = branchChoice.newCountry;
+            setBranchChoice(null);
+            sfx.victory();
+            setState((p) => openFreshBranch(p, target));
+          }}
+          onSellAndOpen={() => {
+            const { newCountry, oldCountry } = branchChoice;
+            setBranchChoice(null);
+            sfx.victory();
+            setState((p) => {
+              const opened = openFreshBranch(p, newCountry);
+              return sellCompanyState(opened, oldCountry);
+            });
+          }}
+        />
+      )}
+
+      {/* SECRETARY GUIDE (stacked dialogue frame) */}
+      {secretaryScript && enteredGame && (
+        <SecretaryGuide
+          lang={lang}
+          scriptId={secretaryScript}
+          onDone={handleSecretaryDone}
+          onSkipAll={handleSecretarySkipAll}
+        />
+      )}
+
       {/* ALMANAC MODAL */}
       {activeModal === 'almanac' && (
         <AlmanacModal
@@ -1996,6 +2379,10 @@ for (const s of staffSimsRef.current) {
               hours: 8,
               ratePct: Math.round(rate * 100),
             });
+          }}
+          onReplayTutorial={() => {
+            setActiveModal(null);
+            setState((p) => ({ ...p, secretary: { seen: {}, skipped: false } }));
           }}
           onResetSave={() => {
             localStorage.removeItem(SAVE_KEY);
@@ -2064,6 +2451,7 @@ for (const s of staffSimsRef.current) {
           lang={lang}
           config={activeBattle}
           ownedHeroes={state.ownedHeroes}
+          relics={state.relics as unknown as Record<string, number>}
           onFinishAndExit={handleFinishBattle}
           onCancel={() => setActiveBattle(null)}
         />
