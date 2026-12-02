@@ -177,25 +177,33 @@ export const BATTLE_PASS_MISSIONS = [
 { id: 'm_wheel', label: 'Spin Motivation Wheel 3 Times', target: 3, points: 140 },
 ];
 
+// VIP levels unlock by cumulative PURCHASED gems (nạp kim cương).
+export const VIP_GEM_THRESHOLDS = [100, 300, 600, 1000, 1600, 2500, 4000, 6500, 10000, 16000];
+
 export const VIP_PERKS = [
-  { level: 1, minSpend: 1, label: '+5% Room Income · +1 Wheel Spin/day' },
-  { level: 2, minSpend: 5, label: '+10% Room Income · +10% Offline Rate' },
-  { level: 3, minSpend: 15, label: '+15% Room Income · +10% Staff ATK' },
-  { level: 4, minSpend: 30, label: '+22% Room Income · +1 Daily Chest Key' },
-  { level: 5, minSpend: 60, label: '+30% Room Income · +20% Audit Bounty' },
-  { level: 6, minSpend: 120, label: '+40% Room Income · -10% Upgrade Cost' },
-  { level: 7, minSpend: 200, label: '+55% Room Income · +15% Cycle Speed' },
-  { level: 8, minSpend: 350, label: '+75% Room Income · +25% Staff HP/ATK' },
-  { level: 9, minSpend: 600, label: '+100% Room Income · +30% Arena Loot' },
-  { level: 10, minSpend: 1000, label: '+150% Room Income · Executive Aura' },
+  { level: 1, minGems: 100, label: '+5% Room Income · +1 Wheel Spin/day', labelVi: '+5% Tiền Phòng · +1 Lượt Quay/ngày' },
+  { level: 2, minGems: 300, label: '+10% Room Income · +10% Offline Rate', labelVi: '+10% Tiền Phòng · +10% Thu Nhập Ngoại Tuyến' },
+  { level: 3, minGems: 600, label: '+15% Room Income · +10% Staff ATK', labelVi: '+15% Tiền Phòng · +10% Sát Thương Nhân Viên' },
+  { level: 4, minGems: 1000, label: '+22% Room Income · +1 Daily Chest Key', labelVi: '+22% Tiền Phòng · +1 Chìa Rương/ngày' },
+  { level: 5, minGems: 1600, label: '+30% Room Income · +20% Audit Bounty', labelVi: '+30% Tiền Phòng · +20% Thưởng Kiểm Toán' },
+  { level: 6, minGems: 2500, label: '+40% Room Income · -10% Upgrade Cost', labelVi: '+40% Tiền Phòng · -10% Giá Nâng Cấp' },
+  { level: 7, minGems: 4000, label: '+55% Room Income · +15% Cycle Speed', labelVi: '+55% Tiền Phòng · +15% Tốc Độ Chu Kỳ' },
+  { level: 8, minGems: 6500, label: '+75% Room Income · +25% Staff HP/ATK', labelVi: '+75% Tiền Phòng · +25% Máu/Sát Thương Nhân Viên' },
+  { level: 9, minGems: 10000, label: '+100% Room Income · +30% Arena Loot', labelVi: '+100% Tiền Phòng · +30% Chiến Lợi Phẩm Arena' },
+  { level: 10, minGems: 16000, label: '+150% Room Income · Executive Aura', labelVi: '+150% Tiền Phòng · Hào Quang Ông Trùm' },
 ];
 
-export function computeVipLevel(totalSpentUsd: number): number {
+export function computeVipLevelFromGems(purchasedGemsTotal: number): number {
   let vip = 0;
   for (const p of VIP_PERKS) {
-    if (totalSpentUsd >= p.minSpend) vip = p.level;
+    if (purchasedGemsTotal >= p.minGems) vip = p.level;
   }
   return vip;
+}
+
+export function computeVipLevel(totalSpentUsd: number): number {
+  // Legacy USD-based estimate, kept only for save migration seeding.
+  return computeVipLevelFromGems(Math.round(totalSpentUsd * 100));
 }
 
 export interface WheelSlice {

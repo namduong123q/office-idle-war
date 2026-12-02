@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { AuthProvider, GameState, Language } from '../types/game';
 import { SUPPORTED_LANGUAGES, formatLocaleDate, t } from '../utils/i18n';
 import { TactileButton, WoodModal } from './ChunkyUI';
+import { VipAvatar } from './VipFrames';
+import { RankBadge } from './RankBadge';
 import { Bell, FileText, Globe, Link2, RotateCcw, ShieldCheck, Volume2 } from 'lucide-react';
 
 interface SettingsModalProps {
@@ -43,11 +45,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="card-gold-glow p-3 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="text-xl">{state.account.avatarId}</span>
-              <div>
-                <div className="font-display font-extrabold text-[28px] text-[#FFD23F]">
+              <VipAvatar avatar={state.account.avatarId} frameLevel={state.vipFrameId} size={56} />
+              <div className="min-w-0">
+                <div className="font-display font-extrabold text-[28px] text-[#FFD23F] leading-tight">
                   {state.account.managerName} · {state.account.provider.toUpperCase()}
+                  {state.vipLevel > 0 && <span className="text-[#C4B5FD]"> · VIP {state.vipLevel}</span>}
                 </div>
+                <RankBadge cups={state.arenaCups} lang={lang} size={30} />
                 <div className="text-[22px] text-[#34D399] font-bold">
                   {t(lang, 'cloudSyncWord')}: {state.account.cloudStatus === 'saved' ? t(lang, 'savedStatus') : t(lang, 'syncingStatus')} ({formatLocaleDate(state.account.lastSyncAt, lang)})
                 </div>

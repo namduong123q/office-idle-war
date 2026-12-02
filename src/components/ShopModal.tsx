@@ -24,7 +24,7 @@ import {
 } from '../data/shop';
 import { RARITY_LABELS, t } from '../utils/i18n';
 import {
-  HeroPixelPortrait, RarityShield,
+  HeroPixelPortrait,
   PinkGemIcon,
   RoleTag,
   SegmentedBar,
@@ -32,6 +32,7 @@ import {
   WoodModal,
 } from './ChunkyUI';
 import { sfx } from '../utils/sound';
+import { VipAvatar } from './VipFrames';
 import { Crown, ShieldCheck, Sparkles, Tag } from 'lucide-react';
 
 interface ShopModalProps {
@@ -40,6 +41,7 @@ interface ShopModalProps {
   onOpenPack: (packCostGems: number, count: number) => PackCardResult[];
   onOpenEventPack: () => PackCardResult[];
   onCompleteBillingPurchase: (product: BillingProduct) => void;
+  onSelectVipFrame: (frameId: number) => void;
   onBuyDailyDealWithGems: (dealId: string, gemCost: number, reward: { cash?: number; key?: 'metallic' | 'golden'; heroId?: string }) => void;
   onClaimBattlePassTier: (level: number, track: 'free' | 'premium') => void;
   onClaimMission: (missionId: string, points: number) => void;
@@ -69,6 +71,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
   onOpenPack,
   onOpenEventPack,
   onCompleteBillingPurchase,
+  onSelectVipFrame,
   onBuyDailyDealWithGems,
   onClaimBattlePassTier,
   onClaimMission,
@@ -184,31 +187,74 @@ export const ShopModal: React.FC<ShopModalProps> = ({
   return (
     <WoodModal title={t(lang, 'shopTitle')} onClose={onClose} maxWidth="max-w-3xl">
       <div className="space-y-4">
-        {/* VIP 1-10 Banner */}
-        <div className="card-plum p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Crown className="w-5 h-5 text-[#FFD23F] shrink-0" />
-            <div>
-              <div className="font-display font-extrabold text-[28px] text-[#FFD23F]">
-                {t(lang, 'vipLevelLabel')} {state.vipLevel}/10 · ${state.totalSpentUsd.toFixed(2)} {t(lang, 'spentLabel')}
+        {/* VIP 1-10 Banner + Avatar Frame Gallery */}
+        <div className="card-plum p-3 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-3 min-w-0">
+              <VipAvatar avatar={state.account.avatarId} frameLevel={state.vipFrameId} size={64} />
+              <div className="min-w-0">
+                <div className="font-display font-extrabold text-[28px] text-[#FFD23F] leading-tight">
+                  {t(lang, 'vipLevelLabel')} {state.vipLevel}/10
+                </div>
+                <div className="text-[22px] text-[#E9D5FF] font-bold tabular-nums">
+                  💎 {state.purchasedGemsTotal.toLocaleString()} {t(lang, 'vipPurchasedGems')}
+                </div>
+                <div className="text-[22px] text-[#E9D5FF]">
+                  {currentVip ? `${t(lang, 'activePerk')}: ${lang === 'vi' ? currentVip.labelVi : currentVip.label}` : t(lang, 'reachVipOne')}
+                </div>
               </div>
-              <div className="text-[22px] text-[#E9D5FF]">
-                {currentVip ? `${t(lang, 'activePerk')}: ${currentVip.label}` : t(lang, 'reachVipOne')}
+            </div>
+            {nextVip ? (
+              <div className="w-full sm:w-56 space-y-0.5 shrink-0">
+                <div className="text-[20px] text-[#B8A6D9] font-bold flex flex-wrap justify-between gap-1 leading-tight tabular-nums">
+                  <span>{t(lang, 'nextVipLabel')} {nextVip.level}</span>
+                  <span>{state.purchasedGemsTotal.toLocaleString()}/{nextVip.minGems.toLocaleString()} 💎</span>
+                </div>
+                <SegmentedBar
+                  percent={Math.min(100, (state.purchasedGemsTotal / nextVip.minGems) * 100)}
+                  segments={5}
+                />
               </div>
+            ) : (
+              <div className="font-display font-extrabold text-[24px] text-[#FFD23F] shrink-0">👑 {t(lang, 'vipMaxed')}</div>
+            )}
+          </div>
+
+          <div>
+            <div className="font-display font-extrabold text-[24px] text-[#FFD23F] flex items-center gap-1.5">
+              <Crown className="w-5 h-5 shrink-0" /> {t(lang, 'vipFrameTitle')}
+            </div>
+            <p className="text-[20px] text-[#B8A6D9] font-semibold">{t(lang, 'vipFrameHint')}</p>
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 mt-2">
+              {VIP_PERKS.map((p) => {
+                const unlocked = state.vipLevel >= p.level;
+                const equipped = state.vipFrameId === p.level;
+                return (
+                  <button
+                    key={p.level}
+                    disabled={!unlocked}
+                    onClick={() => {
+                      if (!unlocked) return;
+                      sfx.click();
+                      onSelectVipFrame(p.level);
+                    }}
+                    className={`p-2 border-2 border-[#09040F] flex flex-col items-center gap-1 ${equipped ? 'bg-[#FFD23F] text-[#241533]' : unlocked ? 'bg-[#2A1B4A] text-[#F4ECFF] cursor-pointer hover:brightness-125' : 'bg-[#170D28] text-[#6B5B8F] opacity-70'}`}
+                    title={unlocked ? t(lang, `vipFrame${p.level}`) : `${p.minGems.toLocaleString()} 💎`}
+                  >
+                    <span className={unlocked ? '' : 'grayscale opacity-60'}>
+                      <VipAvatar avatar={state.account.avatarId} frameLevel={p.level} size={56} />
+                    </span>
+                    <span className="text-[18px] font-display font-extrabold leading-tight text-center">
+                      VIP {p.level} · {t(lang, `vipFrame${p.level}`)}
+                    </span>
+                    <span className="text-[16px] font-bold tabular-nums leading-none">
+                      {equipped ? `✓ ${t(lang, 'vipFrameEquipped')}` : unlocked ? `💎 ${p.minGems.toLocaleString()}` : `🔒 ${p.minGems.toLocaleString()} 💎`}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
-          {nextVip && (
-            <div className="w-full sm:w-56 space-y-0.5">
-              <div className="text-[20px] text-[#B8A6D9] font-bold flex flex-wrap justify-between gap-1 leading-tight">
-                <span>{t(lang, 'nextVipLabel')} {nextVip.level}</span>
-                <span>${nextVip.minSpend}</span>
-              </div>
-              <SegmentedBar
-                percent={Math.min(100, (state.totalSpentUsd / nextVip.minSpend) * 100)}
-                segments={5}
-              />
-            </div>
-          )}
         </div>
 
         {/* 5 Shop Tabs */}
@@ -311,10 +357,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                                 style={{ color: REVEAL_FRAME[currentCard.rarity].color }}
                                 className="text-[20px] font-display font-extrabold uppercase leading-tight"
                               >
-                                <span className="inline-flex items-center gap-1.5 justify-center">
-                                  <RarityShield rarity={currentCard.rarity} size={26} />
-                                  {currentCard.rarity === 'heroic' ? '★ ' : ''}{RARITY_LABELS[currentCard.rarity][lang === 'vi' ? 'vi' : 'en']}{currentCard.rarity === 'heroic' ? ' ★' : ''}
-                                </span>
+                                {currentCard.rarity === 'heroic' ? '★ ' : ''}{RARITY_LABELS[currentCard.rarity][lang === 'vi' ? 'vi' : 'en']}{currentCard.rarity === 'heroic' ? ' ★' : ''}
                               </span>
                               <div className="font-display font-extrabold text-[28px] text-[#1CCAD8] leading-tight">
                                 +{currentCard.shardsGained} {t(lang, 'shardsLabel')}

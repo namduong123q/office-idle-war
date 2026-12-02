@@ -25,7 +25,7 @@ import {
 } from '../utils/balance';
 import { getRoomName, RARITY_LABELS, t } from '../utils/i18n';
 import {
-  HeroPixelPortrait, rarityCardClass, RarityShield,
+  HeroPixelPortrait, rarityCardClass,
   RoleTag,
   RoomRoleTag,
   SegmentedBar,
@@ -253,7 +253,12 @@ const candidateHeroes = [selectedHero];
                       <span className="font-display font-extrabold text-xl text-[#FFD23F] text-stroke-dark">
                         {selectedHero.name}
                       </span>
-                      <RarityShield rarity={selectedHero.rarity} size={34} />
+                      <span
+                        style={{ color: RARITY_LABELS[selectedHero.rarity].text }}
+                        className="text-[24px] font-display font-extrabold uppercase"
+                      >
+                        {RARITY_LABELS[selectedHero.rarity][lang === 'vi' ? 'vi' : 'en']}
+                      </span>
                     </div>
                     <div className="text-[24px] text-[#B8A6D9] leading-tight break-words">
                       {t(lang, 'profileLabel')}: {selectedHero.realName} ·{' '}

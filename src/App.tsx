@@ -23,7 +23,7 @@ import { COUNTRIES } from './data/countries';
 import { EQUIPMENT_CATALOG, HEROES, HERO_BY_ID } from './data/heroes';
 import { ROOMS, ROOM_BY_ID } from './data/rooms';
 import { ENEMY_BY_ID, buildScheduledAuditSquad, getScheduledChestTier } from './data/enemies';
-import { BATTLE_PASS_TIERS, RELIC_BY_ID, WheelSlice, computeVipLevel } from './data/shop';
+import { BATTLE_PASS_TIERS, RELIC_BY_ID, VIP_GEM_THRESHOLDS, WheelSlice, computeVipLevelFromGems } from './data/shop';
 import {
   computeOfflineEarnings,
   createDefaultRooms,
@@ -73,6 +73,7 @@ import {
   previewSale,
   relicUpgradeCost,
   weeklyRewardForRank,
+  getArenaRank,
 } from './utils/balance';
 import { detectDeviceLanguage, formatLocaleNumber, getCountryName, t } from './utils/i18n';
 import { sfx } from './utils/sound';
@@ -108,6 +109,8 @@ import { CampaignModal } from './components/CampaignModal';
 import { BattleLaunchConfig, BattleScreen } from './components/BattleScreen';
 import { ArenaModal } from './components/ArenaModal';
 import { ShopModal } from './components/ShopModal';
+import { VipAvatar } from './components/VipFrames';
+import { RankBadge, RankIcon } from './components/RankBadge';
 import { AlmanacModal } from './components/AlmanacModal';
 import { SettingsModal } from './components/SettingsModal';
 import { BranchChoiceModal, CompanyModal } from './components/CompanyModal';
@@ -225,7 +228,9 @@ function createInitialState(testMode: boolean, lang: Language = detectDeviceLang
     wheelLastDay: new Date().toISOString().slice(0, 10),
 
     totalSpentUsd: 0,
+    purchasedGemsTotal: 0,
     vipLevel: 0,
+    vipFrameId: 0,
     monthlyCardExpiresAt: 0,
     monthlyCardLastClaimDay: '',
     starterPackBought: false,
@@ -449,6 +454,21 @@ const migratedState: GameState = {
   prestigeWeekly,
   prestigeWeekKey,
   profileFrame: parsed.profileFrame ?? 'none',
+  // VIP rebased to purchased gems: seed from legacy USD VIP so nobody is demoted.
+  purchasedGemsTotal:
+    parsed.purchasedGemsTotal ??
+    (parsed.vipLevel && parsed.vipLevel > 0 ? VIP_GEM_THRESHOLDS[parsed.vipLevel - 1] : Math.round((parsed.totalSpentUsd ?? 0) * 100)),
+  vipLevel: computeVipLevelFromGems(
+    parsed.purchasedGemsTotal ??
+      (parsed.vipLevel && parsed.vipLevel > 0 ? VIP_GEM_THRESHOLDS[parsed.vipLevel - 1] : Math.round((parsed.totalSpentUsd ?? 0) * 100))
+  ),
+  vipFrameId: Math.min(
+    parsed.vipFrameId ?? computeVipLevelFromGems(parsed.purchasedGemsTotal ?? 0),
+    computeVipLevelFromGems(
+      parsed.purchasedGemsTotal ??
+        (parsed.vipLevel && parsed.vipLevel > 0 ? VIP_GEM_THRESHOLDS[parsed.vipLevel - 1] : Math.round((parsed.totalSpentUsd ?? 0) * 100))
+    )
+  ),
   titleId: parsed.titleId ?? '',
   mail,
   secretary: parsed.secretary ?? { seen: {}, skipped: false },
@@ -1602,16 +1622,26 @@ for (const s of staffSimsRef.current) {
   };
 
   const handleCompleteBilling = (product: BillingProduct) => {
+    // VIP progress = cumulative purchased gems (incl. first-buy double gems).
+    const isFirstGemBuyNow = product.kind === 'gems' && !state.purchasedProducts.includes(product.id);
+    const gemsBoughtNow = (product.gems ?? 0) * (isFirstGemBuyNow ? 2 : 1);
+    const newPurchasedGems = state.purchasedGemsTotal + gemsBoughtNow;
+    const newVip = computeVipLevelFromGems(newPurchasedGems);
     setState((prev) => {
       const nextSpend = Number((prev.totalSpentUsd + product.priceUsd).toFixed(2));
       const isFirstGemBuy = product.kind === 'gems' && !prev.purchasedProducts.includes(product.id);
       const gemsAdded = (product.gems ?? 0) * (isFirstGemBuy ? 2 : 1);
+      const purchasedGemsTotal = prev.purchasedGemsTotal + gemsAdded;
+      const vipLevel = computeVipLevelFromGems(purchasedGemsTotal);
 
       const next: GameState = {
         ...prev,
         gems: prev.gems + gemsAdded,
         totalSpentUsd: nextSpend,
-        vipLevel: computeVipLevel(nextSpend),
+        purchasedGemsTotal,
+        vipLevel,
+        // Auto-equip the newest frame on VIP-up; keep manual choice otherwise.
+        vipFrameId: vipLevel > prev.vipLevel ? vipLevel : Math.min(prev.vipFrameId, vipLevel),
         purchasedProducts: Array.from(new Set([...prev.purchasedProducts, product.id])),
       };
 
@@ -1634,6 +1664,14 @@ for (const s of staffSimsRef.current) {
       return next;
     });
     showToast(`${t(lang, 'purchasedToast')}: ${product.title}!`);
+    if (newVip > state.vipLevel) {
+      sfx.victory();
+      setVipUpLevel(newVip);
+    }
+  };
+
+  const handleSelectVipFrame = (frameId: number) => {
+    setState((prev) => ({ ...prev, vipFrameId: Math.max(0, Math.min(frameId, prev.vipLevel)) }));
   };
 
   const handleLaunchStage = (stage: StageDef) => {
@@ -1658,6 +1696,15 @@ for (const s of staffSimsRef.current) {
     config: BattleLaunchConfig;
   }) => {
     const { won, goldEarned, config } = result;
+    if (config.mode === 'arena') {
+      const newCups = Math.max(0, state.arenaCups + (won ? config.arenaCupDelta ?? 28 : -12));
+      const oldRank = getArenaRank(state.arenaCups);
+      const newRank = getArenaRank(newCups);
+      if (newRank.index > oldRank.index) {
+        sfx.victory();
+        setRankUpIndex(newRank.index);
+      }
+    }
     setState((prev) => {
       let next: GameState = {
         ...prev,
@@ -1710,6 +1757,8 @@ for (const s of staffSimsRef.current) {
 
   // ---- Companies: switch / open branch (Sell or Keep) / sell ----
   const [branchChoice, setBranchChoice] = useState<{ newCountry: CountryId; oldCountry: CountryId } | null>(null);
+  const [vipUpLevel, setVipUpLevel] = useState<number | null>(null);
+  const [rankUpIndex, setRankUpIndex] = useState<number | null>(null);
   const [secretaryScript, setSecretaryScript] = useState<string | null>(null);
 
   const handleSwitchCompany = (country: CountryId) => {
@@ -1888,15 +1937,22 @@ for (const s of staffSimsRef.current) {
             title={t(lang, 'settings')}
             aria-label={t(lang, 'settings')}
           >
-            <span className="w-10 h-10 bg-[#2D1B46] border border-[#09040F] flex items-center justify-center text-xl leading-none">
-              {state.account.avatarId}
-            </span>
+            <VipAvatar avatar={state.account.avatarId} frameLevel={state.vipFrameId} size={46} />
             <div className="min-w-[132px] sm:min-w-[148px]">
               <div className="flex flex-wrap items-center justify-between gap-1 text-[20px] font-display font-extrabold leading-tight mb-0.5">
                 <span className="text-[#E9D5FF]">{t(lang, 'level')} {state.playerLevel}</span>
                 <span className="text-[#FFD23F]">{xpPct}%</span>
               </div>
               <SegmentedBar percent={xpPct} segments={5} heightClass="h-1.5" />
+              <div className="flex items-center gap-1 mt-0.5">
+                <RankIcon rank={getArenaRank(state.arenaCups)} size={20} />
+                <span className="text-[16px] font-display font-extrabold text-[#FFD23F] leading-none truncate">
+                  {lang === 'vi' ? getArenaRank(state.arenaCups).nameVi : getArenaRank(state.arenaCups).nameEn}
+                </span>
+                {state.vipLevel > 0 && (
+                  <span className="text-[16px] font-display font-extrabold text-[#C4B5FD] leading-none">VIP {state.vipLevel}</span>
+                )}
+              </div>
             </div>
           </button>
 
@@ -2197,6 +2253,7 @@ for (const s of staffSimsRef.current) {
           onOpenPack={handleOpenPack}
           onOpenEventPack={handleOpenEventPack}
           onCompleteBillingPurchase={handleCompleteBilling}
+          onSelectVipFrame={handleSelectVipFrame}
           onBuyDailyDealWithGems={(dealId, gemCost, reward) => {
             if (state.gems < gemCost || state.dailyDealsPurchased.includes(dealId)) return;
             sfx.coin();
@@ -2455,9 +2512,51 @@ for (const s of staffSimsRef.current) {
           config={activeBattle}
           ownedHeroes={state.ownedHeroes}
           relics={state.relics as unknown as Record<string, number>}
+          arenaCups={state.arenaCups}
+          vipFrameId={state.vipFrameId}
+          avatarId={state.account.avatarId}
           onFinishAndExit={handleFinishBattle}
           onCancel={() => setActiveBattle(null)}
         />
+      )}
+
+      {/* VIP-UP CELEBRATION */}
+      {vipUpLevel !== null && (
+        <WoodModal title={t(lang, 'vipUpTitle')} onClose={() => setVipUpLevel(null)} maxWidth="max-w-md">
+          <div className="text-center space-y-3">
+            <div className="flex justify-center">
+              <VipAvatar avatar={state.account.avatarId} frameLevel={vipUpLevel} size={128} />
+            </div>
+            <div className="font-display font-extrabold text-[36px] text-[#FFD23F] text-stroke-dark">
+              VIP {vipUpLevel} · {t(lang, `vipFrame${vipUpLevel}`)}
+            </div>
+            <p className="text-[24px] text-[#E9D5FF] font-bold">{t(lang, 'vipUpBody')}</p>
+            <TactileButton variant="gold" onClick={() => setVipUpLevel(null)} className="w-full">
+              {t(lang, 'claim')}
+            </TactileButton>
+          </div>
+        </WoodModal>
+      )}
+
+      {/* RANK-UP (PROMOTION) CELEBRATION */}
+      {rankUpIndex !== null && (
+        <WoodModal title={t(lang, 'rankUpTitle')} onClose={() => setRankUpIndex(null)} maxWidth="max-w-md">
+          <div className="text-center space-y-3">
+            <div className="flex justify-center">
+              <RankIcon rank={getArenaRank(state.arenaCups)} size={110} />
+            </div>
+            <p className="text-[24px] text-[#E9D5FF] font-bold">{t(lang, 'rankUpBody')}</p>
+            <div className="font-display font-extrabold text-[36px] text-[#FFD23F] text-stroke-dark">
+              {lang === 'vi' ? getArenaRank(state.arenaCups).nameVi : getArenaRank(state.arenaCups).nameEn}!
+            </div>
+            <div className="text-[24px] text-[#E9D5FF] font-bold tabular-nums">
+              🏆 {state.arenaCups.toLocaleString()} {lang === 'vi' ? 'CÚP' : 'CUPS'}
+            </div>
+            <TactileButton variant="gold" onClick={() => setRankUpIndex(null)} className="w-full">
+              {t(lang, 'claim')}
+            </TactileButton>
+          </div>
+        </WoodModal>
       )}
     </div>
   );

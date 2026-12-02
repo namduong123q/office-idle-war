@@ -226,3 +226,18 @@ button, input, select, textarea { line-height: 1.2; }
     repeating-linear-gradient(45deg, #2A1644 0 10px, #1D1030 10px 20px);
   border: 3px solid #09040F; box-shadow: inset 0 0 0 2px #5C3A8B, 0 4px 0 #09040F;
 }
+
+/* VIP avatar frames + Arena rank materials */
+@keyframes vipSpinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.vip-spin-slow { transform-origin: 50px 50px; animation: vipSpinSlow 14s linear infinite; }
+@keyframes vipTwinkle { 0%, 100% { opacity: 0.25; transform: scale(0.7); } 50% { opacity: 1; transform: scale(1.15); } }
+.vip-twinkle { transform-origin: center; transform-box: fill-box; animation: vipTwinkle 1.6s ease-in-out infinite; }
+@keyframes vipGlowPulse { 0%, 100% { filter: drop-shadow(0 0 2px rgba(255,210,63,0.55)); } 50% { filter: drop-shadow(0 0 9px rgba(255,210,63,0.95)); } }
+.vip-glow-pulse { animation: vipGlowPulse 1.8s ease-in-out infinite; }
+.rank-mat-bronze { background: linear-gradient(180deg, #C47F3D, #6E421A); }
+.rank-mat-silver { background: linear-gradient(180deg, #E8EEF5, #7E8CA3); }
+.rank-mat-gold { background: linear-gradient(180deg, #FFE9A3, #B8860B); }
+.rank-mat-platinum { background: linear-gradient(180deg, #FFFFFF, #9FB4C8); box-shadow: 0 0 8px rgba(220,240,255,0.6), 0 2px 0 #09040F; }
+.rank-mat-diamond { background: linear-gradient(135deg, #E0FAFF, #38BDF8 55%, #0369A1); animation: vipGlowPulse 2s ease-in-out infinite; }
+.rank-mat-royal { background: linear-gradient(180deg, #7C3AED, #3B1470); box-shadow: 0 0 10px rgba(167,139,250,0.7), 0 2px 0 #09040F; }
+.rank-mat-legendary { background: linear-gradient(135deg, #FF6B6B, #FFD23F 35%, #34D399 65%, #38BDF8); animation: vipGlowPulse 1.5s ease-in-out infinite; }

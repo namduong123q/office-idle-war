@@ -263,34 +263,6 @@ const RARITY_PORTRAIT_GLOW: Record<string, string> = {
   heroic: '0 0 14px rgba(239,68,68,0.85), 0 0 32px rgba(239,68,68,0.4)',
 };
 
-const RARITY_LETTER: Record<string, string> = { rare: 'R', epic: 'E', legendary: 'L', heroic: 'H' };
-const RARITY_SHIELD_FILL: Record<string, [string, string]> = {
-  rare: ['#7DD3FC', '#2563EB'],
-  epic: ['#FDBA74', '#EA580C'],
-  legendary: ['#FFE066', '#B8860B'],
-  heroic: ['#FCA5A5', '#DC2626'],
-};
-
-export const RarityShield: React.FC<{ rarity: string; size?: number; className?: string }> = ({ rarity, size = 26, className = '' }) => {
-  const letter = RARITY_LETTER[rarity];
-  if (!letter) return null;
-  const [c1, c2] = RARITY_SHIELD_FILL[rarity];
-  const gid = `shield-${rarity}`;
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-label={rarity} role="img">
-      <defs>
-        <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={c1} />
-          <stop offset="100%" stopColor={c2} />
-        </linearGradient>
-      </defs>
-      <path d="M12 1.5 L21 4 V11 C21 16.5 17 20.5 12 22.5 C7 20.5 3 16.5 3 11 V4 Z" fill={`url(#${gid})`} stroke="#09040F" strokeWidth="1.6" />
-      <path d="M12 3.6 L19 5.5 V11 C19 15.4 15.8 18.8 12 20.4 C8.2 18.8 5 15.4 5 11 V5.5 Z" fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth="0.8" />
-      <text x="12" y="15.5" textAnchor="middle" fontSize="10.5" fontWeight="900" fill="#FFFFFF" stroke="#09040F" strokeWidth="0.7" fontFamily="inherit">{letter}</text>
-    </svg>
-  );
-};
-
 export const HeroPixelPortrait: React.FC<{
   hero: HeroDef;
   size?: number;
@@ -361,11 +333,6 @@ export const HeroPixelPortrait: React.FC<{
           <polygon points="7,3 9,0 12,2.5 15,0 17,3" fill="#FFD23F" stroke="#09040F" strokeWidth="0.9" />
         )}
       </svg>
-      {!locked && size >= 40 && (
-        <span className="absolute -bottom-2 -right-2 pointer-events-none" style={{ filter: 'drop-shadow(0 2px 0 #09040F)' }}>
-          <RarityShield rarity={hero.rarity} size={Math.max(20, Math.round(size * 0.42))} />
-        </span>
-      )}
       {isNew && !locked && (
         <span className="absolute -top-3 -right-3 px-1.5 py-0.5 text-[18px] font-display font-extrabold tag-new leading-tight pointer-events-none">
           NEW!

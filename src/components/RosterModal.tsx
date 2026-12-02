@@ -39,7 +39,7 @@ import {
   t,
 } from '../utils/i18n';
 import {
-  HeroPixelPortrait, rarityCardClass, RarityShield,
+  HeroPixelPortrait, rarityCardClass,
   RoleTag,
   RoomRoleTag,
   SegmentedBar,
@@ -233,11 +233,8 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                         {h.name}
                       </div>
                       <RoleTag role={h.role} lang={lang} />
-                      <div className="flex items-center gap-1.5">
-                        <RarityShield rarity={h.rarity} size={24} />
-                        {!isOwned && (
-                          <span className="text-[20px] font-display font-extrabold text-[#B8A6D9]">{t(lang, 'level')}{h.unlockLevel}</span>
-                        )}
+                      <div style={{ color: rar.text }} className="text-[20px] font-display font-extrabold uppercase">
+                        {getRarityName(lang, h.rarity)} {!isOwned ? `· ${t(lang, 'level')}${h.unlockLevel}` : ''}
                       </div>
                       {!isOwned && (
                         <div className="text-[20px] font-display font-extrabold text-[#1CCAD8]">
@@ -406,7 +403,12 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                         <span className="font-display font-extrabold text-[28px] text-[#F4ECFF] text-stroke-sm break-words leading-tight">
                           {hero.name}
                         </span>
-                        <RarityShield rarity={hero.rarity} size={26} />
+                        <span
+                          style={{ color: RARITY_LABELS[hero.rarity].text }}
+                          className="text-[20px] font-display font-extrabold uppercase"
+                        >
+                          {getRarityName(lang, hero.rarity)}
+                        </span>
                         <RoomRoleTag roomRole={hero.roomRole} lang={lang} />
                       </div>
                       <div className="text-[24px] text-[#B8A6D9] flex items-center gap-1.5 flex-wrap">

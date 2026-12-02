@@ -291,12 +291,16 @@ export interface BattlePlacement {
 }
 
 export type ArenaRank =
-  | 'Bronze'
-  | 'Silver'
-  | 'Gold'
-  | 'Platinum'
-  | 'Diamond'
-  | 'Legend';
+  | 'intern'
+  | 'newbie'
+  | 'staff'
+  | 'team_lead'
+  | 'manager'
+  | 'vice_director'
+  | 'director'
+  | 'ceo'
+  | 'chairman'
+  | 'tycoon';
 
 export type RelicId =
   | 'golden_charter'
@@ -416,7 +420,9 @@ export interface GameState {
 
   // Monetization & Loyalty
   totalSpentUsd: number;
-  vipLevel: number; // 0..10
+  purchasedGemsTotal: number; // cumulative gems from purchases (drives VIP)
+  vipLevel: number; // 0..10, derived from purchasedGemsTotal
+  vipFrameId: number; // equipped VIP avatar frame 0..10 (<= vipLevel)
   monthlyCardExpiresAt: number;
   monthlyCardLastClaimDay: string;
   starterPackBought: boolean;
