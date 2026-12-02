@@ -736,7 +736,7 @@ export function getRoleName(lang: Language, role: HeroRole): string {
                 export function getHeroLocalized(lang: Language, hero: HeroDef) {
                   const vi = lang === 'vi';
                     return {
-                        name: hero.name,
+                        name: vi ? ((hero as any).nameVi ?? hero.name) : hero.name,
                             skillName: vi ? (hero.skillNameVi ?? hero.skillName) : hero.skillName,
                                 skillDesc: vi ? (hero.skillDescVi ?? hero.skillDesc) : hero.skillDesc,
                                     econPassive: vi ? (hero.econPassiveVi ?? hero.econPassive) : hero.econPassive,
@@ -791,6 +791,7 @@ Object.assign(EN_DICT, {
   premLabel: 'Prem',
   totalLabel: 'TOTAL',
   purchasedToast: 'Purchased',
+  bpLv20Reward: '50 Shadow Executive Shards',
   intruderInRoom: 'Intruder in {room}!',
 });
 
@@ -824,6 +825,7 @@ Object.assign(DICTS.vi, {
   premLabel: 'Cao cấp',
   totalLabel: 'TỔNG',
   purchasedToast: 'Đã mua',
+  bpLv20Reward: '50 mảnh Tay Phải Bóng Tối',
   intruderInRoom: 'Kẻ xâm nhập ở {room}!',
   
 })

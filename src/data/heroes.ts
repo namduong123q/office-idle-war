@@ -426,7 +426,8 @@ const RAW_HEROES: RawHeroSpec[] = [
   },
   {
     id: 'aegis_director',
-    name: 'Aegis Director',
+    name: 'Shadow Executive',
+    nameVi: 'Tay Phải Bóng Tối',
     realName: 'Noah Sterling',
     country: 'global',
     role: 'assassin',
@@ -436,9 +437,9 @@ const RAW_HEROES: RawHeroSpec[] = [
     specialtyDesk: 'walnut',
     unlockLevel: 14,
     baseCost: 30000,
-    skillName: 'Executive Verdict',
-    skillNameVi: 'Một Nhát Định Đoạt',
-    appearance: { hair: '#FBBF24', hairStyle: 'short', shirt: '#B91C1C', chair: '#EF4444', hat: 'crown', deskItem: 'blade' },
+    skillName: 'Silent Order',
+    skillNameVi: 'Lệnh Ngầm',
+    appearance: { hair: '#111827', hairStyle: 'short', shirt: '#1F2937', chair: '#111827', deskItem: 'blade' },
   },
 
   // === VIETNAM (8 Staff) ===

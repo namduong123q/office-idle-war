@@ -119,6 +119,7 @@ export interface BattlePassTier {
   premiumGems?: number;
   premiumKey?: AuditChestTier;
   premiumHeroId?: string;
+  premiumShards?: { heroId: string; shards: number };
 }
 
 export const BATTLE_PASS_TIERS: BattlePassTier[] = Array.from({ length: 20 }, (_, i) => {
@@ -132,13 +133,13 @@ export const BATTLE_PASS_TIERS: BattlePassTier[] = Array.from({ length: 20 }, (_
     freeCash: lv % 5 !== 0 && lv % 2 !== 0 ? lv * 400 : undefined,
     premiumLabel:
       lv === 20
-        ? 'Heroic: Coffee Storm'
+        ? '50 Shadow Executive Shards'
         : lv === 10
         ? '1 Super Chest Key'
         : lv % 3 === 0
         ? '1 Golden Key'
         : `${120 + lv * 15} Gems`,
-    premiumHeroId: lv === 20 ? 'coffee_storm' : undefined,
+    premiumShards: lv === 20 ? { heroId: 'aegis_director', shards: 50 } : undefined,
     premiumKey: lv === 10 ? 'super' : lv % 3 === 0 && lv !== 20 ? 'golden' : undefined,
     premiumGems: lv !== 20 && lv !== 10 && lv % 3 !== 0 ? 120 + lv * 15 : undefined,
   };

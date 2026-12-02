@@ -24,6 +24,7 @@ import {
   drawOfficeBackWalls,
   drawOfficeProps,
 } from './pixelSprites';
+import { resolveArenaFacing } from './facing';
 import { sfx } from '../utils/sound';
 
 interface BattleUnit {
@@ -681,7 +682,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
               drawHeroStanding(ctx, pl.gx, pl.gy, hero.appearance, timeSec, {
                 hpRatio: 1,
                 manaRatio: 0,
-                dir: 1,
+                dir: resolveArenaFacing(pl.heroId).dir,
                 stacks: 0,
               }),
           });
@@ -698,7 +699,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
                 manaRatio: u.mana / 100,
                 stacks: u.stacks,
                 isAttacking: st.elapsed < u.isAttackingUntil,
-                dir: 1,
+                dir: resolveArenaFacing(u.heroId).dir,
               }),
           });
         }
@@ -711,7 +712,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
                 hpRatio: e.hp / e.maxHp,
                 buffed: e.buffed,
                 isBoss: e.isBoss,
-                flip: true,
+                flip: resolveArenaFacing(e.type).flip,
               }),
           });
         }

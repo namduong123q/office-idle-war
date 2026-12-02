@@ -1014,6 +1014,9 @@ export function drawHeroStanding(
     role?: string;
     country?: CountryId;
     dir?: 1 | -1;
+    /** 'turned' = dedicated 180°-rotation artwork (preserves handedness);
+        'standard' = placeholder mirror flip. See canvas/facing.ts. */
+    facingVariant?: 'standard' | 'turned';
     isCheering?: boolean;
     view?: 'side' | 'front';
   }
@@ -1183,6 +1186,7 @@ export function drawEnemySprite(
     isBoss?: boolean;
     hitFlash?: boolean;
     flip?: boolean;
+    facingVariant?: 'standard' | 'turned';
   }
 ) {
   const { x, y } = gridToScreen(gx, gy);
