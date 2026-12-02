@@ -20,6 +20,7 @@ import {
   UpgradeBatch,
 } from './types/game';
 import { COUNTRIES } from './data/countries';
+import { getStageDisplayName } from './data/stages';
 import { EQUIPMENT_CATALOG, HEROES, HERO_BY_ID } from './data/heroes';
 import { ROOMS, ROOM_BY_ID } from './data/rooms';
 import { ENEMY_BY_ID, buildScheduledAuditSquad, getScheduledChestTier } from './data/enemies';
@@ -1697,7 +1698,7 @@ for (const s of staffSimsRef.current) {
     setActiveBattle({
       mode: 'campaign',
       country: stage.country,
-      title: `${COUNTRIES.find((c) => c.id === stage.country)?.flag} ${t(lang, 'stage')} ${stage.stageNum}: ${stage.name}`,
+      title: `${COUNTRIES.find((c) => c.id === stage.country)?.flag} ${t(lang, 'stage')} ${stage.stageNum}: ${getStageDisplayName(stage, lang)}`,
       stageNum: stage.stageNum,
       slotsAvailable: stage.slotsAvailable,
       waves: stage.waves,
@@ -1921,7 +1922,7 @@ for (const s of staffSimsRef.current) {
         <EntryFlow
           state={state}
           onSelectLanguage={(l) => setState((p) => ({ ...p, language: l, languageChosen: true }))}
-          onFinishLogin={(provider: AuthProvider, managerName: string, avatarId: string) =>
+          onFinishLogin={(provider: AuthProvider, managerName: string, avatarId: string, avatarImage?: string) =>
             setState((p) => ({
               ...p,
               account: {
@@ -1929,6 +1930,7 @@ for (const s of staffSimsRef.current) {
                 provider,
                 managerName,
                 avatarId,
+                avatarImage,
                 cloudStatus: 'saved',
                 lastSyncAt: Date.now(),
               },
@@ -1949,14 +1951,14 @@ for (const s of staffSimsRef.current) {
               sfx.click();
               setActiveModal('settings');
             }}
-            className="flex items-center gap-2 px-2 py-1 bg-[#12081F] border-[2px] border-[#09040F] shadow-[0_2px_0_#09040F] cursor-pointer hover:brightness-120 transition shrink-0"
+            className="flex items-center gap-2.5 px-2.5 py-1 bg-[#12081F] border-[2px] border-[#09040F] shadow-[0_2px_0_#09040F] cursor-pointer hover:brightness-120 transition shrink-0 overflow-visible"
             title={t(lang, 'settings')}
             aria-label={t(lang, 'settings')}
           >
-            <VipAvatar avatar={state.account.avatarId} frameLevel={state.vipFrameId} size={46} />
-            <div className="min-w-[132px] sm:min-w-[148px]">
+            <VipAvatar avatar={state.account.avatarId} image={state.account.avatarImage} frameLevel={state.vipFrameId} size={46} />
+            <div className="min-w-[140px] sm:min-w-[156px] pl-0.5">
               <div className="flex flex-wrap items-center justify-between gap-1 text-[20px] font-display font-extrabold leading-tight mb-0.5">
-                <span className="text-[#E9D5FF]">{t(lang, 'level')} {state.playerLevel}</span>
+                <span className="text-[#E9D5FF] whitespace-nowrap">{t(lang, 'level')} {state.playerLevel}</span>
                 <span className="text-[#FFD23F]">{xpPct}%</span>
               </div>
               <SegmentedBar percent={xpPct} segments={5} heightClass="h-1.5" />
@@ -1969,7 +1971,7 @@ for (const s of staffSimsRef.current) {
           </button>
 
           {/* Simple Cash Display */}
-          <div className="flex shrink-0 items-center gap-1.5 font-display font-extrabold text-[28px] sm:text-[32px] text-[#FFD23F] text-stroke-dark tabular-nums">
+          <div className="flex shrink-0 items-center gap-2 font-display font-extrabold text-[28px] sm:text-[32px] text-[#FFD23F] text-stroke-dark tabular-nums">
             <BanknoteIcon className="w-7 h-7 sm:w-8 sm:h-8" />
             <span>{formatMoney(state.cash)}</span>
           </div>
@@ -2085,7 +2087,7 @@ for (const s of staffSimsRef.current) {
       </header>
 
       {/* GUIDED FIRST-MINUTE CHECKLIST BANNER */}
-      {enteredGame && state.tutorialStep < 3 && (
+      {enteredGame && state.tutorialStep < 3 && !secretaryScript && (
         <div className="shrink-0 bg-gradient-to-r from-[#3D2514] via-[#2B173D] to-[#3D2514] border-b-2 border-[#FFB703] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[22px]">
           <span className="font-display font-extrabold text-[#FFD23F] break-words leading-tight min-w-0 flex-1">
             {state.tutorialStep === 0
@@ -2395,7 +2397,7 @@ for (const s of staffSimsRef.current) {
       )}
 
       {/* SECRETARY GUIDE (stacked dialogue frame) */}
-      {secretaryScript && enteredGame && (
+      {secretaryScript && enteredGame && !activeBattle && (
         <SecretaryGuide
           lang={lang}
           scriptId={secretaryScript}
@@ -2464,6 +2466,13 @@ for (const s of staffSimsRef.current) {
             setActiveModal(null);
             setState((p) => ({ ...p, secretary: { seen: {}, skipped: false } }));
           }}
+          onSetAvatarPreset={(avatarId) =>
+            setState((p) => ({ ...p, account: { ...p.account, avatarId, avatarImage: undefined } }))
+          }
+          onSetAvatarImage={(dataUrl) =>
+            setState((p) => ({ ...p, account: { ...p.account, avatarImage: dataUrl } }))
+          }
+          onAvatarError={(msg) => showToast(msg)}
           onResetSave={() => {
             localStorage.removeItem(SAVE_KEY);
             setState(createInitialState(false, state.language));
@@ -2474,8 +2483,9 @@ for (const s of staffSimsRef.current) {
         />
       )}
 
-      {/* OFFLINE EARNINGS POPUP */}
-      {offlinePopup && (
+      {/* OFFLINE EARNINGS POPUP — queued until the secretary dialogue and
+          any battle are done so frames never stack over each other */}
+      {offlinePopup && !secretaryScript && !activeBattle && (
         <WoodModal
           title={t(lang, 'offlineTitle')}
           onClose={() => setOfflinePopup(null)}
@@ -2534,6 +2544,7 @@ for (const s of staffSimsRef.current) {
           relics={state.relics as unknown as Record<string, number>}
           vipFrameId={state.vipFrameId}
           avatarId={state.account.avatarId}
+          avatarImage={state.account.avatarImage}
           onFinishAndExit={handleFinishBattle}
           onCancel={() => setActiveBattle(null)}
         />
@@ -2544,7 +2555,7 @@ for (const s of staffSimsRef.current) {
         <WoodModal title={t(lang, 'vipUpTitle')} onClose={() => setVipUpLevel(null)} maxWidth="max-w-md">
           <div className="text-center space-y-3">
             <div className="flex justify-center">
-              <VipAvatar avatar={state.account.avatarId} frameLevel={vipUpLevel} size={128} />
+              <VipAvatar avatar={state.account.avatarId} image={state.account.avatarImage} frameLevel={vipUpLevel} size={128} />
             </div>
             <div className="font-display font-extrabold text-[36px] text-[#FFD23F] text-stroke-dark">
               VIP {vipUpLevel} · {t(lang, `vipFrame${vipUpLevel}`)}

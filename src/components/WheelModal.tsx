@@ -6,6 +6,19 @@ import { TactileButton, WoodModal } from './ChunkyUI';
 import { sfx } from '../utils/sound';
 import { RotateCw, Sparkles } from 'lucide-react';
 
+
+function sliceLabel(lang: GameState['language'], s: WheelSlice): string {
+  switch (s.kind) {
+    case 'income_2x': return `${t(lang, 'wheelProfit')} (${Math.round(s.value / 60)}m)`;
+    case 'speed_2x': return `${t(lang, 'wheelSpeed')} (${Math.round(s.value / 60)}m)`;
+    case 'gems': return `+${s.value} ${t(lang, 'wheelGems')}`;
+    case 'cash_burst': return `${Math.round(s.value / 60)}m ${t(lang, 'wheelCash')}`;
+    case 'key_golden': return t(lang, 'wheelGoldenKey');
+    case 'key_metallic': return t(lang, 'wheelMetallicKey');
+    default: return s.label;
+  }
+}
+
 interface WheelModalProps {
   state: GameState;
   onClose: () => void;
@@ -89,7 +102,7 @@ export const WheelModal: React.FC<WheelModalProps> = ({ state, onClose, onSpinSt
                   className="absolute inset-0 flex items-center justify-center pointer-events-none"
                 >
                   <span className="font-display font-extrabold text-[18px] text-white text-stroke-sm max-w-[76px] text-center leading-none whitespace-normal break-words">
-                    {s.label.split(' ').slice(0, 2).join(' ')}
+                    {sliceLabel(lang, s)}
                   </span>
                 </div>
               );
@@ -107,7 +120,7 @@ export const WheelModal: React.FC<WheelModalProps> = ({ state, onClose, onSpinSt
 
         {wonSlice && (
           <div className="card-gold-glow p-3 font-display font-extrabold text-lg text-[#FFD23F] text-stroke-sm break-words leading-tight text-center">
-            {t(lang, 'boostActivated')}: {wonSlice.label}!
+            {t(lang, 'boostActivated')}: {sliceLabel(lang, wonSlice)}!
           </div>
         )}
 

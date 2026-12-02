@@ -1,5 +1,7 @@
 import { CountryId, EnemyType, StageDef, StageWave } from '../types/game';
-import { COUNTRIES } from './countries';
+import { COUNTRIES, COUNTRY_BY_ID } from './countries';
+import { t } from '../utils/i18n';
+import type { Language } from '../types/game';
 import { HEROES } from './heroes';
 
 const UNLOCK_STAGES = [3, 7, 12, 18, 24, 30];
@@ -116,3 +118,13 @@ export const STAGES_BY_COUNTRY: Record<CountryId, StageDef[]> = COUNTRIES.reduce
   },
   {} as Record<CountryId, StageDef[]>
 );
+
+
+export function getStageDisplayName(stage: StageDef, lang: Language): string {
+  if (stage.isBoss) {
+    const c = COUNTRY_BY_ID[stage.country];
+    return lang === 'vi' ? c.bossNameVi : c.bossName;
+  }
+  if (stage.isElite) return `${t(lang, 'eliteAudit')} #${stage.stageNum}`;
+  return `${t(lang, 'floorWord')} ${stage.stageNum}`;
+}

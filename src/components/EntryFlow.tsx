@@ -5,13 +5,14 @@ import {
   t,
 } from '../utils/i18n';
 import { SegmentedBar, SkullCoinIcon, TactileButton } from './ChunkyUI';
+import { AvatarPicker } from './AvatarPicker';
 import { Check, Cloud, Globe, Settings, ShieldAlert, UserCheck } from 'lucide-react';
 import { sfx } from '../utils/sound';
 
 interface EntryFlowProps {
   state: GameState;
   onSelectLanguage: (lang: Language) => void;
-  onFinishLogin: (provider: AuthProvider, managerName: string, avatarId: string) => void;
+  onFinishLogin: (provider: AuthProvider, managerName: string, avatarId: string, avatarImage?: string) => void;
   onFinishIntro: () => void;
   onOpenSettings: () => void;
   onReadyToPlay: () => void;
@@ -37,6 +38,8 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
   const [guestWarnOpen, setGuestWarnOpen] = useState(false);
   const [managerName, setManagerName] = useState(state.account.managerName || 'Boss');
   const [avatarId, setAvatarId] = useState(state.account.avatarId || AVATARS[0]);
+  const [avatarImage, setAvatarImage] = useState<string | undefined>(state.account.avatarImage);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
   const [introSlide, setIntroSlide] = useState(0);
 
   const lang = state.language;
@@ -78,14 +81,14 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
   if (step === 'lang') {
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-gradient-to-b from-[#090410] via-[#1B0E2E] to-[#0D0617] p-4">
-        <div className="w-full max-w-lg max-h-[94dvh] overflow-y-auto parchment-scroll panel-angular p-4 sm:p-5 space-y-4">
+        <div className="w-full max-w-2xl max-h-[96dvh] overflow-y-auto parchment-scroll panel-angular p-3 sm:p-4 space-y-3">
           <div className="flex items-center justify-center gap-2 text-[#FFD23F]">
             <Globe className="w-6 h-6" />
             <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-stroke-dark">
               {t(lang, 'chooseLangTitle')}
             </h1>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-3 gap-2">
             {SUPPORTED_LANGUAGES.map((opt) => {
               const active = opt.code === state.language;
               return (
@@ -96,12 +99,12 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
                     onSelectLanguage(opt.code);
                     setStep('splash');
                   }}
-                  className={`p-3 flex flex-col items-center gap-1 cursor-pointer btn-3d border-[2.5px] ${
+                  className={`p-2 flex flex-col items-center gap-0.5 cursor-pointer btn-3d border-[2.5px] ${
                     active ? 'card-gold-glow' : 'card-plum hover:brightness-115'
                   }`}
                 >
-                  <span className="text-2xl">{opt.flag}</span>
-                  <span className="font-display font-extrabold text-[24px] text-[#F4ECFF] text-center break-words leading-tight">
+                  <span className="text-xl leading-none">{opt.flag}</span>
+                  <span className="font-display font-extrabold text-[20px] text-[#F4ECFF] text-center break-words leading-tight">
                     {opt.nativeName}
                   </span>
                   {active && <Check className="w-3.5 h-3.5 text-[#FFD23F]" />}
@@ -304,25 +307,25 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
             <div className="text-[24px] font-display font-extrabold text-[#B8A6D9]">
               {t(lang, 'avatarEmblem')}
             </div>
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-              {AVATARS.map((av) => (
-                <button
-                  key={av}
-                  onClick={() => setAvatarId(av)}
-                  className={`py-2 text-2xl border-2 cursor-pointer ${
-                    avatarId === av ? 'card-gold-glow' : 'card-plum'
-                  }`}
-                >
-                  {av}
-                </button>
-              ))}
-            </div>
+            <AvatarPicker
+              lang={lang}
+              avatarId={avatarId}
+              avatarImage={avatarImage}
+              frameLevel={state.vipFrameId}
+              onPickPreset={(a) => {
+                setAvatarId(a);
+                setAvatarImage(undefined);
+              }}
+              onPickImage={(dataUrl) => setAvatarImage(dataUrl)}
+              onError={(msg) => setAvatarError(msg)}
+            />
+            {avatarError && <div className="text-[20px] text-[#FB7185] font-bold">{avatarError}</div>}
           </div>
 
           <TactileButton
             variant="green"
             onClick={() => {
-              onFinishLogin(selectedProvider, managerName.trim() || 'Manager', avatarId);
+              onFinishLogin(selectedProvider, managerName.trim() || 'Manager', avatarId, avatarImage);
               if (!state.introSeen) setStep('intro');
               else onReadyToPlay();
             }}

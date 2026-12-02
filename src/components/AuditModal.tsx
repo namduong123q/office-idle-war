@@ -25,11 +25,11 @@ interface AuditModalProps {
   onOpenChest: (tier: AuditChestTier) => void;
 }
 
-const CHEST_COLORS: Record<AuditChestTier, { label: string; border: string; text: string }> = {
-  wooden: { label: 'WOODEN CHEST', border: '#92400E', text: '#FDBA74' },
-  metallic: { label: 'METALLIC CHEST', border: '#64748B', text: '#E2E8F0' },
-  golden: { label: 'GOLDEN CHEST', border: '#FFB703', text: '#FFD23F' },
-  super: { label: 'SUPER VAULT CHEST', border: '#E11D74', text: '#FF8EC4' },
+const CHEST_COLORS: Record<AuditChestTier, { labelKey: 'chestWooden' | 'chestMetallic' | 'chestGolden' | 'chestSuper'; border: string; text: string }> = {
+  wooden: { labelKey: 'chestWooden', border: '#92400E', text: '#FDBA74' },
+  metallic: { labelKey: 'chestMetallic', border: '#64748B', text: '#E2E8F0' },
+  golden: { labelKey: 'chestGolden', border: '#FFB703', text: '#FFD23F' },
+  super: { labelKey: 'chestSuper', border: '#E11D74', text: '#FF8EC4' },
 };
 
 export const AuditModal: React.FC<AuditModalProps> = ({
@@ -95,7 +95,7 @@ export const AuditModal: React.FC<AuditModalProps> = ({
               <div className="card-gold-glow p-4 text-center space-y-2 w-full max-w-md max-h-[94dvh] overflow-y-auto parchment-scroll" onClick={(e) => e.stopPropagation()}>
               <div className="font-display font-extrabold text-xl text-[#FFD23F] text-stroke-dark flex items-center justify-center gap-2">
                 <Sparkles className="w-5 h-5" />
-                {CHEST_COLORS[chestResult.tier].label} {t(lang, 'chestOpened')}
+                {t(lang, CHEST_COLORS[chestResult.tier].labelKey)} {t(lang, 'chestOpened')}
               </div>
               <div className="flex items-center justify-center gap-4 flex-wrap">
                 {HERO_BY_ID[chestResult.heroId] && (
@@ -143,7 +143,7 @@ export const AuditModal: React.FC<AuditModalProps> = ({
                 >
                   <div>
                     <div style={{ color: info.text }} className="font-display font-extrabold text-[24px]">
-                      {info.label}
+                      {t(lang, info.labelKey)}
                     </div>
                     <div className="text-[24px] text-[#B8A6D9] font-bold">{t(lang, 'keysLabel')}: {count}</div>
                   </div>

@@ -619,7 +619,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
 
       ctx.save();
       ctx.imageSmoothingEnabled = false;
-      const scale = Math.min(viewW / 760, viewH / 460, 1.35);
+      const scale = Math.min(viewW / 660, viewH / 300, 1.5);
       ctx.translate(Math.round(viewW / 2), Math.round(viewH * 0.56));
       ctx.scale(scale, scale);
 
@@ -761,7 +761,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const scale = Math.min(rect.width / 760, rect.height / 460, 1.35);
+    const scale = Math.min(rect.width / 660, rect.height / 300, 1.5);
     const sx = (e.clientX - rect.left - rect.width / 2) / scale;
     const sy = (e.clientY - rect.top - rect.height * 0.56) / scale;
     const g = screenToGrid(sx, sy);

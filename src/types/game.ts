@@ -328,6 +328,7 @@ export interface AccountProfile {
   provider: AuthProvider;
   managerName: string;
   avatarId: string;
+  avatarImage?: string;
   cloudStatus: 'saved' | 'syncing';
   lastSyncAt: number;
 }

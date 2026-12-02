@@ -7,7 +7,7 @@ import {
   StageDef,
 } from '../types/game';
 import { COUNTRIES, COUNTRY_BY_ID } from '../data/countries';
-import { STAGES_BY_COUNTRY } from '../data/stages';
+import { STAGES_BY_COUNTRY, getStageDisplayName } from '../data/stages';
 import { HERO_BY_ID } from '../data/heroes';
 import { ENEMY_BY_ID } from '../data/enemies';
 import { formatMoney, getCountryUnlockProgressForBranches } from '../utils/balance';
@@ -56,9 +56,9 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
 
   return (
     <WoodModal title={t(lang, 'campaignMap')} onClose={onClose} maxWidth="max-w-4xl">
-      <div className="space-y-4">
+      <div className="space-y-2.5">
         {/* Country Selector Tabs */}
-        <div className="flex flex-wrap items-center gap-1.5 pb-1">
+        <div className="flex flex-nowrap items-center gap-1.5 pb-1 overflow-x-auto parchment-scroll">
           {COUNTRIES.map((c) => {
             const b = (branches[c.id] ?? { unlocked: false, highestStageCleared: 0 }) as any;
             const active = selectedCountry === c.id;
@@ -71,7 +71,7 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
                   setPreviewStage(null);
                   if (b.unlocked && !b.sold) onSelectCountry(c.id);
                 }}
-                className={`px-3 py-2 border-[2.5px] border-[#09040F] font-display font-extrabold text-[24px] leading-tight text-center break-words cursor-pointer flex flex-wrap items-center justify-center gap-1.5 btn-3d ${
+                className={`shrink-0 px-2.5 py-1.5 border-[2.5px] border-[#09040F] font-display font-extrabold text-[20px] leading-tight text-center whitespace-nowrap cursor-pointer flex items-center justify-center gap-1.5 btn-3d ${
                   active
                     ? 'bg-gradient-to-b from-[#FFB703] to-[#D97706] text-[#09040F]'
                     : b.unlocked
@@ -118,8 +118,8 @@ variant={unlockProgress.canUnlock ? 'green' : 'gray'}
           </div>
         ) : (
           /* Dark Guild Campaign Serpentine 30-Stage Path Map */
-          <div className="relative bg-gradient-to-b from-[#130822] via-[#1C0E30] to-[#11071E] border-[3px] border-[#09040F] shadow-[inset_0_2px_0_#5C3A8B] p-3 sm:p-4 overflow-hidden">
-            <div className="text-[24px] font-display font-extrabold text-[#FFD23F] mb-3 flex items-center justify-between flex-wrap gap-2">
+          <div className="relative bg-gradient-to-b from-[#130822] via-[#1C0E30] to-[#11071E] border-[3px] border-[#09040F] shadow-[inset_0_2px_0_#5C3A8B] p-2.5 overflow-hidden">
+            <div className="text-[20px] font-display font-extrabold text-[#FFD23F] mb-2 flex items-center justify-between flex-wrap gap-2">
               <span>
                 {lang === 'vi'
                   ? `★ TIẾN TRÌNH: ${cleared}/30 · MỞ KHÓA TƯỚNG: MÀN 3, 7, 12, 18, 24, 30`
@@ -130,7 +130,7 @@ variant={unlockProgress.canUnlock ? 'green' : 'gray'}
               </span>
             </div>
 
-            <div className="space-y-4 relative">
+            <div className="space-y-2.5 relative">
               {rows.map((rowStages, rIdx) => {
                 const isReversed = rIdx % 2 === 1;
                 return (
@@ -227,11 +227,14 @@ variant={unlockProgress.canUnlock ? 'green' : 'gray'}
         )}
 
         {branch.unlocked && previewStage && (
-          <div className="card-gold-glow p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div
+            ref={(el) => el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })}
+            className="card-gold-glow p-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sticky bottom-0 z-10"
+          >
             <div className="space-y-1.5 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-display font-extrabold text-xl text-[#FFD23F] text-stroke-dark">
-                  {t(lang, 'stage')} {previewStage.stageNum}: {previewStage.name}
+                  {t(lang, 'stage')} {previewStage.stageNum}: {getStageDisplayName(previewStage, lang)}
                 </span>
                 <span
                   className={`text-[24px] font-display font-extrabold uppercase px-2.5 py-1 leading-tight border border-[#09040F] ${
@@ -248,19 +251,19 @@ variant={unlockProgress.canUnlock ? 'green' : 'gray'}
 
               <div className="text-[24px] text-[#E9D5FF] flex items-center flex-wrap gap-x-3 gap-y-1 font-semibold">
                 <span>
-                  {lang === 'vi' ? `ĐỢT: ${previewStage.waves.length}` : `WAVES: ${previewStage.waves.length}`}
+                  {t(lang, 'wavesWord')}: {previewStage.waves.length}
                 </span>
                 <span>
-                  · {lang === 'vi' ? `Ô XẾP: ${previewStage.slotsAvailable}` : `SLOTS: ${previewStage.slotsAvailable}`}
+                  · {t(lang, 'slotsWord')}: {previewStage.slotsAvailable}
                 </span>
                 <span className="flex items-center gap-1 text-[#FFD23F]">
-                  · {lang === 'vi' ? 'PHẦN THƯỞNG:' : 'REWARD:'} <SkullCoinIcon className="w-3.5 h-3.5" />{' '}
+                  · {t(lang, 'rewardWord')}: <SkullCoinIcon className="w-3.5 h-3.5" />{' '}
                   {formatMoney(previewStage.rewardGold)} + {previewStage.rewardXp} XP
                 </span>
               </div>
 
               <div className="text-[24px] text-[#FB7185] font-bold">
-                {lang === 'vi' ? 'KẺ ĐỊCH & CHIẾN THUẬT:' : 'ENEMIES & TIPS:'}{' '}
+                {t(lang, 'enemiesTipsWord')}:{' '}
                 {Array.from(
                   new Set(previewStage.waves.flatMap((w) => w.enemies.map((e) => e.type)))
                 )

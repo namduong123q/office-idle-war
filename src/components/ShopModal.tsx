@@ -192,7 +192,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
         <div className="card-plum p-3 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-center gap-3 min-w-0">
-              <VipAvatar avatar={state.account.avatarId} frameLevel={state.vipFrameId} size={64} />
+              <VipAvatar avatar={state.account.avatarId} image={state.account.avatarImage} frameLevel={state.vipFrameId} size={64} />
               <div className="min-w-0">
                 <div className="font-display font-extrabold text-[28px] text-[#FFD23F] leading-tight">
                   {t(lang, 'vipLevelLabel')} {state.vipLevel}/10
@@ -243,7 +243,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     title={unlocked ? t(lang, `vipFrame${p.level}`) : `${p.minGems.toLocaleString()} 💎`}
                   >
                     <span className={unlocked ? '' : 'grayscale opacity-60'}>
-                      <VipAvatar avatar={state.account.avatarId} frameLevel={p.level} size={56} />
+                      <VipAvatar avatar={state.account.avatarId} image={state.account.avatarImage} frameLevel={p.level} size={56} />
                     </span>
                     <span className="text-[18px] font-display font-extrabold leading-tight text-center">
                       VIP {p.level} · {t(lang, `vipFrame${p.level}`)}
@@ -454,7 +454,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             </div>
 
             {/* Seasonal Event Pack */}
-            <div className="relative card-gold-glow p-4 pt-7 space-y-3">
+            <div className="relative card-gold-glow p-4 pt-7 space-y-3 mt-5">
               <span className="absolute -top-3 left-3 px-2 py-1 text-[20px] leading-tight font-display font-extrabold tag-new">
                 {t(lang, 'eventPackTag')} · {seasonDaysLeft} {t(lang, 'daysLeftLabel')}
               </span>

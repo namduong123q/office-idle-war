@@ -3,6 +3,7 @@ import { AuthProvider, GameState, Language } from '../types/game';
 import { SUPPORTED_LANGUAGES, formatLocaleDate, t } from '../utils/i18n';
 import { TactileButton, WoodModal } from './ChunkyUI';
 import { VipAvatar } from './VipFrames';
+import { AvatarPicker } from './AvatarPicker';
 import { Bell, FileText, Globe, Link2, RotateCcw, ShieldCheck, Volume2 } from 'lucide-react';
 
 interface SettingsModalProps {
@@ -18,6 +19,9 @@ interface SettingsModalProps {
   onSimulateOffline8h: () => void;
   onResetSave: () => void;
   onReplayTutorial: () => void;
+  onSetAvatarPreset: (avatarId: string) => void;
+  onSetAvatarImage: (dataUrl: string) => void;
+  onAvatarError: (msg: string) => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -33,6 +37,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onSimulateOffline8h,
   onResetSave,
   onReplayTutorial,
+  onSetAvatarPreset,
+  onSetAvatarImage,
+  onAvatarError,
 }) => {
   const [showLegal, setShowLegal] = useState(false);
   const lang = state.language;
@@ -44,10 +51,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="card-gold-glow p-3 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <VipAvatar avatar={state.account.avatarId} frameLevel={state.vipFrameId} size={56} />
+              <VipAvatar avatar={state.account.avatarId} image={state.account.avatarImage} frameLevel={state.vipFrameId} size={56} />
               <div className="min-w-0">
                 <div className="font-display font-extrabold text-[28px] text-[#FFD23F] leading-tight">
-                  {state.account.managerName} · {state.account.provider.toUpperCase()}
+                  {state.account.managerName} · {state.account.provider === 'guest' ? t(lang, 'guestLabel') : state.account.provider.toUpperCase()}
                   {state.vipLevel > 0 && <span className="text-[#C4B5FD]"> · VIP {state.vipLevel}</span>}
                 </div>
                 <div className="text-[22px] text-[#34D399] font-bold">
@@ -59,6 +66,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {t(lang, 'switchBtn')}
             </TactileButton>
           </div>
+          <AvatarPicker
+            lang={lang}
+            avatarId={state.account.avatarId}
+            avatarImage={state.account.avatarImage}
+            frameLevel={state.vipFrameId}
+            onPickPreset={onSetAvatarPreset}
+            onPickImage={onSetAvatarImage}
+            onError={onAvatarError}
+          />
           {state.account.provider === 'guest' && (
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#3B2161]">
               <span className="text-[22px] text-[#FB7185] font-bold flex items-center gap-1">

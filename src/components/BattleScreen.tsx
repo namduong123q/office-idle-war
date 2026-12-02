@@ -45,6 +45,7 @@ interface BattleScreenProps {
   relics?: Record<string, number>;
   vipFrameId?: number;
   avatarId?: string;
+  avatarImage?: string;
   onFinishAndExit: (result: {
     won: boolean;
     goldEarned: number;
@@ -60,6 +61,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
   relics,
   vipFrameId = 0,
   avatarId = '🦁',
+  avatarImage,
   onFinishAndExit,
   onCancel,
 }) => {
@@ -160,7 +162,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
           </div>
           {config.mode === 'arena' && (
             <div className="flex flex-wrap items-center gap-2 mt-1">
-              <VipAvatar avatar={avatarId} frameLevel={vipFrameId} size={38} />
+              <VipAvatar avatar={avatarId} image={avatarImage} frameLevel={vipFrameId} size={38} />
               <span className="font-display font-extrabold text-[#FB7185] text-[22px]">VS</span>
               <span className="text-[20px] font-bold text-[#E9D5FF] leading-tight">{config.arenaOpponentName}</span>
             </div>
@@ -256,7 +258,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
               <div className="card-plum p-3 space-y-1.5 text-[28px] text-[#F4ECFF]">
                 <div className="flex flex-wrap items-center justify-center gap-1.5 text-center">
                   <span className="text-[#B8A6D9]">
-                    {lang === 'vi' ? 'TIỀN THƯỞNG:' : 'BOUNTY GOLD:'}
+                    {t(lang, 'bountyGold')}
                   </span>
                   <SkullCoinIcon className="w-4 h-4" />
                   <strong className="font-display font-extrabold text-[36px] text-[#FFD23F]">
@@ -268,14 +270,14 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                 </div>
                 {battleResult.won && (
                   <div className="text-[#E9D5FF]">
-                    {lang === 'vi' ? 'KINH NGHIỆM NHẬN:' : 'XP EARNED:'}{' '}
+                    {t(lang, 'xpEarned')}{' '}
                     <strong className="text-[#34D399]">+{config.rewardXp} XP</strong>
                   </div>
                 )}
                 {battleResult.won && config.arenaStealAmount ? (
                   <div className="text-[#FFD23F] font-extrabold">
-                    {lang === 'vi' ? 'TIỀN CƯỚP ĐƯỢC (10%):' : 'HEIST LOOT (10%):'} +{formatMoney(config.arenaStealAmount)} · +
-                    {config.arenaCupDelta ?? 25} {lang === 'vi' ? 'CÚP!' : 'CUPS!'}
+                    {t(lang, 'heistLoot')} +{formatMoney(config.arenaStealAmount)} · +
+                    {config.arenaCupDelta ?? 25} {t(lang, 'cupsWord')}
                   </div>
                 ) : null}
               </div>
@@ -324,7 +326,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                     })
                   }
                 >
-                  {battleResult.won ? 'CLAIM & CONTINUE' : t(lang, 'backToOffice')}
+                  {battleResult.won ? t(lang, 'claimContinue') : t(lang, 'backToOffice')}
                 </TactileButton>
               </div>
             </div>
@@ -342,7 +344,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                 {t(lang, 'slotsUsed')}: {placements.length}/{config.slotsAvailable}
               </span>
               <span className="text-[#1CCAD8] ml-2">
-                · {lang === 'vi' ? 'LỰC CHIẾN' : 'POWER'}: {teamPower}
+                · {t(lang, 'powerWord')}: {teamPower}
               </span>
             </div>
             <TactileButton
@@ -386,7 +388,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                     </div>
                     {isPlaced && (
                       <div className="text-[18px] font-display font-extrabold text-[#34D399] flex items-center gap-0.5">
-                        <Check className="w-4 h-4 stroke-[3]" /> {lang === 'vi' ? 'ĐÃ XẾP' : 'DEPLOYED'}
+                        <Check className="w-4 h-4 stroke-[3]" /> {t(lang, 'deployedWord')}
                       </div>
                     )}
                   </div>

@@ -209,7 +209,7 @@ export const WoodModal: React.FC<{
             <X className="w-5 h-5 stroke-[3.5]" />
           </button>
         </div>
-        <div className="p-3 sm:p-4 overflow-y-auto parchment-scroll flex-1 min-h-0 text-[#F4ECFF]">
+        <div className="p-3 sm:p-4 pb-6 overflow-y-auto parchment-scroll flex-1 min-h-0 text-[#F4ECFF]">
           {children}
         </div>
       </div>

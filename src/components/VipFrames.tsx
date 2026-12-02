@@ -204,13 +204,15 @@ export const VipFrameSvg: React.FC<{ level: number; className?: string }> = ({ l
 
 interface VipAvatarProps {
   avatar: string;
+  /** Uploaded photo (data URL). When set it replaces the emoji preset. */
+  image?: string;
   frameLevel: number;
   size?: number;
   className?: string;
 }
 
-/** Player avatar (emoji) inside its VIP frame ring. */
-export const VipAvatar: React.FC<VipAvatarProps> = ({ avatar, frameLevel, size = 44, className = '' }) => {
+/** Player avatar (emoji preset or uploaded photo) inside its VIP frame ring. */
+export const VipAvatar: React.FC<VipAvatarProps> = ({ avatar, image, frameLevel, size = 44, className = '' }) => {
   const lv = Math.max(0, Math.min(10, frameLevel));
   return (
     <span
@@ -219,14 +221,18 @@ export const VipAvatar: React.FC<VipAvatarProps> = ({ avatar, frameLevel, size =
       title={lv > 0 ? `VIP ${lv}` : undefined}
     >
       <span
-        className="absolute rounded-full bg-[#2D1B46] border border-[#09040F] flex items-center justify-center leading-none"
+        className="absolute rounded-full bg-[#2D1B46] border border-[#09040F] flex items-center justify-center leading-none overflow-hidden"
         style={{
           width: size * 0.74,
           height: size * 0.74,
           fontSize: size * 0.42,
         }}
       >
-        {avatar}
+        {image ? (
+          <img src={image} alt="" className="w-full h-full object-cover" draggable={false} />
+        ) : (
+          avatar
+        )}
       </span>
       <VipFrameSvg level={lv} className="absolute inset-0 w-full h-full pointer-events-none" />
       {lv > 0 && (

@@ -24,11 +24,11 @@ export const SecretaryGuide: React.FC<SecretaryGuideProps> = ({ lang, scriptId, 
   const vi = lang === 'vi';
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-[70] flex justify-center pointer-events-none px-2 pb-2">
-      <div className="pointer-events-auto w-full max-w-2xl max-h-[72dvh] overflow-y-auto parchment-scroll bg-[#1D1030] border-[3px] border-[#09040F] shadow-[0_6px_0_#09040F] flex items-stretch gap-0">
+    <div className="fixed inset-x-0 bottom-0 z-[70] flex justify-start pointer-events-none px-2 pb-2">
+      <div className="pointer-events-auto w-full max-w-md max-h-[46dvh] overflow-y-auto parchment-scroll bg-[#1D1030] border-[3px] border-[#09040F] shadow-[0_6px_0_#09040F] flex items-stretch gap-0">
         {/* Portrait */}
-        <div className="shrink-0 w-[112px] sm:w-[132px] bg-gradient-to-b from-[#3B2161] to-[#241338] border-r-[3px] border-[#09040F] flex flex-col items-center justify-center py-2">
-          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[#FFD23F] border-[3px] border-[#09040F] flex items-center justify-center text-2xl sm:text-3xl leading-none">
+        <div className="shrink-0 w-[88px] bg-gradient-to-b from-[#3B2161] to-[#241338] border-r-[3px] border-[#09040F] flex flex-col items-center justify-center py-1.5">
+          <div className="w-10 h-10 rounded-full bg-[#FFD23F] border-[3px] border-[#09040F] flex items-center justify-center text-xl leading-none">
             👩‍💼
           </div>
           <div className="mt-1 text-[20px] font-display font-extrabold text-[#FFD23F] text-center leading-tight px-1 break-words">
@@ -37,8 +37,8 @@ export const SecretaryGuide: React.FC<SecretaryGuideProps> = ({ lang, scriptId, 
           <div className="text-xl leading-none mt-1">{SECRETARY_POSE_EMOJI[line.pose]}</div>
         </div>
         {/* Speech */}
-        <div className="flex-1 min-w-0 p-3 sm:p-4 flex flex-col">
-          <p className="text-[26px] sm:text-[28px] font-semibold text-[#F4ECFF] leading-tight break-words flex-1">
+        <div className="flex-1 min-w-0 p-2.5 flex flex-col">
+          <p className="text-[22px] font-semibold text-[#F4ECFF] leading-tight break-words flex-1">
             {vi ? line.vi : line.en}
           </p>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">

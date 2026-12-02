@@ -196,7 +196,7 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
               </button>
             </div>
             <div className="text-[24px] font-bold text-[#FFD23F] flex flex-wrap items-center gap-2">
-              <VipAvatar avatar={state.account.avatarId} frameLevel={state.vipFrameId} size={36} />
+              <VipAvatar avatar={state.account.avatarId} image={state.account.avatarImage} frameLevel={state.vipFrameId} size={36} />
               <span>{t(lang, 'yourRank')}: #{rank} · ⭐ {playerScore.toLocaleString()}</span>
             </div>
             <div className="space-y-1">
@@ -209,7 +209,7 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
                 >
                   <span className="flex items-center gap-2 min-w-0">
                     <span className="shrink-0">#{i + 1}</span>
-                    {row.isPlayer && <VipAvatar avatar={state.account.avatarId} frameLevel={state.vipFrameId} size={36} />}
+                    {row.isPlayer && <VipAvatar avatar={state.account.avatarId} image={state.account.avatarImage} frameLevel={state.vipFrameId} size={36} />}
                     <span className="truncate">
                       {row.name}
                       {row.isPlayer && state.profileFrame === 'gold' ? ' 🥇' : row.isPlayer && state.profileFrame === 'silver' ? ' 🥈' : ''}

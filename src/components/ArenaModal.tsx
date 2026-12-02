@@ -102,7 +102,7 @@ export const ArenaModal: React.FC<ArenaModalProps> = ({
       <div className="space-y-4">
         <div className="card-gold-glow p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <VipAvatar avatar={state.account.avatarId} frameLevel={state.vipFrameId} size={64} />
+            <VipAvatar avatar={state.account.avatarId} image={state.account.avatarImage} frameLevel={state.vipFrameId} size={64} />
             <div>
               <div className="font-display font-extrabold text-2xl text-[#FFD23F] text-stroke-dark">
                 {rank} {lang === 'vi' ? 'HẠNG' : 'DIVISION'}

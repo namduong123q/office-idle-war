@@ -954,7 +954,7 @@ export function renderHorizontalRooms(
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, viewW, viewH);
 
-  const scale = Math.min(1.18, Math.max(0.35, (viewH - 16) / ROOM_H));
+  const scale = Math.min(1.3, Math.max(0.4, (viewH - 6) / ROOM_H));
   const topOffset = Math.max(4, Math.round((viewH - ROOM_H * scale) / 2));
 
   ctx.save();
@@ -975,15 +975,32 @@ export function renderHorizontalRooms(
     if (screenRight < -80 || screenLeft > viewW + 80) continue;
 
     if (!st.unlocked) {
-      // Shrouded locked wing with iron chains
-      ctx.fillStyle = '#12081F';
+      // Shrouded locked wing: dimmed room silhouette (wall band, windows,
+      // floor) so the stage reads as a real office wing, not a void.
+      ctx.fillStyle = '#17102A';
       ctx.fillRect(rx, ry, ROOM_W, ROOM_H);
+      ctx.fillStyle = '#1E1436';
+      ctx.fillRect(rx, ry + 24, ROOM_W, 150);
+      ctx.fillStyle = '#12081F';
+      ctx.fillRect(rx, ry + 262, ROOM_W, ROOM_H - 262);
+      ctx.fillStyle = 'rgba(56,189,248,0.10)';
+      for (let wi = 0; wi < 3; wi++) {
+        ctx.fillRect(rx + 36 + wi * 150, ry + 44, 96, 86);
+      }
+      ctx.strokeStyle = 'rgba(148,163,184,0.25)';
+      ctx.lineWidth = 2;
+      for (let wi = 0; wi < 3; wi++) {
+        ctx.strokeRect(rx + 36 + wi * 150, ry + 44, 96, 86);
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(rx + 60, ry + 216, 120, 46);
+      ctx.fillRect(rx + ROOM_W - 190, ry + 216, 120, 46);
       ctx.strokeStyle = '#09040F';
       ctx.lineWidth = 3;
       ctx.strokeRect(rx, ry, ROOM_W, ROOM_H);
 
-      ctx.strokeStyle = '#334155';
-      ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(100,116,139,0.55)';
+      ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(rx + 18, ry + 18);
       ctx.lineTo(rx + ROOM_W - 18, ry + ROOM_H - 18);
