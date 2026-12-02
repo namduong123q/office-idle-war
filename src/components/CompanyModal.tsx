@@ -6,6 +6,7 @@ import {
   formatExactMoney,
   formatMoney,
   getBranchIncomePerSec,
+  getCountryUnlockProgressForBranches,
   leaderboardBots,
   mondayWeekKey,
   playerRank,
@@ -121,7 +122,7 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
                       {c.flag} {getCountryName(lang, c)}
                       {isActive && <span className="ml-2 text-[20px] bg-[#34C759] text-[#09040F] px-2 py-1 rounded leading-tight">{t(lang, 'activeCompany')}</span>}
                       {b.sold && <span className="ml-2 text-[20px] bg-[#E53935] text-white px-2 py-1 rounded leading-tight">{t(lang, 'soldCompany')}</span>}
-                      {!b.unlocked && <span className="ml-2 text-[20px] bg-[#3B2A5A] text-[#B8A6D9] px-2 py-1 rounded leading-tight">🔒 {b.highestStageCleared}/30</span>}
+                      {!b.unlocked && <span className="ml-2 text-[20px] bg-[#3B2A5A] text-[#B8A6D9] px-2 py-1 rounded leading-tight">🔒 {getCountryUnlockProgressForBranches(state.branches, c.id).clearedStage}/30</span>}
                     </div>
                     {b.unlocked && !b.sold && (
                       <div className="text-[22px] font-bold text-[#B8A6D9] tabular-nums">

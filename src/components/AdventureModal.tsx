@@ -108,7 +108,6 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
             <div className="h-2 rounded-full bg-black/40 overflow-hidden"><div className="h-full bg-[#FFD23F]" style={{ width: Math.min(100, (unlockProgress.clearedStage / 30) * 100) + '%' }} /></div>
             <TactileButton
 variant={unlockProgress.canUnlock ? 'green' : 'gray'}
-disabled={!unlockProgress.canUnlock}
               onClick={() => onUnlockCountry(selectedCountry)}
             >
               <span className="flex items-center justify-center gap-2">

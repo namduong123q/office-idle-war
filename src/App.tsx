@@ -65,8 +65,10 @@ import {
   rollRegularRarity,
   // Companies / Prestige / Relics
   bonusShards,
+  canOpenNewBranch,
   getBranchIncomePerSec,
   getPreviousCountryId,
+  shouldRelockBranch,
   leaderboardBots,
   mondayWeekKey,
   playerRank,
@@ -370,6 +372,17 @@ function loadSavedState(): GameState {
         });
 const branches = { ...freshState.branches, ...(parsed.branches ?? {})
           };
+// --- Branch gate repair: re-lock branches unlocked before 30/30 was earned ---
+// (legacy/test saves). Branches with real progress are kept untouched.
+let relockedActive = false;
+if (!parsed.testMode) {
+  for (const c of COUNTRIES) {
+    if (shouldRelockBranch(branches as GameState['branches'], c.id)) {
+      branches[c.id] = { ...branches[c.id], unlocked: false };
+      if ((parsed.activeCountry ?? 'global') === c.id) relockedActive = true;
+    }
+  }
+}
           const migratedOwned = normalizeRoomStaff(parsed.ownedHeroes ?? {});
 const heroShards: Record<string, number> = { ...(parsed.heroShards ?? {}) };
 for (const o of Object.values(migratedOwned)) {
@@ -392,7 +405,7 @@ if (nowTs - eventSeasonStart >= EVENT_SEASON_MS) {
   eventFreePacks = 0;
 }
 // --- Company system migration: every branch owns rooms + cash ---
-const activeCountryId = (parsed.activeCountry ?? 'global') as CountryId;
+const activeCountryId = (relockedActive ? 'global' : parsed.activeCountry ?? 'global') as CountryId;
 for (const c of COUNTRIES) {
   const b = branches[c.id] as CountryBranchState;
   if (!Array.isArray(b.rooms) || b.rooms.length === 0) {
@@ -436,7 +449,9 @@ const migratedState: GameState = {
   ...parsed,
   wheelSpinsToday: (parsed.wheelLastDay ?? '') === new Date(nowTs).toISOString().slice(0, 10) ? parsed.wheelSpinsToday ?? 0 : 0,
   wheelLastDay: new Date(nowTs).toISOString().slice(0, 10),
-  rooms: migratedRooms,
+  rooms: relockedActive ? branches.global.rooms : migratedRooms,
+  cash: relockedActive ? branches.global.cash ?? 0 : parsed.cash ?? freshState.cash,
+  activeCountry: activeCountryId,
   branches,
   activeRoomIndex: Math.min(Math.max(0, parsed.activeRoomIndex ?? 0), migratedRooms.length - 1),
   ownedHeroes: migratedOwned,
@@ -1791,6 +1806,14 @@ for (const s of staffSimsRef.current) {
   };
 
   const handleOpenBranchChoice = (country: CountryId) => {
+    // Hard gate: a new branch opens ONLY after the previous country is cleared 30/30.
+    if (!state.branches[country]?.unlocked && !canOpenNewBranch(state.branches, country)) {
+      const prevId = getPreviousCountryId(country);
+      const prevDef = prevId ? COUNTRIES.find((c) => c.id === prevId) : null;
+      const cleared = prevId ? state.branches[prevId]?.highestStageCleared ?? 0 : 0;
+      showToast(`${t(lang, 'campaignRequirement')} ${prevDef ? getCountryName(lang, prevDef) : ''} (${cleared}/30)`);
+      return;
+    }
     const prevCountry = getPreviousCountryId(country);
     const oldBranch = prevCountry ? state.branches[prevCountry] : null;
     if (prevCountry && oldBranch?.unlocked && !oldBranch.sold) {
@@ -2343,12 +2366,20 @@ for (const s of staffSimsRef.current) {
           onKeepAndOpen={() => {
             const target = branchChoice.newCountry;
             setBranchChoice(null);
+            if (!canOpenNewBranch(state.branches, target)) {
+              showToast(`${t(lang, 'campaignRequirement')} (${state.branches[branchChoice.oldCountry]?.highestStageCleared ?? 0}/30)`);
+              return;
+            }
             sfx.victory();
             setState((p) => openFreshBranch(p, target));
           }}
           onSellAndOpen={() => {
             const { newCountry, oldCountry } = branchChoice;
             setBranchChoice(null);
+            if (!canOpenNewBranch(state.branches, newCountry)) {
+              showToast(`${t(lang, 'campaignRequirement')} (${state.branches[oldCountry]?.highestStageCleared ?? 0}/30)`);
+              return;
+            }
             sfx.victory();
             setState((p) => {
               const opened = openFreshBranch(p, newCountry);
