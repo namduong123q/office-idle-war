@@ -16,6 +16,7 @@ interface AuditModalProps {
     cash: number;
     heroId: string;
     equipId?: string;
+    shardsGained?: number;
   } | null;
   onClose: () => void;
   onClearChestResult?: () => void;
@@ -122,7 +123,7 @@ export const AuditModal: React.FC<AuditModalProps> = ({
                       <div className="font-display font-extrabold text-xs text-[#FFD23F]">
                         {getHeroLocalized(lang, HERO_BY_ID[chestResult.heroId]).name}
                       </div>
-                      <div className="text-[10px] text-[#34D399]">+1 Staff / Star Shards</div>
+                      <div className="text-[10px] text-[#34D399]">+{chestResult.shardsGained ?? 0} {t(lang, 'shardsLabel')}</div>
                     </div>
                   </div>
                 )}

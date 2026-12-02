@@ -122,6 +122,16 @@ export interface OwnedHero {
   equipment: Partial<Record<EquipSlot, string>>;
 }
 
+// One card drawn from a pack: cards always yield shards, never a full hero.
+export interface PackCardResult {
+  heroId: string;
+  rarity: Rarity;
+  shardsGained: number;
+  shardsTotal: number; // wallet total for this hero after the pull
+  shardsNeeded: number; // shards required to unlock (for progress display)
+  owned: boolean; // hero already unlocked before this pull
+}
+
 export interface RoomTrapDef {
   id: string;
   name: string;

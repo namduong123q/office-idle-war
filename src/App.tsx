@@ -11,6 +11,7 @@ import {
   HeroDef,
   Language,
   OwnedHero,
+  PackCardResult,
   PetId,
   Rarity,
   RoomId,
@@ -45,6 +46,22 @@ import {
   trapDamage,
   trapUpgradeCost,
   xpRequiredForLevel,
+  // Shard economy
+  EVENT_MILESTONES,
+  EVENT_PACK_CARDS,
+  EVENT_PACK_GEMS,
+  EVENT_SEASON_MS,
+  SHARD_PER_CARD,
+  UNLOCK_GEMS,
+  UNLOCK_SHARDS,
+  gemsForCash,
+  getLimitedHeroicId,
+  heroLevelUpShards,
+  heroStarUpCash,
+  heroStarUpShards,
+  heroUnlockCash,
+  rollEventRarity,
+  rollRegularRarity,
 } from './utils/balance';
 import { detectDeviceLanguage, formatLocaleNumber, getCountryName, t } from './utils/i18n';
 import { sfx } from './utils/sound';
@@ -320,6 +337,7 @@ export default function App() {
     cash: number;
     heroId: string;
     equipId?: string;
+    shardsGained?: number;
   } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -716,7 +734,7 @@ const damageStaffSim = (target: (typeof staffSimsRef.current)[number], rawDmg: n
                 e.cooldown = 1.1;
 if (e.rangePx > 60) {
   projectilesRef.current.push({
-    id: Date.now() + Math.random(),
+    id: String(Date.now() + Math.random()),
     x: e.worldX + 18,
     y: STAGE_BASELINE_Y - 34,
     dir: 1,
@@ -787,7 +805,7 @@ if (dist <= s.rangePx) {
 s.mana = Math.min(100, s.mana + 18);
 if (s.rangePx > 60) {
   projectilesRef.current.push({
-    id: Date.now() + Math.random(),
+    id: String(Date.now() + Math.random()),
     x: roomStart + s.x - 14,
     y: STAGE_BASELINE_Y - 34,
     dir: -1,
@@ -1064,21 +1082,98 @@ for (const s of staffSimsRef.current) {
     });
   };
 
-  const handleUpgradeHero = (heroId: string) => {
+  // ---- Shard economy: unlock / level-up / star-up (shards + Cash OR Gems) ----
+  const handleUnlockHero = (heroId: string, payWith: 'cash' | 'gems', assignRoom?: RoomId) => {
+    const hero = HERO_BY_ID[heroId];
+    if (!hero || state.ownedHeroes[heroId]) return;
+    const shardsNeeded = UNLOCK_SHARDS[hero.rarity];
+    const shardsOwned = state.heroShards[heroId] ?? 0;
+    if (shardsOwned < shardsNeeded) return;
+    const cashCost = heroUnlockCash(hero.rarity, state.activeCountry);
+    const gemCost = UNLOCK_GEMS[hero.rarity];
+    if (payWith === 'cash' ? state.cash < cashCost : state.gems < gemCost) return;
+    sfx.victory();
+    setState((prev) => {
+      const wallet = { ...prev.heroShards, [heroId]: (prev.heroShards[heroId] ?? 0) - shardsNeeded };
+      return {
+        ...prev,
+        cash: payWith === 'cash' ? prev.cash - cashCost : prev.cash,
+        gems: payWith === 'gems' ? prev.gems - gemCost : prev.gems,
+        tutorialStep: prev.tutorialStep === 0 ? 1 : prev.tutorialStep,
+        heroShards: wallet,
+        ownedHeroes: {
+          ...prev.ownedHeroes,
+          [heroId]: {
+            heroId,
+            level: 1,
+            stars: 1,
+            shards: wallet[heroId],
+            assignedRoomId: assignRoom ?? null,
+            equipment: {},
+          },
+        },
+      };
+    });
+  };
+
+  const handleLevelUpHero = (heroId: string, payWith: 'cash' | 'gems') => {
     const hero = HERO_BY_ID[heroId];
     const owned = state.ownedHeroes[heroId];
     if (!hero || !owned || owned.level >= 20) return;
-    const cost = heroUpgradeCost(owned.level, hero.rarity);
-    if (state.cash < cost) return;
+    const shardsNeeded = heroLevelUpShards(owned.level, hero.rarity);
+    const shardsOwned = state.heroShards[heroId] ?? 0;
+    if (shardsOwned < shardsNeeded) return;
+    const cashCost = heroUpgradeCost(owned.level, hero.rarity, state.activeCountry);
+    const gemCost = gemsForCash(cashCost, state.activeCountry);
+    if (payWith === 'cash' ? state.cash < cashCost : state.gems < gemCost) return;
     sfx.place();
-    setState((prev) => ({
-      ...prev,
-      cash: prev.cash - cost,
-      ownedHeroes: {
-        ...prev.ownedHeroes,
-        [heroId]: { ...owned, level: owned.level + 1 },
-      },
-    }));
+    setState((prev) => {
+      const cur = prev.ownedHeroes[heroId];
+      if (!cur) return prev;
+      const wallet = { ...prev.heroShards, [heroId]: (prev.heroShards[heroId] ?? 0) - shardsNeeded };
+      return {
+        ...prev,
+        cash: payWith === 'cash' ? prev.cash - cashCost : prev.cash,
+        gems: payWith === 'gems' ? prev.gems - gemCost : prev.gems,
+        heroShards: wallet,
+        levelShardsSpent: {
+          ...prev.levelShardsSpent,
+          [heroId]: (prev.levelShardsSpent[heroId] ?? 0) + shardsNeeded,
+        },
+        ownedHeroes: {
+          ...prev.ownedHeroes,
+          [heroId]: { ...cur, level: cur.level + 1, shards: wallet[heroId] },
+        },
+      };
+    });
+  };
+
+  const handleStarUpHero = (heroId: string, payWith: 'cash' | 'gems') => {
+    const hero = HERO_BY_ID[heroId];
+    const owned = state.ownedHeroes[heroId];
+    if (!hero || !owned || owned.stars >= 5) return;
+    const shardsNeeded = heroStarUpShards(owned.stars);
+    const shardsOwned = state.heroShards[heroId] ?? 0;
+    if (shardsOwned < shardsNeeded) return;
+    const cashCost = heroStarUpCash(hero.rarity, owned.stars, state.activeCountry);
+    const gemCost = gemsForCash(cashCost, state.activeCountry);
+    if (payWith === 'cash' ? state.cash < cashCost : state.gems < gemCost) return;
+    sfx.victory();
+    setState((prev) => {
+      const cur = prev.ownedHeroes[heroId];
+      if (!cur) return prev;
+      const wallet = { ...prev.heroShards, [heroId]: (prev.heroShards[heroId] ?? 0) - shardsNeeded };
+      return {
+        ...prev,
+        cash: payWith === 'cash' ? prev.cash - cashCost : prev.cash,
+        gems: payWith === 'gems' ? prev.gems - gemCost : prev.gems,
+        heroShards: wallet,
+        ownedHeroes: {
+          ...prev.ownedHeroes,
+          [heroId]: { ...cur, stars: Math.min(5, cur.stars + 1), shards: wallet[heroId] },
+        },
+      };
+    });
   };
 
   const handleEquipItem = (heroId: string, slot: EquipSlot, equipId: string | undefined) => {
@@ -1143,18 +1238,18 @@ for (const s of staffSimsRef.current) {
       tier === 'super' ? 'legendary' : tier === 'golden' ? 'epic' : 'rare';
     const pool = HEROES.filter(
       (h) =>
-        minRarity === 'rare' ||
-        (minRarity === 'epic' && h.rarity !== 'rare') ||
-        (minRarity === 'legendary' && (h.rarity === 'legendary' || h.rarity === 'heroic'))
+        h.rarity !== 'heroic' &&
+        (minRarity === 'rare' ||
+          (minRarity === 'epic' && h.rarity !== 'rare') ||
+          (minRarity === 'legendary' && h.rarity === 'legendary'))
     );
     const pLeg = state.pityLegendary ?? 0;
-    const pHer = state.pityHeroic ?? 0;
     let picked = pool[Math.floor(Math.random() * pool.length)] ?? HEROES[0];
-    if (pHer + 1 >= 100) {
-      picked = HEROES.find((h) => h.rarity === 'heroic') ?? picked;
-    } else if (pLeg + 1 >= 50) {
-      picked = HEROES.find((h) => h.rarity === 'legendary' || h.rarity === 'heroic') ?? picked;
+    if (pLeg + 1 >= 50) {
+      picked = HEROES.find((h) => h.rarity === 'legendary') ?? picked;
     }
+    // Chest hero drops yield shards like pack cards (Heroic only via Event Pack)
+    const shardsGained = SHARD_PER_CARD[picked.rarity] * (tier === 'super' ? 2 : 1);
     const cashGain = Math.max(
       120,
       Math.round(incomePerSec * (tier === 'super' ? 240 : tier === 'golden' ? 120 : tier === 'metallic' ? 60 : 30))
@@ -1165,97 +1260,138 @@ for (const s of staffSimsRef.current) {
         : undefined;
 
     setState((prev) => {
-      const existing = prev.ownedHeroes[picked.id];
+      const wallet = { ...prev.heroShards, [picked.id]: (prev.heroShards[picked.id] ?? 0) + shardsGained };
       const nextOwned = { ...prev.ownedHeroes };
-      if (!existing) {
-        nextOwned[picked.id] = {
-          heroId: picked.id,
-          level: 1,
-          stars: 1,
-          shards: 0,
-          assignedRoomId: null,
-          equipment: {},
-        };
-      } else {
-        const shards = existing.shards + (tier === 'super' ? 3 : 1);
-        const starUp = existing.stars < 5 && shards >= existing.stars * 2;
-        nextOwned[picked.id] = {
-          ...existing,
-          stars: starUp ? existing.stars + 1 : existing.stars,
-          shards: starUp ? 0 : shards,
-        };
-      }
+      if (nextOwned[picked.id]) nextOwned[picked.id] = { ...nextOwned[picked.id], shards: wallet[picked.id] };
       return {
         ...prev,
         cash: prev.cash + cashGain,
         keys: { ...prev.keys, [tier]: prev.keys[tier] - 1 },
         ownedHeroes: nextOwned,
-        pityLegendary: picked.rarity === 'legendary' || picked.rarity === 'heroic' ? 0 : pLeg + 1,
-        pityHeroic: picked.rarity === 'heroic' ? 0 : pHer + 1,
+        heroShards: wallet,
+        pityLegendary: picked.rarity === 'legendary' ? 0 : pLeg + 1,
         unlockedEquipment: equipDrop
           ? { ...prev.unlockedEquipment, [equipDrop]: (prev.unlockedEquipment[equipDrop] ?? 0) + 1 }
           : prev.unlockedEquipment,
       };
     });
 
-    setChestResult({ tier, cash: cashGain, heroId: picked.id, equipId: equipDrop });
+    setChestResult({ tier, cash: cashGain, heroId: picked.id, equipId: equipDrop, shardsGained });
   };
 
-  const handleOpenPack = (packCostGems: number, count: number): HeroDef[] => {
-    const pulled: HeroDef[] = [];
-    let pLeg = state.pityLegendary;
-    let pHer = state.pityHeroic;
+  // Cards always yield shards of the drawn hero — never the hero itself.
+  const applyCardShards = (
+    wallet: Record<string, number>,
+    ownedHeroes: Record<string, OwnedHero>,
+    hero: HeroDef
+  ): PackCardResult => {
+    const gained = SHARD_PER_CARD[hero.rarity];
+    wallet[hero.id] = (wallet[hero.id] ?? 0) + gained;
+    const owned = ownedHeroes[hero.id];
+    if (owned) ownedHeroes[hero.id] = { ...owned, shards: wallet[hero.id] };
+    return {
+      heroId: hero.id,
+      rarity: hero.rarity,
+      shardsGained: gained,
+      shardsTotal: wallet[hero.id],
+      shardsNeeded: UNLOCK_SHARDS[hero.rarity],
+      owned: Boolean(owned),
+    };
+  };
+
+  const pickHeroByRarity = (rarity: Rarity): HeroDef => {
+    const pool = HEROES.filter((h) => h.rarity === rarity);
+    return pool[Math.floor(Math.random() * pool.length)] ?? HEROES[0];
+  };
+
+  const handleOpenPack = (packCostGems: number, count: number): PackCardResult[] => {
+    if (state.gems < packCostGems) return [];
+    const results: PackCardResult[] = [];
+    let pity = state.pityLegendary;
+    const wallet = { ...state.heroShards };
     const nextOwned = { ...state.ownedHeroes };
 
     for (let i = 0; i < count; i++) {
-      pLeg += 1;
-      pHer += 1;
-      let rarity: Rarity = 'rare';
-      const roll = Math.random();
-      if (pHer >= 100 || roll < 0.01) {
-        rarity = 'heroic';
-        pHer = 0;
-      } else if (pLeg >= 50 || roll < 0.08) {
-        rarity = 'legendary';
-        pLeg = 0;
-      } else if (roll < 0.3) {
-        rarity = 'epic';
-      }
-
-      const pool = HEROES.filter((h) => h.rarity === rarity);
-      const picked = pool[Math.floor(Math.random() * pool.length)] ?? HEROES[0];
-      pulled.push(picked);
-
-      const cur = nextOwned[picked.id];
-      if (!cur) {
-        nextOwned[picked.id] = {
-          heroId: picked.id,
-          level: 1,
-          stars: 1,
-          shards: 0,
-          assignedRoomId: null,
-          equipment: {},
-        };
-      } else {
-        const nextShards = cur.shards + 1;
-        const canStarUp = cur.stars < 5 && nextShards >= cur.stars * 2;
-        nextOwned[picked.id] = {
-          ...cur,
-          stars: canStarUp ? cur.stars + 1 : cur.stars,
-          shards: canStarUp ? 0 : nextShards,
-        };
-      }
+      const roll = rollRegularRarity(pity);
+      pity = roll.pity;
+      results.push(applyCardShards(wallet, nextOwned, pickHeroByRarity(roll.rarity)));
     }
 
     setState((prev) => ({
       ...prev,
       gems: prev.gems - packCostGems,
-      pityLegendary: pLeg,
-      pityHeroic: pHer,
+      pityLegendary: pity,
+      heroShards: wallet,
       ownedHeroes: nextOwned,
     }));
 
-    return pulled;
+    return results;
+  };
+
+  const handleOpenEventPack = (): PackCardResult[] => {
+    const now = Date.now();
+    // Season rollover while playing
+    let seasonStart = state.eventSeasonStart;
+    let seasonIndex = state.eventSeasonIndex;
+    let pity = state.eventPity;
+    let packsOpened = state.eventPacksOpened;
+    let milestonesClaimed = [...state.eventMilestonesClaimed];
+    let freePacks = state.eventFreePacks;
+    if (now - seasonStart >= EVENT_SEASON_MS) {
+      const elapsed = Math.floor((now - seasonStart) / EVENT_SEASON_MS);
+      seasonStart += elapsed * EVENT_SEASON_MS;
+      seasonIndex += elapsed;
+      pity = 0;
+      packsOpened = 0;
+      milestonesClaimed = [];
+      freePacks = 0;
+    }
+    const useFree = freePacks > 0;
+    if (!useFree && state.gems < EVENT_PACK_GEMS) return [];
+
+    const limitedId = getLimitedHeroicId(seasonIndex);
+    const wallet = { ...state.heroShards };
+    const nextOwned = { ...state.ownedHeroes };
+    const results: PackCardResult[] = [];
+    for (let i = 0; i < EVENT_PACK_CARDS; i++) {
+      const roll = rollEventRarity(pity);
+      pity = roll.pity;
+      const hero =
+        roll.rarity === 'heroic' && HERO_BY_ID[limitedId]
+          ? HERO_BY_ID[limitedId]
+          : pickHeroByRarity(roll.rarity);
+      results.push(applyCardShards(wallet, nextOwned, hero));
+    }
+
+    packsOpened += 1;
+    if (useFree) freePacks -= 1;
+    // Season milestones: 20 packs -> 2 free Event Packs; 50 -> 50 limited shards; 100 -> 100
+    for (const m of EVENT_MILESTONES) {
+      if (packsOpened >= m && !milestonesClaimed.includes(m)) {
+        milestonesClaimed.push(m);
+        if (m === 20) freePacks += 2;
+        if (m === 50 && limitedId) wallet[limitedId] = (wallet[limitedId] ?? 0) + 50;
+        if (m === 100 && limitedId) wallet[limitedId] = (wallet[limitedId] ?? 0) + 100;
+      }
+    }
+    if (limitedId && nextOwned[limitedId]) {
+      nextOwned[limitedId] = { ...nextOwned[limitedId], shards: wallet[limitedId] ?? 0 };
+    }
+
+    setState((prev) => ({
+      ...prev,
+      gems: useFree ? prev.gems : prev.gems - EVENT_PACK_GEMS,
+      heroShards: wallet,
+      ownedHeroes: nextOwned,
+      eventPity: pity,
+      eventPacksOpened: packsOpened,
+      eventSeasonStart: seasonStart,
+      eventSeasonIndex: seasonIndex,
+      eventMilestonesClaimed: milestonesClaimed,
+      eventFreePacks: freePacks,
+    }));
+
+    return results;
   };
 
   const handleCompleteBilling = (product: BillingProduct) => {
@@ -1480,13 +1616,13 @@ for (const s of staffSimsRef.current) {
         </div>
       </header>
       <nav className="flex items-center gap-1.5 px-2 py-1.5 overflow-x-auto bg-[#1B1030] border-b-2 border-[#3B2A5A] shrink-0 relative z-30">
-        <button onClick={() => { playClick(); setActiveModal('adventure'); }} className={'shrink-0 px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[10px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ' + (activeModal === 'adventure' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]')}>🗺️ {t(lang, 'navAdventure')}</button>
-        <button onClick={() => { playClick(); setActiveModal('arena'); }} className={'shrink-0 px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[10px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ' + (activeModal === 'arena' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]')}>⚔️ {t(lang, 'navArena')}</button>
-        <button onClick={() => { playClick(); setActiveModal('shop'); }} className={'shrink-0 px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[10px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ' + (activeModal === 'shop' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]')}>🛒 {t(lang, 'navShop')}</button>
-        <button onClick={() => { playClick(); setActiveModal('almanac'); }} className={'shrink-0 px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[10px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ' + (activeModal === 'almanac' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]')}>📖 {t(lang, 'navAlmanac')}</button>
-        <button onClick={() => { playClick(); setActiveModal('roster'); }} className={'shrink-0 px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[10px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ' + (activeModal === 'roster' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]')}>👥 {t(lang, 'navRoster')}</button>
-        <button onClick={() => { playClick(); setActiveModal('settings'); }} className={'shrink-0 px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[10px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ' + (activeModal === 'settings' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]')}>🌐 {getCountryName(lang, COUNTRIES.find((c) => c.id === state.country) ?? COUNTRIES[0])}</button>
-        <button onClick={() => { playClick(); setActiveModal('settings'); }} className={'shrink-0 px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[10px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ' + (activeModal === 'settings' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]')}>⚙️ {t(lang, 'navSettings')}</button>
+        <button onClick={() => { sfx.click(); setActiveModal('adventure'); }} className={'shrink-0 px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[10px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ' + (activeModal === 'adventure' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]')}>🗺️ {t(lang, 'navAdventure')}</button>
+        <button onClick={() => { sfx.click(); setActiveModal('arena'); }} className={'shrink-0 px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[10px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ' + (activeModal === 'arena' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]')}>⚔️ {t(lang, 'navArena')}</button>
+        <button onClick={() => { sfx.click(); setActiveModal('shop'); }} className={'shrink-0 px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[10px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ' + (activeModal === 'shop' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]')}>🛒 {t(lang, 'navShop')}</button>
+        <button onClick={() => { sfx.click(); setActiveModal('almanac'); }} className={'shrink-0 px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[10px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ' + (activeModal === 'almanac' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]')}>📖 {t(lang, 'navAlmanac')}</button>
+        <button onClick={() => { sfx.click(); setActiveModal('roster'); }} className={'shrink-0 px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[10px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ' + (activeModal === 'roster' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]')}>👥 {t(lang, 'navRoster')}</button>
+        <button onClick={() => { sfx.click(); setActiveModal('settings'); }} className={'shrink-0 px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[10px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ' + (activeModal === 'settings' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]')}>🌐 {getCountryName(lang, COUNTRIES.find((c) => c.id === state.activeCountry) ?? COUNTRIES[0])}</button>
+        <button onClick={() => { sfx.click(); setActiveModal('settings'); }} className={'shrink-0 px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[10px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ' + (activeModal === 'settings' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]')}>⚙️ {t(lang, 'navSettings')}</button>
       </nav>
 
       {/* GUIDED FIRST-MINUTE CHECKLIST BANNER */}
@@ -1552,11 +1688,9 @@ for (const s of staffSimsRef.current) {
           initialTab={inspectorTarget.tab}
           onClose={() => setInspectorTarget(null)}
           onAssignToRoom={handleAssignToRoom}
-          onRecruitAndAssign={(heroId, rId) => {
-            const hero = HERO_BY_ID[heroId];
-            if (hero) handleRecruitHero(heroId, heroRecruitCost(hero), rId);
-          }}
-          onUpgradeHero={handleUpgradeHero}
+          onUnlockAndAssign={(heroId, payWith, rId) => handleUnlockHero(heroId, payWith, rId)}
+          onLevelUpHero={handleLevelUpHero}
+          onStarUpHero={handleStarUpHero}
           onEquipItem={handleEquipItem}
           onUpgradeTrap={handleUpgradeTrap}
         />
@@ -1567,6 +1701,9 @@ for (const s of staffSimsRef.current) {
         <RosterModal
           lang={lang}
           cash={state.cash}
+          gems={state.gems}
+          activeCountry={state.activeCountry}
+          heroShards={state.heroShards}
           playerLevel={state.playerLevel}
           activeRoomId={activeRoom.id}
           activeRoomLevel={activeRoom.level}
@@ -1574,7 +1711,9 @@ for (const s of staffSimsRef.current) {
           ownedHeroes={state.ownedHeroes}
           unlockedPets={state.unlockedPets}
           onClose={() => setActiveModal(null)}
-          onUpgradeHero={handleUpgradeHero}
+          onLevelUpHero={handleLevelUpHero}
+          onStarUpHero={handleStarUpHero}
+          onUnlockHero={handleUnlockHero}
           onRecruitHero={handleRecruitHero}
           onAssignRoom={handleAssignToRoom}
           onTogglePet={(petId: PetId) => {
@@ -1671,6 +1810,7 @@ for (const s of staffSimsRef.current) {
           state={state}
           onClose={() => setActiveModal(null)}
           onOpenPack={handleOpenPack}
+          onOpenEventPack={handleOpenEventPack}
           onCompleteBillingPurchase={handleCompleteBilling}
           onBuyDailyDealWithGems={(dealId, gemCost, reward) => {
             if (state.gems < gemCost || state.dailyDealsPurchased.includes(dealId)) return;
@@ -1861,4 +2001,4 @@ for (const s of staffSimsRef.current) {
       )}
     </div>
   );
-}import { EVENT_SEASON_MS } from './utils/balance';
+}

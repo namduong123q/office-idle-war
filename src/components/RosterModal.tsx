@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   CountryBranchState,
+  CountryId,
   HeroRole,
   OwnedHero,
   PetId,
@@ -13,10 +14,16 @@ import { ENEMIES } from '../data/enemies';
 import { COUNTRIES, PETS } from '../data/countries';
 import { ROOMS, ROOM_BY_ID } from '../data/rooms';
 import {
+  UNLOCK_GEMS,
+  UNLOCK_SHARDS,
   formatMoney,
+  gemsForCash,
   getAssignedStaffForRoom,
   getHeroCombatStats,
-  heroRecruitCost,
+  heroLevelUpShards,
+  heroStarUpCash,
+  heroStarUpShards,
+  heroUnlockCash,
   heroUpgradeCost,
   roomStaffCap,
 } from '../utils/balance';
@@ -43,6 +50,9 @@ import {
 interface RosterModalProps {
   lang: Language;
   cash: number;
+  gems: number;
+  activeCountry: CountryId;
+  heroShards: Record<string, number>;
   playerLevel: number;
   activeRoomId: RoomId;
   activeRoomLevel: number;
@@ -50,7 +60,9 @@ interface RosterModalProps {
   ownedHeroes: Record<string, OwnedHero>;
   unlockedPets: PetId[];
   onClose: () => void;
-  onUpgradeHero: (heroId: string) => void;
+  onLevelUpHero: (heroId: string, payWith: 'cash' | 'gems') => void;
+  onStarUpHero: (heroId: string, payWith: 'cash' | 'gems') => void;
+  onUnlockHero: (heroId: string, payWith: 'cash' | 'gems', assignRoom?: RoomId) => void;
   onRecruitHero: (heroId: string, cost: number, autoAssignRoom?: RoomId) => void;
   onAssignRoom: (heroId: string, roomId: RoomId | null) => void;
   onTogglePet: (petId: PetId) => void;
@@ -62,6 +74,9 @@ const ROOM_ROLES: ('all' | RoomRole)[] = ['all', 'producer', 'fighter', 'sacrifi
 export const RosterModal: React.FC<RosterModalProps> = ({
   lang,
   cash,
+  gems,
+  activeCountry,
+  heroShards,
   playerLevel,
   activeRoomId,
   activeRoomLevel,
@@ -69,7 +84,9 @@ export const RosterModal: React.FC<RosterModalProps> = ({
   ownedHeroes,
   unlockedPets,
   onClose,
-  onUpgradeHero,
+  onLevelUpHero,
+  onStarUpHero,
+  onUnlockHero,
   onRecruitHero,
   onAssignRoom,
   onTogglePet,
@@ -218,6 +235,11 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                       <div style={{ color: rar.text }} className="text-[10px] font-display font-extrabold uppercase">
                         {getRarityName(lang, h.rarity)} {!isOwned ? `· ${t(lang, 'level')}${h.unlockLevel}` : ''}
                       </div>
+                      {!isOwned && (
+                        <div className="text-[10px] font-display font-extrabold text-[#1CCAD8]">
+                          {heroShards[h.id] ?? 0}/{UNLOCK_SHARDS[h.rarity]} {t(lang, 'shardsLabel')}
+                        </div>
+                      )}
                     </div>
                   </button>
                 );
@@ -344,8 +366,19 @@ export const RosterModal: React.FC<RosterModalProps> = ({
               {visibleHeroes.map((hero) => {
                 const owned = ownedHeroes[hero.id];
                 const stats = owned ? getHeroCombatStats(hero, owned) : null;
-                const upCost = owned ? heroUpgradeCost(owned.level, hero.rarity) : 0;
-                const recruitCost = heroRecruitCost(hero);
+                const shardsOwned = heroShards[hero.id] ?? 0;
+                const unlockShardsNeeded = UNLOCK_SHARDS[hero.rarity];
+                const unlockCashCost = heroUnlockCash(hero.rarity, activeCountry);
+                const unlockGemCost = UNLOCK_GEMS[hero.rarity];
+                const canUnlock = !owned && shardsOwned >= unlockShardsNeeded;
+                const levelShardsNeeded = owned ? heroLevelUpShards(owned.level, hero.rarity) : 0;
+                const levelCashCost = owned ? heroUpgradeCost(owned.level, hero.rarity, activeCountry) : 0;
+                const levelGemCost = gemsForCash(levelCashCost, activeCountry);
+                const canLevelUp = Boolean(owned && owned.level < 20 && shardsOwned >= levelShardsNeeded);
+                const starShardsNeeded = owned ? heroStarUpShards(owned.stars) : 0;
+                const starCashCost = owned ? heroStarUpCash(hero.rarity, owned.stars, activeCountry) : 0;
+                const starGemCost = gemsForCash(starCashCost, activeCountry);
+                const canStarUp = Boolean(owned && owned.stars < 5 && shardsOwned >= starShardsNeeded);
                 const isHighTier = hero.rarity === 'legendary' || hero.rarity === 'heroic';
                 const assignedRoom = owned?.assignedRoomId ? ROOM_BY_ID[owned.assignedRoomId] : null;
                 const inActiveRoom = owned?.assignedRoomId === activeRoomId;
@@ -396,6 +429,23 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                       {owned && (
                         <SegmentedBar percent={(owned.level / 20) * 100} segments={5} />
                       )}
+                      {!owned && (
+                        <div className="space-y-0.5">
+                          <SegmentedBar
+                            percent={Math.min(100, Math.round((shardsOwned / Math.max(1, unlockShardsNeeded)) * 100))}
+                            segments={5}
+                            heightClass="h-1.5"
+                          />
+                          <div className="text-[10px] font-display font-extrabold text-[#1CCAD8]">
+                            {shardsOwned}/{unlockShardsNeeded} {t(lang, 'shardsLabel')} · {t(lang, 'unlockProgressLabel')}
+                          </div>
+                        </div>
+                      )}
+                      {owned && (
+                        <div className="text-[10px] font-display font-extrabold text-[#1CCAD8]">
+                          {shardsOwned} {t(lang, 'shardsLabel')}
+                        </div>
+                      )}
                       {stats ? (
                         <div className="text-[11px] font-bold text-[#34D399] tabular-nums">
                           ${stats.income}/S · HP {stats.hp} · ATK {stats.atk} · {stats.power}P
@@ -419,29 +469,73 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                           {inActiveRoom ? (isSignature ? `★ ${t(lang, 'heroes')}` : t(lang, 'benchBtn')) : `→ #${ROOMS[activeRoomDef.order].order + 1}`}
                         </TactileButton>
                         {owned.level < 20 ? (
-                          <TactileButton
-                            variant={cash >= upCost ? 'green' : 'gray'}
-                            disabled={cash < upCost}
-                            onClick={() => onUpgradeHero(hero.id)}
-                            className="!px-2 !py-1 text-[10px]"
-                          >
-                            {t(lang, 'level')}+ ({formatMoney(upCost)})
-                          </TactileButton>
+                          <div className="flex gap-1">
+                            <TactileButton
+                              variant={canLevelUp && cash >= levelCashCost ? 'green' : 'gray'}
+                              disabled={!canLevelUp || cash < levelCashCost}
+                              onClick={() => onLevelUpHero(hero.id, 'cash')}
+                              className="!px-2 !py-1 text-[10px]"
+                            >
+                              {t(lang, 'level')}+ {levelShardsNeeded}🧩 {formatMoney(levelCashCost)}
+                            </TactileButton>
+                            <TactileButton
+                              variant={canLevelUp && gems >= levelGemCost ? 'blue' : 'gray'}
+                              disabled={!canLevelUp || gems < levelGemCost}
+                              onClick={() => onLevelUpHero(hero.id, 'gems')}
+                              className="!px-2 !py-1 text-[10px]"
+                            >
+                              {levelGemCost}💎
+                            </TactileButton>
+                          </div>
                         ) : (
                           <span className="font-display font-extrabold text-[10px] text-[#FFD23F] text-center">
-                            MAX
+                            {t(lang, 'maxLevelLabel')}
+                          </span>
+                        )}
+                        {owned.stars < 5 ? (
+                          <div className="flex gap-1">
+                            <TactileButton
+                              variant={canStarUp && cash >= starCashCost ? 'gold' : 'gray'}
+                              disabled={!canStarUp || cash < starCashCost}
+                              onClick={() => onStarUpHero(hero.id, 'cash')}
+                              className="!px-2 !py-1 text-[10px]"
+                            >
+                              {t(lang, 'starUpBtn')} {starShardsNeeded}🧩 {formatMoney(starCashCost)}
+                            </TactileButton>
+                            <TactileButton
+                              variant={canStarUp && gems >= starGemCost ? 'blue' : 'gray'}
+                              disabled={!canStarUp || gems < starGemCost}
+                              onClick={() => onStarUpHero(hero.id, 'gems')}
+                              className="!px-2 !py-1 text-[10px]"
+                            >
+                              {starGemCost}💎
+                            </TactileButton>
+                          </div>
+                        ) : (
+                          <span className="font-display font-extrabold text-[10px] text-[#FFD23F] text-center">
+                            {t(lang, 'maxStarsLabel')}
                           </span>
                         )}
                       </div>
                     ) : (
-                      <TactileButton
-                        variant={cash >= recruitCost ? 'gold' : 'gray'}
-                        disabled={cash < recruitCost}
-                        onClick={() => onRecruitHero(hero.id, recruitCost, isSignature || activeAssigned.length < activeCap ? activeRoomId : undefined)}
-                        className="!px-2.5 !py-1.5 text-xs shrink-0"
-                      >
-                        {t(lang, 'hireBtn')} {formatMoney(recruitCost)}
-                      </TactileButton>
+                      <div className="flex flex-col gap-1 shrink-0">
+                        <TactileButton
+                          variant={canUnlock && cash >= unlockCashCost ? 'gold' : 'gray'}
+                          disabled={!canUnlock || cash < unlockCashCost}
+                          onClick={() => onUnlockHero(hero.id, 'cash', isSignature || activeAssigned.length < activeCap ? activeRoomId : undefined)}
+                          className="!px-2.5 !py-1.5 text-xs"
+                        >
+                          {t(lang, 'unlockBtn')} {formatMoney(unlockCashCost)}
+                        </TactileButton>
+                        <TactileButton
+                          variant={canUnlock && gems >= unlockGemCost ? 'blue' : 'gray'}
+                          disabled={!canUnlock || gems < unlockGemCost}
+                          onClick={() => onUnlockHero(hero.id, 'gems', isSignature || activeAssigned.length < activeCap ? activeRoomId : undefined)}
+                          className="!px-2.5 !py-1.5 text-xs"
+                        >
+                          {unlockGemCost}💎
+                        </TactileButton>
+                      </div>
                     )}
                   </div>
                 );

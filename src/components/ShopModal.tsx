@@ -2,9 +2,17 @@ import React, { useState } from 'react';
 import {
   BillingProduct,
   GameState,
-  HeroDef,
+  PackCardResult,
 } from '../types/game';
 import { HEROES, HERO_BY_ID } from '../data/heroes';
+import {
+  EVENT_MILESTONES,
+  EVENT_PACK_CARDS,
+  EVENT_PACK_GEMS,
+  EVENT_SEASON_MS,
+  UNLOCK_SHARDS,
+  getLimitedHeroicId,
+} from '../utils/balance';
 import {
   BATTLE_PASS_MISSIONS,
   BATTLE_PASS_OFFERS,
@@ -28,7 +36,8 @@ import { Crown, ShieldCheck, Sparkles, Tag } from 'lucide-react';
 interface ShopModalProps {
   state: GameState;
   onClose: () => void;
-  onOpenPack: (packCostGems: number, count: number) => HeroDef[];
+  onOpenPack: (packCostGems: number, count: number) => PackCardResult[];
+  onOpenEventPack: () => PackCardResult[];
   onCompleteBillingPurchase: (product: BillingProduct) => void;
   onBuyDailyDealWithGems: (dealId: string, gemCost: number, reward: { cash?: number; key?: 'metallic' | 'golden'; heroId?: string }) => void;
   onClaimBattlePassTier: (level: number, track: 'free' | 'premium') => void;
@@ -41,6 +50,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
   state,
   onClose,
   onOpenPack,
+  onOpenEventPack,
   onCompleteBillingPurchase,
   onBuyDailyDealWithGems,
   onClaimBattlePassTier,
@@ -48,13 +58,20 @@ export const ShopModal: React.FC<ShopModalProps> = ({
 }) => {
   const [tab, setTab] = useState<ShopTab>('packs');
   const [packAnim, setPackAnim] = useState<'idle' | 'shaking' | 'revealed'>('idle');
-  const [pulledHeroes, setPulledHeroes] = useState<HeroDef[]>([]);
+  const [pulledCards, setPulledCards] = useState<PackCardResult[]>([]);
   const [checkoutProduct, setCheckoutProduct] = useState<BillingProduct | null>(null);
 
   const lang = state.language;
   const hasMonthly = state.monthlyCardExpiresAt > Date.now();
   const nextVip = VIP_PERKS.find((v) => v.level === state.vipLevel + 1);
   const currentVip = VIP_PERKS.find((v) => v.level === state.vipLevel);
+
+  const limitedHero = HERO_BY_ID[getLimitedHeroicId(state.eventSeasonIndex)];
+  const seasonDaysLeft = Math.max(
+    0,
+    Math.ceil((state.eventSeasonStart + EVENT_SEASON_MS - Date.now()) / (24 * 60 * 60 * 1000))
+  );
+  const nextMilestone = EVENT_MILESTONES.find((m) => !state.eventMilestonesClaimed.includes(m));
 
   const triggerPull = (cost: number, count: number) => {
     if (state.gems < cost || packAnim === 'shaking') return;
@@ -63,7 +80,20 @@ export const ShopModal: React.FC<ShopModalProps> = ({
     setTimeout(() => {
       const results = onOpenPack(cost, count);
       sfx.victory();
-      setPulledHeroes(results);
+      setPulledCards(results);
+      setPackAnim('revealed');
+    }, 850);
+  };
+
+  const triggerEventPull = () => {
+    if (packAnim === 'shaking') return;
+    if (state.eventFreePacks <= 0 && state.gems < EVENT_PACK_GEMS) return;
+    sfx.click();
+    setPackAnim('shaking');
+    setTimeout(() => {
+      const results = onOpenEventPack();
+      sfx.victory();
+      setPulledCards(results);
       setPackAnim('revealed');
     }, 850);
   };
@@ -172,18 +202,24 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                       {t(lang, 'recruitmentResults')}
                     </div>
                     <div className="flex flex-wrap items-center justify-center gap-3">
-                      {pulledHeroes.map((h, i) => {
-                        const rar = RARITY_LABELS[h.rarity];
-                        const isGold = h.rarity === 'legendary' || h.rarity === 'heroic';
+                      {pulledCards.map((card, i) => {
+                        const h = HERO_BY_ID[card.heroId];
+                        if (!h) return null;
+                        const rar = RARITY_LABELS[card.rarity];
+                        const isGold = card.rarity === 'legendary' || card.rarity === 'heroic';
+                        const progressPct = Math.min(
+                          100,
+                          Math.round((card.shardsTotal / Math.max(1, card.shardsNeeded)) * 100)
+                        );
                         return (
                           <div
-                            key={`${h.id}_${i}`}
+                            key={`${card.heroId}_${i}`}
                             style={{ borderColor: rar.border }}
                             className={`w-28 p-2 flex flex-col items-center gap-1 border-[3px] ${
                               isGold ? 'card-gold-glow' : 'card-plum'
                             }`}
                           >
-                            <HeroPixelPortrait hero={h} size={56} isNew goldGlow={isGold} />
+                            <HeroPixelPortrait hero={h} size={56} isNew={!card.owned} goldGlow={isGold} />
                             <div className="font-display font-extrabold text-xs text-[#F4ECFF] text-stroke-sm truncate w-full">
                               {h.name}
                             </div>
@@ -194,6 +230,17 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                             >
                               {rar[lang === 'vi' ? 'vi' : 'en']}
                             </span>
+                            <div className="font-display font-extrabold text-sm text-[#1CCAD8]">
+                              +{card.shardsGained} {t(lang, 'shardsLabel')}
+                            </div>
+                            <div className="w-full">
+                              <SegmentedBar percent={progressPct} segments={5} heightClass="h-1.5" />
+                            </div>
+                            <div className="text-[10px] text-[#B8A6D9] font-bold">
+                              {card.owned
+                                ? `${card.shardsTotal} ${t(lang, 'shardsLabel')}`
+                                : `${card.shardsTotal}/${card.shardsNeeded} ${t(lang, 'unlockProgressLabel')}`}
+                            </div>
                           </div>
                         );
                       })}
@@ -211,8 +258,66 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                 {t(lang, 'gachaOddsHeader')}
               </span>
               <span className="font-display font-extrabold text-[#1CCAD8]">
-                {t(lang, 'pityHeader')}: {state.pityLegendary}/50 · HEROIC: {state.pityHeroic}/100
+                {t(lang, 'legendaryGuaranteedIn')} {Math.max(0, 50 - state.pityLegendary)} {t(lang, 'cardsLabel')}
               </span>
+            </div>
+
+            {/* Seasonal Event Pack */}
+            <div className="relative card-gold-glow p-4 space-y-3">
+              <span className="absolute -top-2.5 left-3 px-1.5 py-0.5 text-[10px] font-display font-extrabold tag-new">
+                {t(lang, 'eventPackTag')} · {seasonDaysLeft} {t(lang, 'daysLeftLabel')}
+              </span>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  {limitedHero && <HeroPixelPortrait hero={limitedHero} size={56} goldGlow />}
+                  <div>
+                    <h4 className="font-display font-extrabold text-lg text-[#FFD23F] text-stroke-sm">
+                      {t(lang, 'eventPackTitle')}
+                    </h4>
+                    <p className="text-xs text-[#E9D5FF]">
+                      {t(lang, 'limitedHeroicLabel')}: {limitedHero?.name} · {EVENT_PACK_CARDS} {t(lang, 'cardsLabel')}
+                    </p>
+                    <p className="text-[11px] text-[#B8A6D9]">{t(lang, 'eventRatesLabel')}</p>
+                  </div>
+                </div>
+                <TactileButton
+                  variant={state.eventFreePacks > 0 || state.gems >= EVENT_PACK_GEMS ? 'gold' : 'gray'}
+                  disabled={state.eventFreePacks <= 0 && state.gems < EVENT_PACK_GEMS}
+                  onClick={triggerEventPull}
+                >
+                  {state.eventFreePacks > 0 ? (
+                    <span>{t(lang, 'freePackLabel')} ×{state.eventFreePacks}</span>
+                  ) : (
+                    <span className="flex items-center gap-1.5">
+                      <PinkGemIcon className="w-4 h-4" />
+                      {EVENT_PACK_GEMS}
+                    </span>
+                  )}
+                </TactileButton>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                <div className="bg-[#12081F] border border-[#09040F] p-2">
+                  <div className="font-display font-extrabold text-[#FF8EC4]">
+                    {t(lang, 'eventPityLabel')}: {Math.max(0, 80 - state.eventPity)} {t(lang, 'cardsLabel')}
+                  </div>
+                  <SegmentedBar percent={Math.min(100, (state.eventPity / 80) * 100)} segments={5} heightClass="h-1.5" />
+                </div>
+                <div className="bg-[#12081F] border border-[#09040F] p-2">
+                  <div className="font-display font-extrabold text-[#34D399]">
+                    {t(lang, 'eventMilestoneLabel')}: {state.eventPacksOpened}
+                    {nextMilestone ? ` / ${nextMilestone}` : ' ✓'}
+                  </div>
+                  <div className="text-[11px] text-[#B8A6D9]">
+                    20 → 2 {t(lang, 'freePackLabel')} · 50 → +50 {t(lang, 'shardsLabel')} · 100 → +100 {t(lang, 'shardsLabel')}
+                  </div>
+                </div>
+              </div>
+              {limitedHero && (
+                <div className="text-[11px] text-[#E9D5FF]">
+                  {limitedHero.name}: {state.heroShards[limitedHero.id] ?? 0}/{UNLOCK_SHARDS[limitedHero.rarity]}{' '}
+                  {t(lang, 'shardsLabel')}
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

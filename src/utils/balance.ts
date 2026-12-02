@@ -575,9 +575,16 @@ export function heroUnlockCash(rarity: Rarity, countryId: CountryId): number {
                                               return { rarity: 'rare', pity: pity + 1 };
                                               }
 
+                                              // Season 1 limited Heroic is the Shadow Executive (aegis_director,
+                                              // the global heroic assassin of the Director room); later seasons
+                                              // rotate through the remaining heroic roster.
+                                              export const SHADOW_EXECUTIVE_ID = 'aegis_director';
                                               export function getLimitedHeroicId(seasonIndex: number): string {
                                                 const heroics = HEROES.filter((h) => h.rarity === 'heroic');
                                                   if (heroics.length === 0) return '';
-                                                    return heroics[Math.abs(seasonIndex) % heroics.length].id;
+                                                    const idx = Math.abs(seasonIndex);
+                                                    if (idx === 0) return HERO_BY_ID[SHADOW_EXECUTIVE_ID] ? SHADOW_EXECUTIVE_ID : heroics[0].id;
+                                                    const rest = heroics.filter((h) => h.id !== SHADOW_EXECUTIVE_ID);
+                                                    return (rest.length > 0 ? rest[(idx - 1) % rest.length] : heroics[0]).id;
                                                     }
                                                     
