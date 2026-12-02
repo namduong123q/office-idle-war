@@ -105,6 +105,47 @@ export const HeroDeckIcon: React.FC<{ className?: string }> = ({ className = 'w-
   </svg>
 );
 
+export const BanknoteIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
+  <svg viewBox="0 0 36 36" className={`${className} shrink-0 drop-shadow-[0_2px_0_#09040F]`}>
+    <rect x="2" y="9" width="32" height="18" rx="2" fill="#2E7D32" stroke="#09040F" strokeWidth="2.2" />
+    <rect x="5.5" y="12.5" width="25" height="11" fill="none" stroke="#A5D6A7" strokeWidth="1.4" />
+    <circle cx="18" cy="18" r="4.6" fill="#FFD23F" stroke="#09040F" strokeWidth="1.6" />
+    <text x="18" y="21.2" textAnchor="middle" fontSize="7.5" fontWeight="900" fill="#09040F">$</text>
+    <circle cx="7.5" cy="14.5" r="1.3" fill="#A5D6A7" />
+    <circle cx="28.5" cy="21.5" r="1.3" fill="#A5D6A7" />
+  </svg>
+);
+
+export const DiamondIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
+  <svg viewBox="0 0 36 36" className={`${className} shrink-0 drop-shadow-[0_2px_0_#09040F]`}>
+    <polygon points="18,32 5,14 11,5 25,5 31,14" fill="#38BDF8" stroke="#09040F" strokeWidth="2.2" />
+    <polygon points="5,14 31,14 25,5 11,5" fill="#BAE6FD" stroke="#09040F" strokeWidth="1.6" />
+    <polygon points="18,32 12,14 24,14" fill="#0EA5E9" stroke="#09040F" strokeWidth="1.4" />
+    <line x1="11" y1="5" x2="12" y2="14" stroke="#09040F" strokeWidth="1.2" />
+    <line x1="25" y1="5" x2="24" y2="14" stroke="#09040F" strokeWidth="1.2" />
+    <polygon points="13,8 16,8 14.5,11" fill="#FFFFFF" opacity="0.85" />
+  </svg>
+);
+
+export class ErrorBoundary extends React.Component<{ children: React.ReactNode; fallback?: React.ReactNode }, { hasError: boolean }> {
+  constructor(props: any) { super(props); this.state = { hasError: false }; }
+  static getDerivedStateFromError() { return { hasError: true }; }
+  componentDidCatch(err: any) { console.error('UI panel error:', err); }
+  render() {
+    if (this.state.hasError) {
+      return this.props.fallback ?? (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#07030D]/80 p-4">
+          <div className="bg-[#241338] border-[3px] border-[#09040F] px-5 py-4 text-center max-w-xs">
+            <div className="font-display font-extrabold text-[#FFD23F] text-base">⚠</div>
+            <button onClick={() => this.setState({ hasError: false })} className="mt-2 px-4 py-1.5 bg-[#FFB703] text-[#09040F] font-display font-extrabold text-sm border-2 border-[#09040F] cursor-pointer">OK</button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export const SegmentedBar: React.FC<{
   percent: number;
   segments?: number;

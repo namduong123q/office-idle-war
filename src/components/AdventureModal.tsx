@@ -99,9 +99,9 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
               {lang === 'vi' ? countryDef.nameVi : countryDef.name}
             </h3>
             <p className="text-xs text-[#E9D5FF]">
-              Income Multiplier: <strong>×{countryDef.incomeMultiplier}</strong> · Scenery: {countryDef.sceneryLabel}
+              {t(lang, 'incomeMultiplier')}: <strong>×{countryDef.incomeMultiplier}</strong> · {t(lang, 'scenery')}: {countryDef.sceneryLabel}
             </p>
-            <p className="text-xs text-[#FFD23F]">{lang === 'vi' ? 'Yêu cầu: Qua Adventure 30 (Boss) ở ' : 'Requirement: Clear Adventure 30 (Boss) in '}{prevCountryDef ? (lang === 'vi' ? prevCountryDef.nameVi : prevCountryDef.name) : ''}</p>
+            <p className="text-xs text-[#FFD23F]">{t(lang, 'campaignRequirement')} {prevCountryDef ? (lang === 'vi' ? prevCountryDef.nameVi : prevCountryDef.name) : ''}</p>
             <p className="text-sm font-bold text-[#FFD23F]">{unlockProgress.clearedStage}/30</p>
             <div className="h-2 rounded-full bg-black/40 overflow-hidden"><div className="h-full bg-[#FFD23F]" style={{ width: Math.min(100, (unlockProgress.clearedStage / 30) * 100) + '%' }} /></div>
             <TactileButton
@@ -111,7 +111,7 @@ disabled={!unlockProgress.canUnlock}
             >
               <span className="flex items-center justify-center gap-2">
 <Lock className="w-4 h-4" />
-{unlockProgress.canUnlock ? (lang === 'vi' ? 'MỞ CHI NHÁNH' : 'OPEN BRANCH') : unlockProgress.clearedStage + '/30'}
+{unlockProgress.canUnlock ? t(lang, 'openBranch') : unlockProgress.clearedStage + '/30'}
               </span>
             </TactileButton>
           </div>

@@ -549,7 +549,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                       LV.{tier.level}
                     </span>
                     <div className="flex-1 flex items-center justify-between gap-2">
-                      <span>Free: {tier.freeLabel}</span>
+                      <span>{t(lang, 'freeLabel')}: {tier.freeLabel}</span>
                       <TactileButton
                         variant={unlocked && !freeClaimed ? 'green' : 'gray'}
                         disabled={!unlocked || freeClaimed}
@@ -560,7 +560,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                       </TactileButton>
                     </div>
                     <div className="flex-1 flex items-center justify-between gap-2 border-l border-[#3B2161] pl-2">
-                      <span className="text-[#FF8EC4]">Prem: {tier.premiumLabel}</span>
+                      <span className="text-[#FF8EC4]">{t(lang, 'premLabel')}: {tier.premiumLabel}</span>
                       <TactileButton
                         variant={
                           unlocked && state.battlePass.premiumUnlocked && !premClaimed
@@ -610,7 +610,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
               </div>
             </div>
             <div className="flex items-center justify-between font-display font-extrabold text-xl">
-              <span className="text-[#B8A6D9]">TOTAL:</span>
+              <span className="text-[#B8A6D9]">{t(lang, 'totalLabel')}:</span>
               <span className="text-[#FFD23F]">${checkoutProduct.priceUsd.toFixed(2)} USD</span>
             </div>
             <div className="flex gap-2">

@@ -29,8 +29,8 @@ import {
 
   renderHorizontalRooms,
 } from '../canvas/roomsRenderer';
-import { HeroPixelPortrait, SegmentedBar, SkullCoinIcon, TactileButton } from './ChunkyUI';
-import { ChevronLeft, ChevronRight, Lock, ShieldAlert, Users, Wrench } from 'lucide-react';
+import { BanknoteIcon, HeroPixelPortrait, SegmentedBar, TactileButton } from './ChunkyUI';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { sfx } from '../utils/sound';
 
 interface RoomsViewportProps {
@@ -296,214 +296,79 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
 
         
       </div>
-        {activeDef.id === 'gate' && <GateEntryCards lang={lang} onOpenModal={onOpenModal} />}
+        {activeDef.id === 'gate' && (
+          <div className="absolute inset-x-0 bottom-[6%] z-20 flex flex-col items-center gap-2 px-4 pointer-events-none">
+            <div className="flex flex-row gap-3 pointer-events-auto">
+              <button onClick={() => { sfx.click(); onOpenModal && onOpenModal('adventure'); }} className="flex flex-col items-center gap-1 px-6 py-3 rounded-2xl bg-gradient-to-b from-[#2E7D32] to-[#1B5E20] border-[3px] border-[#09040F] border-b-[6px] text-white shadow-[0_6px_0_#09040F] active:translate-y-1 cursor-pointer min-w-[150px]">
+                <span className="text-2xl leading-none">★</span>
+                <span className="font-display font-black text-base tracking-wide">{t(lang, 'gateAdventureTitle')}</span>
+                <span className="text-[10px] font-bold opacity-85 text-center">{t(lang, 'gateAdventureDesc')}</span>
+              </button>
+              <button onClick={() => { sfx.click(); onOpenModal && onOpenModal('arena'); }} className="flex flex-col items-center gap-1 px-6 py-3 rounded-2xl bg-gradient-to-b from-[#B71C1C] to-[#7F1010] border-[3px] border-[#09040F] border-b-[6px] text-white shadow-[0_6px_0_#09040F] active:translate-y-1 cursor-pointer min-w-[150px]">
+                <span className="text-2xl leading-none">⚔</span>
+                <span className="font-display font-black text-base tracking-wide">{t(lang, 'gateArenaTitle')}</span>
+                <span className="text-[10px] font-bold opacity-85 text-center">{t(lang, 'gateArenaDesc')}</span>
+              </button>
+            </div>
+            <button onClick={() => { sfx.click(); onOpenModal && onOpenModal('shop'); }} className="pointer-events-auto px-4 py-1.5 rounded-xl bg-[#241338]/90 border-2 border-[#09040F] text-[#FFD23F] font-display font-extrabold text-xs cursor-pointer active:translate-y-0.5">🛒 {t(lang, 'navShop')}</button>
+          </div>
+        )}
         {/* DUNGEON-INC ROOM INCOME & UPGRADE FLOOR BAR (SYNCHRONIZED TO ACTIVE ROOM) */}
-      {activeDef.id !== 'gate' && (<div className="shrink-0 mt-auto px-2 py-1 bg-gradient-to-b from-[#1D1030] to-[#11081D] border-t-[3px] border-b-[3px] max-h-[20dvh] overflow-hidden border-[#09040F]">
-        <div className="max-w-5xl mx-auto flex flex-row flex-nowrap items-center justify-between gap-1.5">
-          {/* Room Portrait + Name + Prestige Notches + Cycle Bar */}
-          <div className="flex items-center gap-1.5 flex-1 min-w-0">
-            <button
-              onClick={() => onTapStaff(activeDef.id, assignedStaff[0]?.heroId)}
-              className="relative cursor-pointer shrink-0 self-center hover:brightness-110 transition"
-              title={t(lang, 'assignStaff')}
-            >
-              {portraitHero && (
-                <HeroPixelPortrait
-                  hero={portraitHero}
-                  size={36}
-                  locked={!roomPerson}
-                  goldGlow={assignedStaff.length > 0}
-                />
-              )}
-              <span
-                style={{ backgroundColor: rankBadge.bg, color: rankBadge.text }}
-                className="absolute -bottom-1.5 -right-1.5 px-1.5 border-[2px] border-[#09040F] font-display font-extrabold text-[10px]"
-              >
-                {rankBadge.label}
-              </span>
+      {activeDef.id !== 'gate' && (
+        <div className="shrink-0 mt-auto px-2 py-1 bg-gradient-to-b from-[#1D1030] to-[#11081D] border-t-[3px] border-[#09040F] max-h-[13dvh]">
+          <div className="max-w-5xl mx-auto flex flex-row flex-nowrap items-center gap-2">
+            {/* Portrait opens the stacked room-detail frame */}
+            <button onClick={() => { sfx.click(); onTapStaff(activeDef.id, assignedStaff[0]?.heroId); }} className="relative cursor-pointer shrink-0 hover:brightness-110" title={t(lang, 'roomDetail')}>
+              {portraitHero && <HeroPixelPortrait hero={portraitHero} size={30} locked={!roomPerson} goldGlow={assignedStaff.length > 0} />}
+              {!roomPerson && activeState.unlocked && <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#D92B2B] border border-[#09040F] animate-pulse" />}
             </button>
-
             {activeState.unlocked ? (
-              <div className="flex-1 min-w-0 flex flex-col justify-between gap-1">
-                <div className="flex items-center justify-between gap-1.5 flex-nowrap">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-display font-extrabold text-base sm:text-lg leading-tight text-[#38BDF8] text-stroke-dark truncate">
-                      {state.activeRoomIndex + 1}. {getRoomName(lang, activeDef.id, activeDef.defaultName)}
-                    </span>
-                    <span className="px-1 py-0 bg-[#09040F] font-display font-extrabold text-xs text-[#FFD23F] tabular-nums">
-                      LV.{activeState.level}
-                    </span>
+              <>
+                <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <button onClick={() => { sfx.click(); onTapStaff(activeDef.id); }} className="font-display font-extrabold text-sm leading-tight text-[#38BDF8] text-stroke-dark truncate cursor-pointer text-left">
+                      {getRoomName(lang, activeDef.id, activeDef.defaultName)}
+                    </button>
+                    <span className="px-1 bg-[#09040F] font-display font-extrabold text-[11px] text-[#FFD23F] tabular-nums shrink-0">LV.{activeState.level}</span>
+                    <span className="text-[10px] font-display font-bold text-[#B8A6D9] shrink-0">→{notches.nextMilestone}</span>
                   </div>
-
-                  {/* Prestige Milestone Notches */}
-                  <div className="flex items-center gap-1">
-                    {Array.from({ length: notches.totalNotches }).map((_, idx) => (
-                      <div
-                        key={idx}
-                        className={`w-3.5 h-2.5 border border-[#09040F] skew-x-[-10deg] ${
-                          idx < notches.notchesFilled
-                            ? 'bg-gradient-to-b from-[#FFD23F] to-[#FF7A00]'
-                            : 'bg-[#2A1842]'
-                        }`}
-                      />
-                    ))}
-                    <span className="text-[10px] font-display font-bold text-[#B8A6D9] ml-1">
-                      →{notches.nextMilestone}
-                    </span>
+                  <div className="flex items-center gap-2">
+                    <div className="flex-1"><SegmentedBar percent={cyclePct} segments={8} fillClass="bg-gradient-to-r from-[#FF7A00] to-[#FFD23F]" heightClass="h-1.5" /></div>
+                    <span className="flex items-center gap-0.5 font-display font-extrabold text-xs text-[#FFD23F] tabular-nums shrink-0"><BanknoteIcon className="w-4 h-4" />{formatMoney(payout)}</span>
+                    <span className="text-[10px] font-display font-extrabold text-[#B8A6D9] tabular-nums shrink-0">{formatCycleTimer(timeRemaining)}</span>
                   </div>
                 </div>
-
-                {/* Cycle Progress + Payout + Timer */}
-                <div className="flex items-center gap-2">
-                  <div className="flex-1">
-                    <SegmentedBar
-                      percent={cyclePct}
-                      segments={8}
-                      fillClass="bg-gradient-to-r from-[#FF7A00] to-[#FFD23F]"
-                      heightClass="h-2"
-                    />
-                  </div>
-                  <div className="flex items-center gap-1 font-display font-extrabold text-sm text-[#FFD23F] text-stroke-sm tabular-nums shrink-0">
-                    <SkullCoinIcon className="w-4 h-4" />
-                    <span>{formatMoney(payout)}</span>
-                  </div>
-                  <span className="text-[11px] font-display font-extrabold text-[#B8A6D9] tabular-nums w-10 text-right">
-                    {formatCycleTimer(timeRemaining)}
-                  </span>
-                </div>
-
-                {/* Quick Room Staff & Trap Actions */}
-                <div className="flex items-center gap-1 flex-wrap">
-                  <button
-                    onClick={() => onTapStaff(activeDef.id)}
-                    className={`px-1.5 py-0.5 border border-[#09040F] font-display font-extrabold text-[10px] min-h-[24px] flex items-center gap-1 cursor-pointer btn-3d ${
-                      !roomPerson
-                        ? 'bg-[#D92B2B] text-white animate-pulse'
-                        : 'bg-[#2D1B46] text-[#34D399]'
-                    }`}
-                  >
-                    {roomPerson && roomPersonHero ? (<><HeroPixelPortrait hero={roomPersonHero} size={18} /><span className="truncate max-w-[104px]">{getHeroLocalized(lang, roomPersonHero).name}</span><span>Lv.{roomPerson.level}</span></>) : (<><Users className="w-3 h-3" />{t(lang, 'hireBtn')}</>)}
-                  </button>
-                  <button
-                    onClick={() => onTapTrap(activeDef.id)}
-                    className="px-1.5 py-0.5 border border-[#09040F] bg-[#2D1B46] text-[#FFB703] font-display font-extrabold text-[11px] flex items-center gap-1 cursor-pointer btn-3d"
-                  >
-                    <Wrench className="w-3 h-3" />
-                    {lang === 'vi' ? 'BẪY CẤP' : 'TRAP LV.'} {activeState.trapLevel}
-                  </button>
-                  {enemySimsRef.current.some((e) => e.roomIndex === state.activeRoomIndex && e.hp > 0) && (
-                    <span className="px-2 py-0.5 bg-[#D92B2B] text-white font-display font-extrabold text-[11px] flex items-center gap-1">
-                      <ShieldAlert className="w-3 h-3" /> {lang === 'vi' ? 'THANH TRA TRONG PHÒNG!' : 'AUDIT IN ROOM!'}
-                    </span>
+                <div className="flex items-center gap-1 shrink-0">
+                  {([1, 10, 'MAX'] as UpgradeBatch[]).map((b) => (
+                    <button key={String(b)} onClick={() => { sfx.click(); onSetUpgradeBatch(b); }} className={`px-1.5 py-1 border border-[#09040F] font-display font-extrabold text-[10px] cursor-pointer ${state.upgradeBatch === b ? 'bg-[#FFB703] text-[#09040F]' : 'bg-[#28173F] text-[#B8A6D9]'}`}>{b === 'MAX' ? 'MAX' : `×${b}`}</button>
+                  ))}
+                  <TactileButton variant={canAffordUpgrade ? 'blue' : 'gray'} disabled={!canAffordUpgrade} onClick={() => onUpgradeRoom(activeDef.id)} className={`!px-2 !py-1 text-xs ${isHighlightedTutorial && canAffordUpgrade ? 'ring-2 ring-[#FFD23F] animate-pulse' : ''}`}>
+                    <span className="flex items-center gap-1 font-extrabold tabular-nums"><BanknoteIcon className="w-4 h-4" />{formatMoney(plan.totalCost)}{plan.levelsBought > 0 ? ` ×${plan.levelsBought}` : ''}</span>
+                  </TactileButton>
+                  {nextUnlockDef && (
+                    <TactileButton variant={prevStaffed && state.cash >= nextUnlockDef.unlockCost ? 'gold' : 'gray'} disabled={!prevStaffed || state.cash < nextUnlockDef.unlockCost} onClick={onUnlockNextRoom} className="!px-2 !py-1 text-[10px]">
+                      <span className="flex flex-col items-center leading-tight"><span>{t(lang, 'nextRoomLabel')}</span><span className="text-[#FFD23F] font-extrabold">{formatMoney(nextUnlockDef.unlockCost)}</span></span>
+                    </TactileButton>
                   )}
                 </div>
-              </div>
+              </>
             ) : (
-              /* LOCKED ROOM FRONTIER UNLOCK CARD */
-              <div className="flex-1 flex items-center justify-between gap-3 flex-wrap">
-                <div>
-                  <div className="font-display font-extrabold text-lg text-[#FFD23F] text-stroke-dark">
-                    {state.activeRoomIndex + 1}. {getRoomName(lang, activeDef.id, activeDef.defaultName)}
-                  </div>
-                  <div className="text-xs text-[#B8A6D9]">
-                    {nextUnlockDef?.id === activeDef.id
-                      ? prevStaffed
-                        ? lang === 'vi'
-                          ? `Chi phí mở khóa: ${formatMoney(activeDef.unlockCost)}`
-                          : `Unlock cost: ${formatMoney(activeDef.unlockCost)}`
-                        : t(lang, 'needStaffToUnlock')
-                      : t(lang, 'lockedRoom')}
-                  </div>
+              <div className="flex-1 flex items-center justify-between gap-2 min-w-0">
+                <div className="min-w-0">
+                  <div className="font-display font-extrabold text-sm text-[#FFD23F] text-stroke-dark truncate">{getRoomName(lang, activeDef.id, activeDef.defaultName)}</div>
+                  <div className="text-[11px] text-[#B8A6D9] truncate">{nextUnlockDef?.id === activeDef.id ? (prevStaffed ? `${t(lang, 'unlockCostLabel')}: ${formatMoney(activeDef.unlockCost)}` : t(lang, 'needStaffToUnlock')) : t(lang, 'lockedRoom')}</div>
                 </div>
                 {nextUnlockDef?.id === activeDef.id && (
-                  <TactileButton
-                    variant={prevStaffed && state.cash >= activeDef.unlockCost ? 'green' : 'gray'}
-                    disabled={!prevStaffed || state.cash < activeDef.unlockCost}
-                    onClick={onUnlockNextRoom}
-                  >
-                    <span className="flex items-center gap-1.5">
-                      <SkullCoinIcon className="w-4 h-4" />
-                      {t(lang, 'unlockRoom')} ({formatMoney(activeDef.unlockCost)})
-                    </span>
+                  <TactileButton variant={prevStaffed && state.cash >= activeDef.unlockCost ? 'green' : 'gray'} disabled={!prevStaffed || state.cash < activeDef.unlockCost} onClick={onUnlockNextRoom} className="!px-2 !py-1 text-xs shrink-0">
+                    <span className="flex items-center gap-1"><BanknoteIcon className="w-4 h-4" />{t(lang, 'unlockRoom')} ({formatMoney(activeDef.unlockCost)})</span>
                   </TactileButton>
                 )}
               </div>
             )}
           </div>
-
-          {/* RIGHT SIDE: BATCH SELECTOR + DUNGEON-INC UPGRADE BUTTON + NEXT ROOM SHORTCUT */}
-          {activeState.unlocked && (
-            <div className="flex items-center gap-2 shrink-0 justify-end">
-              <div className="flex flex-row items-center gap-2">
-                <div className="flex items-center gap-0.5">
-                  {([1, 10, 50, 'MAX'] as UpgradeBatch[]).map((b) => (
-                    <button
-                      key={String(b)}
-                      onClick={() => {
-                        sfx.click();
-                        onSetUpgradeBatch(b);
-                      }}
-                      className={`px-1.5 py-0.5 border border-[#09040F] font-display font-extrabold text-[10px] cursor-pointer ${
-                        state.upgradeBatch === b
-                          ? 'bg-[#FFB703] text-[#09040F]'
-                          : 'bg-[#28173F] text-[#B8A6D9]'
-                      }`}
-                    >
-                      {b === 'MAX' ? 'MAX' : `×${b}`}
-                    </button>
-                  ))}
-                </div>
-                <TactileButton
-                  variant={canAffordUpgrade ? 'blue' : 'gray'}
-                  disabled={!canAffordUpgrade}
-                  onClick={() => onUpgradeRoom(activeDef.id)}
-                  className={`!px-2 !py-1 text-xs ${
-                    isHighlightedTutorial && canAffordUpgrade ? 'ring-2 ring-[#FFD23F] animate-pulse' : ''
-                  }`}
-                >
-                  <div className="flex flex-col items-center leading-tight">
-                    <span className="text-[10px] uppercase">
-                      {t(lang, 'upgrade')} {plan.levelsBought > 0 ? `×${plan.levelsBought}` : ''}
-                    </span>
-                    <span
-                      className={`flex items-center gap-1 font-extrabold text-xs tabular-nums ${
-                        canAffordUpgrade ? 'text-[#FFD23F]' : 'text-[#FF6B6B]'
-                      }`}
-                    >
-                      <SkullCoinIcon className="w-3.5 h-3.5" />
-                      {formatMoney(plan.totalCost)}
-                    </span>
-                  </div>
-                </TactileButton>
-              </div>
-
-              {nextUnlockDef && (
-                <TactileButton
-                  variant={prevStaffed && state.cash >= nextUnlockDef.unlockCost ? 'gold' : 'gray'}
-                  disabled={!prevStaffed || state.cash < nextUnlockDef.unlockCost}
-                  onClick={onUnlockNextRoom}
-                  className="!px-2 !py-1 text-xs"
-                >
-                  <div className="flex flex-col items-center leading-tight">
-                    <span className="text-[10px]">
-                      {lang === 'vi' ? `PHÒNG #${nextUnlockDef.order + 1}` : `ROOM #${nextUnlockDef.order + 1}`}
-                    </span>
-                    <span className="text-[#FFD23F] font-extrabold">
-                      {formatMoney(nextUnlockDef.unlockCost)}
-                    </span>
-                  </div>
-                </TactileButton>
-              )}
-            </div>
-          )}
         </div>
-      </div>
       )}
     </div>
   );
 };
 
-function GateEntryCards({ lang, onOpenModal }: { lang: any; onOpenModal?: (m: any) => void }) {
-  const card = (icon: string, title: string, desc: string, cls: string, modal: string) => React.createElement('button', { onClick: () => onOpenModal && onOpenModal(modal), className: cls }, React.createElement('span', { className: 'text-xl leading-none' }, icon), React.createElement('span', { className: 'text-xs font-black tracking-wide' }, title), React.createElement('span', { className: 'text-[9px] font-bold opacity-80' }, desc));
-  return React.createElement('div', { className: 'shrink-0 mt-auto px-2 py-2 bg-gradient-to-b from-[#1D1030] to-[#11081D] border-t-[3px] border-[#09040F]' }, React.createElement('div', { className: 'max-w-5xl mx-auto flex flex-row gap-2' }, card('★', t(lang, 'gateAdventureTitle'), t(lang, 'gateAdventureDesc'), 'flex-1 flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl bg-gradient-to-b from-[#2E7D32] to-[#1B5E20] border-b-4 border-[#0D3311] text-white active:translate-y-0.5', 'adventure'), card('⚔', t(lang, 'gateArenaTitle'), t(lang, 'gateArenaDesc'), 'flex-1 flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl bg-gradient-to-b from-[#B71C1C] to-[#7F1010] border-b-4 border-[#4A0808] text-white active:translate-y-0.5', 'arena')));
-}

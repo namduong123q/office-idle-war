@@ -26,7 +26,8 @@ const COUNTRY_HERO_UNLOCKS: Record<CountryId, string[]> = (() => {
 })();
 
 function buildStageWaves(stageNum: number, isElite: boolean, isBoss: boolean): StageWave[] {
-  const waveCount = isBoss ? 5 : isElite ? 4 : stageNum <= 5 ? 3 : 4;
+  // Campaign wave structure: stages 1-10: 3 waves, 11-20: 4, 21-29: 5, 30: 6 + boss. Mini-bosses at 10/20.
+  const waveCount = stageNum === 30 ? 6 : stageNum >= 21 ? 5 : stageNum >= 11 ? 4 : 3;
   const waves: StageWave[] = [];
   const pool: EnemyType[] = ['tax_officer'];
   if (stageNum >= 2) pool.push('tax_sprinter');
@@ -53,7 +54,12 @@ function buildStageWaves(stageNum: number, isElite: boolean, isBoss: boolean): S
         entries.push({ type: secondary, count: Math.max(1, Math.floor(baseCount * 0.6)) });
       }
     }
-    if ((isElite || stageNum >= 18) && w === waveCount - 1) {
+    if (isElite && w === waveCount - 1) {
+      // Mini-boss wave (stages 10 & 20)
+      entries.push({ type: 'audit_robot', count: 1 });
+      entries.push({ type: 'demolition_auditor', count: 1 });
+      entries.push({ type: 'senior_inspector', count: 2 });
+    } else if (stageNum >= 18 && w === waveCount - 1) {
       entries.push({ type: 'audit_robot', count: 1 });
       entries.push({ type: 'demolition_auditor', count: 1 });
     }

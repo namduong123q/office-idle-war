@@ -64,7 +64,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
 }) => {
   const lang = state.language;
   const roomDef = ROOM_BY_ID[roomId] ?? ROOMS.find((r) => r.id === roomId) ?? ROOMS[0];
-  const roomState = state.rooms.find((r) => r.id === roomId) ?? state.rooms[0]!;
+  const roomState = state.rooms.find((r) => r.id === roomId) ?? state.rooms[0] ?? ({ id: roomId, level: 1, unlocked: true, cycleProgressSec: 0, storedCash: 0, trapLevel: 1 } as any);
   const assigned = getAssignedStaffForRoom(roomId, state.ownedHeroes);
   const staffCap = roomStaffCap(roomDef, roomState.level);
 
@@ -76,7 +76,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
   const selectedHero = HERO_BY_ID[selectedHeroId] ?? HERO_BY_ID[roomDef.signatureHeroId] ?? HEROES.find((h) => h.specialtyRoom === roomId) ?? HERO_BY_ID['iron_gate'] ?? HEROES[0]!;
   const selectedOwned = state.ownedHeroes[selectedHero.id];
   const stats = getHeroCombatStats(selectedHero, selectedOwned);
-  const shardsOwned = state.heroShards[selectedHero.id] ?? 0;
+  const shardsOwned = (state.heroShards ?? {})[selectedHero.id] ?? 0;
   const unlockShardsNeeded = UNLOCK_SHARDS[selectedHero.rarity];
   const unlockCashCost = heroUnlockCash(selectedHero.rarity, state.activeCountry);
   const unlockGemCost = UNLOCK_GEMS[selectedHero.rarity];

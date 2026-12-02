@@ -20,7 +20,8 @@ interface AuditModalProps {
   } | null;
   onClose: () => void;
   onClearChestResult?: () => void;
-  onTriggerAuditNow: () => void;
+  onTriggerAuditNow?: () => void;
+  onGoCampaign?: () => void;
   onOpenChest: (tier: AuditChestTier) => void;
 }
 
@@ -37,7 +38,7 @@ export const AuditModal: React.FC<AuditModalProps> = ({
   chestResult,
   onClose,
   onClearChestResult,
-  onTriggerAuditNow,
+  onGoCampaign,
   onOpenChest,
 }) => {
   const lang = state.language;
@@ -50,7 +51,7 @@ export const AuditModal: React.FC<AuditModalProps> = ({
 
   return (
     <WoodModal
-      title={mode === 'schedule' ? 'SCHEDULED TAX AUDITS' : 'AUDIT CHESTS & KEYS'}
+      title={mode === 'schedule' ? t(lang, 'livePanelTitle') : t(lang, 'chestPanelTitle')}
       onClose={onClose}
       maxWidth="max-w-xl"
     >
@@ -60,42 +61,23 @@ export const AuditModal: React.FC<AuditModalProps> = ({
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div>
                 <div className="font-display font-extrabold text-xl text-[#FFD23F] text-stroke-dark">
-                  {preview.isMega
-                    ? `MEGA AUDIT WAVE #${nextStreak} (${preview.wavesCount} SUB-WAVES!)`
-                    : `AUDIT WAVE #${nextStreak} · ${preview.difficultyLabel}`}
+                  {t(lang, 'campaignProgress')}: {(state.branches[state.activeCountry]?.highestStageCleared ?? 0)}/30
                 </div>
                 <div className="text-xs text-[#E9D5FF]">
-                  Enters via Room #1 Security Gate · Current Win Streak: {state.auditStreak}
+                  {t(lang, 'nextStageLabel')}: {Math.min(30, (state.branches[state.activeCountry]?.highestStageCleared ?? 0) + 1)} · {t(lang, 'campaignCleared')}: {(state.branches[state.activeCountry]?.highestStageCleared ?? 0)}/30
                 </div>
               </div>
-              <div className="px-3 py-1 bg-[#12081F] border border-[#09040F] font-display font-extrabold text-sm text-[#1CCAD8]">
-                ETA: {formatCycleTimer(secsUntil)}
+              <div className="px-3 py-1 bg-[#12081F] border border-[#09040F] font-display font-extrabold text-sm text-[#34D399]">
+                {formatMoney(ips)}/s
               </div>
             </div>
-
-            <div className="bg-[#12081F] border border-[#09040F] p-2.5 space-y-1 text-xs">
-              <div className="font-display font-extrabold text-[#FB7185]">INCOMING SQUAD PREVIEW:</div>
-              <div className="text-[#E9D5FF]">
-                {preview.wavesCount}× Wave(s):{' '}
-                {preview.enemies.map((g) => `${g.count}× ${ENEMY_BY_ID[g.type].name}`).join(', ')}
-              </div>
-              <div className="text-[#34D399] font-bold pt-1">
-                VICTORY REWARD: +1 {CHEST_COLORS[nextChest].label} KEY +{' '}
-                {formatMoney(Math.max(120, ips * 35))} BOUNTY
-              </div>
+            <div className="h-2.5 bg-[#12081F] border border-[#09040F] overflow-hidden">
+              <div className="h-full bg-gradient-to-r from-[#FF7A00] to-[#FFD23F]" style={{ width: `${Math.min(100, ((state.branches[state.activeCountry]?.highestStageCleared ?? 0) / 30) * 100)}%` }} />
             </div>
-
-            <TactileButton
-              variant="red"
-              onClick={() => {
-                onClose();
-                onTriggerAuditNow();
-              }}
-              className="w-full"
-            >
+            <TactileButton variant="green" onClick={() => { onClose(); onGoCampaign && onGoCampaign(); }} className="w-full">
               <span className="flex items-center justify-center gap-2">
                 <ShieldAlert className="w-4 h-4" />
-                SUMMON AUDIT NOW (EARLY BONUS!)
+                {t(lang, 'goCampaign')}
               </span>
             </TactileButton>
           </div>
@@ -105,7 +87,7 @@ export const AuditModal: React.FC<AuditModalProps> = ({
         <div className="space-y-2.5">
           <div className="font-display font-extrabold text-sm text-[#FFD23F] flex items-center gap-1.5">
             <KeyRound className="w-4 h-4" />
-            CHEST KEYS (WIN AUDITS & QUESTS FOR KEYS)
+            {t(lang, 'chestKeysTitle')}
           </div>
 
           {chestResult && (
@@ -113,7 +95,7 @@ export const AuditModal: React.FC<AuditModalProps> = ({
               <div className="card-gold-glow p-4 text-center space-y-2 w-full max-w-md max-h-[88dvh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
               <div className="font-display font-extrabold text-xl text-[#FFD23F] text-stroke-dark flex items-center justify-center gap-2">
                 <Sparkles className="w-5 h-5" />
-                {CHEST_COLORS[chestResult.tier].label} OPENED!
+                {CHEST_COLORS[chestResult.tier].label} {t(lang, 'chestOpened')}
               </div>
               <div className="flex items-center justify-center gap-4 flex-wrap">
                 {HERO_BY_ID[chestResult.heroId] && (
@@ -163,7 +145,7 @@ export const AuditModal: React.FC<AuditModalProps> = ({
                     <div style={{ color: info.text }} className="font-display font-extrabold text-xs">
                       {info.label}
                     </div>
-                    <div className="text-xs text-[#B8A6D9] font-bold">KEYS: {count}</div>
+                    <div className="text-xs text-[#B8A6D9] font-bold">{t(lang, 'keysLabel')}: {count}</div>
                   </div>
                   <TactileButton
                     variant={count > 0 ? 'gold' : 'gray'}
@@ -181,7 +163,7 @@ export const AuditModal: React.FC<AuditModalProps> = ({
           {/* Gacha Drop Rates & Pity Odds Box */}
           <div className="bg-[#12081F] border border-[#09040F] p-3 space-y-1.5 text-xs">
             <div className="font-display font-extrabold text-[#FFD23F] flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5" /> GACHA RARITY ODDS & PITY RATES
+              <Sparkles className="w-3.5 h-3.5" /> {t(lang, 'oddsTitle')}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-[#E9D5FF]">
               <div>• Wooden: 70% Common Staff, 25% Epic Gear, 5% Legendary</div>

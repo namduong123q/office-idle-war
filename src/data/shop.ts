@@ -148,7 +148,7 @@ export const BATTLE_PASS_MISSIONS = [
 { id: 'm_collect', label: 'Collect Room Cash 8 Times', target: 8, points: 120 },
 { id: 'm_upgrade', label: 'Upgrade Rooms 25 Levels', target: 25, points: 160 },
 { id: 'm_audit', label: 'Repel 3 Tax Audits', target: 3, points: 180 },
-{ id: 'm_stage', label: 'Win 3 Adventure / Arena Fights', target: 3, points: 200 },
+{ id: 'm_stage', label: 'Win 3 Campaign / Arena Fights', target: 3, points: 200 },
 { id: 'm_wheel', label: 'Spin Motivation Wheel 3 Times', target: 3, points: 140 },
 ];
 

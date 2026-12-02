@@ -78,7 +78,9 @@ import {
   StageProjectile,
 } from './canvas/roomsRenderer';
 import {
-  PinkGemIcon,
+  BanknoteIcon,
+  DiamondIcon,
+  ErrorBoundary,
   SegmentedBar,
   SkullCoinIcon,
   SpinWheelIcon,
@@ -521,10 +523,8 @@ dir: -1,
       const timeSec = performance.now() / 1000;
       setNowMs(now);
 
-      // 1. Trigger Scheduled Audit when timer reaches 0 (pause auto-audits during onboarding steps 0..2)
-      if (enteredGame && cur.tutorialStep >= 3 && now >= cur.nextAuditAt && !activeAuditWaveRef.current.active) {
-        launchAuditWave();
-      }
+      // 1. Campaign redesign: NO periodic idle invasions — battles happen only
+      // inside Campaign stages and Arena. Idle rooms only earn money.
 
       // 2. Per-Room Production Cycles + Boss $1/s Baseline -> Accumulate in each room's Cash Vault (uncapped!)
       const nextRooms = cur.rooms.map((r, rIdx) => {
@@ -1426,7 +1426,7 @@ for (const s of staffSimsRef.current) {
       }
       return next;
     });
-    showToast(`Purchased: ${product.title}!`);
+    showToast(`${t(lang, 'purchasedToast')}: ${product.title}!`);
   };
 
   const handleLaunchStage = (stage: StageDef) => {
@@ -1508,7 +1508,6 @@ for (const s of staffSimsRef.current) {
     (state.keys.metallic ?? 0) +
     (state.keys.golden ?? 0) +
     (state.keys.super ?? 0);
-  const auditEtaSec = Math.max(0, Math.floor((state.nextAuditAt - nowMs) / 1000));
   const activeRoom = state.rooms[state.activeRoomIndex];
 
   return (
@@ -1564,13 +1563,13 @@ for (const s of staffSimsRef.current) {
 
           {/* Simple Cash Display */}
           <div className="flex items-center gap-1 font-display font-extrabold text-sm sm:text-base text-[#FFD23F] text-stroke-dark tabular-nums">
-            <SkullCoinIcon className="w-4 h-4 sm:w-5 sm:h-5" />
+            <BanknoteIcon className="w-5 h-5 sm:w-6 sm:h-6" />
             <span>{formatMoney(state.cash)}</span>
           </div>
 
           {/* Simple Ruby Display */}
-          <div className="flex items-center gap-1 font-display font-extrabold text-xs sm:text-sm text-[#FF8EC4] text-stroke-sm tabular-nums">
-            <PinkGemIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+          <div className="flex items-center gap-1 font-display font-extrabold text-xs sm:text-sm text-[#7DD3FC] text-stroke-sm tabular-nums">
+            <DiamondIcon className="w-5 h-5 sm:w-6 sm:h-6" />
             <span>{formatLocaleNumber(state.gems, lang)}</span>
           </div>
         </div>
@@ -1590,13 +1589,22 @@ for (const s of staffSimsRef.current) {
           </button>
 
           <TactileButton
-            variant={activeAuditWaveRef.current.active ? 'red' : 'blue'}
-            onClick={() => setActiveModal('audit_schedule')}
-            className="!px-2 !py-0.5 text-[11px]"
+            variant={activeBattle ? 'red' : 'blue'}
+            onClick={() => {
+              sfx.click();
+              if (activeBattle) {
+                // Battle running: bring the battle screen to the front
+                setActiveModal(null);
+                setInspectorTarget(null);
+              } else {
+                setActiveModal('audit_schedule');
+              }
+            }}
+            className={`!px-2 !py-0.5 text-[11px] ${activeBattle ? 'animate-pulse ring-2 ring-[#FB7185]' : ''}`}
           >
             <span className="flex items-center gap-1 tabular-nums">
-              <ShieldAlert className="w-3.5 h-3.5 text-[#FB7185]" />
-              {activeAuditWaveRef.current.active ? t(lang, 'liveLabel') : formatCycleTimer(auditEtaSec)}
+              <span className={`w-2 h-2 rounded-full ${activeBattle ? 'bg-[#FB7185] animate-ping' : 'bg-[#34D399]'}`} />
+              {t(lang, 'liveLabel')}
             </span>
           </TactileButton>
 
@@ -1680,22 +1688,6 @@ for (const s of staffSimsRef.current) {
       )}
 
       {/* STAFF & TRAP INSPECTOR */}
-      {inspectorTarget && (
-        <StaffInspectorModal
-          state={state}
-          roomId={inspectorTarget.roomId}
-          initialHeroId={inspectorTarget.heroId}
-          initialTab={inspectorTarget.tab}
-          onClose={() => setInspectorTarget(null)}
-          onAssignToRoom={handleAssignToRoom}
-          onUnlockAndAssign={(heroId, payWith, rId) => handleUnlockHero(heroId, payWith, rId)}
-          onLevelUpHero={handleLevelUpHero}
-          onStarUpHero={handleStarUpHero}
-          onEquipItem={handleEquipItem}
-          onUpgradeTrap={handleUpgradeTrap}
-        />
-      )}
-
       {/* ROSTER MODAL */}
       {activeModal === 'roster' && (
         <RosterModal
@@ -1799,7 +1791,7 @@ for (const s of staffSimsRef.current) {
           state={state}
           chestResult={chestResult}
           onClose={() => setActiveModal(null)}
-          onTriggerAuditNow={launchAuditWave}
+          onGoCampaign={() => setActiveModal('adventure')}
           onOpenChest={handleOpenChest}
         />
       )}
@@ -1989,7 +1981,26 @@ for (const s of staffSimsRef.current) {
         </WoodModal>
       )}
 
-      {/* FULLSCREEN ADVENTURE / ARENA / BOT BATTLE OVERLAY */}
+      {inspectorTarget && (
+        <ErrorBoundary>
+        <StaffInspectorModal
+          state={state}
+          roomId={inspectorTarget.roomId}
+          initialHeroId={inspectorTarget.heroId}
+          initialTab={inspectorTarget.tab}
+          onClose={() => setInspectorTarget(null)}
+          onAssignToRoom={handleAssignToRoom}
+          onUnlockAndAssign={(heroId, payWith, rId) => handleUnlockHero(heroId, payWith, rId)}
+          onLevelUpHero={handleLevelUpHero}
+          onStarUpHero={handleStarUpHero}
+          onEquipItem={handleEquipItem}
+          onUpgradeTrap={handleUpgradeTrap}
+        />
+        </ErrorBoundary>
+      )}
+
+
+      {/* FULLSCREEN CAMPAIGN / ARENA / BOT BATTLE OVERLAY */}
       {activeBattle && (
         <BattleScreen
           lang={lang}
