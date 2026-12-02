@@ -1,0 +1,1864 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActiveModal,
+  AuditChestTier,
+  AuthProvider,
+  BillingProduct,
+  CountryBranchState,
+  CountryId,
+  EquipSlot,
+  GameState,
+  HeroDef,
+  Language,
+  OwnedHero,
+  PetId,
+  Rarity,
+  RoomId,
+  StageDef,
+  UpgradeBatch,
+} from './types/game';
+import { COUNTRIES } from './data/countries';
+import { EQUIPMENT_CATALOG, HEROES, HERO_BY_ID } from './data/heroes';
+import { ROOMS, ROOM_BY_ID } from './data/rooms';
+import { ENEMY_BY_ID, buildScheduledAuditSquad, getScheduledChestTier } from './data/enemies';
+import { BATTLE_PASS_TIERS, WheelSlice, computeVipLevel } from './data/shop';
+import {
+  computeOfflineEarnings,
+  createDefaultRooms,
+  formatCycleTimer,
+  formatExactMoney,
+  formatMoney,
+  getAssignedStaffForRoom,
+  getRoomPerson,
+  normalizeRoomStaff,
+  getCompanyIncomePerSec,
+  getCostDiscountRatio,
+  getEnemyStats,
+  getHeroCombatStats,
+  heroRecruitCost,
+  heroUpgradeCost,
+  roomBatchUpgradePlan,
+  roomCyclePayout,
+  roomEffectiveCycleSec,
+  roomVaultThreshold,
+  roomVaultUpgradeCost,
+  trapDamage,
+  trapUpgradeCost,
+  xpRequiredForLevel,
+} from './utils/balance';
+import { detectDeviceLanguage, formatLocaleNumber, getCountryName, t } from './utils/i18n';
+import { sfx } from './utils/sound';
+import {
+  LiveEnemySim,
+  LiveStaffSim,
+  ROOM_STRIDE,
+  ROOM_W,
+  RoomFloatText,
+  RoomFxRing,
+  TrapSim,
+  STAGE_BASELINE_Y,
+  STAGE_STAFF_X,
+  StageProjectile,
+} from './canvas/roomsRenderer';
+import {
+  PinkGemIcon,
+  SegmentedBar,
+  SkullCoinIcon,
+  SpinWheelIcon,
+  TactileButton,
+  WoodModal,
+} from './components/ChunkyUI';
+import { RoomsViewport } from './components/RoomsViewport';
+import { StaffInspectorModal } from './components/StaffInspectorModal';
+import { EntryFlow } from './components/EntryFlow';
+import { WheelModal } from './components/WheelModal';
+import { AuditModal } from './components/AuditModal';
+import { RosterModal } from './components/RosterModal';
+import { AdventureModal } from './components/AdventureModal';
+import { BattleLaunchConfig, BattleScreen } from './components/BattleScreen';
+import { ArenaModal } from './components/ArenaModal';
+import { ShopModal } from './components/ShopModal';
+import { AlmanacModal } from './components/AlmanacModal';
+import { SettingsModal } from './components/SettingsModal';
+import { KeyRound, ShieldAlert } from 'lucide-react';
+
+const SAVE_KEY = 'office_idle_war_rooms_v3';
+
+function createInitialState(testMode: boolean, lang: Language = detectDeviceLanguage()): GameState {
+  const ownedHeroes: Record<string, OwnedHero> = {};
+  if (testMode) {
+    HEROES.forEach((h, idx) => {
+      const targetRoom = h.id === 'gate_keeper' ? 'gate' : idx < 12 ? ROOMS[idx].id : idx < 24 ? ROOMS[idx - 12].id : null;
+      ownedHeroes[h.id] = {
+        heroId: h.id,
+        level: 8,
+        stars: 2,
+        shards: 0,
+        assignedRoomId: targetRoom,
+        equipment: {},
+      };
+    });
+  }
+
+  const rooms = createDefaultRooms().map((r, idx) =>
+    testMode
+      ? {
+          ...r,
+          unlocked: true,
+          level: Math.max(1, 28 - idx * 2),
+          trapLevel: 4,
+        }
+      : r
+  );
+
+  const branches = {} as Record<CountryId, CountryBranchState>;
+  for (const c of COUNTRIES) {
+    branches[c.id] = {
+      country: c.id,
+      unlocked: testMode ? true : c.id === 'global',
+      branchLevel: testMode ? 10 : 1,
+      branchXp: 0,
+      equippedPets: testMode && c.id === 'global' ? ['pepper', 'pico'] : [],
+      highestStageCleared: testMode ? 6 : 0,
+    };
+  }
+
+  return {
+    languageChosen: false,
+    language: lang,
+    introSeen: testMode,
+    tutorialStep: testMode ? 3 : 0,
+    soundEnabled: true,
+    sfxVolume: 80,
+    musicVolume: 50,
+    notificationsEnabled: true,
+    testMode,
+
+    account: {
+      loggedIn: testMode,
+      provider: 'guest',
+      managerName: testMode ? 'Sandbox CEO' : 'Boss',
+      avatarId: '🦁',
+      cloudStatus: 'saved',
+      lastSyncAt: Date.now(),
+    },
+
+    cash: testMode ? 1_000_000_000 : 0,
+    accumulatedCash: testMode ? 4850 : 0,
+    gems: testMode ? 99999 : 50,
+    insuranceCash: testMode ? 500 : 0,
+    keys: {
+      wooden: testMode ? 3 : 0,
+      metallic: testMode ? 2 : 0,
+      golden: testMode ? 1 : 0,
+      super: testMode ? 1 : 0,
+    },
+    playerLevel: testMode ? 100 : 1,
+    playerXp: 0,
+
+    rooms,
+    activeRoomIndex: 0,
+    upgradeBatch: 1,
+
+    prestigeCount: 0,
+    relics: {
+      golden_charter: 0,
+      midnight_vault: 0,
+      turbo_clock: 0,
+      iron_contract: 0,
+      audit_bounty: 0,
+      guild_discount: 0,
+    },
+
+    auditStreak: 0,
+    nextAuditAt: Date.now() + 75_000,
+    homeAuditDefeatedCount: 0,
+    motivationBoostUntil: 0,
+    motivationSpeedUntil: 0,
+    wheelSpinsToday: 0,
+
+    totalSpentUsd: 0,
+    vipLevel: 0,
+    monthlyCardExpiresAt: 0,
+    monthlyCardLastClaimDay: '',
+    starterPackBought: false,
+    purchasedProducts: [],
+    dailyDealsPurchased: [],
+    pityLegendary: 0,
+    pityHeroic: 0,
+    heroShards: {},
+    levelShardsSpent: {},
+    eventPity: 0,
+    eventPacksOpened: 0,
+    eventSeasonStart: Date.now(),
+    eventSeasonIndex: 0,
+    eventMilestonesClaimed: [],
+    eventFreePacks: 0,
+    battlePass: {
+      premiumUnlocked: false,
+      points: 0,
+      claimedFreeLevels: [],
+      claimedPremiumLevels: [],
+      missionsCompleted: {},
+      missionsClaimed: [],
+    },
+
+    arenaCups: testMode ? 1250 : 0,
+    arenaDefenseLogs: testMode
+      ? [
+          {
+            id: 'log_init',
+            attackerName: 'KenjiDev',
+            attackerPower: 940,
+            wonDefense: true,
+            cupsDelta: 18,
+            cashReward: 1200,
+            timestamp: Date.now() - 3600_000,
+          },
+        ]
+      : [],
+
+    lastActiveTimestamp: Date.now(),
+    activeCountry: 'global',
+    ownedHeroes,
+    unlockedEquipment: testMode ? { eq_stapler_brass: 2, eq_mug_espresso: 2, eq_badge_union: 2 } : {},
+    unlockedPets: testMode ? ['biscuit', 'pepper', 'pico'] : ['biscuit'],
+    branches,
+  };
+}
+
+function loadSavedState(): GameState {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return createInitialState(false); // Fresh Career by default!
+    const parsed = JSON.parse(raw) as GameState;
+    if (!parsed || !Array.isArray(parsed.rooms) || (parsed.rooms.length !== 11 && parsed.rooms.length !== 12)) {
+      return createInitialState(false);
+      }
+      const freshState = createInitialState(false);
+      const migratedRooms = freshState.rooms.map((d) => {
+        const old = parsed.rooms.find((r) => r.id === d.id);
+        return old ? { ...d, ...old, storedCash: (old.storedCash ?? 0) + (d.id === 'gate' ? (parsed.accumulatedCash ?? 0) : 0), vaultMult: old.vaultMult ?? 1 } : d;
+        });
+const branches = { ...freshState.branches, ...(parsed.branches ?? {})
+          };
+          const migratedOwned = normalizeRoomStaff(parsed.ownedHeroes ?? {});
+const heroShards: Record<string, number> = { ...(parsed.heroShards ?? {}) };
+for (const o of Object.values(migratedOwned)) {
+  if (heroShards[o.heroId] === undefined) heroShards[o.heroId] = o.shards ?? 0;
+}
+const nowTs = Date.now();
+let eventSeasonStart = parsed.eventSeasonStart ?? nowTs;
+let eventSeasonIndex = parsed.eventSeasonIndex ?? 0;
+let eventPity = parsed.eventPity ?? 0;
+let eventPacksOpened = parsed.eventPacksOpened ?? 0;
+let eventMilestonesClaimed = parsed.eventMilestonesClaimed ?? [];
+let eventFreePacks = parsed.eventFreePacks ?? 0;
+if (nowTs - eventSeasonStart >= EVENT_SEASON_MS) {
+  const elapsedSeasons = Math.floor((nowTs - eventSeasonStart) / EVENT_SEASON_MS);
+  eventSeasonStart += elapsedSeasons * EVENT_SEASON_MS;
+  eventSeasonIndex += elapsedSeasons;
+  eventPity = 0;
+  eventPacksOpened = 0;
+  eventMilestonesClaimed = [];
+  eventFreePacks = 0;
+}
+return {
+  ...freshState,
+  ...parsed,
+  rooms: migratedRooms,
+  branches,
+  activeRoomIndex: Math.min(Math.max(0, parsed.activeRoomIndex ?? 0), migratedRooms.length - 1),
+  ownedHeroes: migratedOwned,
+  heroShards,
+  levelShardsSpent: parsed.levelShardsSpent ?? {},
+  eventPity,
+  eventPacksOpened,
+  eventSeasonStart,
+  eventSeasonIndex,
+  eventMilestonesClaimed,
+  eventFreePacks,
+};
+          } catch {
+    return createInitialState(false);
+  }
+}
+
+export default function App() {
+  const [state, setState] = useState<GameState>(loadSavedState);
+  // One person per room: keep the signature hero as the room's person and
+  // return any extra assigned staff to the roster after hires/assignments.
+  useEffect(() => {
+    const normalized = normalizeRoomStaff(state.ownedHeroes);
+    const changed = Object.values(state.ownedHeroes).some((o) => normalized[o.heroId]?.assignedRoomId !== o.assignedRoomId);
+    if (changed) setState((prev) => ({ ...prev, ownedHeroes: normalizeRoomStaff(prev.ownedHeroes) }));
+  }, [state.ownedHeroes]);
+  const [enteredGame, setEnteredGame] = useState<boolean>(() => {
+    const s = loadSavedState();
+    return s.testMode || (s.languageChosen && s.account.loggedIn && s.introSeen);
+  });
+
+  const [modalStack, setModalStack] = useState<ActiveModal[]>([]);
+  const activeModal: ActiveModal = modalStack[modalStack.length - 1] ?? null;
+  const setActiveModal = (m: ActiveModal) => {
+    if (m === null) setModalStack((s) => s.slice(0, -1));
+    else setModalStack((s) => (s[s.length - 1] === m ? s : [...s, m]));
+  };
+  const [inspectorTarget, setInspectorTarget] = useState<{
+    roomId: RoomId;
+    heroId?: string;
+    tab: 'staff' | 'trap';
+  } | null>(null);
+  const [activeBattle, setActiveBattle] = useState<BattleLaunchConfig | null>(null);
+  const [offlinePopup, setOfflinePopup] = useState<{
+    earned: number;
+    hours: number;
+    ratePct: number;
+  } | null>(null);
+  const [chestResult, setChestResult] = useState<{
+    tier: AuditChestTier;
+    cash: number;
+    heroId: string;
+    equipId?: string;
+  } | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  // Real-time room-by-room simulation refs
+  const staffSimsRef = useRef<LiveStaffSim[]>([]);
+  const enemySimsRef = useRef<LiveEnemySim[]>([]);
+  const projectilesRef = useRef<StageProjectile[]>([]);
+  const trapSimsRef = useRef<Record<string, TrapSim>>({});
+  const floatsRef = useRef<RoomFloatText[]>([]);
+  const ringsRef = useRef<RoomFxRing[]>([]);
+  const activeAuditWaveRef = useRef<{
+    active: boolean;
+    pendingSubWaves: { delay: number; enemies: { type: keyof typeof ENEMY_BY_ID; count: number }[] }[];
+    isMega: boolean;
+    streakTarget: number;
+    goldEarned: number;
+  }>({
+    active: false,
+    pendingSubWaves: [],
+    isMega: false,
+    streakTarget: 1,
+    goldEarned: 0,
+  });
+
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  const lang = state.language;
+  const branch = state.branches[state.activeCountry];
+  const incomePerSec = useMemo(() => getCompanyIncomePerSec(state), [state]);
+
+  useEffect(() => {
+    sfx.enabled = state.soundEnabled;
+    sfx.sfxVolume = state.sfxVolume / 100;
+    sfx.musicVolume = state.musicVolume / 100;
+  }, [state.soundEnabled, state.sfxVolume, state.musicVolume]);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 2500);
+  };
+
+  // Sync live patrolling staff objects whenever ownedHeroes / rooms change
+  useEffect(() => {
+    const existingMap = new Map(staffSimsRef.current.map((s) => [s.heroId, s]));
+    const nextList: LiveStaffSim[] = [];
+    for (const owned of Object.values(state.ownedHeroes)) {
+      if (!owned.assignedRoomId) continue;
+      const roomDef = ROOM_BY_ID[owned.assignedRoomId];
+      const heroDef = HERO_BY_ID[owned.heroId];
+      if (!roomDef || !heroDef) continue;
+      const stats = getHeroCombatStats(heroDef, owned);
+      const relicCombat = 1 + (state.relics.iron_contract ?? 0) * 0.2;
+      const maxHp = Math.round(stats.hp * relicCombat);
+      const atk = Math.round(stats.atk * relicCombat);
+
+      const prev = existingMap.get(owned.heroId);
+      if (prev && prev.roomId === owned.assignedRoomId) {
+        nextList.push({
+          ...prev,
+          maxHp,
+          hp: Math.min(maxHp, prev.hp > 0 ? prev.hp : maxHp),
+          atk,
+          rangePx: Math.max(46, stats.range * 54),
+          aspd: stats.aspd,
+          crit: stats.crit,
+          isSacrifice: heroDef.roomRole === 'sacrifice',
+        });
+      } else {
+        nextList.push({
+          heroId: owned.heroId,
+          roomId: owned.assignedRoomId,
+x: STAGE_STAFF_X,
+y: STAGE_BASELINE_Y,
+vx: 0,
+dir: -1,
+          hp: maxHp,
+          maxHp,
+          atk,
+          rangePx: Math.max(46, stats.range * 54),
+          aspd: stats.aspd,
+          crit: stats.crit,
+          mana: 0,
+          stacks: 0,
+          cooldown: 0.2,
+          knockedOut: false,
+          isSacrifice: heroDef.roomRole === 'sacrifice',
+          hitFlashUntil: 0,
+          attackAnimUntil: 0,
+          shield: 0,
+        });
+      }
+    }
+    staffSimsRef.current = nextList;
+  }, [state.ownedHeroes, state.relics.iron_contract]);
+
+  // Check offline earnings on boot
+  useEffect(() => {
+    const now = Date.now();
+    const elapsedSec = Math.floor((now - state.lastActiveTimestamp) / 1000);
+    if (enteredGame && elapsedSec >= 30) {
+      const { earned, cappedSeconds, rate } = computeOfflineEarnings(incomePerSec, elapsedSec, state);
+      if (earned >= 5) {
+        setOfflinePopup({
+          earned,
+          hours: Number((cappedSeconds / 3600).toFixed(1)),
+          ratePct: Math.round(rate * 100),
+        });
+      }
+    }
+  }, [enteredGame]);
+
+  // Autosave with Cloud Sync pulse
+  useEffect(() => {
+    const saveTimer = setInterval(() => {
+      try {
+        localStorage.setItem(
+          SAVE_KEY,
+          JSON.stringify({
+            ...stateRef.current,
+            lastActiveTimestamp: Date.now(),
+            account: { ...stateRef.current.account, cloudStatus: 'saved', lastSyncAt: Date.now() },
+          })
+        );
+      } catch {
+        // ignore quota errors
+      }
+    }, 1500);
+    return () => clearInterval(saveTimer);
+  }, []);
+
+  const grantXp = (prev: GameState, xpGain: number): GameState => {
+    let lv = prev.playerLevel;
+    let xp = prev.playerXp + xpGain;
+    while (xp >= xpRequiredForLevel(lv)) {
+      xp -= xpRequiredForLevel(lv);
+      lv += 1;
+    }
+    return { ...prev, playerLevel: lv, playerXp: xp };
+  };
+
+  const bumpMission = (prev: GameState, missionId: string, delta: number): GameState => ({
+    ...prev,
+    battlePass: {
+      ...prev.battlePass,
+      missionsCompleted: {
+        ...prev.battlePass.missionsCompleted,
+        [missionId]: (prev.battlePass.missionsCompleted[missionId] ?? 0) + delta,
+      },
+    },
+  });
+
+  const launchAuditWave = () => {
+    const cur = stateRef.current;
+    if (activeAuditWaveRef.current.active) return;
+    const streakTarget = cur.auditStreak + 1;
+    const unlockedCount = cur.rooms.filter((r) => r.unlocked).length;
+    const squad = buildScheduledAuditSquad(Math.max(1, cur.playerLevel), cur.auditStreak, unlockedCount);
+    const pendingSubWaves = Array.from({ length: squad.wavesCount }, (_, idx) => ({
+      delay: idx === 0 ? 0.4 : 7.5 * idx,
+      enemies: squad.enemies,
+    }));
+    activeAuditWaveRef.current = {
+      active: true,
+      pendingSubWaves,
+      isMega: squad.isMega,
+      streakTarget,
+      goldEarned: 0,
+    };
+    sfx.skill();
+    showToast(squad.isMega ? `${t(lang,'megaAuditWave')} #${streakTarget} ${t(lang,'atSecurityGate')}` : `${t(lang,'taxAuditIncoming')} #${streakTarget}`);
+  };
+
+  // Main 150ms Room Cycles + Room-by-Room Combat Loop
+  useEffect(() => {
+    const dt = 0.15;
+    const interval = setInterval(() => {
+      const cur = stateRef.current;
+      const now = Date.now();
+      const timeSec = performance.now() / 1000;
+      setNowMs(now);
+
+      // 1. Trigger Scheduled Audit when timer reaches 0 (pause auto-audits during onboarding steps 0..2)
+      if (enteredGame && cur.tutorialStep >= 3 && now >= cur.nextAuditAt && !activeAuditWaveRef.current.active) {
+        launchAuditWave();
+      }
+
+      // 2. Per-Room Production Cycles + Boss $1/s Baseline -> Accumulate in each room's Cash Vault (uncapped!)
+      const nextRooms = cur.rooms.map((r, rIdx) => {
+        if (!r.unlocked) return r;
+        const def = ROOM_BY_ID[r.id];
+        const staff = getAssignedStaffForRoom(r.id, cur.ownedHeroes);
+        const speedBoost = cur.motivationSpeedUntil > now;
+        const cyc = roomEffectiveCycleSec(def, r, staff, cur.relics, speedBoost, cur.vipLevel);
+        const pay = roomCyclePayout(def, r, staff, cur);
+        const roomRatePerSec = pay / cyc + (rIdx === 0 ? 1 : 0);
+        let prog = r.cycleProgressSec + dt;
+        if (prog >= cyc) {
+          prog = prog % cyc;
+          floatsRef.current.push({
+            worldX: rIdx * ROOM_STRIDE + ROOM_W * 0.55,
+            y: 120,
+            text: `+${formatMoney(pay)}`,
+            color: '#FFD23F',
+            age: 0,
+          });
+        }
+        return {
+          ...r,
+          cycleProgressSec: prog,
+          storedCash: (r.storedCash ?? 0) + roomRatePerSec * dt,
+        };
+      });
+
+      // 3. Advance Room-by-Room Tax Audit Combat
+      const waveCtrl = activeAuditWaveRef.current;
+      const highestUnlockedIdx = cur.rooms.reduce((m, r, i) => (r.unlocked ? i : m), 0);
+
+      if (waveCtrl.active) {
+        // Spawn pending sub-waves from Room #1 left entrance
+        const toSpawn = waveCtrl.pendingSubWaves.filter((pw) => pw.delay <= 0);
+        waveCtrl.pendingSubWaves = waveCtrl.pendingSubWaves
+          .filter((pw) => pw.delay > 0)
+          .map((pw) => ({ ...pw, delay: pw.delay - dt }));
+
+        for (const sw of toSpawn) {
+          let offset = 0;
+          for (const g of sw.enemies) {
+            const eDef = ENEMY_BY_ID[g.type];
+            const stats = getEnemyStats(
+              eDef.baseHp,
+              eDef.baseAtk,
+              Math.max(1, waveCtrl.streakTarget),
+              cur.activeCountry,
+              eDef.isElite,
+              eDef.isBoss
+            );
+            for (let c = 0; c < g.count; c++) {
+              enemySimsRef.current.push({
+                uid: `aud_${Date.now()}_${Math.random()}`,
+                type: g.type,
+                roomIndex: 0,
+worldX: 16 - offset * 26,
+y: STAGE_BASELINE_Y,
+                hp: stats.hp,
+                maxHp: stats.hp,
+                atk: stats.atk,
+                speedPx: eDef.speed * 42,
+                rangePx: Math.max(40, eDef.range * 42),
+                cooldown: 0.4,
+                hitFlashUntil: 0,
+
+                slowUntil: 0,
+                stunUntil: 0,
+                burnUntil: 0,
+                isBoss: Boolean(eDef.isBoss),
+              });
+              offset += 1;
+            }
+          }
+        }
+
+        // Traps tick inside each occupied room
+        for (let rIdx = 0; rIdx <= highestUnlockedIdx; rIdx++) {
+          const roomDef = ROOMS[rIdx];
+          const roomState = cur.rooms[rIdx];
+          const inRoom = enemySimsRef.current.filter((e) => e.roomIndex === rIdx && e.hp > 0);
+          if (inRoom.length === 0) continue;
+
+          const trap = trapSimsRef.current[roomDef.id] ?? { cooldown: 0, triggerFlashUntil: 0 };
+          trap.cooldown -= dt;
+          if (trap.cooldown <= 0) {
+            trap.cooldown = roomDef.trap.cooldownSec;
+            trap.triggerFlashUntil = timeSec + 0.45;
+            const dmg = trapDamage(roomDef, roomState.trapLevel);
+            for (const target of inRoom) {
+              target.hp -= dmg;
+              if (roomDef.trap.effect === 'slow') target.slowUntil = timeSec + 2.6;
+              if (roomDef.trap.effect === 'stun') target.stunUntil = timeSec + 1.4;
+              if (roomDef.trap.effect === 'burn') target.burnUntil = timeSec + 3.0;
+              if (roomDef.trap.effect === 'knockback') target.worldX = Math.max(rIdx * ROOM_STRIDE + 10, target.worldX - 38);
+              floatsRef.current.push({
+                worldX: target.worldX,
+                y: target.y - 44,
+                text: `-${dmg} TRAP`,
+                color: roomDef.trap.color,
+                age: 0,
+              });
+            }
+            ringsRef.current.push({
+              worldX: rIdx * ROOM_STRIDE + 62,
+              y: 226,
+              r: 16,
+              color: roomDef.trap.color,
+              age: 0,
+            });
+          }
+          trapSimsRef.current[roomDef.id] = trap;
+        }
+
+// Flat stage: shared inspector damage application (melee + projectiles)
+const damageStaffSim = (target: (typeof staffSimsRef.current)[number], rawDmg: number) => {
+  const tRoomIdx = ROOM_BY_ID[target.roomId]?.order ?? 0;
+  const tRoomStart = tRoomIdx * ROOM_STRIDE;
+  const tRoomDef = ROOMS[tRoomIdx];
+  let dmg = rawDmg;
+  if (target.shield > 0) {
+    const absorb = Math.min(target.shield, dmg);
+    target.shield -= absorb;
+    dmg -= absorb;
+          }
+          target.hp -= dmg;
+          target.hitFlashUntil = timeSec + 0.14;
+          target.mana = Math.min(100, target.mana + 12);
+          floatsRef.current.push({
+            worldX: tRoomStart + target.x,
+            y: target.y - 54,
+            text: `-${dmg}`,
+            color: '#FB7185',
+            age: 0,
+                  });
+                  if (target.hp <= 0) {
+                    target.hp = 0;
+                    target.knockedOut = true;
+                    if (target.isSacrifice) {
+                      const sacBonus = Math.max(40, Math.round(tRoomDef.basePayout * 4));
+                      waveCtrl.goldEarned += sacBonus;
+                      floatsRef.current.push({
+                        worldX: tRoomStart + target.x,
+                        y: target.y - 72,
+                        text: `SACRIFICE +${formatMoney(sacBonus)}!`,
+                        color: '#FF8EC4',
+                        age: 0,
+                              });
+                              for (const mate of staffSimsRef.current) {
+                                if (mate !== target && !mate.knockedOut && mate.hp > 0 && mate.roomId === target.roomId) {
+                                  mate.atk = Math.round(mate.atk * 1.25);
+                                        }
+                                      }
+                            }
+                          }
+        };
+                // Enemies move room-by-room & fight defending staff
+        let breachedCompany = false;
+        for (const e of enemySimsRef.current) {
+          if (e.hp <= 0) continue;
+          if (e.burnUntil > timeSec) e.hp -= Math.max(2, e.maxHp * 0.025 * dt);
+          if (e.stunUntil > timeSec) continue;
+          e.y = STAGE_BASELINE_Y;
+          const queuedBehind = enemySimsRef.current.some(
+            (o) => o !== e && o.hp > 0 && o.roomIndex === e.roomIndex && o.worldX > e.worldX && o.worldX - e.worldX < 26,
+          );
+          if (queuedBehind) continue;
+
+
+          const rIdx = Math.min(highestUnlockedIdx, Math.max(0, e.roomIndex));
+          const roomDef = ROOMS[rIdx];
+          const roomStart = rIdx * ROOM_STRIDE;
+          const defenders = staffSimsRef.current.filter(
+            (s) => s.roomId === roomDef.id && !s.knockedOut && s.hp > 0
+          );
+
+          if (defenders.length === 0) {
+            // Room cleared/unstaffed -> march rightward to next room!
+            const slowF = e.slowUntil > timeSec ? 0.55 : 1;
+            e.worldX += e.speedPx * slowF * dt;
+            const nextRoomStart = (rIdx + 1) * ROOM_STRIDE;
+            if (e.worldX >= nextRoomStart + 18) {
+              if (rIdx < highestUnlockedIdx) {
+                e.roomIndex = rIdx + 1;
+              } else if (e.worldX >= highestUnlockedIdx * ROOM_STRIDE + ROOM_W - 24) {
+                breachedCompany = true;
+              }
+            }
+          } else {
+            // Engage nearest defender inside this room
+            let nearest = defenders[0];
+            let minDist = Math.abs(roomStart + nearest.x - e.worldX);
+            for (const d of defenders) {
+              const dist = Math.abs(roomStart + d.x - e.worldX);
+              if (dist < minDist) {
+                minDist = dist;
+                nearest = d;
+              }
+            }
+            const targetWorldX = roomStart + nearest.x;
+            if (minDist > e.rangePx) {
+              const slowF = e.slowUntil > timeSec ? 0.55 : 1;
+              e.worldX += Math.sign(targetWorldX - e.worldX) * e.speedPx * slowF * dt;
+            } else {
+              e.cooldown -= dt;
+              if (e.cooldown <= 0) {
+                e.cooldown = 1.1;
+if (e.rangePx > 60) {
+  projectilesRef.current.push({
+    id: Date.now() + Math.random(),
+    x: e.worldX + 18,
+    y: STAGE_BASELINE_Y - 34,
+    dir: 1,
+    speed: 260,
+    dmg: e.atk,
+    crit: false,
+    kind: 'staff',
+    targetId: nearest.heroId,
+    roomIndex: e.roomIndex,
+    color: '#FF5A5A',
+  });
+} else {
+  damageStaffSim(nearest, e.atk);
+}
+
+            }
+          }
+        }
+        }
+
+        // Staff AI: defend room if enemies present, else patrol smoothly!
+        for (const s of staffSimsRef.current) {
+          if (s.knockedOut) continue;
+          const rIdx = ROOM_BY_ID[s.roomId]?.order ?? 0;
+          const roomStart = rIdx * ROOM_STRIDE;
+          s.x = STAGE_STAFF_X;
+          s.y = STAGE_BASELINE_Y;
+          s.vx = 0;
+          s.dir = -1;
+
+const roomFoes = enemySimsRef.current.filter((e) => e.roomIndex === rIdx && e.hp > 0 && e.worldX <= roomStart + s.x + 6);
+          if (roomFoes.length > 0) {
+let target = roomFoes[0];
+for (const f of roomFoes) if (f.worldX > target.worldX) target = f;
+const dist = roomStart + s.x - target.worldX;
+if (dist <= s.rangePx) {
+
+              s.vx = 0;
+              s.cooldown -= dt;
+              s.mana = Math.min(100, s.mana + dt * 8);
+              if (s.cooldown <= 0) {
+                s.cooldown = 1 / s.aspd;
+                s.attackAnimUntil = timeSec + 0.18;
+                sfx.hit();
+                if (s.mana >= 100) {
+                  s.mana = 0;
+                  const heroDef = HERO_BY_ID[s.heroId];
+                  const skillDmg = Math.round(s.atk * 2.3);
+                  target.hp -= skillDmg;
+                  target.hitFlashUntil = timeSec + 0.14;
+
+                  if (heroDef?.role === 'tank') s.shield = Math.round(s.maxHp * 0.35);
+                  if (heroDef?.role === 'support') s.hp = Math.min(s.maxHp, s.hp + Math.round(s.maxHp * 0.25));
+                  ringsRef.current.push({ worldX: roomStart + s.x, y: s.y - 12, r: 12, color: '#FFD23F', age: 0 });
+                  floatsRef.current.push({
+                    worldX: target.worldX,
+                    y: target.y - 52,
+                    text: `SKILL -${skillDmg}!`,
+                    color: '#FFD23F',
+                    age: 0,
+                  });
+                } else {
+                  s.stacks += 1;
+                  const emp = s.stacks >= 5;
+                  if (emp) s.stacks = 0;
+                  const crit = emp || Math.random() < s.crit;
+                  const dmg = Math.round(s.atk * (emp ? 2.0 : crit ? 1.65 : 1));
+s.mana = Math.min(100, s.mana + 18);
+if (s.rangePx > 60) {
+  projectilesRef.current.push({
+    id: Date.now() + Math.random(),
+    x: roomStart + s.x - 14,
+    y: STAGE_BASELINE_Y - 34,
+    dir: -1,
+    speed: 300,
+    dmg,
+    crit,
+    kind: 'enemy',
+    targetId: target.uid,
+    roomIndex: rIdx,
+    color: emp ? '#FF7A00' : crit ? '#FFD23F' : '#38BDF8',
+  });
+} else {
+  target.hp -= dmg;
+  target.hitFlashUntil = timeSec + 0.14;
+  floatsRef.current.push({
+    worldX: target.worldX,
+    y: target.y - 44,
+    text: emp ? `-${dmg}★` : crit ? `-${dmg}!` : `-${dmg}`,
+    color: emp ? '#FF7A00' : crit ? '#FFD23F' : '#FFFFFF',
+    age: 0,
+  });
+}
+
+                }
+              }
+            }
+}
+
+        }
+
+// Stage projectiles: horizontal shots on the single front plane
+projectilesRef.current = projectilesRef.current.filter((p) => {
+  p.x += p.dir * p.speed * dt;
+  const pRoomStart = p.roomIndex * ROOM_STRIDE;
+  if (p.kind === 'enemy') {
+    const t = enemySimsRef.current.find((e) => e.uid === p.targetId);
+    if (!t || t.hp <= 0) return false;
+    if (p.x <= t.worldX + 18) {
+      t.hp -= p.dmg;
+      t.hitFlashUntil = timeSec + 0.14;
+      floatsRef.current.push({
+        worldX: t.worldX,
+        y: STAGE_BASELINE_Y - 52,
+        text: p.crit ? `-${p.dmg}!` : `-${p.dmg}`,
+        color: p.crit ? '#FFD23F' : '#FFFFFF',
+        age: 0,
+              });
+              return false;
+            }
+            return p.x > pRoomStart - 24;
+          }
+          const tStaff = staffSimsRef.current.find((s) => s.heroId === p.targetId);
+          if (!tStaff || tStaff.knockedOut || tStaff.hp <= 0) return false;
+          if (p.x >= pRoomStart + tStaff.x - 10) {
+            damageStaffSim(tStaff, p.dmg);
+            return false;
+                  }
+                  return p.x < pRoomStart + ROOM_W + 24;
+        });
+                // Remove defeated enemies & check win/loss
+        const bountyMult = 1 + (cur.relics.audit_bounty ?? 0) * 0.3 + (cur.vipLevel >= 5 ? 0.2 : 0);
+        enemySimsRef.current = enemySimsRef.current.filter((e) => {
+          if (e.hp <= 0) {
+            const rew = Math.round(ENEMY_BY_ID[e.type].goldReward * bountyMult);
+            waveCtrl.goldEarned += rew;
+            return false;
+          }
+          return true;
+        });
+
+        const winWave = waveCtrl.pendingSubWaves.length === 0 && enemySimsRef.current.length === 0;
+        if (breachedCompany || winWave) {
+          waveCtrl.active = false;
+          enemySimsRef.current = [];
+          // Revive all staff cleanly after audit concludes
+          for (const s of staffSimsRef.current) {
+            s.hp = s.maxHp;
+            s.knockedOut = false;
+            s.mana = 0;
+            s.stacks = 0;
+            s.shield = 0;
+          }
+
+          if (winWave) {
+            sfx.victory();
+            const tier = getScheduledChestTier(waveCtrl.streakTarget, waveCtrl.isMega);
+            const bonusCash = waveCtrl.goldEarned + Math.max(80, Math.round(getCompanyIncomePerSec(cur) * 20));
+            showToast(`AUDIT #${waveCtrl.streakTarget} REPELLED! +1 ${tier.toUpperCase()} KEY!`);
+            setState((p) => {
+              let next = {
+                ...p,
+                cash: p.cash + bonusCash,
+                auditStreak: waveCtrl.streakTarget,
+                homeAuditDefeatedCount: p.homeAuditDefeatedCount + 1,
+                nextAuditAt: Date.now() + 95_000,
+                keys: { ...p.keys, [tier]: (p.keys[tier] ?? 0) + 1 },
+              };
+              next = grantXp(next, Math.ceil(xpRequiredForLevel(next.playerLevel) * 0.12));
+              next = bumpMission(next, 'm_audit', 1);
+              return next;
+            });
+          } else {
+            sfx.defeat();
+            showToast('AUDIT BREACHED DIRECTOR VAULT! UPGRADE ROOMS & STAFF!');
+            setState((p) => ({
+              ...p,
+              cash: p.cash + waveCtrl.goldEarned,
+              auditStreak: 0,
+              nextAuditAt: Date.now() + 95_000,
+            }));
+          }
+        }
+      } else {
+// Flat stage: staff hold the right side, facing left
+for (const s of staffSimsRef.current) {
+  s.x = STAGE_STAFF_X;
+  s.y = STAGE_BASELINE_Y;
+  s.vx = 0;
+  s.dir = -1;
+}
+      }
+
+      // Age float texts & FX rings
+      floatsRef.current = floatsRef.current
+        .map((ft) => ({ ...ft, age: ft.age + dt, y: ft.y - dt * 24 }))
+        .filter((ft) => ft.age < 0.85);
+      ringsRef.current = ringsRef.current
+        .map((rg) => ({ ...rg, age: rg.age + dt, r: rg.r + dt * 65 }))
+        .filter((rg) => rg.age < 0.45);
+
+      // Persist cycle progress + per-room stored cash
+      if (enteredGame) {
+        setState((prev) => ({
+          ...prev,
+          rooms: nextRooms,
+        }));
+      }
+    }, 150);
+
+    return () => clearInterval(interval);
+  }, [enteredGame]);
+
+  // === HANDLERS ===
+  const handleCollectRoomCash = (roomId: RoomId) => {
+    const rIdx = state.rooms.findIndex((r) => r.id === roomId);
+    if (rIdx < 0) return;
+    const room = state.rooms[rIdx];
+    const def = ROOM_BY_ID[roomId];
+    const threshold = roomVaultThreshold(def, room);
+    const collectable = Math.floor(room.storedCash ?? 0);
+    if (collectable < 1 || (room.storedCash ?? 0) < threshold) return;
+    sfx.coin();
+    floatsRef.current.push({
+      worldX: rIdx * ROOM_STRIDE + ROOM_W * 0.5,
+      y: 230,
+      text: `+${formatMoney(collectable)} COLLECTED!`,
+      color: '#34D399',
+      age: 0,
+    });
+    setState((prev) => {
+      let next: GameState = {
+        ...prev,
+        cash: prev.cash + collectable,
+        tutorialStep: prev.tutorialStep === 1 ? 2 : prev.tutorialStep,
+        rooms: prev.rooms.map((r) =>
+          r.id === roomId ? { ...r, storedCash: Math.max(0, (r.storedCash ?? 0) - collectable) } : r
+        ),
+      };
+      next = bumpMission(next, 'm_collect', 1);
+      return next;
+    });
+  };
+
+  const handleUpgradeVaultMult = (roomId: RoomId, multFactor: number) => {
+    const def = ROOM_BY_ID[roomId];
+    const roomState = state.rooms.find((r) => r.id === roomId);
+    if (!def || !roomState) return;
+    const discount = getCostDiscountRatio(state);
+    const cost = roomVaultUpgradeCost(def, roomState, multFactor, discount);
+    if (state.cash < cost) return;
+    sfx.place();
+    const newThresh = roomVaultThreshold(def, {
+      vaultMult: Math.max(1, (roomState.vaultMult ?? 1) * multFactor),
+    });
+    setState((prev) => ({
+      ...prev,
+      cash: prev.cash - cost,
+      rooms: prev.rooms.map((r) =>
+        r.id === roomId
+          ? { ...r, vaultMult: Math.max(1, (r.vaultMult ?? 1) * multFactor) }
+          : r
+      ),
+    }));
+    showToast(`${def.defaultName}: Vault Cap ×${multFactor} → ${formatMoney(newThresh)}!`);
+  };
+
+  const handleUpgradeRoom = (roomId: RoomId) => {
+    const rIdx = state.rooms.findIndex((r) => r.id === roomId);
+    if (rIdx < 0) return;
+    const roomState = state.rooms[rIdx];
+    const roomDef = ROOM_BY_ID[roomId];
+    const discount = getCostDiscountRatio(state);
+    const plan = roomBatchUpgradePlan(roomDef, roomState.level, state.upgradeBatch, state.cash, discount);
+    if (plan.levelsBought <= 0 || state.cash < plan.totalCost) return;
+
+    sfx.place();
+    setState((prev) => {
+      let next: GameState = {
+        ...prev,
+        cash: prev.cash - plan.totalCost,
+        tutorialStep: prev.tutorialStep === 2 ? 3 : prev.tutorialStep,
+        rooms: prev.rooms.map((r) =>
+          r.id === roomId ? { ...r, level: r.level + plan.levelsBought } : r
+        ),
+      };
+      next = grantXp(next, Math.max(8, plan.levelsBought * 6));
+      next = bumpMission(next, 'm_upgrade', plan.levelsBought);
+      return next;
+    });
+  };
+
+  const handleUnlockNextRoom = () => {
+    const firstLockedIdx = state.rooms.findIndex((r) => !r.unlocked);
+    if (firstLockedIdx <= 0) return;
+    const prevRoom = state.rooms[firstLockedIdx - 1];
+    const nextDef = ROOMS[firstLockedIdx];
+    if (getAssignedStaffForRoom(prevRoom.id, state.ownedHeroes).length === 0) {
+      showToast(t(lang, 'needStaffToUnlock'));
+      return;
+    }
+    if (state.cash < nextDef.unlockCost) {
+      showToast('Not enough cash!');
+      return;
+    }
+    sfx.victory();
+    setState((prev) => ({
+      ...prev,
+      cash: prev.cash - nextDef.unlockCost,
+      activeRoomIndex: firstLockedIdx,
+      rooms: prev.rooms.map((r, i) => (i === firstLockedIdx ? { ...r, unlocked: true } : r)),
+    }));
+    showToast(`Unlocked #${firstLockedIdx + 1}: ${nextDef.defaultName}!`);
+  };
+
+  const handleRecruitHero = (heroId: string, cost: number, autoAssignRoom?: RoomId) => {
+    if (state.cash < cost || state.ownedHeroes[heroId]) return;
+    sfx.victory();
+    setState((prev) => ({
+      ...prev,
+      cash: prev.cash - cost,
+      tutorialStep: prev.tutorialStep === 0 ? 1 : prev.tutorialStep,
+      ownedHeroes: {
+        ...prev.ownedHeroes,
+        [heroId]: {
+          heroId,
+          level: 1,
+          stars: 1,
+          shards: 0,
+          assignedRoomId: autoAssignRoom ?? null,
+          equipment: {},
+        },
+      },
+    }));
+  };
+
+  const handleAssignToRoom = (heroId: string, roomId: RoomId | null) => {
+    setState((prev) => {
+      const cur = prev.ownedHeroes[heroId];
+      if (!cur) return prev;
+      return {
+        ...prev,
+        ownedHeroes: normalizeRoomStaff({ ...prev.ownedHeroes, [heroId]: { ...cur, assignedRoomId: roomId } }),
+      };
+    });
+  };
+
+  const handleUpgradeHero = (heroId: string) => {
+    const hero = HERO_BY_ID[heroId];
+    const owned = state.ownedHeroes[heroId];
+    if (!hero || !owned || owned.level >= 20) return;
+    const cost = heroUpgradeCost(owned.level, hero.rarity);
+    if (state.cash < cost) return;
+    sfx.place();
+    setState((prev) => ({
+      ...prev,
+      cash: prev.cash - cost,
+      ownedHeroes: {
+        ...prev.ownedHeroes,
+        [heroId]: { ...owned, level: owned.level + 1 },
+      },
+    }));
+  };
+
+  const handleEquipItem = (heroId: string, slot: EquipSlot, equipId: string | undefined) => {
+    setState((prev) => {
+      const owned = prev.ownedHeroes[heroId];
+      if (!owned) return prev;
+      return {
+        ...prev,
+        ownedHeroes: {
+          ...prev.ownedHeroes,
+          [heroId]: {
+            ...owned,
+            equipment: { ...owned.equipment, [slot]: equipId },
+          },
+        },
+      };
+    });
+  };
+
+  const handleUpgradeTrap = (roomId: RoomId) => {
+    const def = ROOM_BY_ID[roomId];
+    const roomState = state.rooms.find((r) => r.id === roomId);
+    if (!roomState) return;
+    const cost = trapUpgradeCost(def, roomState.trapLevel, getCostDiscountRatio(state));
+    if (state.cash < cost) return;
+    sfx.place();
+    setState((prev) => ({
+      ...prev,
+      cash: prev.cash - cost,
+      rooms: prev.rooms.map((r) => (r.id === roomId ? { ...r, trapLevel: r.trapLevel + 1 } : r)),
+    }));
+  };
+
+  const handleSpinReward = (slice: WheelSlice) => {
+    setState((prev) => {
+      let next: GameState = {
+        ...prev,
+        wheelSpinsToday: prev.wheelSpinsToday + 1,
+      };
+      if (slice.kind === 'income_2x') {
+        next.motivationBoostUntil = Math.max(Date.now(), prev.motivationBoostUntil) + slice.value * 1000;
+      } else if (slice.kind === 'speed_2x') {
+        next.motivationSpeedUntil = Math.max(Date.now(), prev.motivationSpeedUntil) + slice.value * 1000;
+      } else if (slice.kind === 'gems') {
+        next.gems += slice.value;
+      } else if (slice.kind === 'cash_burst') {
+        next.cash += Math.max(150, Math.round(getCompanyIncomePerSec(prev) * slice.value));
+      } else if (slice.kind === 'key_metallic') {
+        next.keys = { ...prev.keys, metallic: prev.keys.metallic + 1 };
+      } else if (slice.kind === 'key_golden') {
+        next.keys = { ...prev.keys, golden: prev.keys.golden + 1 };
+      }
+      next = bumpMission(next, 'm_wheel', 1);
+      return next;
+    });
+  };
+
+  const handleOpenChest = (tier: AuditChestTier) => {
+    if ((state.keys[tier] ?? 0) <= 0) return;
+    sfx.victory();
+    const minRarity: Rarity =
+      tier === 'super' ? 'legendary' : tier === 'golden' ? 'epic' : 'rare';
+    const pool = HEROES.filter(
+      (h) =>
+        minRarity === 'rare' ||
+        (minRarity === 'epic' && h.rarity !== 'rare') ||
+        (minRarity === 'legendary' && (h.rarity === 'legendary' || h.rarity === 'heroic'))
+    );
+    const pLeg = state.pityLegendary ?? 0;
+    const pHer = state.pityHeroic ?? 0;
+    let picked = pool[Math.floor(Math.random() * pool.length)] ?? HEROES[0];
+    if (pHer + 1 >= 100) {
+      picked = HEROES.find((h) => h.rarity === 'heroic') ?? picked;
+    } else if (pLeg + 1 >= 50) {
+      picked = HEROES.find((h) => h.rarity === 'legendary' || h.rarity === 'heroic') ?? picked;
+    }
+    const cashGain = Math.max(
+      120,
+      Math.round(incomePerSec * (tier === 'super' ? 240 : tier === 'golden' ? 120 : tier === 'metallic' ? 60 : 30))
+    );
+    const equipDrop =
+      tier !== 'wooden' || Math.random() < 0.45
+        ? EQUIPMENT_CATALOG[Math.floor(Math.random() * EQUIPMENT_CATALOG.length)].id
+        : undefined;
+
+    setState((prev) => {
+      const existing = prev.ownedHeroes[picked.id];
+      const nextOwned = { ...prev.ownedHeroes };
+      if (!existing) {
+        nextOwned[picked.id] = {
+          heroId: picked.id,
+          level: 1,
+          stars: 1,
+          shards: 0,
+          assignedRoomId: null,
+          equipment: {},
+        };
+      } else {
+        const shards = existing.shards + (tier === 'super' ? 3 : 1);
+        const starUp = existing.stars < 5 && shards >= existing.stars * 2;
+        nextOwned[picked.id] = {
+          ...existing,
+          stars: starUp ? existing.stars + 1 : existing.stars,
+          shards: starUp ? 0 : shards,
+        };
+      }
+      return {
+        ...prev,
+        cash: prev.cash + cashGain,
+        keys: { ...prev.keys, [tier]: prev.keys[tier] - 1 },
+        ownedHeroes: nextOwned,
+        pityLegendary: picked.rarity === 'legendary' || picked.rarity === 'heroic' ? 0 : pLeg + 1,
+        pityHeroic: picked.rarity === 'heroic' ? 0 : pHer + 1,
+        unlockedEquipment: equipDrop
+          ? { ...prev.unlockedEquipment, [equipDrop]: (prev.unlockedEquipment[equipDrop] ?? 0) + 1 }
+          : prev.unlockedEquipment,
+      };
+    });
+
+    setChestResult({ tier, cash: cashGain, heroId: picked.id, equipId: equipDrop });
+  };
+
+  const handleOpenPack = (packCostGems: number, count: number): HeroDef[] => {
+    const pulled: HeroDef[] = [];
+    let pLeg = state.pityLegendary;
+    let pHer = state.pityHeroic;
+    const nextOwned = { ...state.ownedHeroes };
+
+    for (let i = 0; i < count; i++) {
+      pLeg += 1;
+      pHer += 1;
+      let rarity: Rarity = 'rare';
+      const roll = Math.random();
+      if (pHer >= 100 || roll < 0.01) {
+        rarity = 'heroic';
+        pHer = 0;
+      } else if (pLeg >= 50 || roll < 0.08) {
+        rarity = 'legendary';
+        pLeg = 0;
+      } else if (roll < 0.3) {
+        rarity = 'epic';
+      }
+
+      const pool = HEROES.filter((h) => h.rarity === rarity);
+      const picked = pool[Math.floor(Math.random() * pool.length)] ?? HEROES[0];
+      pulled.push(picked);
+
+      const cur = nextOwned[picked.id];
+      if (!cur) {
+        nextOwned[picked.id] = {
+          heroId: picked.id,
+          level: 1,
+          stars: 1,
+          shards: 0,
+          assignedRoomId: null,
+          equipment: {},
+        };
+      } else {
+        const nextShards = cur.shards + 1;
+        const canStarUp = cur.stars < 5 && nextShards >= cur.stars * 2;
+        nextOwned[picked.id] = {
+          ...cur,
+          stars: canStarUp ? cur.stars + 1 : cur.stars,
+          shards: canStarUp ? 0 : nextShards,
+        };
+      }
+    }
+
+    setState((prev) => ({
+      ...prev,
+      gems: prev.gems - packCostGems,
+      pityLegendary: pLeg,
+      pityHeroic: pHer,
+      ownedHeroes: nextOwned,
+    }));
+
+    return pulled;
+  };
+
+  const handleCompleteBilling = (product: BillingProduct) => {
+    setState((prev) => {
+      const nextSpend = Number((prev.totalSpentUsd + product.priceUsd).toFixed(2));
+      const isFirstGemBuy = product.kind === 'gems' && !prev.purchasedProducts.includes(product.id);
+      const gemsAdded = (product.gems ?? 0) * (isFirstGemBuy ? 2 : 1);
+
+      const next: GameState = {
+        ...prev,
+        gems: prev.gems + gemsAdded,
+        totalSpentUsd: nextSpend,
+        vipLevel: computeVipLevel(nextSpend),
+        purchasedProducts: Array.from(new Set([...prev.purchasedProducts, product.id])),
+      };
+
+      if (product.kind === 'starter') {
+        next.starterPackBought = true;
+        next.cash += 2500;
+        next.keys = { ...next.keys, metallic: next.keys.metallic + 2 };
+      } else if (product.kind === 'monthly') {
+        next.monthlyCardExpiresAt = Date.now() + 30 * 24 * 3600 * 1000;
+      } else if (product.kind === 'pass_premium') {
+        next.battlePass = { ...next.battlePass, premiumUnlocked: true };
+        next.keys = { ...next.keys, super: next.keys.super + 1 };
+      } else if (product.kind === 'pass_premium_plus') {
+        next.battlePass = {
+          ...next.battlePass,
+          premiumUnlocked: true,
+          points: next.battlePass.points + 500,
+        };
+      }
+      return next;
+    });
+    showToast(`Purchased: ${product.title}!`);
+  };
+
+  const handleLaunchStage = (stage: StageDef) => {
+    setActiveModal(null);
+    setActiveBattle({
+      mode: 'adventure',
+      country: stage.country,
+      title: `${COUNTRIES.find((c) => c.id === stage.country)?.flag} ${t(lang, 'stage')} ${stage.stageNum}: ${stage.name}`,
+      stageNum: stage.stageNum,
+      slotsAvailable: stage.slotsAvailable,
+      waves: stage.waves,
+      enemyLevel: stage.stageNum,
+      rewardGold: stage.rewardGold,
+      rewardXp: stage.rewardXp,
+      unlockHeroId: stage.unlockHeroId,
+    });
+  };
+
+  const handleFinishBattle = (result: {
+    won: boolean;
+    goldEarned: number;
+    config: BattleLaunchConfig;
+  }) => {
+    const { won, goldEarned, config } = result;
+    setState((prev) => {
+      let next: GameState = {
+        ...prev,
+        cash: prev.cash + goldEarned + (won ? config.rewardGold + (config.arenaStealAmount ?? 0) : 0),
+        arenaCups:
+          config.mode === 'arena'
+            ? Math.max(0, prev.arenaCups + (won ? config.arenaCupDelta ?? 28 : -12))
+            : prev.arenaCups,
+      };
+
+      if (won) {
+        const minXp = Math.ceil(xpRequiredForLevel(prev.playerLevel) * 0.05);
+        next = grantXp(next, Math.max(minXp, config.rewardXp));
+        next = bumpMission(next, 'm_stage', 1);
+
+        if (config.mode === 'adventure' && config.stageNum) {
+          const curB = next.branches[config.country];
+          next = {
+            ...next,
+            branches: {
+              ...next.branches,
+              [config.country]: {
+                ...curB,
+                highestStageCleared: Math.max(curB.highestStageCleared, config.stageNum),
+              },
+            },
+          };
+          if (config.unlockHeroId && !next.ownedHeroes[config.unlockHeroId]) {
+            next = {
+              ...next,
+              ownedHeroes: {
+                ...next.ownedHeroes,
+                [config.unlockHeroId]: {
+                  heroId: config.unlockHeroId,
+                  level: 1,
+                  stars: 1,
+                  shards: 0,
+                  assignedRoomId: null,
+                  equipment: {},
+                },
+              },
+            };
+          }
+        }
+      }
+      return next;
+    });
+    setActiveBattle(null);
+  };
+
+  const xpNeeded = xpRequiredForLevel(state.playerLevel);
+  const xpPct = Math.min(100, Math.round((state.playerXp / xpNeeded) * 100));
+  const totalKeys =
+    (state.keys.wooden ?? 0) +
+    (state.keys.metallic ?? 0) +
+    (state.keys.golden ?? 0) +
+    (state.keys.super ?? 0);
+  const auditEtaSec = Math.max(0, Math.floor((state.nextAuditAt - nowMs) / 1000));
+  const activeRoom = state.rooms[state.activeRoomIndex];
+
+  return (
+    <div className="relative w-screen h-[100dvh] flex flex-col overflow-hidden bg-[#0F081A] pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+      {/* ENTRY FLOW (LANGUAGE -> SPLASH -> TITLE -> AUTH -> INTRO) */}
+      {!enteredGame && (
+        <EntryFlow
+          state={state}
+          onSelectLanguage={(l) => setState((p) => ({ ...p, language: l, languageChosen: true }))}
+          onFinishLogin={(provider: AuthProvider, managerName: string, avatarId: string) =>
+            setState((p) => ({
+              ...p,
+              account: {
+                loggedIn: true,
+                provider,
+                managerName,
+                avatarId,
+                cloudStatus: 'saved',
+                lastSyncAt: Date.now(),
+              },
+            }))
+          }
+          onFinishIntro={() => setState((p) => ({ ...p, introSeen: true }))}
+          onOpenSettings={() => setActiveModal('settings')}
+          onReadyToPlay={() => setEnteredGame(true)}
+        />
+      )}
+
+      {/* SLIM TOP HUD BAR */}
+      <header className="shrink-0 z-20 px-2.5 sm:px-3 py-1 bg-gradient-to-b from-[#1A0D2E] to-[#11081D] border-b-[2px] border-[#09040F] flex items-center justify-between gap-2">
+        {/* Top-Left: Clickable Avatar + Level/XP Box (Opens Settings) + Simple Cash & Ruby */}
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <button
+            onClick={() => {
+              sfx.click();
+              setActiveModal('settings');
+            }}
+            className="flex items-center gap-1.5 px-1.5 py-0.5 bg-[#12081F] border-[2px] border-[#09040F] shadow-[0_2px_0_#09040F] cursor-pointer hover:brightness-120 transition shrink-0"
+            title={t(lang, 'settings')}
+            aria-label={t(lang, 'settings')}
+          >
+            <span className="w-6 h-6 bg-[#2D1B46] border border-[#09040F] flex items-center justify-center text-sm leading-none">
+              {state.account.avatarId}
+            </span>
+            <div className="min-w-[72px] sm:min-w-[82px]">
+              <div className="flex items-center justify-between text-[10px] font-display font-extrabold leading-none mb-0.5">
+                <span className="text-[#E9D5FF]">{t(lang, 'level')} {state.playerLevel}</span>
+                <span className="text-[#FFD23F]">{xpPct}%</span>
+              </div>
+              <SegmentedBar percent={xpPct} segments={5} heightClass="h-1.5" />
+            </div>
+          </button>
+
+          {/* Simple Cash Display */}
+          <div className="flex items-center gap-1 font-display font-extrabold text-sm sm:text-base text-[#FFD23F] text-stroke-dark tabular-nums">
+            <SkullCoinIcon className="w-4 h-4 sm:w-5 sm:h-5" />
+            <span>{formatMoney(state.cash)}</span>
+          </div>
+
+          {/* Simple Ruby Display */}
+          <div className="flex items-center gap-1 font-display font-extrabold text-xs sm:text-sm text-[#FF8EC4] text-stroke-sm tabular-nums">
+            <PinkGemIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+            <span>{formatLocaleNumber(state.gems, lang)}</span>
+          </div>
+        </div>
+
+        {/* Top-Right: Icon-only Spin Wheel + Audit Timer + Chest Keys */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            onClick={() => {
+              sfx.click();
+              setActiveModal('wheel');
+            }}
+            className="p-0.5 cursor-pointer transition-transform hover:scale-110 active:scale-95"
+            title={t(lang, 'wheelTitle')}
+            aria-label={t(lang, 'wheelTitle')}
+          >
+            <SpinWheelIcon className="w-8 h-8 sm:w-9 sm:h-9" />
+          </button>
+
+          <TactileButton
+            variant={activeAuditWaveRef.current.active ? 'red' : 'blue'}
+            onClick={() => setActiveModal('audit_schedule')}
+            className="!px-2 !py-0.5 text-[11px]"
+          >
+            <span className="flex items-center gap-1 tabular-nums">
+              <ShieldAlert className="w-3.5 h-3.5 text-[#FB7185]" />
+              {activeAuditWaveRef.current.active ? t(lang, 'liveLabel') : formatCycleTimer(auditEtaSec)}
+            </span>
+          </TactileButton>
+
+          <TactileButton
+            variant={totalKeys > 0 ? 'gold' : 'gray'}
+            onClick={() => {
+              setChestResult(null);
+              setActiveModal('chest_open');
+            }}
+            className="!px-2 !py-0.5 text-[11px]"
+          >
+            <span className="flex items-center gap-1">
+              <KeyRound className="w-3.5 h-3.5" />
+              {totalKeys}
+            </span>
+          </TactileButton>
+        </div>
+      </header>
+      <nav className="flex items-center gap-1.5 px-2 py-1.5 overflow-x-auto bg-[#1B1030] border-b-2 border-[#3B2A5A] shrink-0 relative z-30">
+        <button onClick={() => { playClick(); setActiveModal('adventure'); }} className={'shrink-0 px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[10px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ' + (activeModal === 'adventure' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]')}>🗺️ {t(lang, 'navAdventure')}</button>
+        <button onClick={() => { playClick(); setActiveModal('arena'); }} className={'shrink-0 px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[10px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ' + (activeModal === 'arena' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]')}>⚔️ {t(lang, 'navArena')}</button>
+        <button onClick={() => { playClick(); setActiveModal('shop'); }} className={'shrink-0 px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[10px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ' + (activeModal === 'shop' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]')}>🛒 {t(lang, 'navShop')}</button>
+        <button onClick={() => { playClick(); setActiveModal('almanac'); }} className={'shrink-0 px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[10px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ' + (activeModal === 'almanac' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]')}>📖 {t(lang, 'navAlmanac')}</button>
+        <button onClick={() => { playClick(); setActiveModal('roster'); }} className={'shrink-0 px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[10px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ' + (activeModal === 'roster' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]')}>👥 {t(lang, 'navRoster')}</button>
+        <button onClick={() => { playClick(); setActiveModal('settings'); }} className={'shrink-0 px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[10px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ' + (activeModal === 'settings' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]')}>🌐 {getCountryName(lang, COUNTRIES.find((c) => c.id === state.country) ?? COUNTRIES[0])}</button>
+        <button onClick={() => { playClick(); setActiveModal('settings'); }} className={'shrink-0 px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[10px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ' + (activeModal === 'settings' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]')}>⚙️ {t(lang, 'navSettings')}</button>
+      </nav>
+
+      {/* GUIDED FIRST-MINUTE CHECKLIST BANNER */}
+      {enteredGame && state.tutorialStep < 3 && (
+        <div className="shrink-0 bg-gradient-to-r from-[#3D2514] via-[#2B173D] to-[#3D2514] border-b-2 border-[#FFB703] px-3 py-0.5 flex items-center justify-between gap-2 text-[11px]">
+          <span className="font-display font-extrabold text-[#FFD23F] truncate">
+            {state.tutorialStep === 0
+              ? t(lang, 'tutStep0')
+              : state.tutorialStep === 1
+              ? t(lang, 'tutStep1')
+              : t(lang, 'tutStep2')}
+          </span>
+          {state.tutorialStep === 0 && (
+            <TactileButton
+              variant={state.cash >= 50 ? 'green' : 'gold'}
+              onClick={() => {
+                if (state.cash >= 50) {
+                  handleRecruitHero('iron_gate', 50, 'security');
+                } else {
+                  setActiveModal('roster');
+                }
+              }}
+              className="!px-2.5 !py-0.5 text-[10px] shrink-0"
+            >
+              {state.cash >= 50 ? t(lang, 'hireIronGateBtn') : t(lang, 'viewRosterBtn')}
+            </TactileButton>
+          )}
+        </div>
+      )}
+
+      {/* MAIN HORIZONTAL ROOMS PLAYABLE VIEWPORT (FULL-HEIGHT OPEN VIEW) */}
+      <RoomsViewport
+        state={state}
+        staffSimsRef={staffSimsRef}
+        enemySimsRef={enemySimsRef}
+        trapSimsRef={trapSimsRef}
+        floatsRef={floatsRef}
+        ringsRef={ringsRef}
+        projectilesRef={projectilesRef}
+
+        onSelectRoom={(idx) => setState((p) => ({ ...p, activeRoomIndex: idx }))}
+        onUpgradeRoom={handleUpgradeRoom}
+        onUnlockNextRoom={handleUnlockNextRoom}
+        onSetUpgradeBatch={(batch: UpgradeBatch) => setState((p) => ({ ...p, upgradeBatch: batch }))}
+        onTapStaff={(roomId, heroId) => setInspectorTarget({ roomId, heroId, tab: 'staff' })}
+        onTapTrap={(roomId) => setInspectorTarget({ roomId, tab: 'trap' })}
+        onOpenModal={(m: any) => setActiveModal(m)}
+      />
+
+      {/* TOAST BANNER */}
+      {toast && (
+        <div className="fixed top-24 left-1/2 -translate-x-1/2 z-[60] pointer-events-none px-5 py-2 card-gold-glow text-[#FFD23F] font-display font-extrabold text-sm text-stroke-sm">
+          {toast}
+        </div>
+      )}
+
+      {/* STAFF & TRAP INSPECTOR */}
+      {inspectorTarget && (
+        <StaffInspectorModal
+          state={state}
+          roomId={inspectorTarget.roomId}
+          initialHeroId={inspectorTarget.heroId}
+          initialTab={inspectorTarget.tab}
+          onClose={() => setInspectorTarget(null)}
+          onAssignToRoom={handleAssignToRoom}
+          onRecruitAndAssign={(heroId, rId) => {
+            const hero = HERO_BY_ID[heroId];
+            if (hero) handleRecruitHero(heroId, heroRecruitCost(hero), rId);
+          }}
+          onUpgradeHero={handleUpgradeHero}
+          onEquipItem={handleEquipItem}
+          onUpgradeTrap={handleUpgradeTrap}
+        />
+      )}
+
+      {/* ROSTER MODAL */}
+      {activeModal === 'roster' && (
+        <RosterModal
+          lang={lang}
+          cash={state.cash}
+          playerLevel={state.playerLevel}
+          activeRoomId={activeRoom.id}
+          activeRoomLevel={activeRoom.level}
+          branch={branch}
+          ownedHeroes={state.ownedHeroes}
+          unlockedPets={state.unlockedPets}
+          onClose={() => setActiveModal(null)}
+          onUpgradeHero={handleUpgradeHero}
+          onRecruitHero={handleRecruitHero}
+          onAssignRoom={handleAssignToRoom}
+          onTogglePet={(petId: PetId) => {
+            setState((prev) => {
+              const cur = prev.branches[prev.activeCountry];
+              const has = cur.equippedPets.includes(petId);
+              const nextPets = has
+                ? cur.equippedPets.filter((p) => p !== petId)
+                : cur.equippedPets.length < 2
+                ? [...cur.equippedPets, petId]
+                : cur.equippedPets;
+              return {
+                ...prev,
+                branches: { ...prev.branches, [prev.activeCountry]: { ...cur, equippedPets: nextPets } },
+              };
+            });
+          }}
+        />
+      )}
+
+      {/* ADVENTURE MAP MODAL */}
+      {activeModal === 'adventure' && (
+        <AdventureModal
+          lang={lang}
+          cash={state.cash}
+          activeCountry={state.activeCountry}
+          branches={state.branches}
+          ownedHeroes={state.ownedHeroes}
+          onClose={() => setActiveModal(null)}
+          onSelectCountry={(country) => setState((p) => ({ ...p, activeCountry: country }))}
+          onUnlockCountry={(country) => {
+            const cost = COUNTRIES.find((c) => c.id === country)?.unlockCost ?? 0;
+            if (state.cash < cost) return;
+            sfx.victory();
+            setState((p) => ({
+              ...p,
+              cash: p.cash - cost,
+              activeCountry: country,
+              branches: { ...p.branches, [country]: { ...p.branches[country], unlocked: true } },
+            }));
+          }}
+          onLaunchStage={handleLaunchStage}
+        />
+      )}
+
+      {/* ARENA MODAL */}
+      {activeModal === 'arena' && (
+        <ArenaModal
+          state={state}
+          onClose={() => setActiveModal(null)}
+          onLaunchBattle={(cfg) => {
+            setActiveModal(null);
+            setActiveBattle(cfg);
+          }}
+          onClaimDefenseRewards={() => {
+            const total = state.arenaDefenseLogs
+              .filter((l) => l.wonDefense && l.cashReward > 0)
+              .reduce((a, b) => a + b.cashReward, 0);
+            if (total <= 0) return;
+            sfx.coin();
+            setState((p) => ({
+              ...p,
+              cash: p.cash + total,
+              arenaDefenseLogs: p.arenaDefenseLogs.map((l) => ({ ...l, cashReward: 0 })),
+            }));
+          }}
+        />
+      )}
+
+      {/* MOTIVATION WHEEL MODAL */}
+      {activeModal === 'wheel' && (
+        <WheelModal
+          state={state}
+          onClose={() => setActiveModal(null)}
+          onSpinReward={handleSpinReward}
+        />
+      )}
+
+      {/* AUDIT SCHEDULE & CHEST KEYS MODAL */}
+      {(activeModal === 'audit_schedule' || activeModal === 'chest_open') && (
+        <AuditModal
+          mode={activeModal === 'audit_schedule' ? 'schedule' : 'chest'}
+          state={state}
+          chestResult={chestResult}
+          onClose={() => setActiveModal(null)}
+          onTriggerAuditNow={launchAuditWave}
+          onOpenChest={handleOpenChest}
+        />
+      )}
+
+      {/* SHOP & MONETIZATION MODAL */}
+      {activeModal === 'shop' && (
+        <ShopModal
+          state={state}
+          onClose={() => setActiveModal(null)}
+          onOpenPack={handleOpenPack}
+          onCompleteBillingPurchase={handleCompleteBilling}
+          onBuyDailyDealWithGems={(dealId, gemCost, reward) => {
+            if (state.gems < gemCost || state.dailyDealsPurchased.includes(dealId)) return;
+            sfx.coin();
+            setState((p) => {
+              const nextOwned = { ...p.ownedHeroes };
+              if (reward.heroId && !nextOwned[reward.heroId]) {
+                nextOwned[reward.heroId] = {
+                  heroId: reward.heroId,
+                  level: 1,
+                  stars: 1,
+                  shards: 0,
+                  assignedRoomId: null,
+                  equipment: {},
+                };
+              }
+              return {
+                ...p,
+                gems: p.gems - gemCost,
+                cash: p.cash + (reward.cash ?? 0),
+                dailyDealsPurchased: [...p.dailyDealsPurchased, dealId],
+                keys: reward.key
+                  ? { ...p.keys, [reward.key]: (p.keys[reward.key] ?? 0) + (reward.key === 'metallic' ? 2 : 1) }
+                  : p.keys,
+                ownedHeroes: nextOwned,
+              };
+            });
+          }}
+          onClaimBattlePassTier={(level, track) => {
+            const tierDef = BATTLE_PASS_TIERS.find((x) => x.level === level);
+            if (!tierDef) return;
+            sfx.coin();
+            setState((p) => {
+              const next = { ...p };
+              if (track === 'free') {
+                next.battlePass = {
+                  ...p.battlePass,
+                  claimedFreeLevels: [...p.battlePass.claimedFreeLevels, level],
+                };
+                next.gems += tierDef.freeGems ?? 0;
+                next.cash += tierDef.freeCash ?? 0;
+                if (tierDef.freeKey) next.keys = { ...p.keys, [tierDef.freeKey]: p.keys[tierDef.freeKey] + 1 };
+              } else {
+                next.battlePass = {
+                  ...p.battlePass,
+                  claimedPremiumLevels: [...p.battlePass.claimedPremiumLevels, level],
+                };
+                next.gems += tierDef.premiumGems ?? 0;
+                if (tierDef.premiumKey) next.keys = { ...p.keys, [tierDef.premiumKey]: p.keys[tierDef.premiumKey] + 1 };
+                if (tierDef.premiumHeroId && !p.ownedHeroes[tierDef.premiumHeroId]) {
+                  next.ownedHeroes = {
+                    ...p.ownedHeroes,
+                    [tierDef.premiumHeroId]: {
+                      heroId: tierDef.premiumHeroId,
+                      level: 1,
+                      stars: 1,
+                      shards: 0,
+                      assignedRoomId: null,
+                      equipment: {},
+                    },
+                  };
+                }
+              }
+              return next;
+            });
+          }}
+          onClaimMission={(missionId, points) => {
+            sfx.coin();
+            setState((p) => ({
+              ...p,
+              battlePass: {
+                ...p.battlePass,
+                points: p.battlePass.points + points,
+                missionsClaimed: [...p.battlePass.missionsClaimed, missionId],
+              },
+            }));
+          }}
+        />
+      )}
+
+      {/* ALMANAC MODAL */}
+      {activeModal === 'almanac' && (
+        <AlmanacModal
+          lang={lang}
+          ownedHeroes={state.ownedHeroes}
+          onClose={() => setActiveModal(null)}
+        />
+      )}
+
+      {/* SETTINGS MODAL */}
+      {activeModal === 'settings' && (
+        <SettingsModal
+          state={state}
+          onClose={() => setActiveModal(null)}
+          onSetLanguage={(l) => setState((p) => ({ ...p, language: l, languageChosen: true }))}
+          onSetVolumes={(sfxVol, musicVol, soundEnabled) =>
+            setState((p) => ({ ...p, sfxVolume: sfxVol, musicVolume: musicVol, soundEnabled }))
+          }
+          onToggleNotifications={() =>
+            setState((p) => ({ ...p, notificationsEnabled: !p.notificationsEnabled }))
+          }
+          onLinkAccount={(provider) => {
+            setState((p) => ({
+              ...p,
+              account: { ...p.account, provider, cloudStatus: 'saved', lastSyncAt: Date.now() },
+            }));
+            showToast(`Account linked to ${provider.toUpperCase()}!`);
+          }}
+          onLogout={() => {
+            setActiveModal(null);
+            setState((p) => ({ ...p, account: { ...p.account, loggedIn: false } }));
+            setEnteredGame(false);
+          }}
+          onRestorePurchases={() => {
+            showToast(
+              state.purchasedProducts.length > 0
+                ? `Restored ${state.purchasedProducts.length} previous purchases!`
+                : 'No prior cloud purchases found.'
+            );
+          }}
+          onSwitchMode={(tm) => {
+            setState(createInitialState(tm, state.language));
+            setInspectorTarget(null);
+            setActiveModal(null);
+            setEnteredGame(true);
+            showToast(tm ? 'Sandbox Test Mode Active' : 'Fresh Career ($0, Lv.1) Started!');
+          }}
+          onSimulateOffline8h={() => {
+            const { earned, rate } = computeOfflineEarnings(incomePerSec, 8 * 3600, state);
+            setActiveModal(null);
+            setOfflinePopup({
+              earned,
+              hours: 8,
+              ratePct: Math.round(rate * 100),
+            });
+          }}
+          onResetSave={() => {
+            localStorage.removeItem(SAVE_KEY);
+            setState(createInitialState(false, state.language));
+            setInspectorTarget(null);
+            setActiveModal(null);
+            showToast('Save Reset to Fresh Career ($0, Lv.1)!');
+          }}
+        />
+      )}
+
+      {/* OFFLINE EARNINGS POPUP */}
+      {offlinePopup && (
+        <WoodModal
+          title={t(lang, 'offlineTitle')}
+          onClose={() => setOfflinePopup(null)}
+          maxWidth="max-w-sm"
+        >
+          <div className="text-center space-y-4 py-2">
+            <p className="text-sm text-[#B8A6D9] font-semibold">{t(lang, 'offlineDesc')}</p>
+            <div className="card-gold-glow p-4 flex flex-col items-center gap-1">
+              <div className="text-xs font-bold text-[#FFD23F] uppercase">
+                {offlinePopup.hours}h · {offlinePopup.ratePct}% {t(lang, 'offlineVaultNote')}
+              </div>
+              <div className="flex items-center gap-2 font-display font-extrabold text-3xl text-[#34D399] text-stroke-dark mt-1 tabular-nums">
+                <SkullCoinIcon className="w-7 h-7" />+{formatExactMoney(offlinePopup.earned, lang)}
+              </div>
+            </div>
+            <TactileButton
+              variant="green"
+              onClick={() => {
+                sfx.coin();
+                setState((p) => ({ ...p, cash: p.cash + offlinePopup.earned }));
+                setOfflinePopup(null);
+              }}
+              className="w-full text-base"
+            >
+              {t(lang, 'claim')}
+            </TactileButton>
+          </div>
+        </WoodModal>
+      )}
+
+      {/* FULLSCREEN ADVENTURE / ARENA / BOT BATTLE OVERLAY */}
+      {activeBattle && (
+        <BattleScreen
+          lang={lang}
+          config={activeBattle}
+          ownedHeroes={state.ownedHeroes}
+          onFinishAndExit={handleFinishBattle}
+          onCancel={() => setActiveBattle(null)}
+        />
+      )}
+    </div>
+  );
+}import { EVENT_SEASON_MS } from './utils/balance';

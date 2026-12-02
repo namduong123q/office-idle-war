@@ -1,0 +1,412 @@
+export type Language =
+  | 'en'
+  | 'vi'
+  | 'es'
+  | 'pt'
+  | 'ja'
+  | 'ko'
+  | 'zh'
+  | 'de'
+  | 'fr';
+
+export type HeroRole =
+  | 'brawler'   // Fighter
+  | 'marksman'  // Shooter
+  | 'mage'
+  | 'support'
+  | 'tank'
+  | 'assassin';
+
+export type RoomRole = 'producer' | 'fighter' | 'sacrifice';
+
+export type Rarity = 'rare' | 'epic' | 'legendary' | 'heroic';
+
+export type CountryId =
+  | 'global'
+  | 'vietnam'
+  | 'usa'
+  | 'japan'
+  | 'china'
+  | 'korea'
+  | 'brazil' | 'russia' | 'india' | 'southafrica';
+
+export type RoomId =
+  | 'security'
+  | 'reception'
+  | 'admin'
+  | 'accounting'
+  | 'hr'
+  | 'sales'
+  | 'it'
+  | 'marketing'
+  | 'meeting'
+  | 'vice_director'
+  | 'director' | 'gate';
+
+export type RoomRank = 'copper' | 'silver' | 'gold' | 'platinum';
+
+export type DeskStyle = 'oak' | 'white' | 'beech' | 'walnut';
+
+export type Direction = 0 | 1 | 2 | 3;
+
+export interface HeroAppearance {
+  skin: string;
+  hair: string;
+  hairStyle: 'short' | 'ponytail' | 'curly' | 'bob' | 'spiky' | 'bun' | 'hood';
+  shirt: string;
+  pants: string;
+  chair: string;
+  glasses?: boolean;
+  headphones?: boolean;
+  hat?: 'none' | 'cap' | 'visor' | 'crown' | 'beret' | 'headband';
+  deskItem:
+    | 'gauntlet'
+    | 'printer'
+    | 'inkwell'
+    | 'tea'
+    | 'shield'
+    | 'blade'
+    | 'donut'
+    | 'cactus';
+}
+
+export type EquipSlot = 'weapon' | 'accessory' | 'badge';
+
+export interface EquipmentItem {
+  id: string;
+  slot: EquipSlot;
+  name: string;
+  rarity: Rarity;
+  hpPct: number;
+  atkPct: number;
+  incomePct: number;
+  critPct: number;
+}
+
+export interface HeroDef {
+  id: string;
+  name: string;
+  realName: string;
+  country: CountryId;
+  role: HeroRole;
+  roomRole: RoomRole;
+  rarity: Rarity;
+  specialtyRoom: RoomId;
+  specialtyDesk: DeskStyle;
+  unlockLevel: number;
+  baseCost: number;
+  baseHp: number;
+  baseAtk: number;
+  range: number; // tiles
+  attackSpeed: number; // attacks per second
+  moveSpeed: number; // tiles per second
+  critChance: number; // 0..0.6
+  baseIncome: number; // $/s contribution
+  skillName: string;
+  skillNameVi: string;
+  skillDesc: string;
+  skillDescVi: string;
+  econPassive: string;
+  econPassiveVi: string;
+  combatPassive: string;
+  combatPassiveVi: string;
+  appearance: HeroAppearance;
+}
+
+export interface OwnedHero {
+  heroId: string;
+  level: number; // 1..20
+  stars: number; // 1..5 (+8% per star)
+  shards: number;
+  assignedRoomId: RoomId | null;
+  equipment: Partial<Record<EquipSlot, string>>;
+}
+
+export interface RoomTrapDef {
+  id: string;
+  name: string;
+  nameVi: string;
+  desc: string;
+  descVi: string;
+  baseDamage: number;
+  cooldownSec: number;
+  effect: 'knockback' | 'slow' | 'burn' | 'shock' | 'stun';
+  color: string;
+}
+
+export interface RoomDef {
+  id: RoomId;
+  order: number; // 0..10 (Security -> Director)
+  nameKey: string;
+  defaultName: string;
+  signatureHeroId: string;
+  preferredRole: HeroRole;
+  basePayout: number; // base cash per cycle
+  baseCycleSec: number; // initial seconds per cycle
+  upgradeBaseCost: number;
+  unlockCost: number;
+  baseStaffCap: number;
+  wallColorTop: string;
+  wallColorBottom: string;
+  floorColorA: string;
+  floorColorB: string;
+  lightColor: string;
+  accentColor: string;
+  signText: string;
+  subSignText: string;
+  trap: RoomTrapDef;
+}
+
+export interface RoomState {
+  id: RoomId;
+  unlocked: boolean;
+  level: number; // 1..250+
+  cycleProgressSec: number; // 0 .. effectiveCycleSec
+  trapLevel: number;
+  storedCash: number; // accumulated room cash box (uncapped, stacks past threshold)
+  vaultMult: number; // multiplier on room threshold (starts 1 -> x2, x5, x50, x100)
+}
+
+export type PetId = 'biscuit' | 'pepper' | 'pico' | 'husky' | 'peacock' | 'meerkat';
+
+export interface PetDef {
+  id: PetId;
+  name: string;
+  role: string;
+  bonusDesc: string;
+  bonusDescVi: string;
+  incomeBonusPct: number;
+  atkBonusPct: number;
+  color: string;
+}
+
+export type EnemyType =
+  | 'tax_officer'
+  | 'tax_sprinter'
+  | 'senior_inspector'
+  | 'team_leader'
+  | 'stamp_officer'
+  | 'audit_drone'
+  | 'undercover_auditor'
+  | 'red_tape_officer'
+  | 'tunnel_auditor'
+  | 'copycat_auditor'
+  | 'demolition_auditor'
+  | 'audit_robot'
+  | 'chief_inspector';
+
+export interface EnemyDef {
+  id: EnemyType;
+  name: string;
+  nameVi: string;
+  roleLabel: string;
+  toughness: 'Low' | 'Medium' | 'High' | 'Very High';
+  baseHp: number;
+  baseAtk: number;
+  speed: number;
+  range: number;
+  goldReward: number;
+  costPoints: number;
+  isBoss?: boolean;
+  isElite?: boolean;
+  mechanic: string;
+  mechanicVi: string;
+  counterTip: string;
+  counterTipVi: string;
+  suitColor: string;
+  accentColor: string;
+}
+
+export type AuditChestTier = 'wooden' | 'metallic' | 'golden' | 'super';
+
+export interface StageWave {
+  enemies: { type: EnemyType; count: number }[];
+  delaySec: number;
+}
+
+export interface StageDef {
+  country: CountryId;
+  stageNum: number; // 1..30
+  name: string;
+  isElite: boolean;
+  isBoss: boolean;
+  unlockHeroId?: string;
+  slotsAvailable: number; // 3..8
+  waves: StageWave[];
+  rewardGold: number;
+  rewardXp: number;
+  difficultyLabel: 'Normal' | 'Hard' | 'Elite' | 'Boss';
+}
+
+export interface CountryBranchState {
+  country: CountryId;
+  unlocked: boolean;
+  branchLevel: number;
+  branchXp: number;
+  equippedPets: PetId[];
+  highestStageCleared: number; // 0..30
+}
+
+export interface BattlePlacement {
+  heroId: string;
+  gx: number;
+  gy: number;
+}
+
+export type ArenaRank =
+  | 'Bronze'
+  | 'Silver'
+  | 'Gold'
+  | 'Platinum'
+  | 'Diamond'
+  | 'Legend';
+
+export type RelicId =
+  | 'golden_charter'
+  | 'midnight_vault'
+  | 'turbo_clock'
+  | 'iron_contract'
+  | 'audit_bounty'
+  | 'guild_discount';
+
+export interface RelicDef {
+  id: RelicId;
+  name: string;
+  desc: string;
+  baseCost: number;
+  maxLevel: number;
+  effectPerLevel: string;
+}
+
+export type UpgradeBatch = 1 | 10 | 50 | 'MAX';
+
+export type AuthProvider = 'guest' | 'google' | 'apple' | 'facebook';
+
+export interface AccountProfile {
+  loggedIn: boolean;
+  provider: AuthProvider;
+  managerName: string;
+  avatarId: string;
+  cloudStatus: 'saved' | 'syncing';
+  lastSyncAt: number;
+}
+
+export interface BattlePassState {
+  premiumUnlocked: boolean;
+  points: number;
+  claimedFreeLevels: number[];
+  claimedPremiumLevels: number[];
+  missionsCompleted: Record<string, number>;
+  missionsClaimed: string[];
+}
+
+export interface BillingProduct {
+  id: string;
+  title: string;
+  desc: string;
+  priceUsd: number;
+  gems?: number;
+  vipPoints: number;
+  kind:
+    | 'gems'
+    | 'starter'
+    | 'monthly'
+    | 'pass_premium'
+    | 'pass_premium_plus'
+    | 'daily_deal';
+  dealIndex?: number;
+}
+
+export interface ArenaDefenseLog {
+  id: string;
+  attackerName: string;
+  attackerPower: number;
+  wonDefense: boolean;
+  cupsDelta: number;
+  cashReward: number;
+  timestamp: number;
+}
+
+export interface GameState {
+  languageChosen: boolean;
+  language: Language;
+  introSeen: boolean;
+  tutorialStep: 0 | 1 | 2 | 3; // 0: hire guard, 1: collect money, 2: upgrade room, 3: done
+  soundEnabled: boolean;
+  sfxVolume: number; // 0..100
+  musicVolume: number; // 0..100
+  notificationsEnabled: boolean;
+  testMode: boolean;
+
+  account: AccountProfile;
+
+  cash: number;
+  accumulatedCash: number;
+  gems: number;
+  insuranceCash: number;
+  keys: Record<AuditChestTier, number>;
+  playerLevel: number;
+  playerXp: number;
+
+  // Progression & Rooms (11 horizontal rooms Security -> Director)
+  rooms: RoomState[];
+  activeRoomIndex: number; // 0..10
+  upgradeBatch: UpgradeBatch;
+
+  // Prestige & Relics
+  prestigeCount: number;
+  relics: Record<RelicId, number>;
+
+  // Audits & Motivation Wheel
+  auditStreak: number;
+  nextAuditAt: number; // timestamp
+  homeAuditDefeatedCount: number;
+  motivationBoostUntil: number;
+  motivationSpeedUntil: number;
+  wheelSpinsToday: number;
+
+  // Monetization & Loyalty
+  totalSpentUsd: number;
+  vipLevel: number; // 0..10
+  monthlyCardExpiresAt: number;
+  monthlyCardLastClaimDay: string;
+  starterPackBought: boolean;
+  purchasedProducts: string[];
+  dailyDealsPurchased: string[];
+  pityLegendary: number;
+  pityHeroic: number;
+  // Shard economy
+  heroShards: Record<string, number>;
+  levelShardsSpent: Record<string, number>;
+  // Seasonal Event Pack
+  eventPity: number;
+  eventPacksOpened: number;
+  eventSeasonStart: number;
+  eventSeasonIndex: number;
+  eventMilestonesClaimed: number[];
+  eventFreePacks: number;
+  battlePass: BattlePassState;
+
+  // Arena
+  arenaCups: number;
+  arenaDefenseLogs: ArenaDefenseLog[];
+
+  lastActiveTimestamp: number;
+  activeCountry: CountryId;
+  ownedHeroes: Record<string, OwnedHero>;
+  unlockedEquipment: Record<string, number>; // equipId -> count owned
+  unlockedPets: PetId[];
+  branches: Record<CountryId, CountryBranchState>;
+}
+
+export type ActiveModal =
+  | null
+  | 'roster'
+  | 'adventure'
+  | 'arena'
+  | 'shop'
+  | 'almanac'
+  | 'settings'
+  | 'wheel'
+  | 'audit_schedule'
+  | 'chest_open';

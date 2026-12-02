@@ -1,0 +1,193 @@
+import { AuditChestTier, BillingProduct, RelicDef, RelicId } from '../types/game';
+
+export const RELICS: RelicDef[] = [
+  {
+    id: 'golden_charter',
+    name: 'Golden Guild Charter',
+    desc: 'Permanently boosts ALL room cycle income.',
+    baseCost: 10,
+    maxLevel: 20,
+    effectPerLevel: '+50% Room Cash/Cycle',
+  },
+  {
+    id: 'midnight_vault',
+    name: 'Midnight Obsidian Vault',
+    desc: 'Supercharges offline idle vault earnings.',
+    baseCost: 12,
+    maxLevel: 15,
+    effectPerLevel: '+60% Offline Income',
+  },
+  {
+    id: 'turbo_clock',
+    name: 'Demon Pendulum',
+    desc: 'Accelerates room production timers globally.',
+    baseCost: 15,
+    maxLevel: 12,
+    effectPerLevel: '+10% Faster Cycles',
+  },
+  {
+    id: 'iron_contract',
+    name: 'Blood-Ink Contract',
+    desc: 'Empowers every staff defender in room & stage fights.',
+    baseCost: 12,
+    maxLevel: 20,
+    effectPerLevel: '+20% Staff HP & ATK',
+  },
+  {
+    id: 'audit_bounty',
+    name: 'Tax Confiscation Writ',
+    desc: 'Increases bounty cash & chest loot from defeated audits.',
+    baseCost: 14,
+    maxLevel: 15,
+    effectPerLevel: '+30% Audit Bounty',
+  },
+  {
+    id: 'guild_discount',
+    name: 'Cursed Ledger Abacus',
+    desc: 'Slashes room & trap upgrade costs across all floors.',
+    baseCost: 18,
+    maxLevel: 10,
+    effectPerLevel: '-5% Upgrade Cost (max -50%)',
+  },
+];
+
+export const RELIC_BY_ID: Record<RelicId, RelicDef> = RELICS.reduce(
+  (acc, r) => {
+    acc[r.id] = r;
+    return acc;
+  },
+  {} as Record<RelicId, RelicDef>
+);
+
+export const GEM_PACKS: BillingProduct[] = [
+  { id: 'gems_80', title: 'Pouch of 80 Gems', desc: 'First-buy double gems!', priceUsd: 0.99, gems: 80, vipPoints: 10, kind: 'gems' },
+  { id: 'gems_500', title: 'Satchel of 500 Gems', desc: '+50 Bonus Gems', priceUsd: 4.99, gems: 550, vipPoints: 50, kind: 'gems' },
+  { id: 'gems_1200', title: 'Coffer of 1,200 Gems', desc: '+200 Bonus Gems', priceUsd: 9.99, gems: 1400, vipPoints: 100, kind: 'gems' },
+  { id: 'gems_2500', title: 'Treasury of 2,500 Gems', desc: '+500 Bonus Gems', priceUsd: 19.99, gems: 3000, vipPoints: 200, kind: 'gems' },
+  { id: 'gems_6500', title: 'Vault of 6,500 Gems', desc: '+1,500 Bonus Gems', priceUsd: 49.99, gems: 8000, vipPoints: 500, kind: 'gems' },
+  { id: 'gems_14000', title: 'Imperial 14,000 Gems', desc: '+4,000 Bonus Gems', priceUsd: 99.99, gems: 18000, vipPoints: 1000, kind: 'gems' },
+];
+
+export const SPECIAL_OFFERS: BillingProduct[] = [
+  {
+    id: 'starter_pack',
+    title: 'Starter Guard Pack',
+    desc: '500 Gems + $2,500 Cash + 2 Metallic Keys',
+    priceUsd: 0.99,
+    gems: 500,
+    vipPoints: 15,
+    kind: 'starter',
+  },
+  {
+    id: 'monthly_card',
+    title: 'Executive Monthly Card',
+    desc: '1,200 Gems + 75% / 24h Offline Vault + +10% All Income',
+    priceUsd: 4.99,
+    gems: 1200,
+    vipPoints: 60,
+    kind: 'monthly',
+  },
+];
+
+export const BATTLE_PASS_OFFERS: BillingProduct[] = [
+  {
+    id: 'bp_premium',
+    title: 'Guild Battle Pass',
+    desc: 'Unlocks all 20 Premium Reward Tiers + Super Chest Key',
+    priceUsd: 9.99,
+    vipPoints: 120,
+    kind: 'pass_premium',
+  },
+  {
+    id: 'bp_premium_plus',
+    title: 'Battle Pass + 10 Tiers',
+    desc: 'Unlocks Premium + Instant +500 Pass XP (Lv.+5)',
+    priceUsd: 19.99,
+    vipPoints: 250,
+    kind: 'pass_premium_plus',
+  },
+];
+
+export interface BattlePassTier {
+  level: number;
+  pointsNeeded: number;
+  freeLabel: string;
+  freeGems?: number;
+  freeCash?: number;
+  freeKey?: AuditChestTier;
+  premiumLabel: string;
+  premiumGems?: number;
+  premiumKey?: AuditChestTier;
+  premiumHeroId?: string;
+}
+
+export const BATTLE_PASS_TIERS: BattlePassTier[] = Array.from({ length: 20 }, (_, i) => {
+  const lv = i + 1;
+  return {
+    level: lv,
+    pointsNeeded: lv * 100,
+    freeLabel: lv % 5 === 0 ? '1 Metallic Key' : lv % 2 === 0 ? '60 Gems' : `$${lv * 400}`,
+    freeKey: lv % 5 === 0 ? 'metallic' : undefined,
+    freeGems: lv % 5 !== 0 && lv % 2 === 0 ? 60 : undefined,
+    freeCash: lv % 5 !== 0 && lv % 2 !== 0 ? lv * 400 : undefined,
+    premiumLabel:
+      lv === 20
+        ? 'Heroic: Coffee Storm'
+        : lv === 10
+        ? '1 Super Chest Key'
+        : lv % 3 === 0
+        ? '1 Golden Key'
+        : `${120 + lv * 15} Gems`,
+    premiumHeroId: lv === 20 ? 'coffee_storm' : undefined,
+    premiumKey: lv === 10 ? 'super' : lv % 3 === 0 && lv !== 20 ? 'golden' : undefined,
+    premiumGems: lv !== 20 && lv !== 10 && lv % 3 !== 0 ? 120 + lv * 15 : undefined,
+  };
+});
+
+export const BATTLE_PASS_MISSIONS = [
+{ id: 'm_collect', label: 'Collect Room Cash 8 Times', target: 8, points: 120 },
+{ id: 'm_upgrade', label: 'Upgrade Rooms 25 Levels', target: 25, points: 160 },
+{ id: 'm_audit', label: 'Repel 3 Tax Audits', target: 3, points: 180 },
+{ id: 'm_stage', label: 'Win 3 Adventure / Arena Fights', target: 3, points: 200 },
+{ id: 'm_wheel', label: 'Spin Motivation Wheel 3 Times', target: 3, points: 140 },
+];
+
+export const VIP_PERKS = [
+  { level: 1, minSpend: 1, label: '+5% Room Income · +1 Wheel Spin/day' },
+  { level: 2, minSpend: 5, label: '+10% Room Income · +10% Offline Rate' },
+  { level: 3, minSpend: 15, label: '+15% Room Income · +10% Staff ATK' },
+  { level: 4, minSpend: 30, label: '+22% Room Income · +1 Daily Chest Key' },
+  { level: 5, minSpend: 60, label: '+30% Room Income · +20% Audit Bounty' },
+  { level: 6, minSpend: 120, label: '+40% Room Income · -10% Upgrade Cost' },
+  { level: 7, minSpend: 200, label: '+55% Room Income · +15% Cycle Speed' },
+  { level: 8, minSpend: 350, label: '+75% Room Income · +25% Staff HP/ATK' },
+  { level: 9, minSpend: 600, label: '+100% Room Income · +30% Arena Loot' },
+  { level: 10, minSpend: 1000, label: '+150% Room Income · Executive Aura' },
+];
+
+export function computeVipLevel(totalSpentUsd: number): number {
+  let vip = 0;
+  for (const p of VIP_PERKS) {
+    if (totalSpentUsd >= p.minSpend) vip = p.level;
+  }
+  return vip;
+}
+
+export interface WheelSlice {
+  id: string;
+  label: string;
+  color: string;
+  kind: 'income_2x' | 'speed_2x' | 'cash_burst' | 'gems' | 'key_metallic' | 'key_golden';
+  value: number;
+}
+
+export const WHEEL_SLICES: WheelSlice[] = [
+  { id: 'w1', label: '2× PROFIT (5M)', color: '#FFB703', kind: 'income_2x', value: 300 },
+  { id: 'w2', label: '+40 GEMS', color: '#E11D74', kind: 'gems', value: 40 },
+  { id: 'w3', label: '2× SPEED (5M)', color: '#1CCAD8', kind: 'speed_2x', value: 300 },
+  { id: 'w4', label: 'METALLIC KEY', color: '#9333EA', kind: 'key_metallic', value: 1 },
+  { id: 'w5', label: '30M CASH BURST', color: '#34C759', kind: 'cash_burst', value: 1800 },
+  { id: 'w6', label: '+85 GEMS', color: '#EC4899', kind: 'gems', value: 85 },
+  { id: 'w7', label: 'GOLDEN KEY', color: '#D97706', kind: 'key_golden', value: 1 },
+  { id: 'w8', label: '2× PROFIT (12M)', color: '#FF7A00', kind: 'income_2x', value: 720 },
+];

@@ -1,0 +1,433 @@
+import React, { useState } from 'react';
+import {
+  EquipSlot,
+  GameState,
+  RoomId,
+} from '../types/game';
+import { ROOM_BY_ID, ROOMS } from '../data/rooms';
+import { EQUIP_BY_ID, EQUIPMENT_CATALOG, HEROES, HERO_BY_ID } from '../data/heroes';
+import {
+  formatMoney,
+  getAssignedStaffForRoom,
+  getCostDiscountRatio,
+  getHeroCombatStats,
+  heroRecruitCost,
+  heroUpgradeCost,
+  roomStaffCap,
+  trapDamage,
+  trapUpgradeCost,
+} from '../utils/balance';
+import { getRoomName, RARITY_LABELS, t } from '../utils/i18n';
+import {
+  HeroPixelPortrait,
+  RoleTag,
+  RoomRoleTag,
+  SegmentedBar,
+  SkullCoinIcon,
+  TactileButton,
+  WoodModal,
+} from './ChunkyUI';
+import { Shield, Sparkles, Swords, Wrench } from 'lucide-react';
+
+interface StaffInspectorModalProps {
+  state: GameState;
+  roomId: RoomId;
+  initialHeroId?: string;
+  initialTab?: 'staff' | 'trap';
+  onClose: () => void;
+  onAssignToRoom: (heroId: string, roomId: RoomId | null) => void;
+  onRecruitAndAssign: (heroId: string, roomId: RoomId) => void;
+  onUpgradeHero: (heroId: string) => void;
+  onEquipItem: (heroId: string, slot: EquipSlot, equipId: string | undefined) => void;
+  onUpgradeTrap: (roomId: RoomId) => void;
+}
+
+export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
+  state,
+  roomId,
+  initialHeroId,
+  initialTab = 'staff',
+  onClose,
+  onAssignToRoom,
+  onRecruitAndAssign,
+  onUpgradeHero,
+  onEquipItem,
+  onUpgradeTrap,
+}) => {
+  const lang = state.language;
+  const roomDef = ROOM_BY_ID[roomId] ?? ROOMS.find((r) => r.id === roomId) ?? ROOMS[0];
+  const roomState = state.rooms.find((r) => r.id === roomId) ?? state.rooms[0]!;
+  const assigned = getAssignedStaffForRoom(roomId, state.ownedHeroes);
+  const staffCap = roomStaffCap(roomDef, roomState.level);
+
+  const [tab, setTab] = useState<'staff' | 'trap'>(initialTab);
+  const [selectedHeroId, setSelectedHeroId] = useState<string>(
+    initialHeroId ?? assigned[0]?.heroId ?? roomDef.signatureHeroId
+  );
+
+  const selectedHero = HERO_BY_ID[selectedHeroId] ?? HERO_BY_ID[roomDef.signatureHeroId] ?? HEROES.find((h) => h.specialtyRoom === roomId) ?? HERO_BY_ID['iron_gate'] ?? HEROES[0]!;
+  const selectedOwned = state.ownedHeroes[selectedHero.id];
+  const stats = getHeroCombatStats(selectedHero, selectedOwned);
+  const upCost = selectedOwned ? heroUpgradeCost(selectedOwned.level, selectedHero.rarity) : 0;
+  const recruitCost = heroRecruitCost(selectedHero);
+  const isHomeRoom = selectedHero.specialtyRoom === roomId;
+  const passiveTier =
+    (selectedOwned?.level ?? 1) >= 10 ? 3 : (selectedOwned?.level ?? 1) >= 5 ? 2 : 1;
+
+  const discount = getCostDiscountRatio(state);
+  const tCost = trapUpgradeCost(roomDef, roomState.trapLevel, discount);
+  const tDmg = trapDamage(roomDef, roomState.trapLevel);
+  const tNextDmg = trapDamage(roomDef, roomState.trapLevel + 1);
+const candidateHeroes = [selectedHero];
+
+  return (
+    <div className="relative z-[70]">
+    <WoodModal
+      title={`${roomDef.order + 1}. ${getRoomName(lang, roomId, roomDef.defaultName)}`}
+      onClose={onClose}
+      maxWidth="max-w-3xl"
+    >
+      <div className="space-y-4">
+        {/* Sub-Tabs: Room Staff vs Room Trap */}
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex gap-2">
+            <button
+              onClick={() => setTab('staff')}
+              className={`px-4 py-1.5 border-[2.5px] border-[#09040F] font-display font-extrabold text-sm cursor-pointer btn-3d ${
+                tab === 'staff'
+                  ? 'bg-gradient-to-b from-[#34C759] to-[#1E8E3E] text-white'
+                  : 'bg-[#28173F] text-[#E9D5FF]'
+              }`}
+            >
+              {t(lang, 'staff')}{assigned[0] ? ' — ' + (HERO_BY_ID[assigned[0].heroId]?.name ?? '') + ' Lv.' + assigned[0].level : ''}
+            </button>
+            <button
+              onClick={() => setTab('trap')}
+              className={`px-4 py-1.5 border-[2.5px] border-[#09040F] font-display font-extrabold text-sm cursor-pointer btn-3d flex items-center gap-1.5 ${
+                tab === 'trap'
+                  ? 'bg-gradient-to-b from-[#FFB703] to-[#D97706] text-[#09040F]'
+                  : 'bg-[#28173F] text-[#E9D5FF]'
+              }`}
+            >
+              <Wrench className="w-4 h-4" />
+              {t(lang, 'defenseTrap')} (LV.{roomState.trapLevel})
+            </button>
+          </div>
+          <span className="text-xs text-[#B8A6D9] font-bold">
+            {t(lang, 'signature')}: {HERO_BY_ID[roomDef.signatureHeroId]?.name} (+25% {t(lang, 'income')})
+          </span>
+        </div>
+
+        {tab === 'trap' ? (
+          /* ROOM DEFENSIVE TRAP UPGRADE PANEL */
+          <div className="card-gold-glow p-4 space-y-4">
+            <div className="flex items-center justify-between gap-4 flex-wrap">
+              <div>
+                <div className="font-display font-extrabold text-xl text-[#FFD23F] text-stroke-dark">
+                  {lang === 'vi' ? roomDef.trap.nameVi : roomDef.trap.name} · LV.{roomState.trapLevel}
+                </div>
+                <p className="text-xs text-[#E9D5FF] mt-1">
+                  {lang === 'vi' ? roomDef.trap.descVi : roomDef.trap.desc}
+                </p>
+              </div>
+              <span
+                style={{ borderColor: roomDef.trap.color, color: roomDef.trap.color }}
+                className="px-3 py-1 border-2 bg-[#12081F] font-display font-extrabold text-xs uppercase"
+              >
+                {roomDef.trap.effect.toUpperCase()} · CD {roomDef.trap.cooldownSec}s
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-center">
+              <div className="card-plum p-3">
+                <div className="text-[11px] text-[#B8A6D9] uppercase font-bold">{t(lang, 'currentDamage')}</div>
+                <div className="font-display font-extrabold text-2xl text-[#FB7185] text-stroke-sm">
+                  {tDmg} DMG
+                </div>
+              </div>
+              <div className="card-plum p-3">
+                <div className="text-[11px] text-[#B8A6D9] uppercase font-bold">{t(lang, 'nextLevel')}</div>
+                <div className="font-display font-extrabold text-2xl text-[#34D399] text-stroke-sm">
+                  {tNextDmg} DMG
+                </div>
+              </div>
+            </div>
+
+            <TactileButton
+              variant={state.cash >= tCost ? 'green' : 'gray'}
+              disabled={state.cash < tCost}
+              onClick={() => onUpgradeTrap(roomId)}
+              className="w-full py-2.5 text-base"
+            >
+              <span className="flex items-center justify-center gap-2">
+                <SkullCoinIcon className="w-5 h-5" />
+                {t(lang, 'upgradeTrap')} ({formatMoney(tCost)})
+              </span>
+            </TactileButton>
+          </div>
+        ) : (
+          /* STAFF ASSIGN & DETAILED INSPECTOR */
+          <div className="space-y-4">
+            {/* Horizontal Picker Strip of Room Candidates */}
+            <div>
+              <div className="text-xs font-display font-extrabold text-[#FFD23F] mb-1.5">
+                {t(lang, 'signaturePerson')}{assigned[0] ? ' — ' + (HERO_BY_ID[assigned[0].heroId]?.name ?? '') + ' Lv.' + assigned[0].level : ''}
+              </div>
+              <div className="flex items-center gap-2 overflow-x-auto pb-1.5">
+                {candidateHeroes.map((h) => {
+                  const o = state.ownedHeroes[h.id];
+                  const isInThisRoom = o?.assignedRoomId === roomId;
+                  const isSpec = h.specialtyRoom === roomId;
+                  const isSelected = selectedHero.id === h.id;
+                  return (
+                    <button
+                      key={h.id}
+                      onClick={() => setSelectedHeroId(h.id)}
+                      className={`relative p-1.5 shrink-0 flex flex-col items-center gap-1 cursor-pointer transition ${
+                        isSelected
+                          ? 'card-gold-glow'
+                          : isInThisRoom
+                          ? 'bg-[#173628] border-2 border-[#34C759]'
+                          : 'card-plum hover:brightness-115'
+                      }`}
+                    >
+                      <HeroPixelPortrait hero={h} size={42} locked={!o} goldGlow={isSpec && Boolean(o)} />
+                      <span className="font-display font-extrabold text-[10px] text-[#F4ECFF] max-w-[68px] truncate">
+                        {h.name}
+                      </span>
+                      {isInThisRoom ? (
+                        <span className="text-[9px] font-extrabold text-[#34D399]">{t(lang, 'currentRoom')}</span>
+                      ) : isSpec ? (
+                        <span className="text-[9px] font-extrabold text-[#FFD23F]">★ +25%</span>
+                      ) : !o ? (
+                        <span className="text-[9px] font-extrabold text-[#B8A6D9]">
+                          {formatMoney(h.baseCost)}
+                        </span>
+                      ) : (
+                        <span className="text-[9px] text-[#94A3B8]">
+                          {o.assignedRoomId ? ROOM_BY_ID[o.assignedRoomId]?.order + 1 : t(lang, 'available')}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Selected Staff Detailed Card */}
+            <div className="card-plum p-4 space-y-3">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <HeroPixelPortrait
+                    hero={selectedHero}
+                    size={68}
+                    locked={!selectedOwned}
+                    goldGlow={isHomeRoom}
+                  />
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-display font-extrabold text-xl text-[#FFD23F] text-stroke-dark">
+                        {selectedHero.name}
+                      </span>
+                      <span
+                        style={{ color: RARITY_LABELS[selectedHero.rarity].text }}
+                        className="text-xs font-display font-extrabold uppercase"
+                      >
+                        {RARITY_LABELS[selectedHero.rarity][lang === 'vi' ? 'vi' : 'en']}
+                      </span>
+                    </div>
+                    <div className="text-xs text-[#B8A6D9]">
+                      {t(lang, 'profileLabel')}: {selectedHero.realName} ·{' '}
+                      <RoleTag role={selectedHero.role} lang={lang} /> ·{' '}
+                      <RoomRoleTag roomRole={selectedHero.roomRole} lang={lang} />
+                    </div>
+                    {selectedOwned && (
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="text-xs font-display font-extrabold text-[#E9D5FF]">
+                          LV.{selectedOwned.level}/20
+                        </span>
+                        <span className="text-xs text-[#FFD23F]">
+                          {'★'.repeat(selectedOwned.stars)}
+                        </span>
+                        <div className="w-24">
+                          <SegmentedBar percent={(selectedOwned.level / 20) * 100} segments={5} />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Assign / Hire / Upgrade Actions */}
+                <div className="flex flex-wrap items-center gap-2">
+                  {selectedOwned ? (
+                    <>
+                      {selectedOwned.assignedRoomId === roomId ? (
+                        <TactileButton
+                          variant="red"
+                          disabled={selectedHero.id === roomDef.signatureHeroId} onClick={() => onAssignToRoom(selectedHero.id, null)}
+                          className="!px-3 !py-1.5 text-xs"
+                        >
+                          {selectedHero.id === roomDef.signatureHeroId ? '★ ' + t(lang, 'heroes') : t(lang, 'unassign')}
+                        </TactileButton>
+                      ) : (
+                        <TactileButton
+                          variant={assigned.length < staffCap || selectedHero.id === roomDef.signatureHeroId ? 'green' : 'gray'}
+                          disabled={assigned.length >= staffCap && selectedHero.id !== roomDef.signatureHeroId}
+                          onClick={() => onAssignToRoom(selectedHero.id, roomId)}
+                          className="!px-3 !py-1.5 text-xs"
+                        >
+                          {t(lang, 'moveRoom')}
+                        </TactileButton>
+                      )}
+                      {selectedOwned.level < 20 && (
+                        <TactileButton
+                          variant={state.cash >= upCost ? 'gold' : 'gray'}
+                          disabled={state.cash < upCost}
+                          onClick={() => onUpgradeHero(selectedHero.id)}
+                          className="!px-3 !py-1.5 text-xs"
+                        >
+                          {t(lang, 'upgradeStaff')} ({formatMoney(upCost)})
+                        </TactileButton>
+                      )}
+                    </>
+                  ) : (
+                    <TactileButton
+                      variant={state.cash >= recruitCost ? 'green' : 'gray'}
+                      disabled={state.cash < recruitCost}
+                      onClick={() => onRecruitAndAssign(selectedHero.id, roomId)}
+                      className="!px-4 !py-2 text-xs"
+                    >
+                      {t(lang, 'hireAndAssign')} ({formatMoney(recruitCost)})
+                    </TactileButton>
+                  )}
+                </div>
+              </div>
+
+              {isHomeRoom && (
+                <div className="px-3 py-1.5 card-gold-glow text-xs font-display font-extrabold text-[#FFD23F] flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 shrink-0" />
+                  {t(lang, 'specialtyMatch')}
+                </div>
+              )}
+
+              {/* Full Live Combat & Economic Stats Grid */}
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
+                {[
+                  { label: 'HP', val: stats.hp, col: 'text-[#34D399]' },
+                  { label: 'ATK', val: stats.atk, col: 'text-[#FB7185]' },
+                  { label: '$/S', val: `$${stats.income}`, col: 'text-[#FFD23F]' },
+                  { label: 'CRIT', val: `${Math.round(stats.crit * 100)}%`, col: 'text-[#FF7A00]' },
+                  { label: 'ASPD', val: `${stats.aspd}/s`, col: 'text-[#38BDF8]' },
+                  { label: lang === 'vi' ? 'LỰC CHIẾN' : 'POWER', val: stats.power, col: 'text-[#C084FC]' },
+                ].map((s) => (
+                  <div key={s.label} className="bg-[#12081F] border border-[#09040F] p-1.5">
+                    <div className="text-[10px] font-bold text-[#94A3B8]">{s.label}</div>
+                    <div className={`font-display font-extrabold text-sm ${s.col} tabular-nums`}>
+                      {s.val}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Skill & Dual Passives */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                <div className="bg-[#12081F] border border-[#09040F] p-2.5 space-y-1">
+                  <div className="font-display font-extrabold text-[#FFD23F] flex items-center gap-1">
+                    <Swords className="w-3.5 h-3.5" />
+                    {lang === 'vi' ? 'KỸ NĂNG CHỦ ĐỘNG:' : 'ACTIVE SKILL:'} {lang === 'vi' ? selectedHero.skillNameVi : selectedHero.skillName}
+                  </div>
+                  <p className="text-[#E9D5FF]">
+                    {lang === 'vi' ? selectedHero.skillDescVi : selectedHero.skillDesc}
+                  </p>
+                  <p className="text-[11px] text-[#38BDF8]">
+                    {lang === 'vi'
+                      ? 'Tự Động Tung Khi Đủ 100 Năng Lượng · Đòn Đánh 5 Tầng = ×2 SÁT THƯƠNG!'
+                      : 'Mana 100 Auto-Cast · 5-Stack Attack = ×2 DMG!'}
+                  </p>
+                </div>
+
+                <div className="bg-[#12081F] border border-[#09040F] p-2.5 space-y-1">
+                  <div className="font-display font-extrabold text-[#34D399] flex items-center gap-1">
+                    <Shield className="w-3.5 h-3.5" />
+                    {lang === 'vi'
+                      ? `NỘI TẠI KÉP (BẬC ${passiveTier}/3 · CẤP 1/5/10)`
+                      : `DUAL PASSIVES (TIER ${passiveTier}/3 · LV.1/5/10)`}
+                  </div>
+                  <p className="text-[#FFE89E]">
+                    • {lang === 'vi' ? selectedHero.econPassiveVi : selectedHero.econPassive}
+                  </p>
+                  <p className="text-[#FB7185]">
+                    • {lang === 'vi' ? selectedHero.combatPassiveVi : selectedHero.combatPassive}
+                  </p>
+                </div>
+              </div>
+
+              {/* 3 Equipment Slots (Weapon / Accessory / Badge) */}
+              {selectedOwned && (
+                <div className="bg-[#12081F] border border-[#09040F] p-2.5 space-y-2">
+                  <div className="font-display font-extrabold text-xs text-[#FFD23F]">
+                    {lang === 'vi' ? 'TRANG BỊ VĂN PHÒNG (3 Ô TRANG BỊ)' : 'OFFICE GEAR (3 EQUIPMENT SLOTS)'}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {(['weapon', 'accessory', 'badge'] as EquipSlot[]).map((slot) => {
+                      const equippedId = selectedOwned.equipment?.[slot];
+                      const equippedItem = equippedId ? EQUIP_BY_ID[equippedId] : null;
+                      const options = EQUIPMENT_CATALOG.filter(
+                        (eq) => eq.slot === slot && (state.unlockedEquipment[eq.id] ?? 0) > 0
+                      );
+                      const slotLabel =
+                        slot === 'weapon'
+                          ? lang === 'vi' ? 'VŨ KHÍ' : 'WEAPON'
+                          : slot === 'accessory'
+                          ? lang === 'vi' ? 'PHỤ KIỆN' : 'ACCESSORY'
+                          : lang === 'vi' ? 'HUY HIỆU' : 'BADGE';
+                      return (
+                        <div key={slot} className="bg-[#1D1030] border border-[#09040F] p-2 space-y-1">
+                          <div className="text-[10px] font-display font-extrabold text-[#B8A6D9] uppercase">
+                            {slotLabel}
+                          </div>
+                          <div className="text-xs font-bold text-[#FFD23F] truncate">
+                            {equippedItem ? equippedItem.name : lang === 'vi' ? 'Ô Trống' : 'Empty Slot'}
+                          </div>
+                          <div className="flex flex-wrap gap-1 pt-0.5">
+                            {equippedItem && (
+                              <button
+                                onClick={() => onEquipItem(selectedHero.id, slot, undefined)}
+                                className="px-1.5 py-0.5 bg-[#D92B2B] text-white text-[10px] font-bold cursor-pointer"
+                              >
+                                {lang === 'vi' ? 'GỠ' : 'REMOVE'}
+                              </button>
+                            )}
+                            {options.map((opt) => (
+                              <button
+                                key={opt.id}
+                                onClick={() => onEquipItem(selectedHero.id, slot, opt.id)}
+                                className={`px-1.5 py-0.5 text-[10px] font-bold border border-[#09040F] cursor-pointer ${
+                                  equippedId === opt.id
+                                    ? 'bg-[#34C759] text-[#09040F]'
+                                    : 'bg-[#28173F] text-[#E9D5FF]'
+                                }`}
+                              >
+                                {opt.name.split(' ')[0]} (+{opt.atkPct}%A/+{opt.incomePct}%$)
+                              </button>
+                            ))}
+                            {options.length === 0 && (
+                              <span className="text-[10px] text-[#64748B]">
+                                {lang === 'vi' ? 'Thắng thanh tra để nhận đồ' : 'Win Audits for Gear'}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </WoodModal>
+    </div>
+  );
+};
