@@ -13,6 +13,7 @@ import { formatMoney, getHeroCombatStats } from '../utils/balance';
 import { t } from '../utils/i18n';
 import {
   HeroPixelPortrait,
+  rarityCardClass,
   RoleTag,
   SkullCoinIcon,
   TactileButton,
@@ -357,13 +358,10 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                 <button
                   key={hero.id}
                   onClick={() => setSelectedHero(hero.id)}
-                  className={`relative flex items-center gap-2 px-3 py-2 shrink-0 cursor-pointer transition ${
-                    isSelected
-                      ? 'card-gold-glow -translate-y-0.5'
-                      : isPlaced
-                      ? 'bg-[#173628] border-[2.5px] border-[#34C759] shadow-[0_3px_0_#09040F]'
-                      : 'card-plum hover:brightness-115'
+                  className={`relative flex items-center gap-2 px-3 py-2 shrink-0 cursor-pointer transition ${rarityCardClass(hero.rarity)} ${
+                    isSelected ? '-translate-y-0.5 ring-2 ring-white/70' : 'hover:brightness-115'
                   }`}
+                  style={isPlaced && !isSelected ? { outline: '2px solid #34C759', outlineOffset: 2 } : undefined}
                 >
                   <HeroPixelPortrait hero={hero} size={56} goldGlow={isSelected} />
                   <div className="text-left">

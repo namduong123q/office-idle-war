@@ -197,6 +197,29 @@ button, input, select, textarea { line-height: 1.2; }
   background: linear-gradient(150deg, #FCA5A5 0%, #EF4444 38%, #991B1B 68%, #450A0A 100%);
   border: 3px solid #09040F; animation: packHeroicPulse 900ms ease-in-out infinite;
 }
+/* In-game rarity card frames — owner palette: R blue (torn), E orange, L metallic gold, H red glow */
+.rarity-card-rare {
+  background: linear-gradient(180deg, #16283F 0%, #101A2E 100%);
+  border: 3px solid #38BDF8;
+  outline: 2px dashed rgba(56,189,248,0.55); outline-offset: -7px;
+  box-shadow: 0 0 8px rgba(56,189,248,0.35), 0 4px 0 #09040F;
+}
+.rarity-card-epic {
+  background: linear-gradient(180deg, #2E1A08 0%, #1D0F2E 100%);
+  border: 3px solid #F97316;
+  box-shadow: 0 0 14px rgba(249,115,22,0.5), 0 4px 0 #09040F;
+}
+.rarity-card-legendary {
+  background: linear-gradient(180deg, #33240A 0%, #241326 100%);
+  border: 3px solid #FFD23F;
+  box-shadow: 0 0 20px rgba(255,210,63,0.65), 0 0 44px rgba(255,183,3,0.3), 0 4px 0 #09040F;
+}
+.rarity-card-heroic {
+  background: linear-gradient(180deg, #3A0E16 0%, #2A0A12 100%);
+  border: 3px solid #EF4444;
+  animation: packHeroicPulse 1200ms ease-in-out infinite;
+}
+.rarity-portrait-heroic { animation: packHeroicPulse 1200ms ease-in-out infinite; }
 .pack-card-back {
   background:
     radial-gradient(circle at 50% 38%, rgba(255,210,63,0.32), transparent 34%),

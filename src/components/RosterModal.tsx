@@ -39,7 +39,7 @@ import {
   t,
 } from '../utils/i18n';
 import {
-  HeroPixelPortrait,
+  HeroPixelPortrait, rarityCardClass,
   RoleTag,
   RoomRoleTag,
   SegmentedBar,
@@ -223,8 +223,9 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                     key={h.id}
                     onClick={() => setSelectedLibHero(h)}
                     className={`p-3 flex items-center gap-3 text-left cursor-pointer hover:brightness-115 transition ${
-                      isGold ? 'card-gold-glow' : isOwned ? 'card-plum' : 'bg-[#140B20] border-2 border-[#09040F] opacity-70'
+                      isOwned ? rarityCardClass(h.rarity) : 'bg-[#140B20] border-2 opacity-70'
                     }`}
+                    style={isOwned ? undefined : { borderColor: `${rar.border}66` }}
                   >
                     <HeroPixelPortrait hero={h} size={56} locked={!isOwned} goldGlow={isGold} />
                     <div className="min-w-0">
@@ -388,9 +389,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                 return (
                   <div
                     key={hero.id}
-                    className={`relative flex flex-wrap items-center gap-3 p-3 ${
-                      owned && isHighTier ? 'card-gold-glow' : 'card-plum'
-                    }`}
+                    className={`relative flex flex-wrap items-center gap-3 p-3 ${rarityCardClass(hero.rarity)} ${owned ? '' : 'opacity-80'}`}
                   >
                     <HeroPixelPortrait
                       hero={hero}

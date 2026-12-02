@@ -707,7 +707,7 @@ export const RARITY_LABELS: Record<
   { en: string; vi: string; bg: string; border: string; text: string }
 > = {
   rare: { en: 'Rare', vi: 'Hiếm', bg: '#15233D', border: '#38BDF8', text: '#7DD3FC' },
-  epic: { en: 'Epic', vi: 'Sử Thi', bg: '#2A1442', border: '#A855F7', text: '#D8B4FE' },
+  epic: { en: 'Epic', vi: 'Sử Thi', bg: '#2E1503', border: '#F97316', text: '#FDBA74' },
   legendary: { en: 'Legendary', vi: 'Huyền Thoại', bg: '#3B230E', border: '#FFB703', text: '#FFD23F' },
   heroic: { en: 'Heroic', vi: 'Anh Hùng', bg: '#3E1119', border: '#EF4444', text: '#FCA5A5' },
 };

@@ -13,7 +13,7 @@ import {
   getRoomName,
   t,
 } from '../utils/i18n';
-import { HeroPixelPortrait, RoleTag, RoomRoleTag, TactileButton, WoodModal } from './ChunkyUI';
+import { HeroPixelPortrait, rarityCardClass, RoleTag, RoomRoleTag, TactileButton, WoodModal } from './ChunkyUI';
 
 interface AlmanacModalProps {
   lang: Language;
@@ -146,12 +146,9 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
                     key={h.id}
                     onClick={() => setSelectedHero(h)}
                     className={`p-3 flex items-center gap-3 text-left cursor-pointer hover:brightness-115 transition ${
-                      isGold
-                        ? 'card-gold-glow'
-                        : isOwned
-                        ? 'card-plum'
-                        : 'bg-[#140B20] border-2 border-[#09040F] opacity-70'
+                      isOwned ? rarityCardClass(h.rarity) : 'bg-[#140B20] border-2 opacity-70'
                     }`}
+                    style={isOwned ? undefined : { borderColor: `${rar.border}66` }}
                   >
                     <HeroPixelPortrait hero={h} size={56} locked={!isOwned} goldGlow={isGold} />
                     <div className="min-w-0">

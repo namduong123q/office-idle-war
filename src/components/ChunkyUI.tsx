@@ -249,6 +249,20 @@ export const TactileButton: React.FC<{
   );
 };
 
+export const RARITY_CARD_CLASS: Record<string, string> = {
+  rare: 'rarity-card-rare',
+  epic: 'rarity-card-epic',
+  legendary: 'rarity-card-legendary',
+  heroic: 'rarity-card-heroic',
+};
+export const rarityCardClass = (rarity: string): string => RARITY_CARD_CLASS[rarity] ?? 'card-plum';
+const RARITY_PORTRAIT_GLOW: Record<string, string> = {
+  rare: '0 0 6px rgba(56,189,248,0.45)',
+  epic: '0 0 10px rgba(249,115,22,0.6)',
+  legendary: '0 0 12px rgba(255,210,63,0.75), 0 0 26px rgba(255,183,3,0.35)',
+  heroic: '0 0 14px rgba(239,68,68,0.85), 0 0 32px rgba(239,68,68,0.4)',
+};
+
 export const HeroPixelPortrait: React.FC<{
   hero: HeroDef;
   size?: number;
@@ -265,13 +279,13 @@ export const HeroPixelPortrait: React.FC<{
       style={{
         width: size,
         height: size,
-        borderColor: locked ? '#3D3152' : isHighTier ? '#FFB703' : '#09040F',
+        borderColor: locked ? `${rar.border}66` : rar.border,
         background: locked
           ? '#160D24'
           : `linear-gradient(180deg, ${rar.border}55 0%, #190C2B 100%)`,
-        boxShadow: isHighTier && !locked ? '0 0 10px rgba(255, 183, 3, 0.55)' : undefined,
+        boxShadow: locked ? undefined : RARITY_PORTRAIT_GLOW[hero.rarity],
       }}
-      className="relative border-[2.5px] flex items-center justify-center overflow-visible shrink-0"
+      className={`relative border-[2.5px] flex items-center justify-center overflow-visible shrink-0 ${!locked && hero.rarity === 'heroic' ? 'rarity-portrait-heroic' : ''}`}
     >
       <svg
         viewBox="0 0 24 24"

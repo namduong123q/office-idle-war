@@ -25,7 +25,7 @@ import {
 } from '../utils/balance';
 import { getRoomName, RARITY_LABELS, t } from '../utils/i18n';
 import {
-  HeroPixelPortrait,
+  HeroPixelPortrait, rarityCardClass,
   RoleTag,
   RoomRoleTag,
   SegmentedBar,
@@ -239,7 +239,7 @@ const candidateHeroes = [selectedHero];
             </div>
 
             {/* Selected Staff Detailed Card */}
-            <div className="card-plum p-4 space-y-3">
+            <div className={`${rarityCardClass(selectedHero.rarity)} p-4 space-y-3`}>
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <HeroPixelPortrait
