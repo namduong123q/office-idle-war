@@ -84,6 +84,7 @@ export interface EquipmentItem {
 }
 
 export interface HeroDef {
+  nameVi?: string;
   id: string;
   name: string;
   realName: string;

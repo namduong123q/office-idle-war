@@ -1852,17 +1852,13 @@ for (const s of staffSimsRef.current) {
                 };
                 next.gems += tierDef.premiumGems ?? 0;
                 if (tierDef.premiumKey) next.keys = { ...p.keys, [tierDef.premiumKey]: p.keys[tierDef.premiumKey] + 1 };
-                if (tierDef.premiumHeroId && !p.ownedHeroes[tierDef.premiumHeroId]) {
-                  next.ownedHeroes = {
-                    ...p.ownedHeroes,
-                    [tierDef.premiumHeroId]: {
-                      heroId: tierDef.premiumHeroId,
-                      level: 1,
-                      stars: 1,
-                      shards: 0,
-                      assignedRoomId: null,
-                      equipment: {},
-                    },
+                // Shards only — Heroic characters come solely from Event Packs
+                // and event milestones, never as a full-character reward.
+                if (tierDef.premiumShards) {
+                  next.heroShards = {
+                    ...(p.heroShards ?? {}),
+                    [tierDef.premiumShards.heroId]:
+                      ((p.heroShards ?? {})[tierDef.premiumShards.heroId] ?? 0) + tierDef.premiumShards.shards,
                   };
                 }
               }

@@ -11,6 +11,7 @@ import {
 } from '../types/game';
 
 interface RawHeroSpec {
+  nameVi?: string;
   id: string;
   name: string;
   realName: string;
@@ -521,6 +522,7 @@ export const HEROES: HeroDef[] = RAW_HEROES.map((spec, idx) => {
   return {
     id: spec.id,
     name: spec.name,
+    nameVi: spec.nameVi,
     realName: spec.realName,
     country: spec.country,
     role: spec.role,

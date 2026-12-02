@@ -560,7 +560,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                       </TactileButton>
                     </div>
                     <div className="flex-1 flex items-center justify-between gap-2 border-l border-[#3B2161] pl-2">
-                      <span className="text-[#FF8EC4]">{t(lang, 'premLabel')}: {tier.premiumLabel}</span>
+                      <span className="text-[#FF8EC4]">{t(lang, 'premLabel')}: {tier.premiumShards ? t(lang, 'bpLv20Reward') : tier.premiumLabel}</span>
                       <TactileButton
                         variant={
                           unlocked && state.battlePass.premiumUnlocked && !premClaimed
