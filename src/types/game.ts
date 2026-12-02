@@ -346,7 +346,8 @@ export interface BillingProduct {
   title: string;
   desc: string;
   priceUsd: number;
-  gems?: number;
+  gems?: number; // spendable gems granted (base + pack bonus)
+  baseGems?: number; // base gems counted toward VIP (excludes pack bonus & first-buy double)
   vipPoints: number;
   kind:
     | 'gems'
@@ -416,7 +417,8 @@ export interface GameState {
 
   // Monetization & Loyalty
   totalSpentUsd: number;
-  purchasedGemsTotal: number; // cumulative gems from purchases (drives VIP)
+  purchasedGemsTotal: number; // cumulative BASE purchased gems (drives VIP; bonus/double gems excluded)
+  vipGemsBaseOnly: boolean; // migration flag: purchasedGemsTotal already converted to base-only counting
   vipLevel: number; // 0..10, derived from purchasedGemsTotal
   vipFrameId: number; // equipped VIP avatar frame 0..10 (<= vipLevel)
   monthlyCardExpiresAt: number;

@@ -84,12 +84,12 @@ export const RELIC_BY_ID: Record<RelicId, RelicDef> = RELICS.reduce(
 );
 
 export const GEM_PACKS: BillingProduct[] = [
-  { id: 'gems_80', title: 'Pouch of 80 Gems', desc: 'First-buy double gems!', priceUsd: 0.99, gems: 80, vipPoints: 10, kind: 'gems' },
-  { id: 'gems_500', title: 'Satchel of 500 Gems', desc: '+50 Bonus Gems', priceUsd: 4.99, gems: 550, vipPoints: 50, kind: 'gems' },
-  { id: 'gems_1200', title: 'Coffer of 1,200 Gems', desc: '+200 Bonus Gems', priceUsd: 9.99, gems: 1400, vipPoints: 100, kind: 'gems' },
-  { id: 'gems_2500', title: 'Treasury of 2,500 Gems', desc: '+500 Bonus Gems', priceUsd: 19.99, gems: 3000, vipPoints: 200, kind: 'gems' },
-  { id: 'gems_6500', title: 'Vault of 6,500 Gems', desc: '+1,500 Bonus Gems', priceUsd: 49.99, gems: 8000, vipPoints: 500, kind: 'gems' },
-  { id: 'gems_14000', title: 'Imperial 14,000 Gems', desc: '+4,000 Bonus Gems', priceUsd: 99.99, gems: 18000, vipPoints: 1000, kind: 'gems' },
+  { id: 'gems_80', title: 'Pouch of 80 Gems', desc: 'First-buy double gems!', priceUsd: 0.99, gems: 80, baseGems: 80, vipPoints: 10, kind: 'gems' },
+  { id: 'gems_500', title: 'Satchel of 500 Gems', desc: '+50 Bonus Gems', priceUsd: 4.99, gems: 550, baseGems: 500, vipPoints: 50, kind: 'gems' },
+  { id: 'gems_1200', title: 'Coffer of 1,200 Gems', desc: '+200 Bonus Gems', priceUsd: 9.99, gems: 1400, baseGems: 1200, vipPoints: 100, kind: 'gems' },
+  { id: 'gems_2500', title: 'Treasury of 2,500 Gems', desc: '+500 Bonus Gems', priceUsd: 19.99, gems: 3000, baseGems: 2500, vipPoints: 200, kind: 'gems' },
+  { id: 'gems_6500', title: 'Vault of 6,500 Gems', desc: '+1,500 Bonus Gems', priceUsd: 49.99, gems: 8000, baseGems: 6500, vipPoints: 500, kind: 'gems' },
+  { id: 'gems_14000', title: 'Imperial 14,000 Gems', desc: '+4,000 Bonus Gems', priceUsd: 99.99, gems: 18000, baseGems: 14000, vipPoints: 1000, kind: 'gems' },
 ];
 
 export const SPECIAL_OFFERS: BillingProduct[] = [
@@ -99,6 +99,7 @@ export const SPECIAL_OFFERS: BillingProduct[] = [
     desc: '500 Gems + $2,500 Cash + 2 Metallic Keys',
     priceUsd: 0.99,
     gems: 500,
+    baseGems: 500,
     vipPoints: 15,
     kind: 'starter',
   },
@@ -108,6 +109,7 @@ export const SPECIAL_OFFERS: BillingProduct[] = [
     desc: '1,200 Gems + 75% / 24h Offline Vault + +10% All Income',
     priceUsd: 4.99,
     gems: 1200,
+    baseGems: 1200,
     vipPoints: 60,
     kind: 'monthly',
   },
@@ -177,21 +179,31 @@ export const BATTLE_PASS_MISSIONS = [
 { id: 'm_wheel', label: 'Spin Motivation Wheel 3 Times', target: 3, points: 140 },
 ];
 
-// VIP levels unlock by cumulative PURCHASED gems (nạp kim cương).
-export const VIP_GEM_THRESHOLDS = [100, 300, 600, 1000, 1600, 2500, 4000, 6500, 10000, 16000];
+// VIP levels unlock by cumulative BASE purchased gems (nạp kim cương gốc):
+// pack bonus gems and first-buy double gems are spendable but do NOT count toward VIP.
+// Thresholds are calibrated to lifetime-spend benchmarks at the mid-pack rate of
+// 120 base gems/$ (the $9.99 pack: 1,200 base gems): VIP1 ≈ $5, VIP5 ≈ $120,
+// VIP9 ≈ $1,000 (whale), VIP10 ≈ $1,400 (whale). Bigger packs give a better
+// gems/$ rate, so whale-path spend lands ~14% under the nominal figure.
+export const VIP_GEM_THRESHOLDS = [500, 1800, 3600, 7200, 14400, 30000, 54000, 84000, 120000, 168000];
 
 export const VIP_PERKS = [
-  { level: 1, minGems: 100, label: '+5% Room Income · +1 Wheel Spin/day', labelVi: '+5% Tiền Phòng · +1 Lượt Quay/ngày' },
-  { level: 2, minGems: 300, label: '+10% Room Income · +10% Offline Rate', labelVi: '+10% Tiền Phòng · +10% Thu Nhập Ngoại Tuyến' },
-  { level: 3, minGems: 600, label: '+15% Room Income · +10% Staff ATK', labelVi: '+15% Tiền Phòng · +10% Sát Thương Nhân Viên' },
-  { level: 4, minGems: 1000, label: '+22% Room Income · +1 Daily Chest Key', labelVi: '+22% Tiền Phòng · +1 Chìa Rương/ngày' },
-  { level: 5, minGems: 1600, label: '+30% Room Income · +20% Audit Bounty', labelVi: '+30% Tiền Phòng · +20% Thưởng Kiểm Toán' },
-  { level: 6, minGems: 2500, label: '+40% Room Income · -10% Upgrade Cost', labelVi: '+40% Tiền Phòng · -10% Giá Nâng Cấp' },
-  { level: 7, minGems: 4000, label: '+55% Room Income · +15% Cycle Speed', labelVi: '+55% Tiền Phòng · +15% Tốc Độ Chu Kỳ' },
-  { level: 8, minGems: 6500, label: '+75% Room Income · +25% Staff HP/ATK', labelVi: '+75% Tiền Phòng · +25% Máu/Sát Thương Nhân Viên' },
-  { level: 9, minGems: 10000, label: '+100% Room Income · +30% Arena Loot', labelVi: '+100% Tiền Phòng · +30% Chiến Lợi Phẩm Arena' },
-  { level: 10, minGems: 16000, label: '+150% Room Income · Executive Aura', labelVi: '+150% Tiền Phòng · Hào Quang Ông Trùm' },
+  { level: 1, minGems: 500, label: '+5% Room Income · +1 Wheel Spin/day', labelVi: '+5% Tiền Phòng · +1 Lượt Quay/ngày' },
+  { level: 2, minGems: 1800, label: '+10% Room Income · +10% Offline Rate', labelVi: '+10% Tiền Phòng · +10% Thu Nhập Ngoại Tuyến' },
+  { level: 3, minGems: 3600, label: '+15% Room Income · +10% Staff ATK', labelVi: '+15% Tiền Phòng · +10% Sát Thương Nhân Viên' },
+  { level: 4, minGems: 7200, label: '+22% Room Income · +1 Daily Chest Key', labelVi: '+22% Tiền Phòng · +1 Chìa Rương/ngày' },
+  { level: 5, minGems: 14400, label: '+30% Room Income · +20% Audit Bounty', labelVi: '+30% Tiền Phòng · +20% Thưởng Kiểm Toán' },
+  { level: 6, minGems: 30000, label: '+40% Room Income · -10% Upgrade Cost', labelVi: '+40% Tiền Phòng · -10% Giá Nâng Cấp' },
+  { level: 7, minGems: 54000, label: '+55% Room Income · +15% Cycle Speed', labelVi: '+55% Tiền Phòng · +15% Tốc Độ Chu Kỳ' },
+  { level: 8, minGems: 84000, label: '+75% Room Income · +25% Staff HP/ATK', labelVi: '+75% Tiền Phòng · +25% Máu/Sát Thương Nhân Viên' },
+  { level: 9, minGems: 120000, label: '+100% Room Income · +30% Arena Loot', labelVi: '+100% Tiền Phòng · +30% Chiến Lợi Phẩm Arena' },
+  { level: 10, minGems: 168000, label: '+150% Room Income · Executive Aura', labelVi: '+150% Tiền Phòng · Hào Quang Ông Trùm' },
 ];
+
+// Base gems a purchase contributes toward VIP progress (bonus/double gems excluded).
+export function vipGemsForProduct(product: BillingProduct): number {
+  return product.baseGems ?? product.gems ?? 0;
+}
 
 export function computeVipLevelFromGems(purchasedGemsTotal: number): number {
   let vip = 0;
@@ -202,8 +214,8 @@ export function computeVipLevelFromGems(purchasedGemsTotal: number): number {
 }
 
 export function computeVipLevel(totalSpentUsd: number): number {
-  // Legacy USD-based estimate, kept only for save migration seeding.
-  return computeVipLevelFromGems(Math.round(totalSpentUsd * 100));
+  // Legacy USD-based estimate, kept only for save migration seeding (120 base gems/$).
+  return computeVipLevelFromGems(Math.round(totalSpentUsd * 120));
 }
 
 export interface WheelSlice {

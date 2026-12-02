@@ -23,7 +23,7 @@ import { COUNTRIES } from './data/countries';
 import { EQUIPMENT_CATALOG, HEROES, HERO_BY_ID } from './data/heroes';
 import { ROOMS, ROOM_BY_ID } from './data/rooms';
 import { ENEMY_BY_ID, buildScheduledAuditSquad, getScheduledChestTier } from './data/enemies';
-import { BATTLE_PASS_TIERS, RELIC_BY_ID, VIP_GEM_THRESHOLDS, WheelSlice, computeVipLevelFromGems } from './data/shop';
+import { BATTLE_PASS_TIERS, GEM_PACKS, RELIC_BY_ID, VIP_GEM_THRESHOLDS, WheelSlice, computeVipLevelFromGems, vipGemsForProduct } from './data/shop';
 import {
   computeOfflineEarnings,
   createDefaultRooms,
@@ -229,6 +229,7 @@ function createInitialState(testMode: boolean, lang: Language = detectDeviceLang
 
     totalSpentUsd: 0,
     purchasedGemsTotal: 0,
+    vipGemsBaseOnly: true,
     vipLevel: 0,
     vipFrameId: 0,
     monthlyCardExpiresAt: 0,
@@ -444,6 +445,20 @@ if (prestigeWeekKey !== currentWeekKey) {
   prestigeWeekly = 0;
   prestigeWeekKey = currentWeekKey;
 }
+// --- VIP recalibration: progress counts BASE purchased gems only ---
+// Legacy saves counted first-buy double gems twice; subtract that overcount once
+// (each gem pack in purchasedProducts had exactly one doubled first purchase).
+// VIP level is then recomputed under the new thresholds; the equipped frame
+// clamps to the recomputed level so the UI never shows a locked frame.
+const seededPurchasedGems =
+  parsed.purchasedGemsTotal ??
+  (parsed.vipLevel && parsed.vipLevel > 0 ? VIP_GEM_THRESHOLDS[parsed.vipLevel - 1] : Math.round((parsed.totalSpentUsd ?? 0) * 120));
+const doubleBonusOvercount =
+  parsed.vipGemsBaseOnly || parsed.purchasedGemsTotal == null
+    ? 0
+    : GEM_PACKS.filter((p) => (parsed.purchasedProducts ?? []).includes(p.id)).reduce((sum, p) => sum + (p.gems ?? 0), 0);
+const basePurchasedGems = Math.max(0, seededPurchasedGems - doubleBonusOvercount);
+const recomputedVipLevel = computeVipLevelFromGems(basePurchasedGems);
 const migratedState: GameState = {
   ...freshState,
   ...parsed,
@@ -467,21 +482,11 @@ const migratedState: GameState = {
   prestigeWeekly,
   prestigeWeekKey,
   profileFrame: parsed.profileFrame ?? 'none',
-  // VIP rebased to purchased gems: seed from legacy USD VIP so nobody is demoted.
-  purchasedGemsTotal:
-    parsed.purchasedGemsTotal ??
-    (parsed.vipLevel && parsed.vipLevel > 0 ? VIP_GEM_THRESHOLDS[parsed.vipLevel - 1] : Math.round((parsed.totalSpentUsd ?? 0) * 100)),
-  vipLevel: computeVipLevelFromGems(
-    parsed.purchasedGemsTotal ??
-      (parsed.vipLevel && parsed.vipLevel > 0 ? VIP_GEM_THRESHOLDS[parsed.vipLevel - 1] : Math.round((parsed.totalSpentUsd ?? 0) * 100))
-  ),
-  vipFrameId: Math.min(
-    parsed.vipFrameId ?? computeVipLevelFromGems(parsed.purchasedGemsTotal ?? 0),
-    computeVipLevelFromGems(
-      parsed.purchasedGemsTotal ??
-        (parsed.vipLevel && parsed.vipLevel > 0 ? VIP_GEM_THRESHOLDS[parsed.vipLevel - 1] : Math.round((parsed.totalSpentUsd ?? 0) * 100))
-    )
-  ),
+  // VIP counts base purchased gems only (see recalibration above).
+  purchasedGemsTotal: basePurchasedGems,
+  vipGemsBaseOnly: true,
+  vipLevel: recomputedVipLevel,
+  vipFrameId: Math.min(parsed.vipFrameId ?? recomputedVipLevel, recomputedVipLevel),
   titleId: parsed.titleId ?? '',
   mail,
   secretary: parsed.secretary ?? { seen: {}, skipped: false },
@@ -1635,16 +1640,16 @@ for (const s of staffSimsRef.current) {
   };
 
   const handleCompleteBilling = (product: BillingProduct) => {
-    // VIP progress = cumulative purchased gems (incl. first-buy double gems).
-    const isFirstGemBuyNow = product.kind === 'gems' && !state.purchasedProducts.includes(product.id);
-    const gemsBoughtNow = (product.gems ?? 0) * (isFirstGemBuyNow ? 2 : 1);
-    const newPurchasedGems = state.purchasedGemsTotal + gemsBoughtNow;
+    // VIP progress counts BASE purchased gems only: first-buy double gems and
+    // pack bonus gems are spendable but do not advance VIP.
+    const vipGemsNow = vipGemsForProduct(product);
+    const newPurchasedGems = state.purchasedGemsTotal + vipGemsNow;
     const newVip = computeVipLevelFromGems(newPurchasedGems);
     setState((prev) => {
       const nextSpend = Number((prev.totalSpentUsd + product.priceUsd).toFixed(2));
       const isFirstGemBuy = product.kind === 'gems' && !prev.purchasedProducts.includes(product.id);
       const gemsAdded = (product.gems ?? 0) * (isFirstGemBuy ? 2 : 1);
-      const purchasedGemsTotal = prev.purchasedGemsTotal + gemsAdded;
+      const purchasedGemsTotal = prev.purchasedGemsTotal + vipGemsForProduct(product);
       const vipLevel = computeVipLevelFromGems(purchasedGemsTotal);
 
       const next: GameState = {

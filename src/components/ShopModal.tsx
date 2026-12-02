@@ -21,6 +21,7 @@ import {
   GEM_PACKS,
   SPECIAL_OFFERS,
   VIP_PERKS,
+  vipGemsForProduct,
 } from '../data/shop';
 import { RARITY_LABELS, t } from '../utils/i18n';
 import {
@@ -601,7 +602,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     </div>
                     <p className="text-[24px] text-[#E9D5FF] mt-1">{offer.desc}</p>
                     <p className="text-[22px] text-[#34D399] font-bold mt-1">
-                      +{offer.vipPoints} VIP PTS
+                      +{vipGemsForProduct(offer).toLocaleString()} VIP 💎
                     </p>
                   </div>
                   <TactileButton
