@@ -20,7 +20,7 @@ import {
 import { Swords, FastForward, Scissors, Flag, Check } from 'lucide-react';
 
 export interface BattleLaunchConfig {
-  mode: 'adventure' | 'arena' | 'bot';
+  mode: 'campaign' | 'arena' | 'bot';
   country: CountryId;
   title: string;
   stageNum?: number;
@@ -140,12 +140,12 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-[#0D0617]">
       {/* Top Dark Plum Battle HUD Bar */}
-      <div className="flex items-center justify-between gap-3 px-4 py-2.5 bg-gradient-to-r from-[#2D1445] via-[#3E1B5C] to-[#26113A] border-b-[3px] border-[#09040F] text-white">
-        <div className="min-w-0">
-          <div className="font-display font-extrabold text-xl sm:text-2xl text-[#FFD23F] text-stroke-dark truncate">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-4 bg-gradient-to-r from-[#2D1445] via-[#3E1B5C] to-[#26113A] border-b-[3px] border-[#09040F] text-white">
+        <div className="min-w-0 flex-1 basis-[320px]">
+          <div className="font-display font-extrabold text-xl sm:text-2xl text-[#FFD23F] text-stroke-dark break-words leading-tight">
             {config.title}
           </div>
-          <div className="text-xs text-[#E9D5FF] font-semibold truncate">
+          <div className="text-[24px] text-[#E9D5FF] font-semibold break-words leading-tight">
             {phase === 'prepare'
               ? `${t(lang, 'enemyPreview')}: ${enemySummary || config.arenaOpponentName}`
               : lang === 'vi'
@@ -154,16 +154,16 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
           {phase === 'fighting' && (
             <>
               <TactileButton
                 variant="gold"
                 onClick={() => setSpeedMult((s) => (s === 1 ? 2 : 1))}
-                className="!px-3 !py-1.5 text-xs"
+                className="!px-3 !py-2 text-[24px]"
               >
                 <span className="flex items-center gap-1">
-                  <FastForward className="w-3.5 h-3.5" />
+                  <FastForward className="w-5 h-5" />
                   {speedMult}×
                 </span>
               </TactileButton>
@@ -174,10 +174,10 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                   setShredderUsed(true);
                   setShredderSignal((n) => n + 1);
                 }}
-                className="!px-3 !py-1.5 text-xs"
+                className="!px-3 !py-2 text-[24px]"
               >
                 <span className="flex items-center gap-1">
-                  <Scissors className="w-3.5 h-3.5" />
+                  <Scissors className="w-5 h-5" />
                   {t(lang, 'shredder')}
                 </span>
               </TactileButton>
@@ -186,10 +186,10 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
           <TactileButton
             variant="gray"
             onClick={onCancel}
-            className="!px-3 !py-1.5 text-xs"
+            className="!px-3 !py-2 text-[24px]"
           >
             <span className="flex items-center gap-1">
-              <Flag className="w-3.5 h-3.5" />
+              <Flag className="w-5 h-5" />
               {phase === 'prepare' ? t(lang, 'cancelPlacement') : t(lang, 'retreat')}
             </span>
           </TactileButton>
@@ -197,7 +197,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
       </div>
 
       {/* Main Isometric Battle Arena */}
-      <div className="relative flex-1 overflow-hidden">
+      <div className="relative flex-1 min-h-[120px] overflow-hidden">
         <BattleCanvas
           country={config.country}
           lang={lang}
@@ -223,7 +223,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
 
         {/* High-Contrast Skill Callout Banner */}
         {skillBanner && (
-          <div className="absolute top-4 left-1/2 -translate-x-1/2 px-6 py-1.5 card-gold-glow font-display font-extrabold text-lg sm:text-xl text-[#FFD23F] text-stroke-dark pointer-events-none">
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 max-w-[92vw] text-center break-words leading-tight px-5 py-2 card-gold-glow font-display font-extrabold text-lg sm:text-xl text-[#FFD23F] text-stroke-dark pointer-events-none">
             ⚡ {skillBanner}
           </div>
         )}
@@ -231,7 +231,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
         {/* End of Battle Summary Modal */}
         {(phase === 'victory' || phase === 'defeat') && battleResult && (
           <div className="absolute inset-0 flex items-center justify-center bg-[#07030D]/80 p-4">
-            <div className="w-full max-w-md panel-angular p-5 text-center space-y-4">
+            <div className="w-full max-w-md max-h-[94dvh] overflow-y-auto parchment-scroll panel-angular p-4 sm:p-5 text-center space-y-4">
               <h3
                 className={`font-display font-extrabold text-4xl text-stroke-dark ${
                   battleResult.won ? 'text-[#34D399]' : 'text-[#FB7185]'
@@ -240,13 +240,13 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                 {battleResult.won ? t(lang, 'victory') : t(lang, 'defeat')}
               </h3>
 
-              <div className="card-plum p-3 space-y-1.5 text-sm text-[#F4ECFF]">
-                <div className="flex items-center justify-center gap-1.5">
+              <div className="card-plum p-3 space-y-1.5 text-[28px] text-[#F4ECFF]">
+                <div className="flex flex-wrap items-center justify-center gap-1.5 text-center">
                   <span className="text-[#B8A6D9]">
                     {lang === 'vi' ? 'TIỀN THƯỞNG:' : 'BOUNTY GOLD:'}
                   </span>
                   <SkullCoinIcon className="w-4 h-4" />
-                  <strong className="font-display font-extrabold text-lg text-[#FFD23F]">
+                  <strong className="font-display font-extrabold text-[36px] text-[#FFD23F]">
                     {formatMoney(
                       battleResult.goldEarned +
                         (battleResult.won ? config.rewardGold : 0)
@@ -278,7 +278,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                       goldGlow
                     />
                     <div>
-                      <div className="text-xs font-display font-extrabold text-[#FFD23F] uppercase">
+                      <div className="text-[24px] font-display font-extrabold text-[#FFD23F] uppercase">
                         ★ {t(lang, 'newHeroUnlocked')}
                       </div>
                       <div className="font-display font-extrabold text-xl text-white text-stroke-dark">
@@ -288,7 +288,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                   </div>
                 )}
 
-              <div className="flex items-center justify-center gap-3">
+              <div className="flex flex-wrap items-center justify-center gap-3">
                 {!battleResult.won && (
                   <TactileButton
                     variant="gold"
@@ -321,9 +321,9 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
 
       {/* Bottom Team Select & Placement Bar (Dungeon Inc Choose Attack Party Style) */}
       {phase === 'prepare' && (
-        <div className="bg-gradient-to-b from-[#28173F] to-[#130820] border-t-[3px] border-[#09040F] p-3 space-y-2.5">
+        <div className="shrink-0 max-h-[46dvh] overflow-y-auto parchment-scroll bg-gradient-to-b from-[#28173F] to-[#130820] border-t-[3px] border-[#09040F] p-3 space-y-2.5">
           <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div className="text-xs sm:text-sm font-display font-extrabold text-[#E9D5FF]">
+            <div className="text-[24px] sm:text-[28px] font-display font-extrabold text-[#E9D5FF] leading-tight break-words min-w-0 flex-1 basis-[320px]">
               {t(lang, 'tapTilePlace')} ·{' '}
               <span className="text-[#FFD23F]">
                 {t(lang, 'slotsUsed')}: {placements.length}/{config.slotsAvailable}
@@ -336,7 +336,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
               variant="green"
               disabled={placements.length === 0}
               onClick={() => setPhase('fighting')}
-              className="px-6 py-2 text-base"
+              className="px-6 py-3 text-[32px]"
             >
               <span className="flex items-center gap-2">
                 <Swords className="w-5 h-5" />
@@ -357,7 +357,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                 <button
                   key={hero.id}
                   onClick={() => setSelectedHero(hero.id)}
-                  className={`relative flex items-center gap-2 px-2.5 py-1.5 shrink-0 cursor-pointer transition ${
+                  className={`relative flex items-center gap-2 px-3 py-2 shrink-0 cursor-pointer transition ${
                     isSelected
                       ? 'card-gold-glow -translate-y-0.5'
                       : isPlaced
@@ -365,18 +365,18 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                       : 'card-plum hover:brightness-115'
                   }`}
                 >
-                  <HeroPixelPortrait hero={hero} size={42} goldGlow={isSelected} />
+                  <HeroPixelPortrait hero={hero} size={56} goldGlow={isSelected} />
                   <div className="text-left">
-                    <div className="font-display font-extrabold text-xs text-[#F4ECFF] text-stroke-sm whitespace-nowrap">
+                    <div className="font-display font-extrabold text-[24px] text-[#F4ECFF] text-stroke-sm break-words leading-tight max-w-[180px]">
                       {heroDisplayName}
                     </div>
-                    <div className="text-[10px] text-[#B8A6D9] flex items-center gap-1">
+                    <div className="text-[20px] text-[#B8A6D9] flex flex-wrap items-center gap-1 leading-tight">
                       <RoleTag role={hero.role} lang={lang} />
                       <span className="text-[#FFD23F] font-bold">· {stats.power}P</span>
                     </div>
                     {isPlaced && (
-                      <div className="text-[9px] font-display font-extrabold text-[#34D399] flex items-center gap-0.5">
-                        <Check className="w-2.5 h-2.5 stroke-[3]" /> {lang === 'vi' ? 'ĐÃ XẾP' : 'DEPLOYED'}
+                      <div className="text-[18px] font-display font-extrabold text-[#34D399] flex items-center gap-0.5">
+                        <Check className="w-4 h-4 stroke-[3]" /> {lang === 'vi' ? 'ĐÃ XẾP' : 'DEPLOYED'}
                       </div>
                     )}
                   </div>

@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 /* SVN-Norse: display font (titles, headings, buttons, big numbers).
-   SVN-Jabana: small/body text. Both verified with full Vietnamese
-   diacritic coverage. */
+   SVN-DeliveryNote: small/body text (doubled sizes). Both verified with
+   full Vietnamese diacritic coverage. */
 @font-face {
   font-family: 'SVN-Norse';
   src: url('/fonts/SVN-Norse-Regular.woff2') format('woff2');
@@ -20,21 +20,23 @@
 }
 
 @font-face {
-  font-family: 'SVN-Jabana';
-  src: url('/fonts/SVN-Jabana.woff2') format('woff2');
+  font-family: 'SVN-DeliveryNote';
+  src: url('/fonts/SVN-DeliveryNote.woff2') format('woff2');
   font-weight: 400 900;
   font-style: normal;
   font-display: swap;
 }
 
 :root {
-  --font-display: 'SVN-Norse', 'SVN-Jabana', 'Barlow Condensed', sans-serif;
-  --font-body: 'SVN-Jabana', 'Barlow', sans-serif;
+  --font-display: 'SVN-Norse', 'SVN-DeliveryNote', 'Barlow Condensed', sans-serif;
+  --font-body: 'SVN-DeliveryNote', 'Barlow', sans-serif;
 }
 
 @layer base {
   body {
     font-family: var(--font-body);
+    font-size: 2rem;
+    line-height: 1.25;
     background-color: #0F081A;
     color: #F4ECFF;
     margin: 0;
@@ -141,4 +143,63 @@
 
 .animate-pack-shake {
   animation: packShake 0.35s ease-in-out infinite;
+}
+
+.parchment-scroll { overscroll-behavior: contain; }
+button, input, select, textarea { line-height: 1.2; }
+
+/* Pack opening reveal (Shadow-Fight-3 style): one-by-one flips, rarity frames */
+@keyframes packCardFlip {
+  0% { transform: perspective(700px) rotateY(92deg) scale(0.86); opacity: 0.2; }
+  55% { transform: perspective(700px) rotateY(-12deg) scale(1.04); opacity: 1; }
+  100% { transform: perspective(700px) rotateY(0deg) scale(1); opacity: 1; }
+}
+.pack-card-flip { animation: packCardFlip 520ms cubic-bezier(0.16, 1, 0.3, 1) both; transform-origin: center; }
+@keyframes packStageShake {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-7px, 2px) rotate(-0.6deg); }
+  40% { transform: translate(7px, -2px) rotate(0.6deg); }
+  60% { transform: translate(-5px, -1px); }
+  80% { transform: translate(5px, 1px); }
+}
+.pack-stage-shake { animation: packStageShake 420ms ease-in-out both; }
+@keyframes packParticleFly {
+  0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(0.25); opacity: 0; }
+}
+.pack-particle {
+  position: absolute; left: 50%; top: 46%; width: 9px; height: 9px; border-radius: 9999px;
+  pointer-events: none; animation: packParticleFly 760ms ease-out both; animation-delay: var(--delay);
+  box-shadow: 0 0 10px currentColor;
+}
+@keyframes packHeroicPulse {
+  0%, 100% { box-shadow: 0 0 22px rgba(239,68,68,0.65), 0 0 54px rgba(255,183,3,0.35), 0 6px 0 #09040F; }
+  50% { box-shadow: 0 0 38px rgba(239,68,68,0.95), 0 0 84px rgba(255,183,3,0.55), 0 6px 0 #09040F; }
+}
+.rarity-frame-rare {
+  background: linear-gradient(145deg, #7DD3FC 0%, #2563EB 55%, #1E3A8A 100%);
+  clip-path: polygon(3% 0%, 96% 2%, 100% 9%, 97.5% 30%, 100% 54%, 97% 79%, 100% 95%, 94% 100%, 61% 97.5%, 36% 100%, 8% 96.5%, 0% 100%, 2% 74%, 0% 49%, 3% 24%, 0% 6%);
+  filter: drop-shadow(0 0 10px rgba(56,189,248,0.55)) drop-shadow(0 6px 0 #09040F);
+}
+.rarity-frame-rare-inner {
+  background: linear-gradient(180deg, #12233F 0%, #0C1626 100%);
+  clip-path: polygon(3% 0%, 96% 2%, 100% 9%, 97.5% 30%, 100% 54%, 97% 79%, 100% 95%, 94% 100%, 61% 97.5%, 36% 100%, 8% 96.5%, 0% 100%, 2% 74%, 0% 49%, 3% 24%, 0% 6%);
+}
+.rarity-frame-epic {
+  background: linear-gradient(160deg, #FDBA74 0%, #F97316 55%, #9A3412 100%);
+  border: 3px solid #09040F; box-shadow: 0 0 20px rgba(249,115,22,0.65), 0 6px 0 #09040F;
+}
+.rarity-frame-legendary {
+  background: linear-gradient(145deg, #FFF3B0 0%, #FFD23F 28%, #B8860B 52%, #FFE066 74%, #8A5A00 100%);
+  border: 3px solid #09040F; box-shadow: 0 0 30px rgba(255,210,63,0.8), 0 0 64px rgba(255,183,3,0.4), 0 6px 0 #09040F;
+}
+.rarity-frame-heroic {
+  background: linear-gradient(150deg, #FCA5A5 0%, #EF4444 38%, #991B1B 68%, #450A0A 100%);
+  border: 3px solid #09040F; animation: packHeroicPulse 900ms ease-in-out infinite;
+}
+.pack-card-back {
+  background:
+    radial-gradient(circle at 50% 38%, rgba(255,210,63,0.32), transparent 34%),
+    repeating-linear-gradient(45deg, #2A1644 0 10px, #1D1030 10px 20px);
+  border: 3px solid #09040F; box-shadow: inset 0 0 0 2px #5C3A8B, 0 4px 0 #09040F;
 }

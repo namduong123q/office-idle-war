@@ -63,11 +63,11 @@ export const AuditModal: React.FC<AuditModalProps> = ({
                 <div className="font-display font-extrabold text-xl text-[#FFD23F] text-stroke-dark">
                   {t(lang, 'campaignProgress')}: {(state.branches[state.activeCountry]?.highestStageCleared ?? 0)}/30
                 </div>
-                <div className="text-xs text-[#E9D5FF]">
+                <div className="text-[24px] text-[#E9D5FF]">
                   {t(lang, 'nextStageLabel')}: {Math.min(30, (state.branches[state.activeCountry]?.highestStageCleared ?? 0) + 1)} · {t(lang, 'campaignCleared')}: {(state.branches[state.activeCountry]?.highestStageCleared ?? 0)}/30
                 </div>
               </div>
-              <div className="px-3 py-1 bg-[#12081F] border border-[#09040F] font-display font-extrabold text-sm text-[#34D399]">
+              <div className="px-3 py-1 bg-[#12081F] border border-[#09040F] font-display font-extrabold text-[28px] text-[#34D399]">
                 {formatMoney(ips)}/s
               </div>
             </div>
@@ -85,14 +85,14 @@ export const AuditModal: React.FC<AuditModalProps> = ({
 
         {/* Keys & Chest Vault */}
         <div className="space-y-2.5">
-          <div className="font-display font-extrabold text-sm text-[#FFD23F] flex items-center gap-1.5">
+          <div className="font-display font-extrabold text-[28px] text-[#FFD23F] flex items-center gap-1.5">
             <KeyRound className="w-4 h-4" />
             {t(lang, 'chestKeysTitle')}
           </div>
 
           {chestResult && (
             <div className="fixed inset-0 z-[80] bg-black/70 flex items-center justify-center p-3" onClick={onClearChestResult}>
-              <div className="card-gold-glow p-4 text-center space-y-2 w-full max-w-md max-h-[88dvh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+              <div className="card-gold-glow p-4 text-center space-y-2 w-full max-w-md max-h-[94dvh] overflow-y-auto parchment-scroll" onClick={(e) => e.stopPropagation()}>
               <div className="font-display font-extrabold text-xl text-[#FFD23F] text-stroke-dark flex items-center justify-center gap-2">
                 <Sparkles className="w-5 h-5" />
                 {CHEST_COLORS[chestResult.tier].label} {t(lang, 'chestOpened')}
@@ -102,36 +102,36 @@ export const AuditModal: React.FC<AuditModalProps> = ({
                   <div className="flex items-center gap-2 bg-[#12081F] p-2 border border-[#FFB703]">
                     <HeroPixelPortrait hero={HERO_BY_ID[chestResult.heroId]} size={44} isNew goldGlow />
                     <div className="text-left">
-                      <div className="font-display font-extrabold text-xs text-[#FFD23F]">
+                      <div className="font-display font-extrabold text-[24px] text-[#FFD23F]">
                         {getHeroLocalized(lang, HERO_BY_ID[chestResult.heroId]).name}
                       </div>
-                      <div className="text-[10px] text-[#34D399]">+{chestResult.shardsGained ?? 0} {t(lang, 'shardsLabel')}</div>
+                      <div className="text-[20px] text-[#34D399]">+{chestResult.shardsGained ?? 0} {t(lang, 'shardsLabel')}</div>
                     </div>
                   </div>
                 )}
                 {chestResult.equipId && EQUIP_BY_ID[chestResult.equipId] && (
                   <div className="bg-[#12081F] p-2 border border-[#1CCAD8] text-left">
-                    <div className="font-display font-extrabold text-xs text-[#1CCAD8]">
+                    <div className="font-display font-extrabold text-[24px] text-[#1CCAD8]">
                       GEAR DROP!
                     </div>
-                    <div className="text-[11px] font-bold text-white">
+                    <div className="text-[22px] font-bold text-white">
                       {EQUIP_BY_ID[chestResult.equipId].name}
                     </div>
                   </div>
                 )}
-                <div className="flex items-center gap-1 font-display font-extrabold text-lg text-[#FFD23F]">
+                <div className="flex items-center gap-1 font-display font-extrabold text-[36px] text-[#FFD23F]">
                   <SkullCoinIcon className="w-5 h-5" />+{formatMoney(chestResult.cash)}
               </div>
             </div>
             <div className="flex items-center justify-center gap-2 pt-1">
-              <TactileButton variant="green" onClick={() => onOpenChest(chestResult.tier)} className="!px-3 !py-1 text-xs">{t(lang, 'openBtn')}</TactileButton>
-              <TactileButton variant="gold" onClick={onClearChestResult} className="!px-3 !py-1 text-xs">{t(lang, 'closeBtn')}</TactileButton>
+              <TactileButton variant="green" onClick={() => onOpenChest(chestResult.tier)} className="!px-3 !py-1 text-[24px]">{t(lang, 'openBtn')}</TactileButton>
+              <TactileButton variant="gold" onClick={onClearChestResult} className="!px-3 !py-1 text-[24px]">{t(lang, 'closeBtn')}</TactileButton>
             </div>
           </div>
           </div>
         )}
 
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {(['wooden', 'metallic', 'golden', 'super'] as AuditChestTier[]).map((tier) => {
               const count = state.keys[tier] ?? 0;
               const info = CHEST_COLORS[tier];
@@ -139,19 +139,19 @@ export const AuditModal: React.FC<AuditModalProps> = ({
                 <div
                   key={tier}
                   style={{ borderColor: info.border }}
-                  className="card-plum p-3 flex items-center justify-between gap-2 border-2"
+                  className="card-plum p-3 flex flex-wrap items-center justify-between gap-2 border-2"
                 >
                   <div>
-                    <div style={{ color: info.text }} className="font-display font-extrabold text-xs">
+                    <div style={{ color: info.text }} className="font-display font-extrabold text-[24px]">
                       {info.label}
                     </div>
-                    <div className="text-xs text-[#B8A6D9] font-bold">{t(lang, 'keysLabel')}: {count}</div>
+                    <div className="text-[24px] text-[#B8A6D9] font-bold">{t(lang, 'keysLabel')}: {count}</div>
                   </div>
                   <TactileButton
                     variant={count > 0 ? 'gold' : 'gray'}
                     disabled={count <= 0}
                     onClick={() => onOpenChest(tier)}
-                    className="!px-3 !py-1.5 text-xs"
+                    className="!px-3 !py-1.5 text-[24px]"
                   >
                     OPEN
                   </TactileButton>
@@ -161,11 +161,11 @@ export const AuditModal: React.FC<AuditModalProps> = ({
           </div>
 
           {/* Gacha Drop Rates & Pity Odds Box */}
-          <div className="bg-[#12081F] border border-[#09040F] p-3 space-y-1.5 text-xs">
+          <div className="bg-[#12081F] border border-[#09040F] p-3 space-y-1.5 text-[24px]">
             <div className="font-display font-extrabold text-[#FFD23F] flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5" /> {t(lang, 'oddsTitle')}
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-[#E9D5FF]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[22px] text-[#E9D5FF]">
               <div>• Wooden: 70% Common Staff, 25% Epic Gear, 5% Legendary</div>
               <div>• Metallic: 55% Epic Staff, 35% Epic Gear, 10% Legendary</div>
               <div>• Golden: 45% Epic, 40% Legendary, 15% Exclusive Gear (Pity 10)</div>

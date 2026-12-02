@@ -25,33 +25,33 @@ export const SecretaryGuide: React.FC<SecretaryGuideProps> = ({ lang, scriptId, 
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-[70] flex justify-center pointer-events-none px-2 pb-2">
-      <div className="pointer-events-auto w-full max-w-2xl bg-[#1D1030] border-[3px] border-[#09040F] shadow-[0_6px_0_#09040F] flex items-stretch gap-0 overflow-hidden">
+      <div className="pointer-events-auto w-full max-w-2xl max-h-[72dvh] overflow-y-auto parchment-scroll bg-[#1D1030] border-[3px] border-[#09040F] shadow-[0_6px_0_#09040F] flex items-stretch gap-0">
         {/* Portrait */}
-        <div className="shrink-0 w-[84px] sm:w-[104px] bg-gradient-to-b from-[#3B2161] to-[#241338] border-r-[3px] border-[#09040F] flex flex-col items-center justify-center py-2">
+        <div className="shrink-0 w-[112px] sm:w-[132px] bg-gradient-to-b from-[#3B2161] to-[#241338] border-r-[3px] border-[#09040F] flex flex-col items-center justify-center py-2">
           <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[#FFD23F] border-[3px] border-[#09040F] flex items-center justify-center text-2xl sm:text-3xl leading-none">
             👩‍💼
           </div>
-          <div className="mt-1 text-[10px] font-display font-extrabold text-[#FFD23F] text-center leading-tight px-1">
+          <div className="mt-1 text-[20px] font-display font-extrabold text-[#FFD23F] text-center leading-tight px-1 break-words">
             {t(lang, 'secretaryName')}
           </div>
-          <div className="text-base leading-none mt-0.5">{SECRETARY_POSE_EMOJI[line.pose]}</div>
+          <div className="text-xl leading-none mt-1">{SECRETARY_POSE_EMOJI[line.pose]}</div>
         </div>
         {/* Speech */}
-        <div className="flex-1 min-w-0 p-2.5 sm:p-3 flex flex-col">
-          <p className="text-[13px] sm:text-sm font-semibold text-[#F4ECFF] leading-snug flex-1">
+        <div className="flex-1 min-w-0 p-3 sm:p-4 flex flex-col">
+          <p className="text-[26px] sm:text-[28px] font-semibold text-[#F4ECFF] leading-tight break-words flex-1">
             {vi ? line.vi : line.en}
           </p>
-          <div className="mt-2 flex items-center justify-between gap-2">
-            <span className="text-[10px] font-bold text-[#B8A6D9] tabular-nums">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[20px] font-bold text-[#B8A6D9] tabular-nums">
               {idx + 1}/{lines.length}
             </span>
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center justify-end gap-1.5">
               <button
                 onClick={() => {
                   sfx.click();
                   onSkipAll();
                 }}
-                className="px-2 py-1 text-[10px] font-display font-extrabold text-[#B8A6D9] border-2 border-[#3B2A5A] bg-[#12081F] cursor-pointer active:translate-y-0.5"
+                className="px-3 py-2 min-h-11 text-[20px] leading-tight font-display font-extrabold text-[#B8A6D9] border-2 border-[#3B2A5A] bg-[#12081F] cursor-pointer active:translate-y-0.5"
               >
                 {t(lang, 'skipTutorial')}
               </button>
@@ -62,7 +62,7 @@ export const SecretaryGuide: React.FC<SecretaryGuideProps> = ({ lang, scriptId, 
                   if (isLast) onDone(scriptId);
                   else setIdx(idx + 1);
                 }}
-                className="!px-3 !py-1 text-[11px]"
+                className="!px-3 !py-2 text-[22px]"
               >
                 {isLast ? t(lang, 'secretaryDone') : t(lang, 'secretaryNext')}
               </TactileButton>
@@ -76,9 +76,9 @@ export const SecretaryGuide: React.FC<SecretaryGuideProps> = ({ lang, scriptId, 
             onDone(scriptId);
           }}
           aria-label={t(lang, 'closeLabel')}
-          className="shrink-0 self-start m-1.5 w-7 h-7 bg-[#B71C1C] border-2 border-[#09040F] shadow-[0_2px_0_#09040F] text-white flex items-center justify-center cursor-pointer active:translate-y-0.5"
+          className="shrink-0 self-start m-1.5 w-10 h-10 bg-[#B71C1C] border-2 border-[#09040F] shadow-[0_2px_0_#09040F] text-white flex items-center justify-center cursor-pointer active:translate-y-0.5"
         >
-          <X className="w-4 h-4 stroke-[3]" />
+          <X className="w-5 h-5 stroke-[3]" />
         </button>
       </div>
     </div>

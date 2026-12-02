@@ -67,13 +67,13 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
         setTab(id);
         if (id === 'leaderboard') onViewLeaderboard();
       }}
-      className={`relative px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[11px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ${
+      className={`relative px-3 py-2 rounded-lg border-2 border-[#4C3575] text-[22px] sm:text-[24px] font-display font-extrabold leading-tight text-center break-words cursor-pointer active:translate-y-0.5 ${
         tab === id ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]'
       }`}
     >
       {label}
       {badge ? (
-        <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-0.5 rounded-full bg-[#E53935] border-2 border-[#09040F] text-white text-[10px] font-extrabold flex items-center justify-center">
+        <span className="absolute -top-2 -right-2 min-w-[36px] h-[36px] px-1 rounded-full bg-[#E53935] border-2 border-[#09040F] text-white text-[20px] leading-none font-extrabold flex items-center justify-center">
           {badge}
         </span>
       ) : null}
@@ -83,7 +83,7 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
   return (
     <WoodModal title={t(lang, 'companyTitle')} onClose={onClose} maxWidth="max-w-3xl">
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2 text-sm font-display font-extrabold">
+        <div className="flex flex-wrap items-center gap-2 text-[28px] font-display font-extrabold">
           <span className="text-[#FFD23F]">⭐ {t(lang, 'prestigeStars')}: {state.prestige.toLocaleString()}</span>
           <span className="text-[#7DD3FC]">🛡️ {t(lang, 'insuranceCashLabel')}: {state.insuranceCash.toLocaleString()}</span>
           {state.titleId === 'weekly_tycoon' && (
@@ -91,7 +91,7 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
           )}
         </div>
 
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
+        <div className="flex flex-wrap gap-1.5 pb-1">
           {tabBtn('companies', `🏢 ${t(lang, 'tabCompanies')}`)}
           {tabBtn('leaderboard', `🏆 ${t(lang, 'tabLeaderboard')}`)}
           {tabBtn('relics', `🔮 ${t(lang, 'tabRelics')}`)}
@@ -115,15 +115,15 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
               const cashHere = isActive ? state.cash : b.cash;
               return (
                 <div key={c.id} className="card-plum p-3 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="font-display font-extrabold text-sm sm:text-base text-[#FFD23F]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 flex-wrap">
+                    <div className="font-display font-extrabold text-[28px] sm:text-[32px] text-[#FFD23F] leading-tight break-words min-w-0">
                       {c.flag} {getCountryName(lang, c)}
-                      {isActive && <span className="ml-2 text-[10px] bg-[#34C759] text-[#09040F] px-1.5 py-0.5 rounded">{t(lang, 'activeCompany')}</span>}
-                      {b.sold && <span className="ml-2 text-[10px] bg-[#E53935] text-white px-1.5 py-0.5 rounded">{t(lang, 'soldCompany')}</span>}
-                      {!b.unlocked && <span className="ml-2 text-[10px] bg-[#3B2A5A] text-[#B8A6D9] px-1.5 py-0.5 rounded">🔒 {b.highestStageCleared}/30</span>}
+                      {isActive && <span className="ml-2 text-[20px] bg-[#34C759] text-[#09040F] px-2 py-1 rounded leading-tight">{t(lang, 'activeCompany')}</span>}
+                      {b.sold && <span className="ml-2 text-[20px] bg-[#E53935] text-white px-2 py-1 rounded leading-tight">{t(lang, 'soldCompany')}</span>}
+                      {!b.unlocked && <span className="ml-2 text-[20px] bg-[#3B2A5A] text-[#B8A6D9] px-2 py-1 rounded leading-tight">🔒 {b.highestStageCleared}/30</span>}
                     </div>
                     {b.unlocked && !b.sold && (
-                      <div className="text-[11px] font-bold text-[#B8A6D9] tabular-nums">
+                      <div className="text-[22px] font-bold text-[#B8A6D9] tabular-nums">
                         {formatMoney(cashHere)} · {formatMoney(rate)}/s · {t(lang, 'campaignCleared')} {b.highestStageCleared}/30
                         {(b.inheritedSpeedPerRoom ?? 0) > 0 && (
                           <span className="text-[#34D399]"> · {t(lang, 'inheritedSpeed')}: +{formatMoney(b.inheritedSpeedPerRoom)}/s</span>
@@ -134,7 +134,7 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
                   {b.unlocked && !b.sold && (
                     <div className="flex flex-wrap gap-1.5">
                       {!isActive && (
-                        <TactileButton variant="blue" onClick={() => onSwitchCompany(c.id)} className="!px-2.5 !py-1 text-[11px]">
+                        <TactileButton variant="blue" onClick={() => onSwitchCompany(c.id)} className="!px-2.5 !py-1 text-[22px]">
                           {t(lang, 'switchCompany')}
                         </TactileButton>
                       )}
@@ -147,16 +147,16 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
                                 setConfirmSell(null);
                                 onSellCompany(c.id);
                               }}
-                              className="!px-2.5 !py-1 text-[11px]"
+                              className="!px-2.5 !py-1 text-[22px]"
                             >
                               {t(lang, 'confirmSell')}
                             </TactileButton>
-                            <TactileButton variant="gray" onClick={() => setConfirmSell(null)} className="!px-2.5 !py-1 text-[11px]">
+                            <TactileButton variant="gray" onClick={() => setConfirmSell(null)} className="!px-2.5 !py-1 text-[22px]">
                               {t(lang, 'cancelLabel')}
                             </TactileButton>
                           </>
                         ) : (
-                          <TactileButton variant="gold" onClick={() => setConfirmSell(c.id)} className="!px-2.5 !py-1 text-[11px]">
+                          <TactileButton variant="gold" onClick={() => setConfirmSell(c.id)} className="!px-2.5 !py-1 text-[22px]">
                             {t(lang, 'sellCompany')}
                           </TactileButton>
                         )
@@ -164,12 +164,12 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
                     </div>
                   )}
                   {b.unlocked && !b.sold && preview.sellable && (
-                    <div className="text-[11px] text-[#B8A6D9] font-semibold">
+                    <div className="text-[22px] text-[#B8A6D9] font-semibold">
                       {t(lang, 'sellPreview')}: ⭐ +{preview.prestige.toLocaleString()} · 🛡️ +{preview.insurance.toLocaleString()} · {t(lang, 'speedSplitLabel')} +{formatMoney(preview.speedPerRoomEach)}/s {t(lang, 'perRoomEach')}
                     </div>
                   )}
                   {b.unlocked && !b.sold && !preview.sellable && (
-                    <div className="text-[11px] text-[#8B7BB8] font-semibold">{t(lang, 'sellLockedHint')}</div>
+                    <div className="text-[22px] text-[#8B7BB8] font-semibold">{t(lang, 'sellLockedHint')}</div>
                   )}
                 </div>
               );
@@ -182,25 +182,25 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
             <div className="flex gap-1.5">
               <button
                 onClick={() => setBoard('weekly')}
-                className={`px-2.5 py-1 rounded-lg border-2 border-[#4C3575] text-[11px] font-display font-extrabold cursor-pointer ${board === 'weekly' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]'}`}
+                className={`px-2.5 py-1 rounded-lg border-2 border-[#4C3575] text-[22px] font-display font-extrabold cursor-pointer ${board === 'weekly' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]'}`}
               >
                 {t(lang, 'weeklyBoard')}
               </button>
               <button
                 onClick={() => setBoard('alltime')}
-                className={`px-2.5 py-1 rounded-lg border-2 border-[#4C3575] text-[11px] font-display font-extrabold cursor-pointer ${board === 'alltime' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]'}`}
+                className={`px-2.5 py-1 rounded-lg border-2 border-[#4C3575] text-[22px] font-display font-extrabold cursor-pointer ${board === 'alltime' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]'}`}
               >
                 {t(lang, 'allTimeBoard')}
               </button>
             </div>
-            <div className="text-[12px] font-bold text-[#FFD23F]">
+            <div className="text-[24px] font-bold text-[#FFD23F]">
               {t(lang, 'yourRank')}: #{rank} · ⭐ {playerScore.toLocaleString()}
             </div>
             <div className="space-y-1">
               {boardRows.map((row, i) => (
                 <div
                   key={row.name + i}
-                  className={`flex items-center justify-between px-2.5 py-1.5 border-2 border-[#09040F] text-[12px] font-bold ${
+                  className={`flex items-center justify-between px-2.5 py-1.5 border-2 border-[#09040F] text-[24px] font-bold ${
                     row.isPlayer ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#1B1030] text-[#F4ECFF]'
                   }`}
                 >
@@ -212,33 +212,33 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
                 </div>
               ))}
             </div>
-            <p className="text-[11px] text-[#B8A6D9] font-semibold">{t(lang, 'weeklyRewardHint')}</p>
+            <p className="text-[22px] text-[#B8A6D9] font-semibold">{t(lang, 'weeklyRewardHint')}</p>
           </div>
         )}
 
         {tab === 'relics' && (
           <div className="space-y-2">
-            <p className="text-[11px] text-[#B8A6D9] font-semibold">{t(lang, 'relicShopHint')}</p>
+            <p className="text-[22px] text-[#B8A6D9] font-semibold">{t(lang, 'relicShopHint')}</p>
             {RELICS.map((r) => {
               const lv = state.relics[r.id] ?? 0;
               const maxed = lv >= r.maxLevel;
               const cost = relicUpgradeCost(r, lv);
               const afford = state.insuranceCash >= cost;
               return (
-                <div key={r.id} className="card-plum p-3 flex items-center justify-between gap-2 flex-wrap">
+                <div key={r.id} className="card-plum p-3 flex flex-wrap items-center justify-between gap-2 flex-wrap">
                   <div className="min-w-0">
-                    <div className="font-display font-extrabold text-sm text-[#FFD23F]">
+                    <div className="font-display font-extrabold text-[28px] text-[#FFD23F]">
                       {vi ? r.nameVi ?? r.name : r.name}
-                      <span className="ml-2 text-[10px] text-[#B8A6D9]">{t(lang, r.tier === 'common' ? 'tierCommon' : r.tier === 'rare' ? 'tierRare' : 'tierLegendary')} · {t(lang, 'level')} {lv}/{r.maxLevel}</span>
+                      <span className="ml-2 text-[20px] text-[#B8A6D9]">{t(lang, r.tier === 'common' ? 'tierCommon' : r.tier === 'rare' ? 'tierRare' : 'tierLegendary')} · {t(lang, 'level')} {lv}/{r.maxLevel}</span>
                     </div>
-                    <div className="text-[11px] text-[#B8A6D9] font-semibold">{vi ? r.descVi ?? r.desc : r.desc}</div>
-                    <div className="text-[11px] text-[#34D399] font-bold">{vi ? r.effectVi ?? r.effectPerLevel : r.effectPerLevel}</div>
+                    <div className="text-[22px] text-[#B8A6D9] font-semibold">{vi ? r.descVi ?? r.desc : r.desc}</div>
+                    <div className="text-[22px] text-[#34D399] font-bold">{vi ? r.effectVi ?? r.effectPerLevel : r.effectPerLevel}</div>
                   </div>
                   <TactileButton
                     variant={maxed ? 'gray' : afford ? 'green' : 'gray'}
                     disabled={maxed || !afford}
                     onClick={() => onBuyRelic(r.id)}
-                    className="!px-3 !py-1.5 text-[11px] shrink-0"
+                    className="!px-3 !py-1.5 text-[22px] shrink-0"
                   >
                     {maxed ? t(lang, 'maxedLabel') : `🛡️ ${cost.toLocaleString()}`}
                   </TactileButton>
@@ -251,22 +251,22 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
         {tab === 'mail' && (
           <div className="space-y-2">
             {state.mail.length === 0 && (
-              <p className="text-sm text-[#B8A6D9] font-semibold">{t(lang, 'mailEmpty')}</p>
+              <p className="text-[28px] text-[#B8A6D9] font-semibold">{t(lang, 'mailEmpty')}</p>
             )}
             {[...state.mail].reverse().map((m) => (
               <div key={m.id} className="card-plum p-3 space-y-1">
-                <div className="font-display font-extrabold text-sm text-[#FFD23F]">{vi ? m.titleVi : m.titleEn}</div>
-                <p className="text-[12px] text-[#F4ECFF] font-semibold">{vi ? m.bodyVi : m.bodyEn}</p>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold text-[#7DD3FC] tabular-nums">
+                <div className="font-display font-extrabold text-[28px] text-[#FFD23F]">{vi ? m.titleVi : m.titleEn}</div>
+                <p className="text-[24px] text-[#F4ECFF] font-semibold">{vi ? m.bodyVi : m.bodyEn}</p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[22px] font-bold text-[#7DD3FC] tabular-nums">
                     💎 +{m.gems.toLocaleString()}
                     {m.frame === 'gold' ? ' · 🥇' : m.frame === 'silver' ? ' · 🥈' : ''}
                     {m.titleId === 'weekly_tycoon' ? ` · 👑 ${t(lang, 'weeklyTycoonTitle')}` : ''}
                   </span>
                   {m.claimed ? (
-                    <span className="text-[11px] font-extrabold text-[#34D399]">{t(lang, 'claimedLabel')}</span>
+                    <span className="text-[22px] font-extrabold text-[#34D399]">{t(lang, 'claimedLabel')}</span>
                   ) : (
-                    <TactileButton variant="green" onClick={() => onClaimMail(m.id)} className="!px-3 !py-1 text-[11px]">
+                    <TactileButton variant="green" onClick={() => onClaimMail(m.id)} className="!px-3 !py-1 text-[22px]">
                       {t(lang, 'claim')}
                     </TactileButton>
                   )}
@@ -314,11 +314,11 @@ export const BranchChoiceModal: React.FC<BranchChoiceModalProps> = ({
   return (
     <WoodModal title={t(lang, 'branchChoiceTitle')} onClose={onCancel} maxWidth="max-w-lg">
       <div className="space-y-3">
-        <p className="text-sm font-semibold text-[#F4ECFF]">
+        <p className="text-[28px] font-semibold text-[#F4ECFF]">
           {t(lang, 'branchChoiceDesc')} {newDef?.flag} {newDef ? getCountryName(lang, newDef) : newCountry}
         </p>
-        <div className="card-plum p-3 space-y-1 text-[12px] font-semibold text-[#B8A6D9]">
-          <div className="font-display font-extrabold text-[#FFD23F] text-sm">
+        <div className="card-plum p-3 space-y-1 text-[24px] font-semibold text-[#B8A6D9]">
+          <div className="font-display font-extrabold text-[#FFD23F] text-[28px]">
             {oldDef?.flag} {oldDef ? getCountryName(lang, oldDef) : oldCountry} · {t(lang, 'companyScale')}: {preview.scale}
           </div>
           <div>⭐ {t(lang, 'prestigeStars')}: +{preview.prestige.toLocaleString()}</div>
@@ -329,14 +329,14 @@ export const BranchChoiceModal: React.FC<BranchChoiceModalProps> = ({
           <div>{t(lang, 'shardRefundNote')}</div>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <TactileButton variant="gold" onClick={onSellAndOpen} className="w-full !py-2.5 text-sm">
+          <TactileButton variant="gold" onClick={onSellAndOpen} className="w-full !py-2.5 text-[28px]">
             {t(lang, 'sellAndOpen')}
           </TactileButton>
-          <TactileButton variant="blue" onClick={onKeepAndOpen} className="w-full !py-2.5 text-sm">
+          <TactileButton variant="blue" onClick={onKeepAndOpen} className="w-full !py-2.5 text-[28px]">
             {t(lang, 'keepAndOpen')}
           </TactileButton>
         </div>
-        <p className="text-[11px] text-[#8B7BB8] font-semibold">{t(lang, 'keepNote')}</p>
+        <p className="text-[22px] text-[#8B7BB8] font-semibold">{t(lang, 'keepNote')}</p>
       </div>
     </WoodModal>
   );

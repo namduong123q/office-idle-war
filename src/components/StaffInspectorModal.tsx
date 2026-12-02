@@ -112,7 +112,7 @@ const candidateHeroes = [selectedHero];
           <div className="flex gap-2">
             <button
               onClick={() => setTab('staff')}
-              className={`px-4 py-1.5 border-[2.5px] border-[#09040F] font-display font-extrabold text-sm cursor-pointer btn-3d ${
+              className={`px-4 py-1.5 border-[2.5px] border-[#09040F] font-display font-extrabold text-[28px] cursor-pointer btn-3d ${
                 tab === 'staff'
                   ? 'bg-gradient-to-b from-[#34C759] to-[#1E8E3E] text-white'
                   : 'bg-[#28173F] text-[#E9D5FF]'
@@ -122,7 +122,7 @@ const candidateHeroes = [selectedHero];
             </button>
             <button
               onClick={() => setTab('trap')}
-              className={`px-4 py-1.5 border-[2.5px] border-[#09040F] font-display font-extrabold text-sm cursor-pointer btn-3d flex items-center gap-1.5 ${
+              className={`px-4 py-1.5 border-[2.5px] border-[#09040F] font-display font-extrabold text-[28px] cursor-pointer btn-3d flex items-center gap-1.5 ${
                 tab === 'trap'
                   ? 'bg-gradient-to-b from-[#FFB703] to-[#D97706] text-[#09040F]'
                   : 'bg-[#28173F] text-[#E9D5FF]'
@@ -132,11 +132,11 @@ const candidateHeroes = [selectedHero];
               {t(lang, 'defenseTrap')} (LV.{roomState.trapLevel})
             </button>
           </div>
-          <span className="text-xs text-[#B8A6D9] font-bold">
+          <span className="text-[24px] text-[#B8A6D9] font-bold">
             {t(lang, 'signature')}: {HERO_BY_ID[roomDef.signatureHeroId]?.name} (+25% {t(lang, 'income')})
           </span>
           {(state.branches[state.activeCountry]?.inheritedSpeedPerRoom ?? 0) > 0 && (
-            <span className="text-xs text-[#34D399] font-bold">
+            <span className="text-[24px] text-[#34D399] font-bold">
               {t(lang, 'inheritedSpeed')}: +{formatMoney(state.branches[state.activeCountry].inheritedSpeedPerRoom)}/s
             </span>
           )}
@@ -150,13 +150,13 @@ const candidateHeroes = [selectedHero];
                 <div className="font-display font-extrabold text-xl text-[#FFD23F] text-stroke-dark">
                   {lang === 'vi' ? roomDef.trap.nameVi : roomDef.trap.name} · LV.{roomState.trapLevel}
                 </div>
-                <p className="text-xs text-[#E9D5FF] mt-1">
+                <p className="text-[24px] text-[#E9D5FF] mt-1">
                   {lang === 'vi' ? roomDef.trap.descVi : roomDef.trap.desc}
                 </p>
               </div>
               <span
                 style={{ borderColor: roomDef.trap.color, color: roomDef.trap.color }}
-                className="px-3 py-1 border-2 bg-[#12081F] font-display font-extrabold text-xs uppercase"
+                className="px-3 py-1.5 border-2 bg-[#12081F] font-display font-extrabold text-[24px] leading-tight text-center break-words uppercase"
               >
                 {roomDef.trap.effect.toUpperCase()} · CD {roomDef.trap.cooldownSec}s
               </span>
@@ -164,13 +164,13 @@ const candidateHeroes = [selectedHero];
 
             <div className="grid grid-cols-2 gap-3 text-center">
               <div className="card-plum p-3">
-                <div className="text-[11px] text-[#B8A6D9] uppercase font-bold">{t(lang, 'currentDamage')}</div>
+                <div className="text-[22px] text-[#B8A6D9] uppercase font-bold">{t(lang, 'currentDamage')}</div>
                 <div className="font-display font-extrabold text-2xl text-[#FB7185] text-stroke-sm">
                   {tDmg} DMG
                 </div>
               </div>
               <div className="card-plum p-3">
-                <div className="text-[11px] text-[#B8A6D9] uppercase font-bold">{t(lang, 'nextLevel')}</div>
+                <div className="text-[22px] text-[#B8A6D9] uppercase font-bold">{t(lang, 'nextLevel')}</div>
                 <div className="font-display font-extrabold text-2xl text-[#34D399] text-stroke-sm">
                   {tNextDmg} DMG
                 </div>
@@ -181,7 +181,7 @@ const candidateHeroes = [selectedHero];
               variant={state.cash >= tCost ? 'green' : 'gray'}
               disabled={state.cash < tCost}
               onClick={() => onUpgradeTrap(roomId)}
-              className="w-full py-2.5 text-base"
+              className="w-full py-2.5 text-[32px]"
             >
               <span className="flex items-center justify-center gap-2">
                 <SkullCoinIcon className="w-5 h-5" />
@@ -194,7 +194,7 @@ const candidateHeroes = [selectedHero];
           <div className="space-y-4">
             {/* Horizontal Picker Strip of Room Candidates */}
             <div>
-              <div className="text-xs font-display font-extrabold text-[#FFD23F] mb-1.5">
+              <div className="text-[24px] font-display font-extrabold text-[#FFD23F] mb-1.5">
                 {t(lang, 'signaturePerson')}{assigned[0] ? ' — ' + (HERO_BY_ID[assigned[0].heroId]?.name ?? '') + ' Lv.' + assigned[0].level : ''}
               </div>
               <div className="flex items-center gap-2 overflow-x-auto pb-1.5">
@@ -207,7 +207,7 @@ const candidateHeroes = [selectedHero];
                     <button
                       key={h.id}
                       onClick={() => setSelectedHeroId(h.id)}
-                      className={`relative p-1.5 shrink-0 flex flex-col items-center gap-1 cursor-pointer transition ${
+                      className={`relative p-2 shrink-0 flex flex-col items-center gap-1 cursor-pointer transition ${
                         isSelected
                           ? 'card-gold-glow'
                           : isInThisRoom
@@ -215,20 +215,20 @@ const candidateHeroes = [selectedHero];
                           : 'card-plum hover:brightness-115'
                       }`}
                     >
-                      <HeroPixelPortrait hero={h} size={42} locked={!o} goldGlow={isSpec && Boolean(o)} />
-                      <span className="font-display font-extrabold text-[10px] text-[#F4ECFF] max-w-[68px] truncate">
+                      <HeroPixelPortrait hero={h} size={56} locked={!o} goldGlow={isSpec && Boolean(o)} />
+                      <span className="font-display font-extrabold text-[20px] text-[#F4ECFF] max-w-[132px] break-words leading-tight text-center">
                         {h.name}
                       </span>
                       {isInThisRoom ? (
-                        <span className="text-[9px] font-extrabold text-[#34D399]">{t(lang, 'currentRoom')}</span>
+                        <span className="text-[18px] font-extrabold text-[#34D399] leading-tight text-center">{t(lang, 'currentRoom')}</span>
                       ) : isSpec ? (
-                        <span className="text-[9px] font-extrabold text-[#FFD23F]">★ +25%</span>
+                        <span className="text-[18px] font-extrabold text-[#FFD23F] leading-tight text-center">★ +25%</span>
                       ) : !o ? (
-                        <span className="text-[9px] font-extrabold text-[#1CCAD8]">
+                        <span className="text-[18px] font-extrabold text-[#1CCAD8] leading-tight text-center">
                           {state.heroShards[h.id] ?? 0}/{UNLOCK_SHARDS[h.rarity]}🧩
                         </span>
                       ) : (
-                        <span className="text-[9px] text-[#94A3B8]">
+                        <span className="text-[18px] text-[#94A3B8] leading-tight text-center">
                           {o.assignedRoomId ? ROOM_BY_ID[o.assignedRoomId]?.order + 1 : t(lang, 'available')}
                         </span>
                       )}
@@ -241,7 +241,7 @@ const candidateHeroes = [selectedHero];
             {/* Selected Staff Detailed Card */}
             <div className="card-plum p-4 space-y-3">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 min-w-0">
                   <HeroPixelPortrait
                     hero={selectedHero}
                     size={68}
@@ -255,25 +255,25 @@ const candidateHeroes = [selectedHero];
                       </span>
                       <span
                         style={{ color: RARITY_LABELS[selectedHero.rarity].text }}
-                        className="text-xs font-display font-extrabold uppercase"
+                        className="text-[24px] font-display font-extrabold uppercase"
                       >
                         {RARITY_LABELS[selectedHero.rarity][lang === 'vi' ? 'vi' : 'en']}
                       </span>
                     </div>
-                    <div className="text-xs text-[#B8A6D9]">
+                    <div className="text-[24px] text-[#B8A6D9] leading-tight break-words">
                       {t(lang, 'profileLabel')}: {selectedHero.realName} ·{' '}
                       <RoleTag role={selectedHero.role} lang={lang} /> ·{' '}
                       <RoomRoleTag roomRole={selectedHero.roomRole} lang={lang} />
                     </div>
                     {selectedOwned && (
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="text-xs font-display font-extrabold text-[#E9D5FF]">
+                      <div className="flex flex-wrap items-center gap-2 mt-1">
+                        <span className="text-[24px] font-display font-extrabold text-[#E9D5FF]">
                           LV.{selectedOwned.level}/20
                         </span>
-                        <span className="text-xs text-[#FFD23F]">
+                        <span className="text-[24px] text-[#FFD23F]">
                           {'★'.repeat(selectedOwned.stars)}
                         </span>
-                        <div className="w-24">
+                        <div className="w-32">
                           <SegmentedBar percent={(selectedOwned.level / 20) * 100} segments={5} />
                         </div>
                       </div>
@@ -282,17 +282,17 @@ const candidateHeroes = [selectedHero];
                 </div>
 
                 {/* Assign / Unlock / Level / Star Actions */}
-                <div className="flex flex-col items-stretch gap-1.5">
+                <div className="flex w-full sm:w-auto flex-col items-stretch gap-1.5">
                   {selectedOwned ? (
                     <>
-                      <div className="text-xs font-display font-extrabold text-[#1CCAD8]">
+                      <div className="text-[24px] font-display font-extrabold text-[#1CCAD8]">
                         {shardsOwned} {t(lang, 'shardsLabel')}
                       </div>
                       {selectedOwned.assignedRoomId === roomId ? (
                         <TactileButton
                           variant="red"
                           disabled={selectedHero.id === roomDef.signatureHeroId} onClick={() => onAssignToRoom(selectedHero.id, null)}
-                          className="!px-3 !py-1.5 text-xs"
+                          className="!px-3 !py-1.5 text-[24px]"
                         >
                           {selectedHero.id === roomDef.signatureHeroId ? '★ ' + t(lang, 'heroes') : t(lang, 'unassign')}
                         </TactileButton>
@@ -301,18 +301,18 @@ const candidateHeroes = [selectedHero];
                           variant={assigned.length < staffCap || selectedHero.id === roomDef.signatureHeroId ? 'green' : 'gray'}
                           disabled={assigned.length >= staffCap && selectedHero.id !== roomDef.signatureHeroId}
                           onClick={() => onAssignToRoom(selectedHero.id, roomId)}
-                          className="!px-3 !py-1.5 text-xs"
+                          className="!px-3 !py-1.5 text-[24px]"
                         >
                           {t(lang, 'moveRoom')}
                         </TactileButton>
                       )}
                       {selectedOwned.level < 20 ? (
-                        <div className="flex gap-1.5">
+                        <div className="flex flex-wrap gap-1.5">
                           <TactileButton
                             variant={canLevelUp && state.cash >= levelCashCost ? 'gold' : 'gray'}
                             disabled={!canLevelUp || state.cash < levelCashCost}
                             onClick={() => onLevelUpHero(selectedHero.id, 'cash')}
-                            className="!px-2.5 !py-1.5 text-xs"
+                            className="!px-2.5 !py-1.5 text-[24px]"
                           >
                             {t(lang, 'levelUpBtn')} {levelShardsNeeded}🧩 {formatMoney(levelCashCost)}
                           </TactileButton>
@@ -320,21 +320,21 @@ const candidateHeroes = [selectedHero];
                             variant={canLevelUp && state.gems >= levelGemCost ? 'blue' : 'gray'}
                             disabled={!canLevelUp || state.gems < levelGemCost}
                             onClick={() => onLevelUpHero(selectedHero.id, 'gems')}
-                            className="!px-2.5 !py-1.5 text-xs"
+                            className="!px-2.5 !py-1.5 text-[24px]"
                           >
                             {levelGemCost}💎
                           </TactileButton>
                         </div>
                       ) : (
-                        <span className="font-display font-extrabold text-xs text-[#FFD23F]">{t(lang, 'maxLevelLabel')}</span>
+                        <span className="font-display font-extrabold text-[24px] text-[#FFD23F]">{t(lang, 'maxLevelLabel')}</span>
                       )}
                       {selectedOwned.stars < 5 ? (
-                        <div className="flex gap-1.5">
+                        <div className="flex flex-wrap gap-1.5">
                           <TactileButton
                             variant={canStarUp && state.cash >= starCashCost ? 'gold' : 'gray'}
                             disabled={!canStarUp || state.cash < starCashCost}
                             onClick={() => onStarUpHero(selectedHero.id, 'cash')}
-                            className="!px-2.5 !py-1.5 text-xs"
+                            className="!px-2.5 !py-1.5 text-[24px]"
                           >
                             {t(lang, 'starUpBtn')} {starShardsNeeded}🧩 {formatMoney(starCashCost)}
                           </TactileButton>
@@ -342,33 +342,33 @@ const candidateHeroes = [selectedHero];
                             variant={canStarUp && state.gems >= starGemCost ? 'blue' : 'gray'}
                             disabled={!canStarUp || state.gems < starGemCost}
                             onClick={() => onStarUpHero(selectedHero.id, 'gems')}
-                            className="!px-2.5 !py-1.5 text-xs"
+                            className="!px-2.5 !py-1.5 text-[24px]"
                           >
                             {starGemCost}💎
                           </TactileButton>
                         </div>
                       ) : (
-                        <span className="font-display font-extrabold text-xs text-[#FFD23F]">{t(lang, 'maxStarsLabel')}</span>
+                        <span className="font-display font-extrabold text-[24px] text-[#FFD23F]">{t(lang, 'maxStarsLabel')}</span>
                       )}
                     </>
                   ) : (
                     <>
-                      <div className="text-xs font-display font-extrabold text-[#1CCAD8]">
+                      <div className="text-[24px] font-display font-extrabold text-[#1CCAD8]">
                         {shardsOwned}/{unlockShardsNeeded} {t(lang, 'shardsLabel')}
                       </div>
-                      <div className="w-32">
+                      <div className="w-40">
                         <SegmentedBar
                           percent={Math.min(100, Math.round((shardsOwned / Math.max(1, unlockShardsNeeded)) * 100))}
                           segments={5}
                           heightClass="h-1.5"
                         />
                       </div>
-                      <div className="flex gap-1.5">
+                      <div className="flex flex-wrap gap-1.5">
                         <TactileButton
                           variant={canUnlock && state.cash >= unlockCashCost ? 'green' : 'gray'}
                           disabled={!canUnlock || state.cash < unlockCashCost}
                           onClick={() => onUnlockAndAssign(selectedHero.id, 'cash', roomId)}
-                          className="!px-3 !py-1.5 text-xs"
+                          className="!px-3 !py-1.5 text-[24px]"
                         >
                           {t(lang, 'unlockBtn')} {formatMoney(unlockCashCost)}
                         </TactileButton>
@@ -376,7 +376,7 @@ const candidateHeroes = [selectedHero];
                           variant={canUnlock && state.gems >= unlockGemCost ? 'blue' : 'gray'}
                           disabled={!canUnlock || state.gems < unlockGemCost}
                           onClick={() => onUnlockAndAssign(selectedHero.id, 'gems', roomId)}
-                          className="!px-3 !py-1.5 text-xs"
+                          className="!px-3 !py-1.5 text-[24px]"
                         >
                           {unlockGemCost}💎
                         </TactileButton>
@@ -387,7 +387,7 @@ const candidateHeroes = [selectedHero];
               </div>
 
               {isHomeRoom && (
-                <div className="px-3 py-1.5 card-gold-glow text-xs font-display font-extrabold text-[#FFD23F] flex items-center gap-1.5">
+                <div className="px-3 py-1.5 card-gold-glow text-[24px] font-display font-extrabold text-[#FFD23F] flex items-center gap-1.5">
                   <Sparkles className="w-4 h-4 shrink-0" />
                   {t(lang, 'specialtyMatch')}
                 </div>
@@ -403,9 +403,9 @@ const candidateHeroes = [selectedHero];
                   { label: 'ASPD', val: `${stats.aspd}/s`, col: 'text-[#38BDF8]' },
                   { label: lang === 'vi' ? 'LỰC CHIẾN' : 'POWER', val: stats.power, col: 'text-[#C084FC]' },
                 ].map((s) => (
-                  <div key={s.label} className="bg-[#12081F] border border-[#09040F] p-1.5">
-                    <div className="text-[10px] font-bold text-[#94A3B8]">{s.label}</div>
-                    <div className={`font-display font-extrabold text-sm ${s.col} tabular-nums`}>
+                  <div key={s.label} className="bg-[#12081F] border border-[#09040F] p-2">
+                    <div className="text-[20px] font-bold text-[#94A3B8]">{s.label}</div>
+                    <div className={`font-display font-extrabold text-[28px] ${s.col} tabular-nums`}>
                       {s.val}
                     </div>
                   </div>
@@ -413,7 +413,7 @@ const candidateHeroes = [selectedHero];
               </div>
 
               {/* Skill & Dual Passives */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[24px]">
                 <div className="bg-[#12081F] border border-[#09040F] p-2.5 space-y-1">
                   <div className="font-display font-extrabold text-[#FFD23F] flex items-center gap-1">
                     <Swords className="w-3.5 h-3.5" />
@@ -422,7 +422,7 @@ const candidateHeroes = [selectedHero];
                   <p className="text-[#E9D5FF]">
                     {lang === 'vi' ? selectedHero.skillDescVi : selectedHero.skillDesc}
                   </p>
-                  <p className="text-[11px] text-[#38BDF8]">
+                  <p className="text-[22px] text-[#38BDF8]">
                     {lang === 'vi'
                       ? 'Tự Động Tung Khi Đủ 100 Năng Lượng · Đòn Đánh 5 Tầng = ×2 SÁT THƯƠNG!'
                       : 'Mana 100 Auto-Cast · 5-Stack Attack = ×2 DMG!'}
@@ -448,7 +448,7 @@ const candidateHeroes = [selectedHero];
               {/* 3 Equipment Slots (Weapon / Accessory / Badge) */}
               {selectedOwned && (
                 <div className="bg-[#12081F] border border-[#09040F] p-2.5 space-y-2">
-                  <div className="font-display font-extrabold text-xs text-[#FFD23F]">
+                  <div className="font-display font-extrabold text-[24px] text-[#FFD23F]">
                     {lang === 'vi' ? 'TRANG BỊ VĂN PHÒNG (3 Ô TRANG BỊ)' : 'OFFICE GEAR (3 EQUIPMENT SLOTS)'}
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -466,17 +466,17 @@ const candidateHeroes = [selectedHero];
                           : lang === 'vi' ? 'HUY HIỆU' : 'BADGE';
                       return (
                         <div key={slot} className="bg-[#1D1030] border border-[#09040F] p-2 space-y-1">
-                          <div className="text-[10px] font-display font-extrabold text-[#B8A6D9] uppercase">
+                          <div className="text-[20px] font-display font-extrabold text-[#B8A6D9] uppercase">
                             {slotLabel}
                           </div>
-                          <div className="text-xs font-bold text-[#FFD23F] truncate">
+                          <div className="text-[24px] font-bold text-[#FFD23F] break-words leading-tight">
                             {equippedItem ? equippedItem.name : lang === 'vi' ? 'Ô Trống' : 'Empty Slot'}
                           </div>
                           <div className="flex flex-wrap gap-1 pt-0.5">
                             {equippedItem && (
                               <button
                                 onClick={() => onEquipItem(selectedHero.id, slot, undefined)}
-                                className="px-1.5 py-0.5 bg-[#D92B2B] text-white text-[10px] font-bold cursor-pointer"
+                                className="px-2 py-1 min-h-10 bg-[#D92B2B] text-white text-[20px] leading-tight font-bold cursor-pointer"
                               >
                                 {lang === 'vi' ? 'GỠ' : 'REMOVE'}
                               </button>
@@ -485,7 +485,7 @@ const candidateHeroes = [selectedHero];
                               <button
                                 key={opt.id}
                                 onClick={() => onEquipItem(selectedHero.id, slot, opt.id)}
-                                className={`px-1.5 py-0.5 text-[10px] font-bold border border-[#09040F] cursor-pointer ${
+                                className={`px-2 py-1 min-h-10 text-[20px] leading-tight text-center break-words font-bold border border-[#09040F] cursor-pointer ${
                                   equippedId === opt.id
                                     ? 'bg-[#34C759] text-[#09040F]'
                                     : 'bg-[#28173F] text-[#E9D5FF]'
@@ -495,7 +495,7 @@ const candidateHeroes = [selectedHero];
                               </button>
                             ))}
                             {options.length === 0 && (
-                              <span className="text-[10px] text-[#64748B]">
+                              <span className="text-[20px] text-[#64748B]">
                                 {lang === 'vi' ? 'Thắng thanh tra để nhận đồ' : 'Win Audits for Gear'}
                               </span>
                             )}

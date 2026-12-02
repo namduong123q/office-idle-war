@@ -108,7 +108,7 @@ export const ArenaModal: React.FC<ArenaModalProps> = ({
               <div className="font-display font-extrabold text-2xl text-[#FFD23F] text-stroke-dark">
                 {rank} {lang === 'vi' ? 'HẠNG' : 'DIVISION'}
               </div>
-              <div className="text-xs font-bold text-[#E9D5FF] tabular-nums">
+              <div className="text-[24px] font-bold text-[#E9D5FF] tabular-nums">
                 {cups} {lang === 'vi' ? 'CÚP' : 'CUPS'} · {lang === 'vi' ? 'LỰC CHIẾN' : 'YOUR POWER'}: {myPower}P · {lang === 'vi' ? 'ĐỐI THỦ CÂN SỨC' : 'FAIR MATCH'}: {minFair}–{maxFair}P (±15%)
               </div>
             </div>
@@ -121,7 +121,7 @@ export const ArenaModal: React.FC<ArenaModalProps> = ({
               <h4 className="font-display font-extrabold text-lg text-[#FFD23F] text-stroke-sm">
                 {lang === 'vi' ? 'Đột Kích Xếp Hạng (Cân Bằng Lực Chiến)' : 'Ranked Raid (Power Matched)'}
               </h4>
-              <p className="text-xs text-[#B8A6D9] mt-1">
+              <p className="text-[24px] text-[#B8A6D9] mt-1">
                 {lang === 'vi'
                   ? 'Đối thủ được khóa trong khoảng ±15% lực chiến của bạn để trận đấu công bằng.'
                   : 'Opponents are locked within ±15% of your combat power for fair tactical raids.'}
@@ -138,7 +138,7 @@ export const ArenaModal: React.FC<ArenaModalProps> = ({
                 <Bot className="w-5 h-5 text-[#1CCAD8]" />
                 {t(lang, 'botBattle')}
               </h4>
-              <p className="text-xs text-[#B8A6D9] mt-1">
+              <p className="text-[24px] text-[#B8A6D9] mt-1">
                 {lang === 'vi'
                   ? 'Luyện tập bố trí đội hình và cày kinh nghiệm cùng tiền thưởng an toàn.'
                   : 'Practice placements and grind guaranteed XP & bounty cash waves.'}
@@ -155,31 +155,31 @@ export const ArenaModal: React.FC<ArenaModalProps> = ({
 
         {/* Defense Logs & Rewards */}
         <div className="card-plum p-3 space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <div className="font-display font-extrabold text-sm text-[#34D399] flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="font-display font-extrabold text-[28px] text-[#34D399] flex items-center gap-1.5">
               <Shield className="w-4 h-4" />
               {lang === 'vi'
                 ? 'NHẬT KÝ PHÒNG THỦ (ĐẨY LÙI ĐỘT KÍCH ĐỂ NHẬN CÚP & VÀNG)'
                 : 'OFFICE DEFENSE LOGS (REPEL RAIDERS FOR CUPS & CASH)'}
             </div>
             {pendingDefenseCash > 0 && (
-              <TactileButton variant="green" onClick={onClaimDefenseRewards} className="!px-3 !py-1 text-xs">
+              <TactileButton variant="green" onClick={onClaimDefenseRewards} className="!px-3 !py-1 text-[24px]">
                 {lang === 'vi' ? 'NHẬN' : 'CLAIM'} +{formatMoney(pendingDefenseCash)}
               </TactileButton>
             )}
           </div>
           {state.arenaDefenseLogs.length === 0 ? (
-            <div className="text-xs text-[#94A3B8]">
+            <div className="text-[24px] text-[#94A3B8]">
               {lang === 'vi'
                 ? 'Cổng An Ninh & các phòng tự động phòng thủ khi có kẻ đột kích khi bạn ngoại tuyến.'
                 : 'Your Security Gate & rooms auto-defend when offline raiders attack.'}
             </div>
           ) : (
-            <div className="space-y-1.5 max-h-32 overflow-y-auto parchment-scroll">
+            <div className="space-y-1.5 max-h-60 overflow-y-auto parchment-scroll">
               {state.arenaDefenseLogs.map((log: ArenaDefenseLog) => (
                 <div
                   key={log.id}
-                  className="bg-[#12081F] border border-[#09040F] px-2.5 py-1.5 flex items-center justify-between text-xs"
+                  className="bg-[#12081F] border border-[#09040F] px-2.5 py-1.5 flex items-center justify-between text-[24px]"
                 >
                   <span>
                     <strong className={log.wonDefense ? 'text-[#34D399]' : 'text-[#FB7185]'}>

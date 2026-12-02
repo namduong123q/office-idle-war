@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BillingProduct,
   GameState,
   PackCardResult,
+  Rarity,
 } from '../types/game';
 import { HEROES, HERO_BY_ID } from '../data/heroes';
 import {
@@ -46,6 +47,22 @@ interface ShopModalProps {
 
 type ShopTab = 'packs' | 'gems' | 'offers' | 'deals' | 'pass';
 
+// Pack reveal presentation: cards flip one by one with rarity escalating
+// (least rare first, rarest last). Rolls/pity/shards are untouched — only
+// the display order changes.
+const RARITY_RANK: Record<Rarity, number> = { rare: 0, epic: 1, legendary: 2, heroic: 3 };
+const REVEAL_FRAME: Record<Rarity, { frame: string; inner: string; color: string; particles: number }> = {
+  rare: { frame: 'rarity-frame-rare p-[7px]', inner: 'rarity-frame-rare-inner', color: '#38BDF8', particles: 5 },
+  epic: { frame: 'rarity-frame-epic p-[5px]', inner: 'bg-[#1D0F2E]', color: '#F97316', particles: 9 },
+  legendary: { frame: 'rarity-frame-legendary p-[5px]', inner: 'bg-[#241326]', color: '#FFD23F', particles: 15 },
+  heroic: { frame: 'rarity-frame-heroic p-[6px]', inner: 'bg-[#2A0A12]', color: '#EF4444', particles: 24 },
+};
+const sortForReveal = (cards: PackCardResult[]): PackCardResult[] =>
+  cards
+    .map((card, idx) => ({ card, idx }))
+    .sort((a, b) => RARITY_RANK[a.card.rarity] - RARITY_RANK[b.card.rarity] || a.idx - b.idx)
+    .map(({ card }) => card);
+
 export const ShopModal: React.FC<ShopModalProps> = ({
   state,
   onClose,
@@ -59,7 +76,16 @@ export const ShopModal: React.FC<ShopModalProps> = ({
   const [tab, setTab] = useState<ShopTab>('packs');
   const [packAnim, setPackAnim] = useState<'idle' | 'shaking' | 'revealed'>('idle');
   const [pulledCards, setPulledCards] = useState<PackCardResult[]>([]);
+  const [revealCount, setRevealCount] = useState(0);
   const [checkoutProduct, setCheckoutProduct] = useState<BillingProduct | null>(null);
+  const revealPanelRef = useRef<HTMLDivElement | null>(null);
+
+  // Keep the reveal stage in view on short (phone-landscape) screens.
+  useEffect(() => {
+    if (packAnim === 'revealed') {
+      revealPanelRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+  }, [packAnim]);
 
   const lang = state.language;
   const hasMonthly = state.monthlyCardExpiresAt > Date.now();
@@ -73,14 +99,21 @@ export const ShopModal: React.FC<ShopModalProps> = ({
   );
   const nextMilestone = EVENT_MILESTONES.find((m) => !state.eventMilestonesClaimed.includes(m));
 
+  const revealTotal = pulledCards.length;
+  const currentCard = revealCount > 0 ? pulledCards[revealCount - 1] : null;
+  const currentHero = currentCard ? HERO_BY_ID[currentCard.heroId] : null;
+  const allRevealed = revealTotal > 0 && revealCount >= revealTotal;
+
   const triggerPull = (cost: number, count: number) => {
     if (state.gems < cost || packAnim === 'shaking') return;
     sfx.click();
     setPackAnim('shaking');
+    setRevealCount(0);
     setTimeout(() => {
       const results = onOpenPack(cost, count);
       sfx.victory();
-      setPulledCards(results);
+      setPulledCards(sortForReveal(results));
+      setRevealCount(results.length > 0 ? 1 : 0);
       setPackAnim('revealed');
     }, 850);
   };
@@ -90,12 +123,35 @@ export const ShopModal: React.FC<ShopModalProps> = ({
     if (state.eventFreePacks <= 0 && state.gems < EVENT_PACK_GEMS) return;
     sfx.click();
     setPackAnim('shaking');
+    setRevealCount(0);
     setTimeout(() => {
       const results = onOpenEventPack();
       sfx.victory();
-      setPulledCards(results);
+      setPulledCards(sortForReveal(results));
+      setRevealCount(results.length > 0 ? 1 : 0);
       setPackAnim('revealed');
     }, 850);
+  };
+
+  const revealNextCard = () => {
+    if (packAnim !== 'revealed' || revealCount >= pulledCards.length) return;
+    const next = pulledCards[revealCount];
+    if (next?.rarity === 'heroic' || next?.rarity === 'legendary') sfx.victory();
+    else if (next?.rarity === 'epic') sfx.coin();
+    else sfx.click();
+    setRevealCount((c) => Math.min(pulledCards.length, c + 1));
+  };
+
+  const revealAllCards = () => {
+    if (packAnim !== 'revealed' || revealCount < 1) return;
+    sfx.victory();
+    setRevealCount(pulledCards.length);
+  };
+
+  const finishReveal = () => {
+    setPackAnim('idle');
+    setRevealCount(0);
+    setPulledCards([]);
   };
 
   const dailyDeals = [
@@ -133,17 +189,17 @@ export const ShopModal: React.FC<ShopModalProps> = ({
           <div className="flex items-center gap-2">
             <Crown className="w-5 h-5 text-[#FFD23F] shrink-0" />
             <div>
-              <div className="font-display font-extrabold text-sm text-[#FFD23F]">
+              <div className="font-display font-extrabold text-[28px] text-[#FFD23F]">
                 {t(lang, 'vipLevelLabel')} {state.vipLevel}/10 · ${state.totalSpentUsd.toFixed(2)} {t(lang, 'spentLabel')}
               </div>
-              <div className="text-[11px] text-[#E9D5FF]">
+              <div className="text-[22px] text-[#E9D5FF]">
                 {currentVip ? `${t(lang, 'activePerk')}: ${currentVip.label}` : t(lang, 'reachVipOne')}
               </div>
             </div>
           </div>
           {nextVip && (
-            <div className="w-full sm:w-44 space-y-0.5">
-              <div className="text-[10px] text-[#B8A6D9] font-bold flex justify-between">
+            <div className="w-full sm:w-56 space-y-0.5">
+              <div className="text-[20px] text-[#B8A6D9] font-bold flex flex-wrap justify-between gap-1 leading-tight">
                 <span>{t(lang, 'nextVipLabel')} {nextVip.level}</span>
                 <span>${nextVip.minSpend}</span>
               </div>
@@ -172,7 +228,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                 sfx.click();
                 setTab(item.id);
               }}
-              className={`px-3 py-1.5 border-[2.5px] border-[#09040F] font-display font-extrabold text-xs cursor-pointer btn-3d ${
+              className={`px-3 py-2 border-[2.5px] border-[#09040F] font-display font-extrabold text-[24px] leading-tight text-center break-words cursor-pointer btn-3d ${
                 tab === item.id
                   ? 'bg-gradient-to-b from-[#FFB703] to-[#D97706] text-[#09040F]'
                   : 'bg-[#28173F] text-[#E9D5FF] hover:brightness-115'
@@ -186,7 +242,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
         {tab === 'packs' && (
           <div className="space-y-4">
             {packAnim !== 'idle' && (
-              <div className="card-gold-glow p-5 text-center text-white space-y-4">
+              <div ref={revealPanelRef} className="card-gold-glow p-3 text-center text-white space-y-2">
                 {packAnim === 'shaking' ? (
                   <div className="py-8 flex flex-col items-center gap-3">
                     <div className="w-24 h-32 bg-gradient-to-b from-[#FFB703] to-[#C26D00] border-[3px] border-[#09040F] flex items-center justify-center shadow-2xl animate-pack-shake">
@@ -197,63 +253,151 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     </div>
                   </div>
                 ) : (
-                  <div className="space-y-4">
-                    <div className="font-display font-extrabold text-2xl text-[#FFD23F] text-stroke-dark">
-                      {t(lang, 'recruitmentResults')}
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+                      <span className="font-display font-extrabold text-2xl text-[#FFD23F] text-stroke-dark">
+                        {t(lang, 'recruitmentResults')}
+                      </span>
+                      <span className="font-display font-extrabold text-[22px] text-[#1CCAD8] tabular-nums">
+                        {lang === 'vi' ? `Thẻ ${revealCount}/${revealTotal}` : `Card ${revealCount}/${revealTotal}`}
+                      </span>
                     </div>
-                    <div className="flex flex-wrap items-center justify-center gap-3">
-                      {pulledCards.map((card, i) => {
-                        const h = HERO_BY_ID[card.heroId];
-                        if (!h) return null;
-                        const rar = RARITY_LABELS[card.rarity];
-                        const isGold = card.rarity === 'legendary' || card.rarity === 'heroic';
-                        const progressPct = Math.min(
-                          100,
-                          Math.round((card.shardsTotal / Math.max(1, card.shardsNeeded)) * 100)
-                        );
-                        return (
-                          <div
-                            key={`${card.heroId}_${i}`}
-                            style={{ borderColor: rar.border }}
-                            className={`w-28 p-2 flex flex-col items-center gap-1 border-[3px] ${
-                              isGold ? 'card-gold-glow' : 'card-plum'
-                            }`}
-                          >
-                            <HeroPixelPortrait hero={h} size={56} isNew={!card.owned} goldGlow={isGold} />
-                            <div className="font-display font-extrabold text-xs text-[#F4ECFF] text-stroke-sm truncate w-full">
-                              {h.name}
-                            </div>
-                            <RoleTag role={h.role} lang={lang} />
-                            <span
-                              style={{ color: rar.text }}
-                              className="text-[10px] font-display font-extrabold uppercase"
-                            >
-                              {rar[lang === 'vi' ? 'vi' : 'en']}
-                            </span>
-                            <div className="font-display font-extrabold text-sm text-[#1CCAD8]">
-                              +{card.shardsGained} {t(lang, 'shardsLabel')}
-                            </div>
-                            <div className="w-full">
-                              <SegmentedBar percent={progressPct} segments={5} heightClass="h-1.5" />
-                            </div>
-                            <div className="text-[10px] text-[#B8A6D9] font-bold">
-                              {card.owned
-                                ? `${card.shardsTotal} ${t(lang, 'shardsLabel')}`
-                                : `${card.shardsTotal}/${card.shardsNeeded} ${t(lang, 'unlockProgressLabel')}`}
+
+                    <div
+                      key={`reveal-stage-${revealCount}`}
+                      className={`flex flex-col sm:flex-row items-center gap-4 ${
+                        currentCard && currentCard.rarity !== 'rare' ? 'pack-stage-shake' : ''
+                      }`}
+                    >
+                      {/* Spotlight: latest flipped card (tap to flip the next one) */}
+                      {currentCard && currentHero && (
+                        <div
+                          onClick={revealNextCard}
+                          title={lang === 'vi' ? 'Chạm để lật thẻ tiếp' : 'Tap to reveal the next card'}
+                          className={`relative shrink-0 ${allRevealed ? '' : 'cursor-pointer'}`}
+                        >
+                          <div key={`flip-${revealCount}`} className={`pack-card-flip ${REVEAL_FRAME[currentCard.rarity].frame}`}>
+                            <div className={`${REVEAL_FRAME[currentCard.rarity].inner} relative w-48 sm:w-52 p-2 flex flex-col items-center gap-1 overflow-hidden`}>
+                              {Array.from({ length: REVEAL_FRAME[currentCard.rarity].particles }).map((_, pi) => {
+                                const count = REVEAL_FRAME[currentCard.rarity].particles;
+                                const ang = (pi / Math.max(1, count)) * Math.PI * 2;
+                                const base = currentCard.rarity === 'heroic' ? 118 : currentCard.rarity === 'legendary' ? 92 : currentCard.rarity === 'epic' ? 72 : 52;
+                                const dist = base + (pi % 5) * 14;
+                                return (
+                                  <span
+                                    key={pi}
+                                    className="pack-particle"
+                                    style={{
+                                      color: REVEAL_FRAME[currentCard.rarity].color,
+                                      backgroundColor: REVEAL_FRAME[currentCard.rarity].color,
+                                      ['--tx' as string]: `${Math.round(Math.cos(ang) * dist)}px`,
+                                      ['--ty' as string]: `${Math.round(Math.sin(ang) * dist)}px`,
+                                      ['--delay' as string]: `${pi * 18}ms`,
+                                    } as React.CSSProperties}
+                                  />
+                                );
+                              })}
+                              <HeroPixelPortrait
+                                hero={currentHero}
+                                size={64}
+                                isNew={!currentCard.owned}
+                                goldGlow={currentCard.rarity === 'legendary' || currentCard.rarity === 'heroic'}
+                              />
+                              <div className="font-display font-extrabold text-[24px] text-[#F4ECFF] text-stroke-sm break-words leading-tight text-center w-full">
+                                {currentHero.name}
+                              </div>
+                              <RoleTag role={currentHero.role} lang={lang} />
+                              <span
+                                style={{ color: REVEAL_FRAME[currentCard.rarity].color }}
+                                className="text-[20px] font-display font-extrabold uppercase leading-tight"
+                              >
+                                {currentCard.rarity === 'heroic' ? '★ ' : ''}{RARITY_LABELS[currentCard.rarity][lang === 'vi' ? 'vi' : 'en']}{currentCard.rarity === 'heroic' ? ' ★' : ''}
+                              </span>
+                              <div className="font-display font-extrabold text-[28px] text-[#1CCAD8] leading-tight">
+                                +{currentCard.shardsGained} {t(lang, 'shardsLabel')}
+                              </div>
+                              <div className="w-full">
+                                <SegmentedBar
+                                  percent={Math.min(100, Math.round((currentCard.shardsTotal / Math.max(1, currentCard.shardsNeeded)) * 100))}
+                                  segments={5}
+                                  heightClass="h-1.5"
+                                />
+                              </div>
+                              <div className="text-[20px] text-[#B8A6D9] font-bold leading-tight text-center">
+                                {currentCard.owned
+                                  ? `${currentCard.shardsTotal} ${t(lang, 'shardsLabel')}`
+                                  : `${currentCard.shardsTotal}/${currentCard.shardsNeeded} ${t(lang, 'unlockProgressLabel')}`}
+                              </div>
                             </div>
                           </div>
-                        );
-                      })}
+                        </div>
+                      )}
+
+                      {/* Revealed thumbnails + face-down backs + controls */}
+                      <div className="flex-1 w-full space-y-3">
+                        <p className="text-[22px] text-[#E9D5FF] font-semibold leading-tight text-center sm:text-left">
+                          {allRevealed
+                            ? lang === 'vi' ? 'Đã lật hết các thẻ!' : 'All cards revealed!'
+                            : lang === 'vi' ? 'Chạm vào thẻ để lật thẻ tiếp theo — độ hiếm tăng dần!' : 'Tap the card to flip the next one — rarity keeps rising!'}
+                        </p>
+                        <div className="flex flex-wrap items-start justify-center sm:justify-start gap-2">
+                          {pulledCards.map((card, i) => {
+                            const h = HERO_BY_ID[card.heroId];
+                            if (!h) return null;
+                            if (i < revealCount) {
+                              return (
+                                <div
+                                  key={`${card.heroId}_${i}`}
+                                  style={{ borderColor: REVEAL_FRAME[card.rarity].color }}
+                                  className="w-16 p-1 flex flex-col items-center gap-0.5 border-[3px] bg-[#12081F]"
+                                >
+                                  <HeroPixelPortrait hero={h} size={32} isNew={!card.owned} goldGlow={card.rarity === 'legendary' || card.rarity === 'heroic'} />
+                                  <span className="text-[20px] font-display font-extrabold text-[#1CCAD8] leading-tight tabular-nums">
+                                    +{card.shardsGained}🧩
+                                  </span>
+                                </div>
+                              );
+                            }
+                            const isNext = i === revealCount;
+                            return (
+                              <button
+                                key={`back_${i}`}
+                                onClick={revealNextCard}
+                                className={`pack-card-back w-16 h-[72px] flex items-center justify-center font-display font-extrabold text-3xl text-[#FFD23F] text-stroke-dark ${isNext ? 'cursor-pointer ring-2 ring-[#FFD23F] animate-pulse' : 'cursor-pointer opacity-80 hover:opacity-100'}`}
+                                aria-label={lang === 'vi' ? 'Thẻ chưa lật' : 'Unrevealed card'}
+                              >
+                                ?
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                          {!allRevealed && (
+                            <>
+                              <TactileButton variant="gold" onClick={revealNextCard} className="text-[24px]">
+                                {lang === 'vi' ? 'Lật thẻ tiếp' : 'Reveal next card'}
+                              </TactileButton>
+                              {revealCount >= 1 && (
+                                <TactileButton variant="blue" onClick={revealAllCards} className="text-[24px]">
+                                  {lang === 'vi' ? 'Lật hết' : 'Reveal all'}
+                                </TactileButton>
+                              )}
+                            </>
+                          )}
+                          {allRevealed && (
+                            <TactileButton variant="gold" onClick={finishReveal} className="text-[24px]">
+                              {t(lang, 'collectAll')}
+                            </TactileButton>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                    <TactileButton variant="gold" onClick={() => setPackAnim('idle')}>
-                      {t(lang, 'collectAll')}
-                    </TactileButton>
                   </div>
                 )}
               </div>
             )}
 
-            <div className="card-plum p-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#E9D5FF]">
+            <div className="card-plum p-3 flex flex-wrap items-center justify-between gap-2 text-[24px] text-[#E9D5FF]">
               <span className="font-bold">
                 {t(lang, 'gachaOddsHeader')}
               </span>
@@ -263,21 +407,21 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             </div>
 
             {/* Seasonal Event Pack */}
-            <div className="relative card-gold-glow p-4 space-y-3">
-              <span className="absolute -top-2.5 left-3 px-1.5 py-0.5 text-[10px] font-display font-extrabold tag-new">
+            <div className="relative card-gold-glow p-4 pt-7 space-y-3">
+              <span className="absolute -top-3 left-3 px-2 py-1 text-[20px] leading-tight font-display font-extrabold tag-new">
                 {t(lang, 'eventPackTag')} · {seasonDaysLeft} {t(lang, 'daysLeftLabel')}
               </span>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  {limitedHero && <HeroPixelPortrait hero={limitedHero} size={56} goldGlow />}
+                  {limitedHero && <HeroPixelPortrait hero={limitedHero} size={64} goldGlow />}
                   <div>
                     <h4 className="font-display font-extrabold text-lg text-[#FFD23F] text-stroke-sm">
                       {t(lang, 'eventPackTitle')}
                     </h4>
-                    <p className="text-xs text-[#E9D5FF]">
+                    <p className="text-[24px] text-[#E9D5FF]">
                       {t(lang, 'limitedHeroicLabel')}: {limitedHero?.name} · {EVENT_PACK_CARDS} {t(lang, 'cardsLabel')}
                     </p>
-                    <p className="text-[11px] text-[#B8A6D9]">{t(lang, 'eventRatesLabel')}</p>
+                    <p className="text-[22px] text-[#B8A6D9]">{t(lang, 'eventRatesLabel')}</p>
                   </div>
                 </div>
                 <TactileButton
@@ -295,7 +439,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   )}
                 </TactileButton>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[24px]">
                 <div className="bg-[#12081F] border border-[#09040F] p-2">
                   <div className="font-display font-extrabold text-[#FF8EC4]">
                     {t(lang, 'eventPityLabel')}: {Math.max(0, 80 - state.eventPity)} {t(lang, 'cardsLabel')}
@@ -307,13 +451,13 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     {t(lang, 'eventMilestoneLabel')}: {state.eventPacksOpened}
                     {nextMilestone ? ` / ${nextMilestone}` : ' ✓'}
                   </div>
-                  <div className="text-[11px] text-[#B8A6D9]">
+                  <div className="text-[22px] text-[#B8A6D9]">
                     20 → 2 {t(lang, 'freePackLabel')} · 50 → +50 {t(lang, 'shardsLabel')} · 100 → +100 {t(lang, 'shardsLabel')}
                   </div>
                 </div>
               </div>
               {limitedHero && (
-                <div className="text-[11px] text-[#E9D5FF]">
+                <div className="text-[22px] text-[#E9D5FF]">
                   {limitedHero.name}: {state.heroShards[limitedHero.id] ?? 0}/{UNLOCK_SHARDS[limitedHero.rarity]}{' '}
                   {t(lang, 'shardsLabel')}
                 </div>
@@ -326,7 +470,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   <h4 className="font-display font-extrabold text-lg text-[#F4ECFF] text-stroke-sm">
                     {t(lang, 'singlePackTitle')}
                   </h4>
-                  <p className="text-xs text-[#B8A6D9]">{t(lang, 'singlePackDesc')}</p>
+                  <p className="text-[24px] text-[#B8A6D9]">{t(lang, 'singlePackDesc')}</p>
                 </div>
                 <TactileButton
                   variant="blue"
@@ -340,15 +484,15 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                 </TactileButton>
               </div>
 
-              <div className="relative card-gold-glow p-4 flex items-center justify-between gap-3">
-                <span className="absolute -top-2.5 left-3 px-1.5 py-0.5 text-[10px] font-display font-extrabold tag-new">
+              <div className="relative card-gold-glow p-4 pt-7 flex flex-wrap items-center justify-between gap-3">
+                <span className="absolute -top-3 left-3 px-2 py-1 text-[20px] leading-tight font-display font-extrabold tag-new">
                   HOT! -17%
                 </span>
                 <div>
                   <h4 className="font-display font-extrabold text-lg text-[#FFD23F] text-stroke-sm">
                     {t(lang, 'tenPackTitle')}
                   </h4>
-                  <p className="text-xs text-[#E9D5FF]">{t(lang, 'tenPackDesc')}</p>
+                  <p className="text-[24px] text-[#E9D5FF]">{t(lang, 'tenPackDesc')}</p>
                 </div>
                 <TactileButton
                   variant="gold"
@@ -370,24 +514,24 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             {GEM_PACKS.map((pk) => {
               const firstBonus = !state.purchasedProducts.includes(pk.id);
               return (
-                <div key={pk.id} className="relative card-plum p-3 flex flex-col justify-between gap-2">
+                <div key={pk.id} className="relative card-plum p-3 pt-6 flex flex-col justify-between gap-2">
                   {firstBonus && (
-                    <span className="absolute -top-2 right-2 px-1.5 py-0.2 text-[9px] font-display font-extrabold tag-new">
+                    <span className="absolute -top-2 right-2 px-2 py-1 text-[18px] leading-tight font-display font-extrabold tag-new">
                       2× FIRST BUY
                     </span>
                   )}
                   <div>
-                    <div className="font-display font-extrabold text-base text-[#FF8EC4] text-stroke-sm flex items-center gap-1.5">
+                    <div className="font-display font-extrabold text-[32px] text-[#FF8EC4] text-stroke-sm flex items-center gap-1.5">
                       <PinkGemIcon className="w-4 h-4" />
                       {pk.gems?.toLocaleString('en-US')} GEMS
                     </div>
-                    <div className="text-xs text-[#E9D5FF] font-bold mt-0.5">{pk.title}</div>
-                    <div className="text-[11px] text-[#B8A6D9]">{pk.desc}</div>
+                    <div className="text-[24px] text-[#E9D5FF] font-bold mt-0.5">{pk.title}</div>
+                    <div className="text-[22px] text-[#B8A6D9]">{pk.desc}</div>
                   </div>
                   <TactileButton
                     variant="blue"
                     onClick={() => setCheckoutProduct(pk)}
-                    className="w-full text-sm"
+                    className="w-full text-[28px]"
                   >
                     ${pk.priceUsd.toFixed(2)}
                   </TactileButton>
@@ -409,8 +553,8 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     <div className="font-display font-extrabold text-xl text-[#FFD23F] text-stroke-dark">
                       {offer.title}
                     </div>
-                    <p className="text-xs text-[#E9D5FF] mt-1">{offer.desc}</p>
-                    <p className="text-[11px] text-[#34D399] font-bold mt-1">
+                    <p className="text-[24px] text-[#E9D5FF] mt-1">{offer.desc}</p>
+                    <p className="text-[22px] text-[#34D399] font-bold mt-1">
                       +{offer.vipPoints} VIP PTS
                     </p>
                   </div>
@@ -433,22 +577,22 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             {dailyDeals.map((d) => {
               const bought = state.dailyDealsPurchased.includes(d.id);
               return (
-                <div key={d.id} className="relative card-plum p-3 flex flex-col justify-between gap-2">
-                  <span className="absolute -top-2 right-2 px-1.5 py-0.2 text-[9px] font-display font-extrabold tag-new">
+                <div key={d.id} className="relative card-plum p-3 pt-6 flex flex-col justify-between gap-2">
+                  <span className="absolute -top-2 right-2 px-2 py-1 text-[18px] leading-tight font-display font-extrabold tag-new">
                     -40%
                   </span>
                   <div>
-                    <div className="font-display font-extrabold text-base text-[#FFD23F] flex items-center gap-1">
+                    <div className="font-display font-extrabold text-[32px] text-[#FFD23F] flex items-center gap-1">
                       <Tag className="w-4 h-4 text-[#FB7185]" />
                       {d.title}
                     </div>
-                    <p className="text-xs text-[#B8A6D9] mt-1">{d.desc}</p>
+                    <p className="text-[24px] text-[#B8A6D9] mt-1">{d.desc}</p>
                   </div>
                   <TactileButton
                     variant={bought ? 'gray' : state.gems >= d.gemCost ? 'gold' : 'gray'}
                     disabled={bought || state.gems < d.gemCost}
                     onClick={() => onBuyDailyDealWithGems(d.id, d.gemCost, d.reward)}
-                    className="w-full text-xs"
+                    className="w-full text-[24px]"
                   >
                     {bought ? (
                       t(lang, 'soldOutToday')
@@ -475,17 +619,17 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   <div className="font-display font-extrabold text-lg text-[#FFD23F] text-stroke-sm">
                     SEASON 1: TAX REBELLION PASS ({state.battlePass.points} XP)
                   </div>
-                  <div className="text-xs text-[#E9D5FF]">
+                  <div className="text-[24px] text-[#E9D5FF]">
                     Tier 20 Premium Reward: {HERO_BY_ID['coffee_storm']?.name} (Heroic)!
                   </div>
                 </div>
-                <div className="flex gap-2 shrink-0">
+                <div className="flex flex-wrap gap-2">
                   {BATTLE_PASS_OFFERS.map((bp) => (
                     <TactileButton
                       key={bp.id}
                       variant={bp.kind === 'pass_premium_plus' ? 'gold' : 'green'}
                       onClick={() => setCheckoutProduct(bp)}
-                      className="!px-3 !py-1.5 text-xs"
+                      className="!px-3 !py-1.5 text-[24px]"
                     >
                       {bp.kind === 'pass_premium_plus' ? 'PASS+ ($19.99)' : 'PASS ($9.99)'}
                     </TactileButton>
@@ -493,7 +637,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="card-gold-glow p-3 font-display font-extrabold text-sm text-[#34D399]">
+              <div className="card-gold-glow p-3 font-display font-extrabold text-[28px] text-[#34D399]">
                 {lang === 'vi'
                   ? `★ VÉ CHIẾN ĐẤU CAO CẤP ĐANG KÍCH HOẠT · ĐIỂM: ${state.battlePass.points} XP`
                   : `★ GUILD BATTLE PASS PREMIUM ACTIVE · POINTS: ${state.battlePass.points} XP`}
@@ -502,7 +646,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
 
             {/* Seasonal Missions */}
             <div className="card-plum p-3 space-y-2">
-              <div className="font-display font-extrabold text-xs text-[#FFD23F]">
+              <div className="font-display font-extrabold text-[24px] text-[#FFD23F]">
                 {lang === 'vi' ? 'NHIỆM VỤ MÙA GIẢI (NHẬN ĐIỂM VÉ CHIẾN ĐẤU)' : 'SEASONAL MISSIONS (EARN PASS XP)'}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -511,10 +655,10 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   const claimed = state.battlePass.missionsClaimed.includes(m.id);
                   const ready = prog >= m.target && !claimed;
                   return (
-                    <div key={m.id} className="bg-[#12081F] border border-[#09040F] p-2 flex items-center justify-between gap-2">
+                    <div key={m.id} className="bg-[#12081F] border border-[#09040F] p-2 flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <div className="text-xs font-bold text-[#F4ECFF]">{m.label}</div>
-                        <div className="text-[10px] text-[#34D399]">
+                        <div className="text-[24px] font-bold text-[#F4ECFF]">{m.label}</div>
+                        <div className="text-[20px] text-[#34D399]">
                           {Math.min(prog, m.target)}/{m.target} · +{m.points} XP
                         </div>
                       </div>
@@ -522,7 +666,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                         variant={ready ? 'green' : 'gray'}
                         disabled={!ready}
                         onClick={() => onClaimMission(m.id, m.points)}
-                        className="!px-2.5 !py-1 text-[10px]"
+                        className="!px-2.5 !py-1 text-[20px]"
                       >
                         {claimed ? 'DONE' : ready ? 'CLAIM' : 'IN PROG'}
                       </TactileButton>
@@ -533,7 +677,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             </div>
 
             {/* 20 Reward Tiers */}
-            <div className="max-h-56 overflow-y-auto parchment-scroll space-y-1.5 pr-1">
+            <div className="max-h-72 overflow-y-auto parchment-scroll space-y-1.5 pr-1">
               {BATTLE_PASS_TIERS.map((tier) => {
                 const unlocked = state.battlePass.points >= tier.pointsNeeded;
                 const freeClaimed = state.battlePass.claimedFreeLevels.includes(tier.level);
@@ -541,25 +685,25 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                 return (
                   <div
                     key={tier.level}
-                    className={`p-2 flex items-center justify-between gap-2 text-xs ${
+                    className={`p-2 flex flex-wrap items-center justify-between gap-2 text-[24px] ${
                       unlocked ? 'card-plum' : 'bg-[#12081F] border border-[#09040F] opacity-65'
                     }`}
                   >
-                    <span className="font-display font-extrabold text-[#FFD23F] w-14">
+                    <span className="font-display font-extrabold text-[#FFD23F] w-20 shrink-0">
                       LV.{tier.level}
                     </span>
-                    <div className="flex-1 flex items-center justify-between gap-2">
+                    <div className="flex-1 min-w-[220px] flex flex-wrap items-center justify-between gap-2">
                       <span>{t(lang, 'freeLabel')}: {tier.freeLabel}</span>
                       <TactileButton
                         variant={unlocked && !freeClaimed ? 'green' : 'gray'}
                         disabled={!unlocked || freeClaimed}
                         onClick={() => onClaimBattlePassTier(tier.level, 'free')}
-                        className="!px-2 !py-0.5 text-[10px]"
+                        className="!px-2 !py-0.5 text-[20px]"
                       >
                         {freeClaimed ? 'CLAIMED' : 'CLAIM'}
                       </TactileButton>
                     </div>
-                    <div className="flex-1 flex items-center justify-between gap-2 border-l border-[#3B2161] pl-2">
+                    <div className="flex-1 min-w-[220px] flex flex-wrap items-center justify-between gap-2 border-l border-[#3B2161] pl-2">
                       <span className="text-[#FF8EC4]">{t(lang, 'premLabel')}: {tier.premiumShards ? t(lang, 'bpLv20Reward') : tier.premiumLabel}</span>
                       <TactileButton
                         variant={
@@ -569,7 +713,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                         }
                         disabled={!unlocked || !state.battlePass.premiumUnlocked || premClaimed}
                         onClick={() => onClaimBattlePassTier(tier.level, 'premium')}
-                        className="!px-2 !py-0.5 text-[10px]"
+                        className="!px-2 !py-0.5 text-[20px]"
                       >
                         {premClaimed ? 'CLAIMED' : 'CLAIM'}
                       </TactileButton>
@@ -581,7 +725,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
           </div>
         )}
 
-        <div className="text-[11px] text-[#B8A6D9] text-center font-semibold">
+        <div className="text-[22px] text-[#B8A6D9] text-center font-semibold">
           Pool: {HEROES.length} Staff across 7 Countries · All PvE & Arena content fair and grindable.
         </div>
       </div>
@@ -593,10 +737,10 @@ export const ShopModal: React.FC<ShopModalProps> = ({
           onClick={() => setCheckoutProduct(null)}
         >
           <div
-            className="w-full max-w-sm panel-angular p-5 space-y-4"
+            className="w-full max-w-sm max-h-[94dvh] overflow-y-auto parchment-scroll panel-angular p-4 sm:p-5 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center gap-2 text-[#34D399] font-display font-extrabold text-sm">
+            <div className="flex items-center gap-2 text-[#34D399] font-display font-extrabold text-[28px]">
               <ShieldCheck className="w-5 h-5" />
               <span>{t(lang, 'inAppCheckoutTitle')}</span>
             </div>
@@ -604,20 +748,20 @@ export const ShopModal: React.FC<ShopModalProps> = ({
               <div className="font-display font-extrabold text-lg text-[#FFD23F]">
                 {checkoutProduct.title}
               </div>
-              <div className="text-xs text-[#E9D5FF]">{checkoutProduct.desc}</div>
-              <div className="text-xs font-bold text-[#34D399]">
+              <div className="text-[24px] text-[#E9D5FF]">{checkoutProduct.desc}</div>
+              <div className="text-[24px] font-bold text-[#34D399]">
                 +{checkoutProduct.vipPoints} VIP Loyalty Points
               </div>
             </div>
-            <div className="flex items-center justify-between font-display font-extrabold text-xl">
+            <div className="flex flex-wrap items-center justify-between gap-2 font-display font-extrabold text-xl">
               <span className="text-[#B8A6D9]">{t(lang, 'totalLabel')}:</span>
               <span className="text-[#FFD23F]">${checkoutProduct.priceUsd.toFixed(2)} USD</span>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <TactileButton
                 variant="gray"
                 onClick={() => setCheckoutProduct(null)}
-                className="flex-1 text-xs"
+                className="flex-1 text-[24px]"
               >
                 {t(lang, 'cancelPlacement')}
               </TactileButton>
@@ -628,7 +772,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   onCompleteBillingPurchase(checkoutProduct);
                   setCheckoutProduct(null);
                 }}
-                className="flex-1 text-sm"
+                className="flex-1 text-[28px]"
               >
                 {t(lang, 'oneTapBuy')}
               </TactileButton>

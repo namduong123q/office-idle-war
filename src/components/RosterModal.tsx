@@ -124,7 +124,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
         <div className="flex flex-wrap gap-2">
           <button
             onClick={() => setHubTab('manage')}
-            className={`px-3.5 py-1.5 border-[2.5px] border-[#09040F] font-display font-extrabold text-xs sm:text-sm cursor-pointer btn-3d ${
+            className={`px-3.5 py-1.5 border-[2.5px] border-[#09040F] font-display font-extrabold text-[24px] sm:text-[28px] cursor-pointer btn-3d ${
               hubTab === 'manage'
                 ? 'bg-gradient-to-b from-[#34C759] to-[#1E8E3E] text-white'
                 : 'bg-[#28173F] text-[#E9D5FF]'
@@ -134,7 +134,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
           </button>
           <button
             onClick={() => setHubTab('heroes_lib')}
-            className={`px-3.5 py-1.5 border-[2.5px] border-[#09040F] font-display font-extrabold text-xs sm:text-sm cursor-pointer btn-3d ${
+            className={`px-3.5 py-1.5 border-[2.5px] border-[#09040F] font-display font-extrabold text-[24px] sm:text-[28px] cursor-pointer btn-3d ${
               hubTab === 'heroes_lib'
                 ? 'bg-gradient-to-b from-[#FFB703] to-[#D97706] text-[#09040F]'
                 : 'bg-[#28173F] text-[#E9D5FF]'
@@ -144,7 +144,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
           </button>
           <button
             onClick={() => setHubTab('enemies_lib')}
-            className={`px-3.5 py-1.5 border-[2.5px] border-[#09040F] font-display font-extrabold text-xs sm:text-sm cursor-pointer btn-3d ${
+            className={`px-3.5 py-1.5 border-[2.5px] border-[#09040F] font-display font-extrabold text-[24px] sm:text-[28px] cursor-pointer btn-3d ${
               hubTab === 'enemies_lib'
                 ? 'bg-gradient-to-b from-[#E53935] to-[#A61B1B] text-white'
                 : 'bg-[#28173F] text-[#E9D5FF]'
@@ -159,7 +159,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
             <div className="flex flex-wrap gap-1.5">
               <button
                 onClick={() => setCountryFilter('all')}
-                className={`px-2.5 py-1 border-2 border-[#09040F] font-display font-extrabold text-xs cursor-pointer btn-3d ${
+                className={`px-2.5 py-1 border-2 border-[#09040F] font-display font-extrabold text-[24px] cursor-pointer btn-3d ${
                   countryFilter === 'all' ? 'bg-[#34C759] text-[#09040F]' : 'bg-[#28173F] text-[#E9D5FF]'
                 }`}
               >
@@ -169,7 +169,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                 <button
                   key={c.id}
                   onClick={() => setCountryFilter(c.id)}
-                  className={`px-2.5 py-1 border-2 border-[#09040F] font-display font-extrabold text-xs cursor-pointer btn-3d ${
+                  className={`px-2.5 py-1 border-2 border-[#09040F] font-display font-extrabold text-[24px] cursor-pointer btn-3d ${
                     countryFilter === c.id ? 'bg-[#34C759] text-[#09040F]' : 'bg-[#28173F] text-[#E9D5FF]'
                   }`}
                 >
@@ -179,14 +179,14 @@ export const RosterModal: React.FC<RosterModalProps> = ({
             </div>
             {selectedLibHero && (
               <div className="fixed inset-0 z-[80] bg-black/70 flex items-center justify-center p-3" onClick={() => setSelectedLibHero(null)}>
-              <div className="card-gold-glow p-3 flex flex-col gap-3 w-full max-w-lg max-h-[88dvh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+              <div className="card-gold-glow p-3 flex flex-col gap-3 w-full max-w-lg max-h-[94dvh] overflow-y-auto parchment-scroll" onClick={(e) => e.stopPropagation()}>
                 {(() => {
                   const hLoc = getHeroLocalized(lang, selectedLibHero);
                   const roomDef = ROOM_BY_ID[selectedLibHero.specialtyRoom];
                   return (
                     <div className="flex items-center gap-3">
                       <HeroPixelPortrait hero={selectedLibHero} size={58} locked={!ownedHeroes[selectedLibHero.id]} goldGlow />
-                      <div className="space-y-0.5 text-xs">
+                      <div className="space-y-0.5 text-[24px]">
                         <div className="font-display font-extrabold text-lg text-[#FFD23F]">
                           {selectedLibHero.name} ({selectedLibHero.realName})
                         </div>
@@ -207,13 +207,13 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                     </div>
                   );
                 })()}
-                <TactileButton variant="gray" onClick={() => setSelectedLibHero(null)} className="!px-3 !py-1 text-xs">
+                <TactileButton variant="gray" onClick={() => setSelectedLibHero(null)} className="!px-3 !py-1 text-[24px]">
                   {t(lang, 'closeBtn')}
               </TactileButton>
               </div>
             </div>
           )}
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {libraryHeroes.map((h) => {
                 const isOwned = Boolean(ownedHeroes[h.id]);
                 const rar = RARITY_LABELS[h.rarity];
@@ -222,21 +222,21 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                   <button
                     key={h.id}
                     onClick={() => setSelectedLibHero(h)}
-                    className={`p-2.5 flex items-center gap-2.5 text-left cursor-pointer hover:brightness-115 transition ${
+                    className={`p-3 flex items-center gap-3 text-left cursor-pointer hover:brightness-115 transition ${
                       isGold ? 'card-gold-glow' : isOwned ? 'card-plum' : 'bg-[#140B20] border-2 border-[#09040F] opacity-70'
                     }`}
                   >
-                    <HeroPixelPortrait hero={h} size={46} locked={!isOwned} goldGlow={isGold} />
+                    <HeroPixelPortrait hero={h} size={56} locked={!isOwned} goldGlow={isGold} />
                     <div className="min-w-0">
-                      <div className="font-display font-extrabold text-xs text-[#F4ECFF] text-stroke-sm truncate">
+                      <div className="font-display font-extrabold text-[24px] text-[#F4ECFF] text-stroke-sm break-words leading-tight">
                         {h.name}
                       </div>
                       <RoleTag role={h.role} lang={lang} />
-                      <div style={{ color: rar.text }} className="text-[10px] font-display font-extrabold uppercase">
+                      <div style={{ color: rar.text }} className="text-[20px] font-display font-extrabold uppercase">
                         {getRarityName(lang, h.rarity)} {!isOwned ? `· ${t(lang, 'level')}${h.unlockLevel}` : ''}
                       </div>
                       {!isOwned && (
-                        <div className="text-[10px] font-display font-extrabold text-[#1CCAD8]">
+                        <div className="text-[20px] font-display font-extrabold text-[#1CCAD8]">
                           {heroShards[h.id] ?? 0}/{UNLOCK_SHARDS[h.rarity]} {t(lang, 'shardsLabel')}
                         </div>
                       )}
@@ -252,19 +252,19 @@ export const RosterModal: React.FC<RosterModalProps> = ({
               const eLoc = getEnemyLocalized(lang, e);
               return (
                 <div key={e.id} className="card-plum p-3 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="font-display font-extrabold text-base text-[#FB7185] text-stroke-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="font-display font-extrabold text-[32px] text-[#FB7185] text-stroke-sm break-words leading-tight min-w-0">
                       {eLoc.name}
                     </div>
-                    <span className="text-xs font-display font-extrabold text-[#FFD23F]">
+                    <span className="text-[24px] font-display font-extrabold text-[#FFD23F]">
                       HP {e.baseHp} · ATK {e.baseAtk}
                     </span>
                   </div>
-                  <div className="text-[10px] font-display font-extrabold text-[#1CCAD8]">
+                  <div className="text-[20px] font-display font-extrabold text-[#1CCAD8]">
                     {eLoc.roleLabel.toUpperCase()} · {eLoc.toughness.toUpperCase()}
                   </div>
-                  <p className="text-xs text-[#E9D5FF]">{eLoc.mechanic}</p>
-                  <div className="text-xs font-bold text-[#34D399]">{eLoc.counterTip}</div>
+                  <p className="text-[24px] text-[#E9D5FF]">{eLoc.mechanic}</p>
+                  <div className="text-[24px] font-bold text-[#34D399]">{eLoc.counterTip}</div>
                 </div>
               );
             })}
@@ -274,10 +274,10 @@ export const RosterModal: React.FC<RosterModalProps> = ({
             {needFirstGuard && (
               <div className="card-gold-glow p-3 flex items-center justify-between gap-3 flex-wrap">
                 <div>
-                  <div className="font-display font-extrabold text-base text-[#FFD23F] text-stroke-sm">
+                  <div className="font-display font-extrabold text-[32px] text-[#FFD23F] text-stroke-sm">
                     {t(lang, 'firstHireTitle')}
                   </div>
-                  <div className="text-xs text-[#E9D5FF]">{t(lang, 'firstHireDesc')}</div>
+                  <div className="text-[24px] text-[#E9D5FF]">{t(lang, 'firstHireDesc')}</div>
                 </div>
                 <TactileButton
                   variant={cash >= 50 ? 'green' : 'gray'}
@@ -291,7 +291,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
 
             {/* Pets Section */}
             <div className="card-plum p-3">
-              <div className="font-display font-extrabold text-sm text-[#FFD23F] text-stroke-sm mb-2">
+              <div className="font-display font-extrabold text-[28px] text-[#FFD23F] text-stroke-sm mb-2">
                 {t(lang, 'guildMascots')} {branch.equippedPets.length}/2
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -306,10 +306,10 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                       }`}
                     >
                       <div>
-                        <div className="font-display font-extrabold text-sm text-[#F4ECFF] text-stroke-sm">
+                        <div className="font-display font-extrabold text-[28px] text-[#F4ECFF] text-stroke-sm">
                           {p.name}
                         </div>
-                        <div className="text-[11px] text-[#B8A6D9]">
+                        <div className="text-[22px] text-[#B8A6D9]">
                           {lang === 'vi' ? p.bonusDescVi : p.bonusDesc}
                         </div>
                       </div>
@@ -317,7 +317,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                         variant={equipped ? 'red' : 'green'}
                         disabled={!unlocked}
                         onClick={() => onTogglePet(p.id)}
-                        className="!px-2.5 !py-1 text-xs"
+                        className="!px-2.5 !py-1 text-[24px]"
                       >
                         {!unlocked ? t(lang, 'lockedBtn') : equipped ? t(lang, 'removeBtn') : t(lang, 'equipBtn')}
                       </TactileButton>
@@ -334,7 +334,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                   <button
                     key={r}
                     onClick={() => setRoleFilter(r)}
-                    className={`px-2.5 py-1 border-2 font-display font-extrabold text-xs uppercase cursor-pointer btn-3d ${
+                    className={`px-2.5 py-1 border-2 font-display font-extrabold text-[24px] uppercase cursor-pointer btn-3d ${
                       roleFilter === r
                         ? 'bg-[#FFB703] text-[#09040F] border-[#09040F]'
                         : 'bg-[#28173F] text-[#E9D5FF] border-[#09040F]'
@@ -349,7 +349,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                   <button
                     key={rr}
                     onClick={() => setRoomRoleFilter(rr)}
-                    className={`px-2 py-1 border-2 font-display font-extrabold text-[11px] uppercase cursor-pointer btn-3d ${
+                    className={`px-2 py-1 border-2 font-display font-extrabold text-[22px] uppercase cursor-pointer btn-3d ${
                       roomRoleFilter === rr
                         ? 'bg-[#1CCAD8] text-[#09040F] border-[#09040F]'
                         : 'bg-[#190D2B] text-[#B8A6D9] border-[#09040F]'
@@ -362,7 +362,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
             </div>
 
             {/* Staff Cards Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
               {visibleHeroes.map((hero) => {
                 const owned = ownedHeroes[hero.id];
                 const stats = owned ? getHeroCombatStats(hero, owned) : null;
@@ -388,7 +388,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                 return (
                   <div
                     key={hero.id}
-                    className={`relative flex items-center gap-3 p-2.5 ${
+                    className={`relative flex flex-wrap items-center gap-3 p-3 ${
                       owned && isHighTier ? 'card-gold-glow' : 'card-plum'
                     }`}
                   >
@@ -401,18 +401,18 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                     />
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-display font-extrabold text-sm text-[#F4ECFF] text-stroke-sm truncate">
+                        <span className="font-display font-extrabold text-[28px] text-[#F4ECFF] text-stroke-sm break-words leading-tight">
                           {hero.name}
                         </span>
                         <span
                           style={{ color: RARITY_LABELS[hero.rarity].text }}
-                          className="text-[10px] font-display font-extrabold uppercase"
+                          className="text-[20px] font-display font-extrabold uppercase"
                         >
                           {getRarityName(lang, hero.rarity)}
                         </span>
                         <RoomRoleTag roomRole={hero.roomRole} lang={lang} />
                       </div>
-                      <div className="text-xs text-[#B8A6D9] flex items-center gap-1.5 flex-wrap">
+                      <div className="text-[24px] text-[#B8A6D9] flex items-center gap-1.5 flex-wrap">
                         <RoleTag role={hero.role} lang={lang} />
                         {owned && (
                           <span>
@@ -436,22 +436,22 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                             segments={5}
                             heightClass="h-1.5"
                           />
-                          <div className="text-[10px] font-display font-extrabold text-[#1CCAD8]">
+                          <div className="text-[20px] font-display font-extrabold text-[#1CCAD8]">
                             {shardsOwned}/{unlockShardsNeeded} {t(lang, 'shardsLabel')} · {t(lang, 'unlockProgressLabel')}
                           </div>
                         </div>
                       )}
                       {owned && (
-                        <div className="text-[10px] font-display font-extrabold text-[#1CCAD8]">
+                        <div className="text-[20px] font-display font-extrabold text-[#1CCAD8]">
                           {shardsOwned} {t(lang, 'shardsLabel')}
                         </div>
                       )}
                       {stats ? (
-                        <div className="text-[11px] font-bold text-[#34D399] tabular-nums">
+                        <div className="text-[22px] font-bold text-[#34D399] tabular-nums">
                           ${stats.income}/S · HP {stats.hp} · ATK {stats.atk} · {stats.power}P
                         </div>
                       ) : (
-                        <div className="text-[11px] text-[#B8A6D9]">
+                        <div className="text-[22px] text-[#B8A6D9]">
                           {t(lang, 'specialtyLabel')}: #{specRoomDef.order + 1}{' '}
                           {getRoomName(lang, specRoomDef.id, specRoomDef.defaultName)} · {t(lang, 'level')}{hero.unlockLevel}
                         </div>
@@ -459,22 +459,22 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                     </div>
 
                     {owned ? (
-                      <div className="flex flex-col gap-1 shrink-0">
+                      <div className="flex flex-wrap gap-1.5">
                         <TactileButton
                           variant={inActiveRoom ? 'gray' : activeAssigned.length < activeCap || isSignature ? 'blue' : 'gray'}
                           disabled={inActiveRoom ? isSignature : activeAssigned.length >= activeCap && !isSignature}
                           onClick={() => onAssignRoom(hero.id, inActiveRoom ? null : activeRoomId)}
-                          className="!px-2 !py-1 text-[10px]"
+                          className="!px-2 !py-1 text-[20px]"
                         >
                           {inActiveRoom ? (isSignature ? `★ ${t(lang, 'heroes')}` : t(lang, 'benchBtn')) : `→ #${ROOMS[activeRoomDef.order].order + 1}`}
                         </TactileButton>
                         {owned.level < 20 ? (
-                          <div className="flex gap-1">
+                          <div className="flex flex-wrap gap-1">
                             <TactileButton
                               variant={canLevelUp && cash >= levelCashCost ? 'green' : 'gray'}
                               disabled={!canLevelUp || cash < levelCashCost}
                               onClick={() => onLevelUpHero(hero.id, 'cash')}
-                              className="!px-2 !py-1 text-[10px]"
+                              className="!px-2 !py-1 text-[20px]"
                             >
                               {t(lang, 'level')}+ {levelShardsNeeded}🧩 {formatMoney(levelCashCost)}
                             </TactileButton>
@@ -482,23 +482,23 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                               variant={canLevelUp && gems >= levelGemCost ? 'blue' : 'gray'}
                               disabled={!canLevelUp || gems < levelGemCost}
                               onClick={() => onLevelUpHero(hero.id, 'gems')}
-                              className="!px-2 !py-1 text-[10px]"
+                              className="!px-2 !py-1 text-[20px]"
                             >
                               {levelGemCost}💎
                             </TactileButton>
                           </div>
                         ) : (
-                          <span className="font-display font-extrabold text-[10px] text-[#FFD23F] text-center">
+                          <span className="font-display font-extrabold text-[20px] text-[#FFD23F] text-center">
                             {t(lang, 'maxLevelLabel')}
                           </span>
                         )}
                         {owned.stars < 5 ? (
-                          <div className="flex gap-1">
+                          <div className="flex flex-wrap gap-1">
                             <TactileButton
                               variant={canStarUp && cash >= starCashCost ? 'gold' : 'gray'}
                               disabled={!canStarUp || cash < starCashCost}
                               onClick={() => onStarUpHero(hero.id, 'cash')}
-                              className="!px-2 !py-1 text-[10px]"
+                              className="!px-2 !py-1 text-[20px]"
                             >
                               {t(lang, 'starUpBtn')} {starShardsNeeded}🧩 {formatMoney(starCashCost)}
                             </TactileButton>
@@ -506,24 +506,24 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                               variant={canStarUp && gems >= starGemCost ? 'blue' : 'gray'}
                               disabled={!canStarUp || gems < starGemCost}
                               onClick={() => onStarUpHero(hero.id, 'gems')}
-                              className="!px-2 !py-1 text-[10px]"
+                              className="!px-2 !py-1 text-[20px]"
                             >
                               {starGemCost}💎
                             </TactileButton>
                           </div>
                         ) : (
-                          <span className="font-display font-extrabold text-[10px] text-[#FFD23F] text-center">
+                          <span className="font-display font-extrabold text-[20px] text-[#FFD23F] text-center">
                             {t(lang, 'maxStarsLabel')}
                           </span>
                         )}
                       </div>
                     ) : (
-                      <div className="flex flex-col gap-1 shrink-0">
+                      <div className="flex flex-wrap gap-1.5">
                         <TactileButton
                           variant={canUnlock && cash >= unlockCashCost ? 'gold' : 'gray'}
                           disabled={!canUnlock || cash < unlockCashCost}
                           onClick={() => onUnlockHero(hero.id, 'cash', isSignature || activeAssigned.length < activeCap ? activeRoomId : undefined)}
-                          className="!px-2.5 !py-1.5 text-xs"
+                          className="!px-2.5 !py-1.5 text-[24px]"
                         >
                           {t(lang, 'unlockBtn')} {formatMoney(unlockCashCost)}
                         </TactileButton>
@@ -531,7 +531,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                           variant={canUnlock && gems >= unlockGemCost ? 'blue' : 'gray'}
                           disabled={!canUnlock || gems < unlockGemCost}
                           onClick={() => onUnlockHero(hero.id, 'gems', isSignature || activeAssigned.length < activeCap ? activeRoomId : undefined)}
-                          className="!px-2.5 !py-1.5 text-xs"
+                          className="!px-2.5 !py-1.5 text-[24px]"
                         >
                           {unlockGemCost}💎
                         </TactileButton>

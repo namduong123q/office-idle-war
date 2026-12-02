@@ -954,8 +954,8 @@ export function renderHorizontalRooms(
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, viewW, viewH);
 
-  const scale = Math.min(1.18, Math.max(0.75, (viewH - 20) / ROOM_H));
-  const topOffset = Math.max(8, Math.round((viewH - ROOM_H * scale) / 2));
+  const scale = Math.min(1.18, Math.max(0.35, (viewH - 16) / ROOM_H));
+  const topOffset = Math.max(4, Math.round((viewH - ROOM_H * scale) / 2));
 
   ctx.save();
   ctx.scale(scale, scale);

@@ -52,7 +52,7 @@ export const SpinWheelIcon: React.FC<{ className?: string }> = ({ className = 'w
   </svg>
 );
 
-export const GlobeAdventureIcon: React.FC<{ className?: string }> = ({ className = 'w-14 h-14' }) => (
+export const GlobeCampaignIcon: React.FC<{ className?: string }> = ({ className = 'w-14 h-14' }) => (
   <svg viewBox="0 0 64 64" className={`${className} shrink-0 drop-shadow-[0_5px_0_#09040F]`}>
     {/* Outer gilded compass ring */}
     <circle cx="32" cy="32" r="29" fill="#2A1644" stroke="#09040F" strokeWidth="3.5" />
@@ -136,8 +136,8 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode; 
       return this.props.fallback ?? (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#07030D]/80 p-4">
           <div className="bg-[#241338] border-[3px] border-[#09040F] px-5 py-4 text-center max-w-xs">
-            <div className="font-display font-extrabold text-[#FFD23F] text-base">⚠</div>
-            <button onClick={() => this.setState({ hasError: false })} className="mt-2 px-4 py-1.5 bg-[#FFB703] text-[#09040F] font-display font-extrabold text-sm border-2 border-[#09040F] cursor-pointer">OK</button>
+            <div className="font-display font-extrabold text-[#FFD23F] text-xl">⚠</div>
+            <button onClick={() => this.setState({ hasError: false })} className="mt-2 px-4 py-1.5 bg-[#FFB703] text-[#09040F] font-display font-extrabold text-[28px] border-2 border-[#09040F] cursor-pointer">OK</button>
           </div>
         </div>
       );
@@ -187,15 +187,15 @@ export const WoodModal: React.FC<{
 }> = ({ title, onClose, children, maxWidth = 'max-w-3xl' }) => {
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-[#07030D]/80 backdrop-blur-[2px] p-3 sm:p-5"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-[#07030D]/80 backdrop-blur-[2px] p-2 sm:p-4"
       onClick={onClose}
     >
       <div
-        className={`relative w-full ${maxWidth} max-h-[88vh] flex flex-col panel-angular overflow-hidden`}
+        className={`relative w-full ${maxWidth} max-h-[94dvh] flex flex-col panel-angular overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-4 py-2.5 bg-gradient-to-r from-[#3A1E5B] via-[#4C2673] to-[#32194F] border-b-[3px] border-[#09040F]">
-          <h2 className="font-display font-extrabold text-xl sm:text-2xl text-[#FFD23F] text-stroke-dark truncate">
+        <div className="flex items-center justify-between gap-2 px-3 py-2 sm:px-4 bg-gradient-to-r from-[#3A1E5B] via-[#4C2673] to-[#32194F] border-b-[3px] border-[#09040F]">
+          <h2 className="font-display font-extrabold text-xl sm:text-2xl text-[#FFD23F] text-stroke-dark break-words leading-tight min-w-0">
             {title}
           </h2>
           <button
@@ -203,13 +203,13 @@ export const WoodModal: React.FC<{
               sfx.click();
               onClose();
             }}
-            className="w-9 h-9 bg-[#D92B2B] border-[2.5px] border-[#09040F] shadow-[0_3px_0_#09040F] flex items-center justify-center text-white hover:brightness-115 btn-3d cursor-pointer shrink-0"
+            className="w-11 h-11 bg-[#D92B2B] border-[2.5px] border-[#09040F] shadow-[0_3px_0_#09040F] flex items-center justify-center text-white hover:brightness-115 btn-3d cursor-pointer shrink-0"
             aria-label="Close"
           >
             <X className="w-5 h-5 stroke-[3.5]" />
           </button>
         </div>
-        <div className="p-4 overflow-y-auto parchment-scroll flex-1 text-[#F4ECFF]">
+        <div className="p-3 sm:p-4 overflow-y-auto parchment-scroll flex-1 min-h-0 text-[#F4ECFF]">
           {children}
         </div>
       </div>
@@ -242,7 +242,7 @@ export const TactileButton: React.FC<{
         }
       }}
       disabled={disabled}
-      className={`px-4 py-2 border-[2.5px] font-display font-extrabold btn-3d cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed whitespace-nowrap ${activeStyle} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-11 border-[2.5px] font-display font-extrabold leading-tight text-center whitespace-normal break-words max-w-full btn-3d cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed ${activeStyle} ${className}`}
     >
       {children}
     </button>
@@ -320,7 +320,7 @@ export const HeroPixelPortrait: React.FC<{
         )}
       </svg>
       {isNew && !locked && (
-        <span className="absolute -top-2 -right-2 px-1 py-0.2 text-[9px] font-display font-extrabold tag-new leading-tight pointer-events-none">
+        <span className="absolute -top-3 -right-3 px-1.5 py-0.5 text-[18px] font-display font-extrabold tag-new leading-tight pointer-events-none">
           NEW!
         </span>
       )}
@@ -334,7 +334,7 @@ export const RoleTag: React.FC<{ role: string; lang: Language }> = ({ role, lang
   return (
     <span
       style={{ color: info.color }}
-      className="font-display font-extrabold text-xs uppercase tracking-wider text-stroke-sm"
+      className="font-display font-extrabold text-[24px] uppercase tracking-normal leading-tight break-words text-stroke-sm"
     >
       {getRoleName(lang, safeRole)}
     </span>
@@ -347,7 +347,7 @@ export const RoomRoleTag: React.FC<{ roomRole: string; lang: Language }> = ({ ro
   return (
     <span
       style={{ borderColor: info.color, color: info.color }}
-      className="px-1.5 py-0.5 text-[10px] border bg-[#12081F] font-display font-extrabold uppercase tracking-wider"
+      className="inline-flex items-center justify-center px-2 py-1 text-[20px] leading-tight text-center break-words border bg-[#12081F] font-display font-extrabold uppercase tracking-normal"
     >
       {getRoomRoleName(lang, safeRoomRole)}
     </span>

@@ -91,7 +91,7 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
   // Sync camera target whenever activeRoomIndex changes
   useEffect(() => {
     const viewW = canvasRef.current?.clientWidth ?? 900;
-    const scale = Math.min(1.35, Math.max(0.75, ((canvasRef.current?.clientHeight ?? 320) - 20) / 310));
+    const scale = Math.min(1.18, Math.max(0.35, ((canvasRef.current?.clientHeight ?? 320) - 16) / 310));
     const centeredOffset = Math.max(0, (viewW / scale - ROOM_W) / 2);
     const desired = Math.max(-76, state.activeRoomIndex * ROOM_STRIDE - centeredOffset + 18);
     targetCamXRef.current = desired;
@@ -183,7 +183,7 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
     if (wasMoved) {
       // Snap active room index to nearest room center
       const viewW = canvasRef.current?.clientWidth ?? 900;
-      const scale = Math.min(1.35, Math.max(0.75, ((canvasRef.current?.clientHeight ?? 320) - 20) / 310));
+      const scale = Math.min(1.18, Math.max(0.35, ((canvasRef.current?.clientHeight ?? 320) - 16) / 310));
       const midWorldX = cameraXRef.current + viewW / (2 * scale);
       const nearest = Math.max(0, Math.min(ROOMS.length - 1, Math.round((midWorldX - ROOM_W / 2) / ROOM_STRIDE)));
       onSelectRoom(nearest);
@@ -213,7 +213,7 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
     }
 
     // Clicking empty room space selects that room
-    const scale = Math.min(1.35, Math.max(0.75, (rect.height - 20) / 310));
+    const scale = Math.min(1.18, Math.max(0.35, (rect.height - 16) / 310));
     const worldX = cameraXRef.current + cx / scale - 18;
     const roomIdx = Math.max(0, Math.min(ROOMS.length - 1, Math.floor(worldX / ROOM_STRIDE)));
     onSelectRoom(roomIdx);
@@ -300,51 +300,51 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
             (owner UI change 3 Dec) — the gate scene stays unobstructed. */}
         {/* DUNGEON-INC ROOM INCOME & UPGRADE FLOOR BAR (SYNCHRONIZED TO ACTIVE ROOM) */}
       {activeDef.id !== 'gate' && (
-        <div className="shrink-0 mt-auto px-2 py-1 bg-gradient-to-b from-[#1D1030] to-[#11081D] border-t-[3px] border-[#09040F] max-h-[13dvh]">
-          <div className="max-w-5xl mx-auto flex flex-row flex-nowrap items-center gap-2">
+        <div className="shrink-0 mt-auto px-2 py-1 bg-gradient-to-b from-[#1D1030] to-[#11081D] border-t-[3px] border-[#09040F] max-h-[34dvh] overflow-y-auto parchment-scroll">
+          <div className="max-w-5xl mx-auto flex flex-row flex-wrap items-center gap-2">
             {/* Portrait opens the stacked room-detail frame */}
             <button onClick={() => { sfx.click(); onTapStaff(activeDef.id, assignedStaff[0]?.heroId); }} className="relative cursor-pointer shrink-0 hover:brightness-110" title={t(lang, 'roomDetail')}>
-              {portraitHero && <HeroPixelPortrait hero={portraitHero} size={30} locked={!roomPerson} goldGlow={assignedStaff.length > 0} />}
+              {portraitHero && <HeroPixelPortrait hero={portraitHero} size={44} locked={!roomPerson} goldGlow={assignedStaff.length > 0} />}
               {!roomPerson && activeState.unlocked && <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#D92B2B] border border-[#09040F] animate-pulse" />}
             </button>
             {activeState.unlocked ? (
               <>
-                <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+                <div className="flex-1 min-w-[220px] flex flex-col gap-1">
                   <div className="flex items-center gap-1.5 min-w-0">
-                    <button onClick={() => { sfx.click(); onTapStaff(activeDef.id); }} className="font-display font-extrabold text-sm leading-tight text-[#38BDF8] text-stroke-dark truncate cursor-pointer text-left">
+                    <button onClick={() => { sfx.click(); onTapStaff(activeDef.id); }} className="font-display font-extrabold text-[28px] leading-tight text-[#38BDF8] text-stroke-dark break-words cursor-pointer text-left">
                       {getRoomName(lang, activeDef.id, activeDef.defaultName)}
                     </button>
-                    <span className="px-1 bg-[#09040F] font-display font-extrabold text-[11px] text-[#FFD23F] tabular-nums shrink-0">LV.{activeState.level}</span>
-                    <span className="text-[10px] font-display font-bold text-[#B8A6D9] shrink-0">→{notches.nextMilestone}</span>
+                    <span className="px-2 py-0.5 bg-[#09040F] font-display font-extrabold text-[22px] leading-tight text-[#FFD23F] tabular-nums shrink-0">LV.{activeState.level}</span>
+                    <span className="text-[20px] font-display font-bold text-[#B8A6D9] shrink-0">→{notches.nextMilestone}</span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1"><SegmentedBar percent={cyclePct} segments={8} fillClass="bg-gradient-to-r from-[#FF7A00] to-[#FFD23F]" heightClass="h-1.5" /></div>
-                    <span className="flex items-center gap-0.5 font-display font-extrabold text-xs text-[#FFD23F] tabular-nums shrink-0"><BanknoteIcon className="w-4 h-4" />{formatMoney(payout)}</span>
-                    <span className="text-[10px] font-display font-extrabold text-[#B8A6D9] tabular-nums shrink-0">{formatCycleTimer(timeRemaining)}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex-1 min-w-[120px]"><SegmentedBar percent={cyclePct} segments={8} fillClass="bg-gradient-to-r from-[#FF7A00] to-[#FFD23F]" heightClass="h-1.5" /></div>
+                    <span className="flex items-center gap-0.5 font-display font-extrabold text-[24px] text-[#FFD23F] tabular-nums shrink-0"><BanknoteIcon className="w-4 h-4" />{formatMoney(payout)}</span>
+                    <span className="text-[20px] font-display font-extrabold text-[#B8A6D9] tabular-nums shrink-0">{formatCycleTimer(timeRemaining)}</span>
                   </div>
                 </div>
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
                   {([1, 10, 'MAX'] as UpgradeBatch[]).map((b) => (
-                    <button key={String(b)} onClick={() => { sfx.click(); onSetUpgradeBatch(b); }} className={`px-1.5 py-1 border border-[#09040F] font-display font-extrabold text-[10px] cursor-pointer ${state.upgradeBatch === b ? 'bg-[#FFB703] text-[#09040F]' : 'bg-[#28173F] text-[#B8A6D9]'}`}>{b === 'MAX' ? 'MAX' : `×${b}`}</button>
+                    <button key={String(b)} onClick={() => { sfx.click(); onSetUpgradeBatch(b); }} className={`px-2.5 py-2 border border-[#09040F] font-display font-extrabold text-[20px] leading-tight cursor-pointer ${state.upgradeBatch === b ? 'bg-[#FFB703] text-[#09040F]' : 'bg-[#28173F] text-[#B8A6D9]'}`}>{b === 'MAX' ? 'MAX' : `×${b}`}</button>
                   ))}
-                  <TactileButton variant={canAffordUpgrade ? 'blue' : 'gray'} disabled={!canAffordUpgrade} onClick={() => onUpgradeRoom(activeDef.id)} className={`!px-2 !py-1 text-xs ${isHighlightedTutorial && canAffordUpgrade ? 'ring-2 ring-[#FFD23F] animate-pulse' : ''}`}>
+                  <TactileButton variant={canAffordUpgrade ? 'blue' : 'gray'} disabled={!canAffordUpgrade} onClick={() => onUpgradeRoom(activeDef.id)} className={`!px-3 !py-2 text-[24px] ${isHighlightedTutorial && canAffordUpgrade ? 'ring-2 ring-[#FFD23F] animate-pulse' : ''}`}>
                     <span className="flex items-center gap-1 font-extrabold tabular-nums"><BanknoteIcon className="w-4 h-4" />{formatMoney(plan.totalCost)}{plan.levelsBought > 0 ? ` ×${plan.levelsBought}` : ''}</span>
                   </TactileButton>
                   {nextUnlockDef && (
-                    <TactileButton variant={prevStaffed && state.cash >= nextUnlockDef.unlockCost ? 'gold' : 'gray'} disabled={!prevStaffed || state.cash < nextUnlockDef.unlockCost} onClick={onUnlockNextRoom} className="!px-2 !py-1 text-[10px]">
+                    <TactileButton variant={prevStaffed && state.cash >= nextUnlockDef.unlockCost ? 'gold' : 'gray'} disabled={!prevStaffed || state.cash < nextUnlockDef.unlockCost} onClick={onUnlockNextRoom} className="!px-3 !py-2 text-[20px]">
                       <span className="flex flex-col items-center leading-tight"><span>{t(lang, 'nextRoomLabel')}</span><span className="text-[#FFD23F] font-extrabold">{formatMoney(nextUnlockDef.unlockCost)}</span></span>
                     </TactileButton>
                   )}
                 </div>
               </>
             ) : (
-              <div className="flex-1 flex items-center justify-between gap-2 min-w-0">
+              <div className="flex-1 flex flex-wrap items-center justify-between gap-2 min-w-0">
                 <div className="min-w-0">
-                  <div className="font-display font-extrabold text-sm text-[#FFD23F] text-stroke-dark truncate">{getRoomName(lang, activeDef.id, activeDef.defaultName)}</div>
-                  <div className="text-[11px] text-[#B8A6D9] truncate">{nextUnlockDef?.id === activeDef.id ? (prevStaffed ? `${t(lang, 'unlockCostLabel')}: ${formatMoney(activeDef.unlockCost)}` : t(lang, 'needStaffToUnlock')) : t(lang, 'lockedRoom')}</div>
+                  <div className="font-display font-extrabold text-[28px] text-[#FFD23F] text-stroke-dark break-words leading-tight">{getRoomName(lang, activeDef.id, activeDef.defaultName)}</div>
+                  <div className="text-[22px] text-[#B8A6D9] break-words leading-tight">{nextUnlockDef?.id === activeDef.id ? (prevStaffed ? `${t(lang, 'unlockCostLabel')}: ${formatMoney(activeDef.unlockCost)}` : t(lang, 'needStaffToUnlock')) : t(lang, 'lockedRoom')}</div>
                 </div>
                 {nextUnlockDef?.id === activeDef.id && (
-                  <TactileButton variant={prevStaffed && state.cash >= activeDef.unlockCost ? 'green' : 'gray'} disabled={!prevStaffed || state.cash < activeDef.unlockCost} onClick={onUnlockNextRoom} className="!px-2 !py-1 text-xs shrink-0">
+                  <TactileButton variant={prevStaffed && state.cash >= activeDef.unlockCost ? 'green' : 'gray'} disabled={!prevStaffed || state.cash < activeDef.unlockCost} onClick={onUnlockNextRoom} className="!px-3 !py-2 text-[24px]">
                     <span className="flex items-center gap-1"><BanknoteIcon className="w-4 h-4" />{t(lang, 'unlockRoom')} ({formatMoney(activeDef.unlockCost)})</span>
                   </TactileButton>
                 )}

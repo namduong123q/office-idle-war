@@ -104,7 +104,7 @@ import { EntryFlow } from './components/EntryFlow';
 import { WheelModal } from './components/WheelModal';
 import { AuditModal } from './components/AuditModal';
 import { RosterModal } from './components/RosterModal';
-import { AdventureModal } from './components/AdventureModal';
+import { CampaignModal } from './components/CampaignModal';
 import { BattleLaunchConfig, BattleScreen } from './components/BattleScreen';
 import { ArenaModal } from './components/ArenaModal';
 import { ShopModal } from './components/ShopModal';
@@ -1639,7 +1639,7 @@ for (const s of staffSimsRef.current) {
   const handleLaunchStage = (stage: StageDef) => {
     setActiveModal(null);
     setActiveBattle({
-      mode: 'adventure',
+      mode: 'campaign',
       country: stage.country,
       title: `${COUNTRIES.find((c) => c.id === stage.country)?.flag} ${t(lang, 'stage')} ${stage.stageNum}: ${stage.name}`,
       stageNum: stage.stageNum,
@@ -1673,7 +1673,7 @@ for (const s of staffSimsRef.current) {
         next = grantXp(next, Math.max(minXp, config.rewardXp));
         next = bumpMission(next, 'm_stage', 1);
 
-        if (config.mode === 'adventure' && config.stageNum) {
+        if (config.mode === 'campaign' && config.stageNum) {
           const curB = next.branches[config.country];
           next = {
             ...next,
@@ -1822,8 +1822,7 @@ for (const s of staffSimsRef.current) {
     };
     if (!seen.greeting) return show('greeting');
     if (branchChoice) return show('branch');
-    if (activeModal === 'company') return show('leaderboard');
-    if (activeModal === 'adventure') return show('campaign');
+    if (activeModal === 'campaign') return show('campaign');
     if (activeModal === 'shop') return show('pack');
     if (activeModal === 'arena') return show('arena');
     if (state.tutorialStep === 0) return show('hire');
@@ -1877,23 +1876,23 @@ for (const s of staffSimsRef.current) {
       )}
 
       {/* SLIM TOP HUD BAR */}
-      <header className="shrink-0 z-20 px-2.5 sm:px-3 py-1 bg-gradient-to-b from-[#1A0D2E] to-[#11081D] border-b-[2px] border-[#09040F] flex items-center justify-between gap-2">
+      <header className="shrink-0 z-20 px-2.5 sm:px-3 py-1 bg-gradient-to-b from-[#1A0D2E] to-[#11081D] border-b-[2px] border-[#09040F] flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         {/* Top-Left: Clickable Avatar + Level/XP Box (Opens Settings) + Simple Cash & Ruby */}
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
           <button
             onClick={() => {
               sfx.click();
               setActiveModal('settings');
             }}
-            className="flex items-center gap-1.5 px-1.5 py-0.5 bg-[#12081F] border-[2px] border-[#09040F] shadow-[0_2px_0_#09040F] cursor-pointer hover:brightness-120 transition shrink-0"
+            className="flex items-center gap-2 px-2 py-1 bg-[#12081F] border-[2px] border-[#09040F] shadow-[0_2px_0_#09040F] cursor-pointer hover:brightness-120 transition shrink-0"
             title={t(lang, 'settings')}
             aria-label={t(lang, 'settings')}
           >
-            <span className="w-6 h-6 bg-[#2D1B46] border border-[#09040F] flex items-center justify-center text-sm leading-none">
+            <span className="w-10 h-10 bg-[#2D1B46] border border-[#09040F] flex items-center justify-center text-xl leading-none">
               {state.account.avatarId}
             </span>
-            <div className="min-w-[72px] sm:min-w-[82px]">
-              <div className="flex items-center justify-between text-[10px] font-display font-extrabold leading-none mb-0.5">
+            <div className="min-w-[132px] sm:min-w-[148px]">
+              <div className="flex flex-wrap items-center justify-between gap-1 text-[20px] font-display font-extrabold leading-tight mb-0.5">
                 <span className="text-[#E9D5FF]">{t(lang, 'level')} {state.playerLevel}</span>
                 <span className="text-[#FFD23F]">{xpPct}%</span>
               </div>
@@ -1902,20 +1901,20 @@ for (const s of staffSimsRef.current) {
           </button>
 
           {/* Simple Cash Display */}
-          <div className="flex items-center gap-1 font-display font-extrabold text-sm sm:text-base text-[#FFD23F] text-stroke-dark tabular-nums">
-            <BanknoteIcon className="w-5 h-5 sm:w-6 sm:h-6" />
+          <div className="flex shrink-0 items-center gap-1.5 font-display font-extrabold text-[28px] sm:text-[32px] text-[#FFD23F] text-stroke-dark tabular-nums">
+            <BanknoteIcon className="w-7 h-7 sm:w-8 sm:h-8" />
             <span>{formatMoney(state.cash)}</span>
           </div>
 
           {/* Simple Ruby Display */}
-          <div className="flex items-center gap-1 font-display font-extrabold text-xs sm:text-sm text-[#7DD3FC] text-stroke-sm tabular-nums">
-            <DiamondIcon className="w-5 h-5 sm:w-6 sm:h-6" />
+          <div className="flex shrink-0 items-center gap-1.5 font-display font-extrabold text-[24px] sm:text-[28px] text-[#7DD3FC] text-stroke-sm tabular-nums">
+            <DiamondIcon className="w-7 h-7 sm:w-8 sm:h-8" />
             <span>{formatLocaleNumber(state.gems, lang)}</span>
           </div>
         </div>
 
         {/* Top-Right: small icon buttons beside Spin + LIVE + Keys + Settings (far corner) */}
-        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center justify-end gap-1 sm:gap-1.5 shrink-0">
           {([
             { modal: 'shop' as const, icon: '🛒', labelKey: 'navShop' },
             { modal: 'roster' as const, icon: '👥', labelKey: 'navRoster' },
@@ -1927,7 +1926,7 @@ for (const s of staffSimsRef.current) {
                 sfx.click();
                 setActiveModal(b.modal);
               }}
-              className={`relative w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-base sm:text-lg border-2 border-[#09040F] shadow-[0_2px_0_#09040F] cursor-pointer active:translate-y-0.5 ${activeModal === b.modal ? 'bg-[#FFD23F]' : 'bg-[#2A1B4A] hover:brightness-125'}`}
+              className={`relative w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg border-2 border-[#09040F] shadow-[0_2px_0_#09040F] cursor-pointer active:translate-y-0.5 ${activeModal === b.modal ? 'bg-[#FFD23F]' : 'bg-[#2A1B4A] hover:brightness-125'}`}
               title={t(lang, b.labelKey)}
               aria-label={t(lang, b.labelKey)}
             >
@@ -1939,13 +1938,13 @@ for (const s of staffSimsRef.current) {
               sfx.click();
               setActiveModal('company');
             }}
-            className={`relative w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-base sm:text-lg border-2 border-[#09040F] shadow-[0_2px_0_#09040F] cursor-pointer active:translate-y-0.5 ${activeModal === 'company' ? 'bg-[#FFD23F]' : 'bg-[#2A1B4A] hover:brightness-125'}`}
+            className={`relative w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg border-2 border-[#09040F] shadow-[0_2px_0_#09040F] cursor-pointer active:translate-y-0.5 ${activeModal === 'company' ? 'bg-[#FFD23F]' : 'bg-[#2A1B4A] hover:brightness-125'}`}
             title={t(lang, 'navCompany')}
             aria-label={t(lang, 'navCompany')}
           >
             🏢
             {state.mail.some((m) => !m.claimed) && (
-              <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-0.5 rounded-full bg-[#E53935] border-2 border-[#09040F] text-white text-[10px] font-extrabold flex items-center justify-center">
+              <span className="absolute -top-2 -right-2 min-w-[36px] h-[36px] px-1 rounded-full bg-[#E53935] border-2 border-[#09040F] text-white text-[20px] leading-none font-extrabold flex items-center justify-center">
                 {state.mail.filter((m) => !m.claimed).length}
               </span>
             )}
@@ -1960,9 +1959,9 @@ for (const s of staffSimsRef.current) {
             title={t(lang, 'wheelTitle')}
             aria-label={t(lang, 'wheelTitle')}
           >
-            <SpinWheelIcon className="w-8 h-8 sm:w-9 sm:h-9" />
+            <SpinWheelIcon className="w-10 h-10 sm:w-11 sm:h-11" />
             {state.wheelSpinsToday < (state.vipLevel >= 1 ? 6 : 5) && (
-              <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-0.5 rounded-full bg-[#34C759] border-2 border-[#09040F] text-white text-[9px] font-extrabold flex items-center justify-center">
+              <span className="absolute -top-2 -right-2 min-w-[32px] h-[32px] px-1 rounded-full bg-[#34C759] border-2 border-[#09040F] text-white text-[18px] leading-none font-extrabold flex items-center justify-center">
                 {(state.vipLevel >= 1 ? 6 : 5) - state.wheelSpinsToday}
               </span>
             )}
@@ -1980,10 +1979,10 @@ for (const s of staffSimsRef.current) {
                 setActiveModal('audit_schedule');
               }
             }}
-            className={`!px-2 !py-0.5 text-[11px] ${activeBattle ? 'animate-pulse ring-2 ring-[#FB7185]' : ''}`}
+            className={`!px-3 !py-1.5 text-[22px] ${activeBattle ? 'animate-pulse ring-2 ring-[#FB7185]' : ''}`}
           >
             <span className="flex items-center gap-1 tabular-nums">
-              <span className={`w-2 h-2 rounded-full ${activeBattle ? 'bg-[#FB7185] animate-ping' : 'bg-[#34D399]'}`} />
+              <span className={`w-3 h-3 rounded-full shrink-0 ${activeBattle ? 'bg-[#FB7185] animate-ping' : 'bg-[#34D399]'}`} />
               {t(lang, 'liveLabel')}
             </span>
           </TactileButton>
@@ -1994,10 +1993,10 @@ for (const s of staffSimsRef.current) {
               setChestResult(null);
               setActiveModal('chest_open');
             }}
-            className="!px-2 !py-0.5 text-[11px]"
+            className="!px-3 !py-1.5 text-[22px]"
           >
             <span className="flex items-center gap-1">
-              <KeyRound className="w-3.5 h-3.5" />
+              <KeyRound className="w-5 h-5" />
               {totalKeys}
             </span>
           </TactileButton>
@@ -2008,7 +2007,7 @@ for (const s of staffSimsRef.current) {
               sfx.click();
               setActiveModal('settings');
             }}
-            className={`w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-base sm:text-lg border-2 border-[#09040F] shadow-[0_2px_0_#09040F] cursor-pointer active:translate-y-0.5 ${activeModal === 'settings' ? 'bg-[#FFD23F]' : 'bg-[#2A1B4A] hover:brightness-125'}`}
+            className={`w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg border-2 border-[#09040F] shadow-[0_2px_0_#09040F] cursor-pointer active:translate-y-0.5 ${activeModal === 'settings' ? 'bg-[#FFD23F]' : 'bg-[#2A1B4A] hover:brightness-125'}`}
             title={t(lang, 'navSettings')}
             aria-label={t(lang, 'navSettings')}
           >
@@ -2019,8 +2018,8 @@ for (const s of staffSimsRef.current) {
 
       {/* GUIDED FIRST-MINUTE CHECKLIST BANNER */}
       {enteredGame && state.tutorialStep < 3 && (
-        <div className="shrink-0 bg-gradient-to-r from-[#3D2514] via-[#2B173D] to-[#3D2514] border-b-2 border-[#FFB703] px-3 py-0.5 flex items-center justify-between gap-2 text-[11px]">
-          <span className="font-display font-extrabold text-[#FFD23F] truncate">
+        <div className="shrink-0 bg-gradient-to-r from-[#3D2514] via-[#2B173D] to-[#3D2514] border-b-2 border-[#FFB703] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[22px]">
+          <span className="font-display font-extrabold text-[#FFD23F] break-words leading-tight min-w-0 flex-1">
             {state.tutorialStep === 0
               ? t(lang, 'tutStep0')
               : state.tutorialStep === 1
@@ -2037,7 +2036,7 @@ for (const s of staffSimsRef.current) {
                   setActiveModal('roster');
                 }
               }}
-              className="!px-2.5 !py-0.5 text-[10px] shrink-0"
+              className="!px-3 !py-1.5 text-[20px]"
             >
               {state.cash >= 50 ? t(lang, 'hireIronGateBtn') : t(lang, 'viewRosterBtn')}
             </TactileButton>
@@ -2065,19 +2064,19 @@ for (const s of staffSimsRef.current) {
       />
 
       {/* BELOW-FRAME ENTRY BAR: Campaign + Arena (normal size, never overlaying the scene) */}
-      <div className="shrink-0 px-2 py-1.5 bg-[#1B1030] border-t-2 border-[#3B2A5A] flex items-center justify-center gap-2">
+      <div className="shrink-0 px-2 py-1.5 bg-[#1B1030] border-t-2 border-[#3B2A5A] flex flex-wrap items-center justify-center gap-2">
         <button
-          onClick={() => { sfx.click(); setActiveModal('adventure'); }}
-          className={`px-4 py-1.5 rounded-lg border-2 border-[#09040F] shadow-[0_3px_0_#09040F] font-display font-extrabold text-xs sm:text-sm cursor-pointer active:translate-y-0.5 ${activeModal === 'adventure' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-gradient-to-b from-[#2E7D32] to-[#1B5E20] text-white'}`}
+          onClick={() => { sfx.click(); setActiveModal('campaign'); }}
+          className={`px-5 py-2.5 rounded-lg border-2 border-[#09040F] shadow-[0_3px_0_#09040F] font-display font-extrabold text-[24px] sm:text-[28px] leading-tight text-center break-words cursor-pointer active:translate-y-0.5 ${activeModal === 'campaign' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-gradient-to-b from-[#2E7D32] to-[#1B5E20] text-white'}`}
         >
-          🗺️ {t(lang, 'navAdventure')}
+          🗺️ {t(lang, 'navCampaign')}
         </button>
-        <span className="text-[10px] sm:text-[11px] font-display font-extrabold text-[#B8A6D9] whitespace-nowrap">
+        <span className="text-[20px] sm:text-[22px] font-display font-extrabold text-[#B8A6D9] text-center break-words leading-tight">
           {COUNTRIES.find((c) => c.id === state.activeCountry)?.flag} {getCountryName(lang, COUNTRIES.find((c) => c.id === state.activeCountry) ?? COUNTRIES[0])} · {branch?.highestStageCleared ?? 0}/30
         </span>
         <button
           onClick={() => { sfx.click(); setActiveModal('arena'); }}
-          className={`px-4 py-1.5 rounded-lg border-2 border-[#09040F] shadow-[0_3px_0_#09040F] font-display font-extrabold text-xs sm:text-sm cursor-pointer active:translate-y-0.5 ${activeModal === 'arena' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-gradient-to-b from-[#B71C1C] to-[#7F1010] text-white'}`}
+          className={`px-5 py-2.5 rounded-lg border-2 border-[#09040F] shadow-[0_3px_0_#09040F] font-display font-extrabold text-[24px] sm:text-[28px] leading-tight text-center break-words cursor-pointer active:translate-y-0.5 ${activeModal === 'arena' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-gradient-to-b from-[#B71C1C] to-[#7F1010] text-white'}`}
         >
           ⚔️ {t(lang, 'navArena')}
         </button>
@@ -2085,7 +2084,7 @@ for (const s of staffSimsRef.current) {
 
       {/* TOAST BANNER */}
       {toast && (
-        <div className="fixed top-24 left-1/2 -translate-x-1/2 z-[60] pointer-events-none px-5 py-2 card-gold-glow text-[#FFD23F] font-display font-extrabold text-sm text-stroke-sm">
+        <div className="fixed top-28 sm:top-24 left-1/2 -translate-x-1/2 z-[60] pointer-events-none max-w-[92vw] text-center break-words leading-tight px-5 py-3 card-gold-glow text-[#FFD23F] font-display font-extrabold text-[28px] text-stroke-sm">
           {toast}
         </div>
       )}
@@ -2130,8 +2129,8 @@ for (const s of staffSimsRef.current) {
       )}
 
       {/* ADVENTURE MAP MODAL */}
-      {activeModal === 'adventure' && (
-        <AdventureModal
+      {activeModal === 'campaign' && (
+        <CampaignModal
           lang={lang}
           cash={state.cash}
           activeCountry={state.activeCountry}
@@ -2185,7 +2184,7 @@ for (const s of staffSimsRef.current) {
           state={state}
           chestResult={chestResult}
           onClose={() => setActiveModal(null)}
-          onGoCampaign={() => setActiveModal('adventure')}
+          onGoCampaign={() => setActiveModal('campaign')}
           onOpenChest={handleOpenChest}
         />
       )}
@@ -2285,7 +2284,11 @@ for (const s of staffSimsRef.current) {
           onSellCompany={handleSellCompany}
           onBuyRelic={handleBuyRelic}
           onClaimMail={handleClaimMail}
-          onViewLeaderboard={() => undefined}
+          onViewLeaderboard={() => {
+            if (!state.secretary.skipped && !state.testMode && !state.secretary.seen.leaderboard && !secretaryScript) {
+              setSecretaryScript('leaderboard');
+            }
+          }}
         />
       )}
 
@@ -2402,9 +2405,9 @@ for (const s of staffSimsRef.current) {
           maxWidth="max-w-sm"
         >
           <div className="text-center space-y-4 py-2">
-            <p className="text-sm text-[#B8A6D9] font-semibold">{t(lang, 'offlineDesc')}</p>
+            <p className="text-[28px] text-[#B8A6D9] font-semibold">{t(lang, 'offlineDesc')}</p>
             <div className="card-gold-glow p-4 flex flex-col items-center gap-1">
-              <div className="text-xs font-bold text-[#FFD23F] uppercase">
+              <div className="text-[24px] font-bold text-[#FFD23F] uppercase">
                 {offlinePopup.hours}h · {offlinePopup.ratePct}% {t(lang, 'offlineVaultNote')}
               </div>
               <div className="flex items-center gap-2 font-display font-extrabold text-3xl text-[#34D399] text-stroke-dark mt-1 tabular-nums">
@@ -2418,7 +2421,7 @@ for (const s of staffSimsRef.current) {
                 setState((p) => ({ ...p, cash: p.cash + offlinePopup.earned }));
                 setOfflinePopup(null);
               }}
-              className="w-full text-base"
+              className="w-full text-[32px]"
             >
               {t(lang, 'claim')}
             </TactileButton>

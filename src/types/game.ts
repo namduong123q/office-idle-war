@@ -451,7 +451,7 @@ export interface GameState {
 export type ActiveModal =
   | null
   | 'roster'
-  | 'adventure'
+  | 'campaign'
   | 'arena'
   | 'shop'
   | 'almanac'
