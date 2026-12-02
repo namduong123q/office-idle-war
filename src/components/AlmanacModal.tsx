@@ -13,7 +13,7 @@ import {
   getRoomName,
   t,
 } from '../utils/i18n';
-import { HeroPixelPortrait, rarityCardClass, RoleTag, RoomRoleTag, TactileButton, WoodModal } from './ChunkyUI';
+import { HeroPixelPortrait, rarityCardClass, RarityShield, RoleTag, RoomRoleTag, TactileButton, WoodModal } from './ChunkyUI';
 
 interface AlmanacModalProps {
   lang: Language;
@@ -156,11 +156,11 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
                         {h.name}
                       </div>
                       <RoleTag role={h.role} lang={lang} />
-                      <div
-                        style={{ color: rar.text }}
-                        className="text-[20px] font-display font-extrabold uppercase"
-                      >
-                        {getRarityName(lang, h.rarity)} {!isOwned ? `· ${t(lang, 'level')}${h.unlockLevel}` : ''}
+                      <div className="flex items-center gap-1.5">
+                        <RarityShield rarity={h.rarity} size={24} />
+                        {!isOwned && (
+                          <span className="text-[20px] font-display font-extrabold text-[#B8A6D9]">{t(lang, 'level')}{h.unlockLevel}</span>
+                        )}
                       </div>
                     </div>
                   </button>

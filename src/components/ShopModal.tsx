@@ -24,7 +24,7 @@ import {
 } from '../data/shop';
 import { RARITY_LABELS, t } from '../utils/i18n';
 import {
-  HeroPixelPortrait,
+  HeroPixelPortrait, RarityShield,
   PinkGemIcon,
   RoleTag,
   SegmentedBar,
@@ -311,7 +311,10 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                                 style={{ color: REVEAL_FRAME[currentCard.rarity].color }}
                                 className="text-[20px] font-display font-extrabold uppercase leading-tight"
                               >
-                                {currentCard.rarity === 'heroic' ? '★ ' : ''}{RARITY_LABELS[currentCard.rarity][lang === 'vi' ? 'vi' : 'en']}{currentCard.rarity === 'heroic' ? ' ★' : ''}
+                                <span className="inline-flex items-center gap-1.5 justify-center">
+                                  <RarityShield rarity={currentCard.rarity} size={26} />
+                                  {currentCard.rarity === 'heroic' ? '★ ' : ''}{RARITY_LABELS[currentCard.rarity][lang === 'vi' ? 'vi' : 'en']}{currentCard.rarity === 'heroic' ? ' ★' : ''}
+                                </span>
                               </span>
                               <div className="font-display font-extrabold text-[28px] text-[#1CCAD8] leading-tight">
                                 +{currentCard.shardsGained} {t(lang, 'shardsLabel')}
