@@ -296,23 +296,8 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
 
         
       </div>
-        {activeDef.id === 'gate' && (
-          <div className="absolute inset-x-0 bottom-[6%] z-20 flex flex-col items-center gap-2 px-4 pointer-events-none">
-            <div className="flex flex-row gap-3 pointer-events-auto">
-              <button onClick={() => { sfx.click(); onOpenModal && onOpenModal('adventure'); }} className="flex flex-col items-center gap-1 px-6 py-3 rounded-2xl bg-gradient-to-b from-[#2E7D32] to-[#1B5E20] border-[3px] border-[#09040F] border-b-[6px] text-white shadow-[0_6px_0_#09040F] active:translate-y-1 cursor-pointer min-w-[150px]">
-                <span className="text-2xl leading-none">★</span>
-                <span className="font-display font-black text-base tracking-wide">{t(lang, 'gateAdventureTitle')}</span>
-                <span className="text-[10px] font-bold opacity-85 text-center">{t(lang, 'gateAdventureDesc')}</span>
-              </button>
-              <button onClick={() => { sfx.click(); onOpenModal && onOpenModal('arena'); }} className="flex flex-col items-center gap-1 px-6 py-3 rounded-2xl bg-gradient-to-b from-[#B71C1C] to-[#7F1010] border-[3px] border-[#09040F] border-b-[6px] text-white shadow-[0_6px_0_#09040F] active:translate-y-1 cursor-pointer min-w-[150px]">
-                <span className="text-2xl leading-none">⚔</span>
-                <span className="font-display font-black text-base tracking-wide">{t(lang, 'gateArenaTitle')}</span>
-                <span className="text-[10px] font-bold opacity-85 text-center">{t(lang, 'gateArenaDesc')}</span>
-              </button>
-            </div>
-            <button onClick={() => { sfx.click(); onOpenModal && onOpenModal('shop'); }} className="pointer-events-auto px-4 py-1.5 rounded-xl bg-[#241338]/90 border-2 border-[#09040F] text-[#FFD23F] font-display font-extrabold text-xs cursor-pointer active:translate-y-0.5">🛒 {t(lang, 'navShop')}</button>
-          </div>
-        )}
+        {/* Campaign/Arena entry buttons live BELOW the main frame in App
+            (owner UI change 3 Dec) — the gate scene stays unobstructed. */}
         {/* DUNGEON-INC ROOM INCOME & UPGRADE FLOOR BAR (SYNCHRONIZED TO ACTIVE ROOM) */}
       {activeDef.id !== 'gate' && (
         <div className="shrink-0 mt-auto px-2 py-1 bg-gradient-to-b from-[#1D1030] to-[#11081D] border-t-[3px] border-[#09040F] max-h-[13dvh]">

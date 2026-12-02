@@ -1,8 +1,40 @@
 @import "tailwindcss";
 
+/* SVN-Norse: display font (titles, headings, buttons, big numbers).
+   SVN-Jabana: small/body text. Both verified with full Vietnamese
+   diacritic coverage. */
+@font-face {
+  font-family: 'SVN-Norse';
+  src: url('/fonts/SVN-Norse-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'SVN-Norse';
+  src: url('/fonts/SVN-Norse-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'SVN-Jabana';
+  src: url('/fonts/SVN-Jabana.woff2') format('woff2');
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --font-display: 'SVN-Norse', 'SVN-Jabana', 'Barlow Condensed', sans-serif;
+  --font-body: 'SVN-Jabana', 'Barlow', sans-serif;
+}
+
 @layer base {
   body {
-    font-family: 'Barlow', sans-serif;
+    font-family: var(--font-body);
     background-color: #0F081A;
     color: #F4ECFF;
     margin: 0;
@@ -14,13 +46,13 @@
 }
 
 .font-display {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--font-display);
   letter-spacing: 0.03em;
   text-transform: uppercase;
 }
 
 .font-body {
-  font-family: 'Barlow', sans-serif;
+  font-family: var(--font-body);
 }
 
 .pixelated {

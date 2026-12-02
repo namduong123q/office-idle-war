@@ -375,6 +375,7 @@ export interface GameState {
   motivationBoostUntil: number;
   motivationSpeedUntil: number;
   wheelSpinsToday: number;
+  wheelLastDay: string; // YYYY-MM-DD of the last spin day (daily reset)
 
   // Monetization & Loyalty
   totalSpentUsd: number;

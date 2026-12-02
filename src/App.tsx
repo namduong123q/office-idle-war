@@ -195,6 +195,7 @@ function createInitialState(testMode: boolean, lang: Language = detectDeviceLang
     motivationBoostUntil: 0,
     motivationSpeedUntil: 0,
     wheelSpinsToday: 0,
+    wheelLastDay: new Date().toISOString().slice(0, 10),
 
     totalSpentUsd: 0,
     vipLevel: 0,
@@ -285,6 +286,8 @@ if (nowTs - eventSeasonStart >= EVENT_SEASON_MS) {
 return {
   ...freshState,
   ...parsed,
+  wheelSpinsToday: (parsed.wheelLastDay ?? '') === new Date(nowTs).toISOString().slice(0, 10) ? parsed.wheelSpinsToday ?? 0 : 0,
+  wheelLastDay: new Date(nowTs).toISOString().slice(0, 10),
   rooms: migratedRooms,
   branches,
   activeRoomIndex: Math.min(Math.max(0, parsed.activeRoomIndex ?? 0), migratedRooms.length - 1),
@@ -938,10 +941,12 @@ for (const s of staffSimsRef.current) {
 
       // Persist cycle progress + per-room stored cash
       if (enteredGame) {
-        setState((prev) => ({
-          ...prev,
-          rooms: nextRooms,
-        }));
+        setState((prev) => {
+          const todayKey = new Date(now).toISOString().slice(0, 10);
+          const wheelReset =
+            prev.wheelLastDay !== todayKey ? { wheelSpinsToday: 0, wheelLastDay: todayKey } : {};
+          return { ...prev, ...wheelReset, rooms: nextRooms };
+        });
       }
     }, 150);
 
@@ -1207,12 +1212,21 @@ for (const s of staffSimsRef.current) {
     }));
   };
 
+  // Spin count is consumed the moment the spin starts (prevents closing
+  // and reopening the modal mid-animation to spin twice); the reward is
+  // granted when the wheel stops. Daily reset by calendar day.
+  const handleSpinStart = () => {
+    const today = new Date().toISOString().slice(0, 10);
+    setState((prev) => ({
+      ...prev,
+      wheelSpinsToday: (prev.wheelLastDay === today ? prev.wheelSpinsToday : 0) + 1,
+      wheelLastDay: today,
+    }));
+  };
+
   const handleSpinReward = (slice: WheelSlice) => {
     setState((prev) => {
-      let next: GameState = {
-        ...prev,
-        wheelSpinsToday: prev.wheelSpinsToday + 1,
-      };
+      let next: GameState = { ...prev };
       if (slice.kind === 'income_2x') {
         next.motivationBoostUntil = Math.max(Date.now(), prev.motivationBoostUntil) + slice.value * 1000;
       } else if (slice.kind === 'speed_2x') {
@@ -1574,18 +1588,42 @@ for (const s of staffSimsRef.current) {
           </div>
         </div>
 
-        {/* Top-Right: Icon-only Spin Wheel + Audit Timer + Chest Keys */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        {/* Top-Right: small icon buttons beside Spin + LIVE + Keys + Settings (far corner) */}
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          {([
+            { modal: 'shop' as const, icon: '🛒', labelKey: 'navShop' },
+            { modal: 'roster' as const, icon: '👥', labelKey: 'navRoster' },
+            { modal: 'almanac' as const, icon: '📖', labelKey: 'navAlmanac' },
+          ]).map((b) => (
+            <button
+              key={b.modal}
+              onClick={() => {
+                sfx.click();
+                setActiveModal(b.modal);
+              }}
+              className={`relative w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-base sm:text-lg border-2 border-[#09040F] shadow-[0_2px_0_#09040F] cursor-pointer active:translate-y-0.5 ${activeModal === b.modal ? 'bg-[#FFD23F]' : 'bg-[#2A1B4A] hover:brightness-125'}`}
+              title={t(lang, b.labelKey)}
+              aria-label={t(lang, b.labelKey)}
+            >
+              {b.icon}
+            </button>
+          ))}
+
           <button
             onClick={() => {
               sfx.click();
               setActiveModal('wheel');
             }}
-            className="p-0.5 cursor-pointer transition-transform hover:scale-110 active:scale-95"
+            className="relative p-0.5 cursor-pointer transition-transform hover:scale-110 active:scale-95"
             title={t(lang, 'wheelTitle')}
             aria-label={t(lang, 'wheelTitle')}
           >
             <SpinWheelIcon className="w-8 h-8 sm:w-9 sm:h-9" />
+            {state.wheelSpinsToday < (state.vipLevel >= 1 ? 6 : 5) && (
+              <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-0.5 rounded-full bg-[#34C759] border-2 border-[#09040F] text-white text-[9px] font-extrabold flex items-center justify-center">
+                {(state.vipLevel >= 1 ? 6 : 5) - state.wheelSpinsToday}
+              </span>
+            )}
           </button>
 
           <TactileButton
@@ -1621,17 +1659,21 @@ for (const s of staffSimsRef.current) {
               {totalKeys}
             </span>
           </TactileButton>
+
+          {/* Settings: icon button in the top-right corner */}
+          <button
+            onClick={() => {
+              sfx.click();
+              setActiveModal('settings');
+            }}
+            className={`w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-base sm:text-lg border-2 border-[#09040F] shadow-[0_2px_0_#09040F] cursor-pointer active:translate-y-0.5 ${activeModal === 'settings' ? 'bg-[#FFD23F]' : 'bg-[#2A1B4A] hover:brightness-125'}`}
+            title={t(lang, 'navSettings')}
+            aria-label={t(lang, 'navSettings')}
+          >
+            ⚙️
+          </button>
         </div>
       </header>
-      <nav className="flex items-center gap-1.5 px-2 py-1.5 overflow-x-auto bg-[#1B1030] border-b-2 border-[#3B2A5A] shrink-0 relative z-30">
-        <button onClick={() => { sfx.click(); setActiveModal('adventure'); }} className={'shrink-0 px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[10px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ' + (activeModal === 'adventure' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]')}>🗺️ {t(lang, 'navAdventure')}</button>
-        <button onClick={() => { sfx.click(); setActiveModal('arena'); }} className={'shrink-0 px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[10px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ' + (activeModal === 'arena' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]')}>⚔️ {t(lang, 'navArena')}</button>
-        <button onClick={() => { sfx.click(); setActiveModal('shop'); }} className={'shrink-0 px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[10px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ' + (activeModal === 'shop' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]')}>🛒 {t(lang, 'navShop')}</button>
-        <button onClick={() => { sfx.click(); setActiveModal('almanac'); }} className={'shrink-0 px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[10px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ' + (activeModal === 'almanac' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]')}>📖 {t(lang, 'navAlmanac')}</button>
-        <button onClick={() => { sfx.click(); setActiveModal('roster'); }} className={'shrink-0 px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[10px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ' + (activeModal === 'roster' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]')}>👥 {t(lang, 'navRoster')}</button>
-        <button onClick={() => { sfx.click(); setActiveModal('settings'); }} className={'shrink-0 px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[10px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ' + (activeModal === 'settings' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]')}>🌐 {getCountryName(lang, COUNTRIES.find((c) => c.id === state.activeCountry) ?? COUNTRIES[0])}</button>
-        <button onClick={() => { sfx.click(); setActiveModal('settings'); }} className={'shrink-0 px-2.5 py-1.5 rounded-lg border-2 border-[#4C3575] text-[10px] sm:text-xs font-display font-extrabold whitespace-nowrap cursor-pointer active:translate-y-0.5 ' + (activeModal === 'settings' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]')}>⚙️ {t(lang, 'navSettings')}</button>
-      </nav>
 
       {/* GUIDED FIRST-MINUTE CHECKLIST BANNER */}
       {enteredGame && state.tutorialStep < 3 && (
@@ -1679,6 +1721,25 @@ for (const s of staffSimsRef.current) {
         onTapTrap={(roomId) => setInspectorTarget({ roomId, tab: 'trap' })}
         onOpenModal={(m: any) => setActiveModal(m)}
       />
+
+      {/* BELOW-FRAME ENTRY BAR: Campaign + Arena (normal size, never overlaying the scene) */}
+      <div className="shrink-0 px-2 py-1.5 bg-[#1B1030] border-t-2 border-[#3B2A5A] flex items-center justify-center gap-2">
+        <button
+          onClick={() => { sfx.click(); setActiveModal('adventure'); }}
+          className={`px-4 py-1.5 rounded-lg border-2 border-[#09040F] shadow-[0_3px_0_#09040F] font-display font-extrabold text-xs sm:text-sm cursor-pointer active:translate-y-0.5 ${activeModal === 'adventure' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-gradient-to-b from-[#2E7D32] to-[#1B5E20] text-white'}`}
+        >
+          🗺️ {t(lang, 'navAdventure')}
+        </button>
+        <span className="text-[10px] sm:text-[11px] font-display font-extrabold text-[#B8A6D9] whitespace-nowrap">
+          {COUNTRIES.find((c) => c.id === state.activeCountry)?.flag} {getCountryName(lang, COUNTRIES.find((c) => c.id === state.activeCountry) ?? COUNTRIES[0])} · {branch?.highestStageCleared ?? 0}/30
+        </span>
+        <button
+          onClick={() => { sfx.click(); setActiveModal('arena'); }}
+          className={`px-4 py-1.5 rounded-lg border-2 border-[#09040F] shadow-[0_3px_0_#09040F] font-display font-extrabold text-xs sm:text-sm cursor-pointer active:translate-y-0.5 ${activeModal === 'arena' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-gradient-to-b from-[#B71C1C] to-[#7F1010] text-white'}`}
+        >
+          ⚔️ {t(lang, 'navArena')}
+        </button>
+      </div>
 
       {/* TOAST BANNER */}
       {toast && (
@@ -1780,6 +1841,7 @@ for (const s of staffSimsRef.current) {
         <WheelModal
           state={state}
           onClose={() => setActiveModal(null)}
+          onSpinStart={handleSpinStart}
           onSpinReward={handleSpinReward}
         />
       )}

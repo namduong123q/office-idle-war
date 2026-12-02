@@ -9,10 +9,11 @@ import { RotateCw, Sparkles } from 'lucide-react';
 interface WheelModalProps {
   state: GameState;
   onClose: () => void;
+  onSpinStart: () => void;
   onSpinReward: (slice: WheelSlice) => void;
 }
 
-export const WheelModal: React.FC<WheelModalProps> = ({ state, onClose, onSpinReward }) => {
+export const WheelModal: React.FC<WheelModalProps> = ({ state, onClose, onSpinStart, onSpinReward }) => {
   const [spinning, setSpinning] = useState(false);
   const [rotation, setRotation] = useState(0);
   const [wonSlice, setWonSlice] = useState<WheelSlice | null>(null);
@@ -24,12 +25,19 @@ export const WheelModal: React.FC<WheelModalProps> = ({ state, onClose, onSpinRe
   const handleSpin = () => {
     if (spinning || spinsLeft <= 0) return;
     sfx.click();
+    onSpinStart(); // consume the daily spin immediately
     setSpinning(true);
     setWonSlice(null);
     const pickedIdx = Math.floor(Math.random() * WHEEL_SLICES.length);
     const sliceAngle = 360 / WHEEL_SLICES.length;
-    const targetRot = rotation + 1440 + (360 - pickedIdx * sliceAngle - sliceAngle / 2);
-    setRotation(targetRot);
+    // Slice i is centered at i*sliceAngle + sliceAngle/2 (see render below).
+    // Land that center exactly under the top pointer, accounting for the
+    // wheel's current rotation so the result never drifts between spins.
+    const centerAngle = pickedIdx * sliceAngle + sliceAngle / 2;
+    const desiredMod = (360 - centerAngle) % 360;
+    const currentMod = ((rotation % 360) + 360) % 360;
+    const delta = ((desiredMod - currentMod) % 360 + 360) % 360;
+    setRotation(rotation + 1440 + delta);
 
     setTimeout(() => {
       setSpinning(false);
@@ -59,7 +67,9 @@ export const WheelModal: React.FC<WheelModalProps> = ({ state, onClose, onSpinRe
             className="w-56 h-56 rounded-full border-[5px] border-[#09040F] shadow-[0_6px_0_#09040F] overflow-hidden relative bg-[#1D1030]"
           >
             {WHEEL_SLICES.map((s, idx) => {
-              const deg = (360 / WHEEL_SLICES.length) * idx;
+              // Wedge i is centered at i*45 + 22.5 degrees (clip wedge is
+              // centered on the top axis, so rotate by the center angle).
+              const deg = (360 / WHEEL_SLICES.length) * idx + 22.5;
               return (
                 <div
                   key={s.id}
@@ -83,7 +93,7 @@ export const WheelModal: React.FC<WheelModalProps> = ({ state, onClose, onSpinRe
                   className="absolute inset-0 flex items-center justify-center pointer-events-none"
                 >
                   <span className="font-display font-extrabold text-[9px] text-white text-stroke-sm">
-                    {s.label.split(' ')[0]}
+                    {s.label.split(' ').slice(0, 2).join(' ')}
                   </span>
                 </div>
               );
