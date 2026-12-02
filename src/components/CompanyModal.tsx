@@ -16,8 +16,6 @@ import { getCountryName, t } from '../utils/i18n';
 import { sfx } from '../utils/sound';
 import { TactileButton, WoodModal } from './ChunkyUI';
 import { VipAvatar } from './VipFrames';
-import { RankBadge, RankIcon } from './RankBadge';
-import { getArenaRank } from '../utils/balance';
 
 interface CompanyModalProps {
   state: GameState;
@@ -197,15 +195,11 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
               </button>
             </div>
             <div className="text-[24px] font-bold text-[#FFD23F] flex flex-wrap items-center gap-2">
+              <VipAvatar avatar={state.account.avatarId} frameLevel={state.vipFrameId} size={36} />
               <span>{t(lang, 'yourRank')}: #{rank} · ⭐ {playerScore.toLocaleString()}</span>
-              <RankBadge cups={state.arenaCups} lang={lang} size={30} />
             </div>
             <div className="space-y-1">
-              {boardRows.map((row, i) => {
-                // Bots get a plausible Arena rank from their Prestige score.
-                const rowCups = row.isPlayer ? state.arenaCups : Math.min(9000, Math.round(row.prestige * 3.2));
-                const rowRank = getArenaRank(rowCups);
-                return (
+              {boardRows.map((row, i) => (
                 <div
                   key={row.name + i}
                   className={`flex items-center justify-between gap-2 px-2.5 py-1.5 border-2 border-[#09040F] text-[24px] font-bold ${
@@ -214,23 +208,15 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
                 >
                   <span className="flex items-center gap-2 min-w-0">
                     <span className="shrink-0">#{i + 1}</span>
-                    {row.isPlayer ? (
-                      <VipAvatar avatar={state.account.avatarId} frameLevel={state.vipFrameId} size={36} />
-                    ) : (
-                      <RankIcon rank={rowRank} size={30} />
-                    )}
+                    {row.isPlayer && <VipAvatar avatar={state.account.avatarId} frameLevel={state.vipFrameId} size={36} />}
                     <span className="truncate">
                       {row.name}
                       {row.isPlayer && state.profileFrame === 'gold' ? ' 🥇' : row.isPlayer && state.profileFrame === 'silver' ? ' 🥈' : ''}
-                      <span className={`block text-[17px] leading-tight ${row.isPlayer ? 'text-[#5B4300]' : 'text-[#B8A6D9]'}`}>
-                        {lang === 'vi' ? rowRank.nameVi : rowRank.nameEn} · 🏆 {rowCups.toLocaleString()}
-                      </span>
                     </span>
                   </span>
                   <span className="tabular-nums shrink-0">⭐ {row.prestige.toLocaleString()}</span>
                 </div>
-                );
-              })}
+              ))}
             </div>
             <p className="text-[22px] text-[#B8A6D9] font-semibold">{t(lang, 'weeklyRewardHint')}</p>
           </div>

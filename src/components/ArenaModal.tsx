@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
 import { ArenaDefenseLog, CountryId, GameState } from '../types/game';
 import { HEROES } from '../data/heroes';
-import { formatMoney, getArenaRank, getCompanyCombatPower, getNextArenaRank } from '../utils/balance';
+import { formatMoney, getArenaRank, getCompanyCombatPower } from '../utils/balance';
 import { t } from '../utils/i18n';
 import { SkullCoinIcon, TactileButton, WoodModal } from './ChunkyUI';
-import { RankBadge, RankIcon } from './RankBadge';
 import { VipAvatar } from './VipFrames';
 import { BattleLaunchConfig } from './BattleScreen';
 import { Bot, Shield } from 'lucide-react';
@@ -38,7 +37,6 @@ export const ArenaModal: React.FC<ArenaModalProps> = ({
   const cups = state.arenaCups;
   const playerLevel = state.playerLevel;
   const rank = getArenaRank(cups);
-  const nextRank = getNextArenaRank(cups);
   const myPower = getCompanyCombatPower(state);
   const minFair = Math.round(myPower * 0.85);
   const maxFair = Math.round(myPower * 1.15);
@@ -63,8 +61,6 @@ export const ArenaModal: React.FC<ArenaModalProps> = ({
       const oppPower = Math.round(myPower * fairRatio);
       const scaledEnemyLv = Math.max(1, Math.min(20, Math.round((playerLevel * fairRatio))));
       const stealAmount = Math.round(450 + playerLevel * 140 + oppPower * 0.25);
-      // Opponent rank sits near the player's cups (fair ±15% power matchmaking).
-      const oppCups = Math.max(0, Math.round(cups * (0.8 + Math.random() * 0.4) + Math.random() * 120));
 
       onLaunchBattle({
         mode: 'arena',
@@ -76,7 +72,6 @@ export const ArenaModal: React.FC<ArenaModalProps> = ({
         rewardGold: 150 + Math.round(oppPower * 0.1),
         rewardXp: 70,
         arenaOpponentName: `${name} · ${oppPower} Power`,
-        arenaOpponentCups: oppCups,
         arenaOpponentTeam: oppTeam,
         arenaStealAmount: stealAmount,
         arenaCupDelta: 28,
@@ -105,35 +100,18 @@ export const ArenaModal: React.FC<ArenaModalProps> = ({
   return (
     <WoodModal title={t(lang, 'arenaTitle')} onClose={onClose} maxWidth="max-w-2xl">
       <div className="space-y-4">
-        <div className="card-gold-glow p-4 space-y-2">
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="card-gold-glow p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
             <VipAvatar avatar={state.account.avatarId} frameLevel={state.vipFrameId} size={64} />
-            <div className="min-w-0">
-              <div className="text-[20px] font-bold text-[#B8A6D9] leading-tight">{t(lang, 'yourRankTitle')}</div>
-              <RankBadge cups={cups} lang={lang} size={46} />
-            </div>
-            <div className="text-[22px] font-bold text-[#E9D5FF] tabular-nums leading-tight">
-              {lang === 'vi' ? 'LỰC CHIẾN' : 'YOUR POWER'}: {myPower}P
-              <br />
-              {lang === 'vi' ? 'ĐỐI THỦ CÂN SỨC' : 'FAIR MATCH'}: {minFair}–{maxFair}P (±15%)
-            </div>
-          </div>
-          {nextRank ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[20px] font-bold text-[#B8A6D9] tabular-nums">
-                {t(lang, 'nextRankLabel')}: {lang === 'vi' ? nextRank.nameVi : nextRank.nameEn} · {cups.toLocaleString()}/{nextRank.minCups.toLocaleString()} 🏆
-              </span>
-              <RankIcon rank={nextRank} size={26} />
-              <div className="flex-1 min-w-[120px] h-3 bg-[#12081F] border border-[#09040F]">
-                <div
-                  className="h-full bg-gradient-to-r from-[#FFB703] to-[#FFD23F]"
-                  style={{ width: `${Math.min(100, ((cups - rank.minCups) / Math.max(1, nextRank.minCups - rank.minCups)) * 100)}%` }}
-                />
+            <div>
+              <div className="font-display font-extrabold text-2xl text-[#FFD23F] text-stroke-dark">
+                {rank} {lang === 'vi' ? 'HẠNG' : 'DIVISION'}
+              </div>
+              <div className="text-[24px] font-bold text-[#E9D5FF] tabular-nums">
+                {cups} {lang === 'vi' ? 'CÚP' : 'CUPS'} · {lang === 'vi' ? 'LỰC CHIẾN' : 'YOUR POWER'}: {myPower}P · {lang === 'vi' ? 'ĐỐI THỦ CÂN SỨC' : 'FAIR MATCH'}: {minFair}–{maxFair}P (±15%)
               </div>
             </div>
-          ) : (
-            <div className="text-[22px] font-display font-extrabold text-[#FFD23F]">👑 {t(lang, 'rankMaxed')}</div>
-          )}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

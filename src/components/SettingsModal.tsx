@@ -3,7 +3,6 @@ import { AuthProvider, GameState, Language } from '../types/game';
 import { SUPPORTED_LANGUAGES, formatLocaleDate, t } from '../utils/i18n';
 import { TactileButton, WoodModal } from './ChunkyUI';
 import { VipAvatar } from './VipFrames';
-import { RankBadge } from './RankBadge';
 import { Bell, FileText, Globe, Link2, RotateCcw, ShieldCheck, Volume2 } from 'lucide-react';
 
 interface SettingsModalProps {
@@ -51,7 +50,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   {state.account.managerName} · {state.account.provider.toUpperCase()}
                   {state.vipLevel > 0 && <span className="text-[#C4B5FD]"> · VIP {state.vipLevel}</span>}
                 </div>
-                <RankBadge cups={state.arenaCups} lang={lang} size={30} />
                 <div className="text-[22px] text-[#34D399] font-bold">
                   {t(lang, 'cloudSyncWord')}: {state.account.cloudStatus === 'saved' ? t(lang, 'savedStatus') : t(lang, 'syncingStatus')} ({formatLocaleDate(state.account.lastSyncAt, lang)})
                 </div>

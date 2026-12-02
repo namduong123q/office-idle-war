@@ -9,7 +9,7 @@ import {
 import { HEROES, HERO_BY_ID } from '../data/heroes';
 import { ENEMY_BY_ID } from '../data/enemies';
 import { BattleCanvas } from '../canvas/BattleCanvas';
-import { formatMoney, getArenaRank, getHeroCombatStats } from '../utils/balance';
+import { formatMoney, getHeroCombatStats } from '../utils/balance';
 import { t } from '../utils/i18n';
 import {
   HeroPixelPortrait,
@@ -19,7 +19,6 @@ import {
   TactileButton,
 } from './ChunkyUI';
 import { Swords, FastForward, Scissors, Flag, Check } from 'lucide-react';
-import { RankBadge, RankIcon } from './RankBadge';
 import { VipAvatar } from './VipFrames';
 
 export interface BattleLaunchConfig {
@@ -34,7 +33,6 @@ export interface BattleLaunchConfig {
   rewardXp: number;
   unlockHeroId?: string;
   arenaOpponentName?: string;
-  arenaOpponentCups?: number;
   arenaOpponentTeam?: BattlePlacement[];
   arenaStealAmount?: number;
   arenaCupDelta?: number;
@@ -45,7 +43,6 @@ interface BattleScreenProps {
   config: BattleLaunchConfig;
   ownedHeroes: Record<string, OwnedHero>;
   relics?: Record<string, number>;
-  arenaCups?: number;
   vipFrameId?: number;
   avatarId?: string;
   onFinishAndExit: (result: {
@@ -61,7 +58,6 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
   config,
   ownedHeroes,
   relics,
-  arenaCups = 0,
   vipFrameId = 0,
   avatarId = '🦁',
   onFinishAndExit,
@@ -164,17 +160,9 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
           </div>
           {config.mode === 'arena' && (
             <div className="flex flex-wrap items-center gap-2 mt-1">
-              <span className="flex items-center gap-1.5">
-                <VipAvatar avatar={avatarId} frameLevel={vipFrameId} size={38} />
-                <RankBadge cups={arenaCups} lang={lang} size={30} />
-              </span>
+              <VipAvatar avatar={avatarId} frameLevel={vipFrameId} size={38} />
               <span className="font-display font-extrabold text-[#FB7185] text-[22px]">VS</span>
-              <span className="flex items-center gap-1.5">
-                <RankIcon rank={getArenaRank(config.arenaOpponentCups ?? 0)} size={30} />
-                <span className="text-[20px] font-bold text-[#E9D5FF] leading-tight">
-                  {t(lang, 'opponentRank')}: {lang === 'vi' ? getArenaRank(config.arenaOpponentCups ?? 0).nameVi : getArenaRank(config.arenaOpponentCups ?? 0).nameEn} · {(config.arenaOpponentCups ?? 0).toLocaleString()} 🏆
-                </span>
-              </span>
+              <span className="text-[20px] font-bold text-[#E9D5FF] leading-tight">{config.arenaOpponentName}</span>
             </div>
           )}
         </div>
@@ -290,18 +278,6 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                     {config.arenaCupDelta ?? 25} {lang === 'vi' ? 'CÚP!' : 'CUPS!'}
                   </div>
                 ) : null}
-                {config.mode === 'arena' && (
-                  <div className="flex flex-col items-center gap-1 pt-1">
-                    <div className={`font-display font-extrabold text-[28px] ${battleResult.won ? 'text-[#34D399]' : 'text-[#FB7185]'}`}>
-                      {battleResult.won ? `+${config.arenaCupDelta ?? 28}` : '−12'} {lang === 'vi' ? 'CÚP' : 'CUPS'}
-                    </div>
-                    <RankBadge
-                      cups={Math.max(0, arenaCups + (battleResult.won ? config.arenaCupDelta ?? 28 : -12))}
-                      lang={lang}
-                      size={40}
-                    />
-                  </div>
-                )}
               </div>
 
               {battleResult.won &&

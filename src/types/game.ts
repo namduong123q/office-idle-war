@@ -291,16 +291,12 @@ export interface BattlePlacement {
 }
 
 export type ArenaRank =
-  | 'intern'
-  | 'newbie'
-  | 'staff'
-  | 'team_lead'
-  | 'manager'
-  | 'vice_director'
-  | 'director'
-  | 'ceo'
-  | 'chairman'
-  | 'tycoon';
+  | 'Bronze'
+  | 'Silver'
+  | 'Gold'
+  | 'Platinum'
+  | 'Diamond'
+  | 'Legend';
 
 export type RelicId =
   | 'golden_charter'

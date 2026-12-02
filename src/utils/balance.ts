@@ -475,45 +475,13 @@ export function getEnemyStats(
   return { hp, atk };
 }
 
-// Arena rank ladder: playful office titles, escalating by cups.
-// Icon artwork lives at /rank-icons/rank-XX.png (placeholder slots until final art lands).
-export interface ArenaRankDef {
-  id: ArenaRank;
-  index: number; // 1..10
-  minCups: number;
-  nameEn: string;
-  nameVi: string;
-  icon: string; // placeholder glyph until PNG art is approved
-  material: string; // frame material escalation behind the icon
-}
-
-export const ARENA_RANKS: ArenaRankDef[] = [
-  { id: 'intern', index: 1, minCups: 0, nameEn: 'Intern', nameVi: 'Thực Tập Sinh', icon: '☕', material: 'bronze' },
-  { id: 'newbie', index: 2, minCups: 150, nameEn: 'Newbie', nameVi: 'Nhân Viên Mới', icon: '🪪', material: 'bronze' },
-  { id: 'staff', index: 3, minCups: 350, nameEn: 'Staff', nameVi: 'Nhân Viên Chính Thức', icon: '🏷️', material: 'silver' },
-  { id: 'team_lead', index: 4, minCups: 600, nameEn: 'Team Lead', nameVi: 'Tổ Trưởng', icon: '📋', material: 'silver' },
-  { id: 'manager', index: 5, minCups: 1000, nameEn: 'Manager', nameVi: 'Trưởng Phòng', icon: '🔑', material: 'gold' },
-  { id: 'vice_director', index: 6, minCups: 1500, nameEn: 'Vice Director', nameVi: 'Phó Giám Đốc', icon: '💼', material: 'gold' },
-  { id: 'director', index: 7, minCups: 2200, nameEn: 'Director', nameVi: 'Giám Đốc', icon: '🚪', material: 'platinum' },
-  { id: 'ceo', index: 8, minCups: 3200, nameEn: 'CEO', nameVi: 'Tổng Giám Đốc', icon: '🪙', material: 'diamond' },
-  { id: 'chairman', index: 9, minCups: 4600, nameEn: 'Chairman', nameVi: 'Chủ Tịch', icon: '🔨', material: 'royal' },
-  { id: 'tycoon', index: 10, minCups: 6500, nameEn: 'Office Tycoon', nameVi: 'Ông Trùm Công Sở', icon: '👑', material: 'legendary' },
-];
-
-export function getArenaRank(cups: number): ArenaRankDef {
-  let current = ARENA_RANKS[0];
-  for (const r of ARENA_RANKS) {
-    if (cups >= r.minCups) current = r;
-  }
-  return current;
-}
-
-export function getNextArenaRank(cups: number): ArenaRankDef | null {
-  return ARENA_RANKS.find((r) => cups < r.minCups) ?? null;
-}
-
-export function rankIconPath(rankIndex: number): string {
-  return `/rank-icons/rank-${String(rankIndex).padStart(2, '0')}.png`;
+export function getArenaRank(cups: number): ArenaRank {
+  if (cups >= 2500) return 'Legend';
+  if (cups >= 1800) return 'Diamond';
+  if (cups >= 1200) return 'Platinum';
+  if (cups >= 700) return 'Gold';
+  if (cups >= 300) return 'Silver';
+  return 'Bronze';
 }
 
 const SUFFIXES = ['', 'K', 'M', 'B', 'T', 'AA', 'BB', 'CC', 'DD', 'EE', 'FF', 'GG', 'HH', 'XX'];

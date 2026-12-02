@@ -796,7 +796,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
               </div>
               <div className="text-[24px] text-[#E9D5FF]">{checkoutProduct.desc}</div>
               <div className="text-[24px] font-bold text-[#34D399]">
-                +{checkoutProduct.vipPoints} VIP Loyalty Points
+                +{(checkoutProduct.gems ?? 0).toLocaleString()} 💎 {t(lang, 'vipPurchasedGems')} · VIP {state.vipLevel}
               </div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 font-display font-extrabold text-xl">

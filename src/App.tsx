@@ -73,7 +73,6 @@ import {
   previewSale,
   relicUpgradeCost,
   weeklyRewardForRank,
-  getArenaRank,
 } from './utils/balance';
 import { detectDeviceLanguage, formatLocaleNumber, getCountryName, t } from './utils/i18n';
 import { sfx } from './utils/sound';
@@ -110,7 +109,6 @@ import { BattleLaunchConfig, BattleScreen } from './components/BattleScreen';
 import { ArenaModal } from './components/ArenaModal';
 import { ShopModal } from './components/ShopModal';
 import { VipAvatar } from './components/VipFrames';
-import { RankBadge, RankIcon } from './components/RankBadge';
 import { AlmanacModal } from './components/AlmanacModal';
 import { SettingsModal } from './components/SettingsModal';
 import { BranchChoiceModal, CompanyModal } from './components/CompanyModal';
@@ -1696,15 +1694,6 @@ for (const s of staffSimsRef.current) {
     config: BattleLaunchConfig;
   }) => {
     const { won, goldEarned, config } = result;
-    if (config.mode === 'arena') {
-      const newCups = Math.max(0, state.arenaCups + (won ? config.arenaCupDelta ?? 28 : -12));
-      const oldRank = getArenaRank(state.arenaCups);
-      const newRank = getArenaRank(newCups);
-      if (newRank.index > oldRank.index) {
-        sfx.victory();
-        setRankUpIndex(newRank.index);
-      }
-    }
     setState((prev) => {
       let next: GameState = {
         ...prev,
@@ -1758,7 +1747,6 @@ for (const s of staffSimsRef.current) {
   // ---- Companies: switch / open branch (Sell or Keep) / sell ----
   const [branchChoice, setBranchChoice] = useState<{ newCountry: CountryId; oldCountry: CountryId } | null>(null);
   const [vipUpLevel, setVipUpLevel] = useState<number | null>(null);
-  const [rankUpIndex, setRankUpIndex] = useState<number | null>(null);
   const [secretaryScript, setSecretaryScript] = useState<string | null>(null);
 
   const handleSwitchCompany = (country: CountryId) => {
@@ -1944,15 +1932,11 @@ for (const s of staffSimsRef.current) {
                 <span className="text-[#FFD23F]">{xpPct}%</span>
               </div>
               <SegmentedBar percent={xpPct} segments={5} heightClass="h-1.5" />
-              <div className="flex items-center gap-1 mt-0.5">
-                <RankIcon rank={getArenaRank(state.arenaCups)} size={20} />
-                <span className="text-[16px] font-display font-extrabold text-[#FFD23F] leading-none truncate">
-                  {lang === 'vi' ? getArenaRank(state.arenaCups).nameVi : getArenaRank(state.arenaCups).nameEn}
-                </span>
-                {state.vipLevel > 0 && (
-                  <span className="text-[16px] font-display font-extrabold text-[#C4B5FD] leading-none">VIP {state.vipLevel}</span>
-                )}
-              </div>
+              {state.vipLevel > 0 && (
+                <div className="text-[16px] font-display font-extrabold text-[#C4B5FD] leading-none mt-0.5">
+                  VIP {state.vipLevel} · {t(lang, `vipFrame${state.vipFrameId}`)}
+                </div>
+              )}
             </div>
           </button>
 
@@ -2512,7 +2496,6 @@ for (const s of staffSimsRef.current) {
           config={activeBattle}
           ownedHeroes={state.ownedHeroes}
           relics={state.relics as unknown as Record<string, number>}
-          arenaCups={state.arenaCups}
           vipFrameId={state.vipFrameId}
           avatarId={state.account.avatarId}
           onFinishAndExit={handleFinishBattle}
@@ -2532,32 +2515,12 @@ for (const s of staffSimsRef.current) {
             </div>
             <p className="text-[24px] text-[#E9D5FF] font-bold">{t(lang, 'vipUpBody')}</p>
             <TactileButton variant="gold" onClick={() => setVipUpLevel(null)} className="w-full">
-              {t(lang, 'claim')}
+              {t(lang, 'vipUpOk')}
             </TactileButton>
           </div>
         </WoodModal>
       )}
 
-      {/* RANK-UP (PROMOTION) CELEBRATION */}
-      {rankUpIndex !== null && (
-        <WoodModal title={t(lang, 'rankUpTitle')} onClose={() => setRankUpIndex(null)} maxWidth="max-w-md">
-          <div className="text-center space-y-3">
-            <div className="flex justify-center">
-              <RankIcon rank={getArenaRank(state.arenaCups)} size={110} />
-            </div>
-            <p className="text-[24px] text-[#E9D5FF] font-bold">{t(lang, 'rankUpBody')}</p>
-            <div className="font-display font-extrabold text-[36px] text-[#FFD23F] text-stroke-dark">
-              {lang === 'vi' ? getArenaRank(state.arenaCups).nameVi : getArenaRank(state.arenaCups).nameEn}!
-            </div>
-            <div className="text-[24px] text-[#E9D5FF] font-bold tabular-nums">
-              🏆 {state.arenaCups.toLocaleString()} {lang === 'vi' ? 'CÚP' : 'CUPS'}
-            </div>
-            <TactileButton variant="gold" onClick={() => setRankUpIndex(null)} className="w-full">
-              {t(lang, 'claim')}
-            </TactileButton>
-          </div>
-        </WoodModal>
-      )}
     </div>
   );
 }
