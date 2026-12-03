@@ -23,6 +23,8 @@ import {
   formatMoney,
   getCompanyIncomePerSec,
   getLimitedHeroicId,
+  PITY_EVENT_HARD,
+  PITY_LEGENDARY_HARD,
 } from '../utils/balance';
 import {
   BATTLE_PASS_DAILY_MISSIONS,
@@ -539,7 +541,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-bold">{t(lang, 'gachaOddsHeader')}</span>
                 <span className="font-display font-extrabold text-[#1CCAD8]">
-                  {t(lang, 'legendaryGuaranteedIn')} {Math.max(0, 50 - state.pityLegendary)} {t(lang, 'cardsLabel')}
+                  {t(lang, 'legendaryGuaranteedIn')} {Math.max(0, PITY_LEGENDARY_HARD - state.pityLegendary)} {t(lang, 'cardsLabel')}
                 </span>
                 <TactileButton variant="blue" onClick={() => setShowRates((v) => !v)} className="!px-3 !py-1 text-[18px]">
                   {t(lang, 'ratesBtn')}
@@ -553,7 +555,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   <div>{t(lang, 'ratesEvent')}</div>
                   <div>{t(lang, 'ratesFreeDaily')}</div>
                   <div className="text-[#FFD23F] font-bold">
-                    {t(lang, 'pityLegendaryLabel')}: {state.pityLegendary}/50 · {t(lang, 'eventPityLabel')}: {state.eventPity}/80
+                    {t(lang, 'pityLegendaryLabel')}: {state.pityLegendary}/{PITY_LEGENDARY_HARD} · {t(lang, 'eventPityLabel')}: {state.eventPity}/{PITY_EVENT_HARD}
                   </div>
                 </div>
               )}
@@ -608,9 +610,9 @@ export const ShopModal: React.FC<ShopModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[21px]">
                 <div className="bg-[#12081F] border border-[#09040F] p-2">
                   <div className="font-display font-extrabold text-[#FF8EC4]">
-                    {t(lang, 'eventPityLabel')}: {Math.max(0, 80 - state.eventPity)} {t(lang, 'cardsLabel')}
+                    {t(lang, 'eventPityLabel')}: {Math.max(0, PITY_EVENT_HARD - state.eventPity)} {t(lang, 'cardsLabel')}
                   </div>
-                  <SegmentedBar percent={Math.min(100, (state.eventPity / 80) * 100)} segments={5} heightClass="h-1.5" />
+                  <SegmentedBar percent={Math.min(100, (state.eventPity / PITY_EVENT_HARD) * 100)} segments={5} heightClass="h-1.5" />
                 </div>
                 <div className="bg-[#12081F] border border-[#09040F] p-2">
                   <div className="font-display font-extrabold text-[#34D399]">

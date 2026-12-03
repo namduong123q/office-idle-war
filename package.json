@@ -11,7 +11,11 @@
     "lint": "tsc --noEmit",
     "sim": "tsx scripts/sim-balance.ts",
     "smoke": "tsx scripts/smoke-logic.ts && tsx scripts/smoke-save.ts",
-    "atlas": "node scripts/pixi/build-atlas.mjs"
+    "atlas": "node scripts/pixi/build-atlas.mjs",
+    "test": "tsx scripts/smoke-logic.ts && tsx scripts/smoke-save.ts && tsx scripts/test-tuning.ts",
+    "audit": "node scripts/audit-codebase.mjs",
+    "check": "tsc --noEmit && npm test && node scripts/audit-codebase.mjs --check && vite build",
+    "verify:screens": "node scripts/verify-screens.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -32,7 +36,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
-    "esbuild": "^0.25.0",
+    "esbuild": "^0.28.2",
     "sharp": "^0.35.6",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",

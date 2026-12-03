@@ -37,13 +37,6 @@ const R = (t: number, rot: number, ease?: Key['ease']): Key => ({ t, rot, fwdRot
 // Attack timing follows the studio rhythm: anticipation (slow) -> contact
 // (fast, ease-out) -> recovery. `hitFrame` is where damage should land.
 
-export const CLIP_HIT_FRAME: Partial<Record<RigClipName, number>> = {
-  attackMelee: 0.55,
-  attackRanged: 0.52,
-  attackMagic: 0.58,
-  skill: 0.62,
-};
-
 const ATTACK_MELEE: ClipKeys = {
   pelvis: [
     { t: 0 }, { t: 0.34, tx: -7, fwdTx: true, ty: 3, ease: 'inout' },

@@ -6,3 +6,8 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Verification artifacts
+dist-test/
+shots-verify/
+*.tsbuildinfo

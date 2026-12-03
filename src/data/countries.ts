@@ -21,7 +21,10 @@ export interface CountryDef {
 
 // Country order (Chu chốt 2/12): Global → USA → Russia → China → India →
 // Japan → Vietnam → Korea → Brazil → South Africa. Every factor is ×1.5^n.
-const CTF = (order: number) => Math.pow(1.5, order);
+// Single source for the country factor: import countryFactor instead of
+// recomputing Math.pow(1.5, ...) anywhere else.
+export const countryFactor = (order: number) => Math.pow(1.5, order);
+const CTF = countryFactor;
 
 export const COUNTRIES: CountryDef[] = [
   {

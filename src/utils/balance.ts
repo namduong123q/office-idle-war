@@ -15,7 +15,7 @@ import {
   UpgradeBatch,
 } from '../types/game';
 import { EQUIP_BY_ID, HEROES, HERO_BY_ID } from '../data/heroes';
-import { COUNTRY_BY_ID, PET_BY_ID } from '../data/countries';
+import { COUNTRY_BY_ID, PET_BY_ID, countryFactor } from '../data/countries';
 import { ROOMS, ROOM_BY_ID } from '../data/rooms';
 
 export const RARITY_MULTIPLIER: Record<Rarity, number> = {
@@ -681,7 +681,7 @@ export function createDefaultRooms(): RoomState[] {
 }
 ;export function countryCostMultiplierFor(countryId: CountryId): number { return (COUNTRY_BY_ID[countryId] as any)?.costMultiplier ?? 1; } export function roomUnlockCost(def: RoomDef, state: GameState): number { return Math.round(def.unlockCost * countryCostMultiplierFor(state.activeCountry)); }
 // Branch opening price: round(50,000 × CTF of the CURRENT company) = 50,000 × 1.5^(order-1).
-export function branchOpenCost(countryId: CountryId): number { const order = getCountryOrder(countryId); return order <= 0 ? 0 : Math.round(50000 * Math.pow(1.5, order - 1)); }
+export function branchOpenCost(countryId: CountryId): number { const order = getCountryOrder(countryId); return order <= 0 ? 0 : Math.round(50000 * countryFactor(order - 1)); }
 export const ADVENTURE_UNLOCK_STAGE = 30; export interface CountryUnlockProgress { previousCountryId: CountryId | null; requiredStage: number; clearedStage: number; canUnlock: boolean; } export function getPreviousCountryId(countryId: CountryId): CountryId | null { const order = getCountryOrder(countryId); const prev = Object.values(COUNTRY_BY_ID).find((c) => c.order === order - 1); return prev ? prev.id : null; } export function getCountryUnlockProgress(state: GameState, countryId: CountryId): CountryUnlockProgress { const previousCountryId = getPreviousCountryId(countryId); if (!previousCountryId) return { previousCountryId: null, requiredStage: ADVENTURE_UNLOCK_STAGE, clearedStage: ADVENTURE_UNLOCK_STAGE, canUnlock: true }; const clearedStage = Math.min(ADVENTURE_UNLOCK_STAGE, state.branches[previousCountryId]?.highestStageCleared ?? 0); const alreadyUnlocked = !!state.branches[countryId]?.unlocked; return { previousCountryId, requiredStage: ADVENTURE_UNLOCK_STAGE, clearedStage, canUnlock: alreadyUnlocked || clearedStage >= ADVENTURE_UNLOCK_STAGE }; } export function isCountryGateOpen(state: GameState, countryId: CountryId): boolean { return getCountryUnlockProgress(state, countryId).canUnlock; }
 export function getCountryUnlockProgressForBranches(branches: GameState['branches'], countryId: CountryId): CountryUnlockProgress { return getCountryUnlockProgress({ branches } as GameState, countryId); }
 // Hard gate for OPENING a new branch: previous country must be cleared 30/30.
@@ -733,15 +733,24 @@ export function heroUnlockCash(rarity: Rarity, countryId: CountryId): number {
           return Math.ceil(cash / (50 * countryCostMultiplierFor(countryId)));
           }
 
-          // Regular pack: weights Rare 70 / Epic 22 / Legendary 7 (normalized).
+          // Pack pity — single source of truth. The shop UI imports these
+        // constants for its counters; never retype 50/80 in components.
+        export const PITY_LEGENDARY_HARD = 50; // Legendary guaranteed on this card
+        export const PITY_LEGENDARY_SOFT_START = 40; // +3%/card from this card
+        export const PITY_LEGENDARY_SOFT_STEP = 0.03;
+        export const PITY_EVENT_HARD = 80; // limited Heroic guaranteed on this card
+        export const PITY_EVENT_SOFT_START = 60; // +2%/card from this card
+        export const PITY_EVENT_SOFT_STEP = 0.02;
+
+        // Regular pack: weights Rare 70 / Epic 22 / Legendary 7 (normalized).
           // Soft pity +3%/card from card 40; Legendary guaranteed on card 50.
           // The regular pity counter is shared by Standard, Premium, Country and
           // Free Daily packs (monetization §2.1). Heroic never appears here.
           export function rollRegularRarity(pity: number): { rarity: Rarity; pity: number } {
             const cardNo = pity + 1;
-              if (cardNo >= 50) return { rarity: 'legendary', pity: 0 };
+              if (cardNo >= PITY_LEGENDARY_HARD) return { rarity: 'legendary', pity: 0 };
                 let pLeg = 7 / 99;
-                  if (cardNo >= 40) pLeg += 0.03 * (cardNo - 39);
+                  if (cardNo >= PITY_LEGENDARY_SOFT_START) pLeg += PITY_LEGENDARY_SOFT_STEP * (cardNo - (PITY_LEGENDARY_SOFT_START - 1));
                     const roll = Math.random();
                       if (roll < pLeg) return { rarity: 'legendary', pity: 0 };
                         const rest = (roll - pLeg) / (1 - pLeg);
@@ -752,13 +761,13 @@ export function heroUnlockCash(rarity: Rarity, countryId: CountryId): number {
           // Rare 50 / Epic 32 / Legendary 18. No Heroic (Chu chốt 2/12).
           export function rollPremiumRarity(pity: number, guaranteedSlot: boolean): { rarity: Rarity; pity: number } {
             const cardNo = pity + 1;
-            if (cardNo >= 50) return { rarity: 'legendary', pity: 0 };
+            if (cardNo >= PITY_LEGENDARY_HARD) return { rarity: 'legendary', pity: 0 };
             const roll = Math.random();
             if (guaranteedSlot) {
               return roll < 0.4 ? { rarity: 'legendary', pity: 0 } : { rarity: 'epic', pity: pity + 1 };
             }
             let pLeg = 0.18;
-            if (cardNo >= 40) pLeg += 0.03 * (cardNo - 39);
+            if (cardNo >= PITY_LEGENDARY_SOFT_START) pLeg += PITY_LEGENDARY_SOFT_STEP * (cardNo - (PITY_LEGENDARY_SOFT_START - 1));
             if (roll < pLeg) return { rarity: 'legendary', pity: 0 };
             const rest = (roll - pLeg) / (1 - pLeg);
             return { rarity: rest < 32 / 82 ? 'epic' : 'rare', pity: pity + 1 };
@@ -768,9 +777,9 @@ export function heroUnlockCash(rarity: Rarity, countryId: CountryId): number {
           // with a guaranteed Epic-or-better card enforced by the caller.
           export function rollCountryRarity(pity: number): { rarity: Rarity; pity: number } {
             const cardNo = pity + 1;
-            if (cardNo >= 50) return { rarity: 'legendary', pity: 0 };
+            if (cardNo >= PITY_LEGENDARY_HARD) return { rarity: 'legendary', pity: 0 };
             let pLeg = 0.13;
-            if (cardNo >= 40) pLeg += 0.03 * (cardNo - 39);
+            if (cardNo >= PITY_LEGENDARY_SOFT_START) pLeg += PITY_LEGENDARY_SOFT_STEP * (cardNo - (PITY_LEGENDARY_SOFT_START - 1));
             const roll = Math.random();
             if (roll < pLeg) return { rarity: 'legendary', pity: 0 };
             const rest = (roll - pLeg) / (1 - pLeg);
@@ -780,9 +789,9 @@ export function heroUnlockCash(rarity: Rarity, countryId: CountryId): number {
           // Free Daily Pack: Rare 85 / Epic 13 / Legendary 2 (Heroic removed per Chu chốt).
           export function rollFreeDailyRarity(pity: number): { rarity: Rarity; pity: number } {
             const cardNo = pity + 1;
-            if (cardNo >= 50) return { rarity: 'legendary', pity: 0 };
+            if (cardNo >= PITY_LEGENDARY_HARD) return { rarity: 'legendary', pity: 0 };
             let pLeg = 0.02;
-            if (cardNo >= 40) pLeg += 0.03 * (cardNo - 39);
+            if (cardNo >= PITY_LEGENDARY_SOFT_START) pLeg += PITY_LEGENDARY_SOFT_STEP * (cardNo - (PITY_LEGENDARY_SOFT_START - 1));
             const roll = Math.random();
             if (roll < pLeg) return { rarity: 'legendary', pity: 0 };
             const rest = (roll - pLeg) / (1 - pLeg);
@@ -794,9 +803,9 @@ export function heroUnlockCash(rarity: Rarity, countryId: CountryId): number {
                           // A Heroic card is the season's limited Heroic with 50% chance.
                           export function rollEventRarity(pity: number): { rarity: Rarity; pity: number } {
                             const cardNo = pity + 1;
-                              if (cardNo >= 80) return { rarity: 'heroic', pity: 0 };
+                              if (cardNo >= PITY_EVENT_HARD) return { rarity: 'heroic', pity: 0 };
                                 let pHero = 0.05;
-                                  if (cardNo >= 60) pHero += 0.02 * (cardNo - 59);
+                                  if (cardNo >= PITY_EVENT_SOFT_START) pHero += PITY_EVENT_SOFT_STEP * (cardNo - (PITY_EVENT_SOFT_START - 1));
                                     const roll = Math.random();
                                       if (roll < pHero) return { rarity: 'heroic', pity: 0 };
                                         const rest = (roll - pHero) / (1 - pHero);

@@ -4,8 +4,7 @@
 // yawns, looking around) runs on per-character seeded cycles so a room
 // of staff never blinks in unison.
 
-import { ExpressionName, RigDrawState } from './types';
-import { CLIP_HIT_FRAME } from './animations';
+import { CLIP_HIT_FRAME, ExpressionName, RigDrawState } from './types';
 import { clamp01 } from './poseUtil';
 
 export interface IdleFace {

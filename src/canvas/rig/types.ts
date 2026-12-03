@@ -75,6 +75,15 @@ export interface RigDef {
   qa: { coverage: number; enabled: boolean };
 }
 
+// Hit frames live here (not in animations.ts) so expressions.ts can read
+// them without creating an animations <-> expressions import cycle.
+export const CLIP_HIT_FRAME: Partial<Record<RigClipName, number>> = {
+  attackMelee: 0.55,
+  attackRanged: 0.52,
+  attackMagic: 0.58,
+  skill: 0.62,
+};
+
 export type RigClipName =
   | 'idle'
   | 'walk'

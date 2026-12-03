@@ -4,7 +4,8 @@ import { drawRiggedCharacter, isRigReady, preloadRigs, rigSocketWorld } from './
 import { RigClipName, RigDrawState, RigFacing } from './types';
 
 export { drawRiggedCharacter, isRigReady, preloadRigs, rigSocketWorld };
-export { CLIP_DURATION, CLIP_HIT_FRAME } from './animations';
+export { CLIP_DURATION } from './animations';
+export { CLIP_HIT_FRAME } from './types';
 export { drawDirectionalCharacter, nearestFacing, pickDirection, DIRECTION_SETS } from './directions';
 export { expressionForState, idleFace } from './expressions';
 export type { ExpressionName } from './types';
