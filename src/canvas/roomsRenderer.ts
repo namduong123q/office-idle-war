@@ -18,7 +18,10 @@ import {
   t,
 } from '../utils/i18n';
 import { ENEMY_SPRITE_FOLDER, HERO_SPRITE_FOLDER, PET_SPRITE_FOLDER, drawSprite, enemySpritePath, heroSpritePath, selectPose, spritePath } from './artManifest';
-import { drawPuppet } from './puppet';
+import { drawDirectionalCharacter, preloadRigs, RIG_ENABLED_FOLDERS, roomRigState } from './rig';
+
+// Warm the rig cache so QA-enabled characters animate from the first frame.
+preloadRigs(RIG_ENABLED_FOLDERS);
 import { drawPetSpriteAt } from './pixelSprites';
 
 // HP/mana/stack bars drawn above a sprite-art actor (procedural actors draw
@@ -35,7 +38,7 @@ function drawActorBars(
 ) {
   const topY = baselineY - heightPx - 12;
   if (isSpecialty) {
-    drawOutlinedText(ctx, '★', x, topY - 4, '#FFD23F', '800 12px "SVN-Retron2000", sans-serif', 2.5);
+    drawOutlinedText(ctx, '★', x, topY - 4, '#FFD23F', '800 12px "Barlow Condensed", sans-serif', 2.5);
   }
   if (hpRatio >= 1 && manaRatio <= 0.05 && stacks <= 0) return;
   const bw = 44;
@@ -163,21 +166,10 @@ function drawOutlinedText(
   x: number,
   y: number,
   fill: string,
-  font = '800 13px "SVN-Retron2000", sans-serif',
-  strokeWidth = 3.5,
-  maxWidth?: number
+  font = '800 13px "Barlow Condensed", sans-serif',
+  strokeWidth = 3.5
 ) {
   ctx.font = font;
-  // Retron2000 is much wider than the old condensed face — shrink to fit
-  // fixed boards/plaques instead of spilling past their edges.
-  if (maxWidth) {
-    const w = ctx.measureText(text).width;
-    if (w > maxWidth) {
-      const size = parseFloat(/(\d+(?:\.\d+)?)px/.exec(font)?.[1] ?? '13');
-      const fitted = Math.max(7, Math.floor((size * maxWidth) / w));
-      ctx.font = font.replace(/(\d+(?:\.\d+)?)px/, `${fitted}px`);
-    }
-  }
   ctx.textAlign = 'center';
   ctx.lineWidth = strokeWidth;
   ctx.strokeStyle = '#09040F';
@@ -336,7 +328,7 @@ if (opts.view === 'front') {
   // Specialty crown indicator + HP/Mana bar (still inside the character
   // transform so they track the character, not the room origin).
   if (opts.isSpecialty && !opts.knockedOut) {
-    drawOutlinedText(ctx, '★', 0, -58 - totalBob, '#FFD23F', '800 12px "SVN-Retron2000", sans-serif', 2.5);
+    drawOutlinedText(ctx, '★', 0, -58 - totalBob, '#FFD23F', '800 12px "Barlow Condensed", sans-serif', 2.5);
   }
 
   if (opts.hpRatio < 1 || opts.manaRatio > 0.05) {
@@ -431,9 +423,9 @@ ctx.fillRect(8, -37 - bob, 3, 4);
   ctx.strokeRect(9, -22 - bob, 10, 8);
 
   if (e.stunUntil > timeSec) {
-    drawOutlinedText(ctx, t(lang, 'stunFloat'), 0, -56 - bob, '#FFD23F', '800 11px "SVN-Retron2000", sans-serif', 2.5);
+    drawOutlinedText(ctx, t(lang, 'stunFloat'), 0, -56 - bob, '#FFD23F', '800 11px "Barlow Condensed", sans-serif', 2.5);
   } else if (e.burnUntil > timeSec) {
-    drawOutlinedText(ctx, t(lang, 'burnFloat'), 0, -56 - bob, '#FF7A00', '800 11px "SVN-Retron2000", sans-serif', 2.5);
+    drawOutlinedText(ctx, t(lang, 'burnFloat'), 0, -56 - bob, '#FF7A00', '800 11px "Barlow Condensed", sans-serif', 2.5);
   }
 
   // HP Bar
@@ -689,13 +681,13 @@ ctx.fill();
     ctx.fillRect(rx + ROOM_W - 130, ry + 24, 46, 26);
     ctx.strokeStyle = '#1CCAD8';
     ctx.strokeRect(rx + ROOM_W - 130, ry + 24, 46, 26);
-    drawOutlinedText(ctx, '카페', rx + ROOM_W - 107, ry + 42, '#38BDF8', '800 13px "SVN-Retron2000", sans-serif', 2, 42);
+    drawOutlinedText(ctx, '카페', rx + ROOM_W - 107, ry + 42, '#38BDF8', '800 13px "Barlow Condensed", sans-serif', 2);
 
     ctx.fillStyle = '#09040F';
     ctx.fillRect(rx + ROOM_W - 74, ry + 24, 56, 26);
     ctx.strokeStyle = '#FB7185';
     ctx.strokeRect(rx + ROOM_W - 74, ry + 24, 56, 26);
-    drawOutlinedText(ctx, '치킨', rx + ROOM_W - 46, ry + 42, '#FF8EC4', '800 13px "SVN-Retron2000", sans-serif', 2, 52);
+    drawOutlinedText(ctx, '치킨', rx + ROOM_W - 46, ry + 42, '#FF8EC4', '800 13px "Barlow Condensed", sans-serif', 2);
 
     // Modern Seoul Pavement with yellow street line
     ctx.fillStyle = '#2B3342';
@@ -889,7 +881,7 @@ ctx.fill();
   ctx.strokeStyle = '#FFB703';
   ctx.lineWidth = 1.8;
   ctx.strokeRect(plaqueX - plaqueW / 2, ry + 2, plaqueW, 20);
-  drawOutlinedText(ctx, localizedTitle, plaqueX, ry + 16, '#FFD23F', '800 12px "SVN-Retron2000", sans-serif', 2.5, plaqueW - 10);
+  drawOutlinedText(ctx, localizedTitle, plaqueX, ry + 16, '#FFD23F', '800 12px "Barlow Condensed", sans-serif', 2.5);
 
   // Humorous Wall Sign (localized!)
   const { signText, subSignText } = getRoomSignLocalized(lang, def.id, def.signText, def.subSignText);
@@ -903,8 +895,8 @@ ctx.fill();
   ctx.strokeRect(-58, -20, 116, 40);
   ctx.fillStyle = def.accentColor;
   ctx.fillRect(-55, -17, 110, 16);
-  drawOutlinedText(ctx, signText, 0, -5, '#FFFDF7', '800 11px "SVN-Retron2000", sans-serif', 2.5, 106);
-  drawOutlinedText(ctx, subSignText, 0, 12, '#FFD23F', '800 10px "SVN-Retron2000", sans-serif', 2, 106);
+  drawOutlinedText(ctx, signText, 0, -5, '#FFFDF7', '800 11px "Barlow Condensed", sans-serif', 2.5);
+  drawOutlinedText(ctx, subSignText, 0, 12, '#FFD23F', '800 10px "Barlow Condensed", sans-serif', 2);
   ctx.restore();
 
   // Signature Edge Functional Furniture Props (open central floor maintained!)
@@ -1005,9 +997,8 @@ const trapY = ry + STAGE_BASELINE_Y - 38;
     trapX + trapW / 2,
     trapY + 27,
     '#FFD23F',
-    '800 11px "SVN-Retron2000", sans-serif',
-    2.5,
-    trapW - 10
+    '800 11px "Barlow Condensed", sans-serif',
+    2.5
   );
   drawOutlinedText(
     ctx,
@@ -1015,9 +1006,8 @@ const trapY = ry + STAGE_BASELINE_Y - 38;
     trapX + trapW / 2,
     trapY + 39,
     '#E9D5FF',
-    '700 9px "SVN-Retron2000", sans-serif',
-    2,
-    trapW - 10
+    '700 9px "Barlow Condensed", sans-serif',
+    2
   );
   ctx.restore();
 
@@ -1143,9 +1133,8 @@ export function renderHorizontalRooms(
         rx + ROOM_W / 2,
         ry + ROOM_H / 2 - 10,
         isFrontier ? '#FFD23F' : '#94A3B8',
-        '800 18px "SVN-Retron2000", sans-serif',
-        3.5,
-        212
+        '800 18px "Barlow Condensed", sans-serif',
+        3.5
       );
       drawOutlinedText(
         ctx,
@@ -1153,9 +1142,8 @@ export function renderHorizontalRooms(
         rx + ROOM_W / 2,
         ry + ROOM_H / 2 + 18,
         isFrontier ? '#34D399' : '#64748B',
-        '800 13px "SVN-Retron2000", sans-serif',
-        2.5,
-        212
+        '800 13px "Barlow Condensed", sans-serif',
+        2.5
       );
 
       hitboxes.push({
@@ -1218,6 +1206,38 @@ export function renderHorizontalRooms(
       actors.push({
 y: STAGE_BASELINE_Y,
         draw: () => {
+          // Skeletal rig first (articulated limbs + expressions);
+          // sprite poses remain the fallback for unrigged heroes.
+          let drewRig = false;
+          const rigFolder = HERO_SPRITE_FOLDER[s.heroId];
+          if (rigFolder && RIG_ENABLED_FOLDERS.includes(rigFolder)) {
+            const { heading, state: rigState } = roomRigState({
+              isStaff: true,
+              role: heroDef.role,
+              x: sx,
+              time: timeSec,
+              vx: s.vx,
+              dir: s.dir,
+              knockedOut: s.knockedOut,
+              stunned: timeSec < s.stunUntil || timeSec < s.boundUntil,
+              casting: timeSec < s.castUntil,
+              castUntil: s.castUntil,
+              attacking: timeSec < s.attackAnimUntil,
+              attackAnimUntil: s.attackAnimUntil,
+              hitFlashUntil: s.hitFlashUntil,
+              dyingUntil: s.knockedOut ? s.lastHitAt + 0.55 : 0,
+              seed: (s.heroId.charCodeAt(0) ?? 0) * 1.37,
+              castWindow: 0.45,
+              attackWindow: 0.18,
+              deathWindow: 0.55,
+              hpRatio: Math.max(0, s.hp / s.maxHp),
+            });
+            drewRig = drawDirectionalCharacter(ctx, rigFolder, heading, sx, STAGE_BASELINE_Y, 110, rigState);
+          }
+          if (drewRig) {
+            drawActorBars(ctx, sx, STAGE_BASELINE_Y, 110, s.hp / s.maxHp, s.mana / 100, s.stacks, isSpecialty);
+            return;
+          }
           const pose = selectPose({
             knockedOut: s.knockedOut,
             stunned: timeSec < s.stunUntil || timeSec < s.boundUntil,
@@ -1227,29 +1247,7 @@ y: STAGE_BASELINE_Y,
             attackPhase: 0.5,
           });
           const bobY = s.knockedOut ? 0 : Math.sin(timeSec * 2.1 + (s.heroId.charCodeAt(0) ?? 0)) * 1.4;
-          const slug = HERO_SPRITE_FOLDER[s.heroId];
-          const movingStaff = Math.abs(s.vx) > 2 && !s.knockedOut;
-          let drew = slug
-            ? drawPuppet(ctx, slug, s.dir === 1 ? 'right' : 'left', sx, STAGE_BASELINE_Y, 110, {
-                time: timeSec,
-                seed: (s.heroId.charCodeAt(0) ?? 0) * 1.37,
-                moving: movingStaff,
-                walkPhase: s.x * 0.055,
-                walkBlend: movingStaff ? 1 : 0,
-                attacking: timeSec < s.attackAnimUntil,
-                attackPhase: Math.min(1, Math.max(0, 1 - (s.attackAnimUntil - timeSec) / 0.25)),
-                casting: timeSec < s.castUntil,
-                castPhase: Math.min(1, Math.max(0, 1 - (s.castUntil - timeSec) / 0.45)),
-                hit: timeSec < s.hitFlashUntil ? Math.min(1, (s.hitFlashUntil - timeSec) / 0.15) : 0,
-                stunned: timeSec < s.stunUntil || timeSec < s.boundUntil,
-                death: s.knockedOut ? 1 : 0,
-                flash: timeSec < s.hitFlashUntil,
-                alpha: s.knockedOut ? 0.85 : 1,
-              })
-            : false;
-          if (!drew) {
-            drew = drawSprite(ctx, heroSpritePath(s.heroId, pose), sx, STAGE_BASELINE_Y + bobY, 110, s.dir === 1);
-          }
+          const drew = drawSprite(ctx, heroSpritePath(s.heroId, pose), sx, STAGE_BASELINE_Y + bobY, 110, s.dir === 1);
           if (drew) {
             drawActorBars(ctx, sx, STAGE_BASELINE_Y, 110, s.hp / s.maxHp, s.mana / 100, s.stacks, isSpecialty);
             if (timeSec < s.hitFlashUntil) {
@@ -1292,32 +1290,44 @@ y: STAGE_BASELINE_Y,
       actors.push({
         y: e.y,
         draw: () => {
-          const pose = selectPose({
-            dying: e.dyingUntil > timeSec,
-            stunned: timeSec < e.stunUntil,
-            casting: timeSec < e.castUntil,
-            attacking: timeSec < e.attackAnimUntil,
-          });
           const h = (e.isBoss ? 138 : 104) * (e.isElite ? 1.25 : 1);
-          const slug = ENEMY_SPRITE_FOLDER[e.type];
-          let drew = slug
-            ? drawPuppet(ctx, slug, 'right', e.worldX + 18, STAGE_BASELINE_Y, h, {
-                time: timeSec,
-                seed: (e.type.charCodeAt(0) ?? 0) * 1.37,
-                moving: e.hp > 0 && timeSec >= e.attackAnimUntil,
-                walkPhase: e.worldX * 0.055,
-                walkBlend: e.hp > 0 && timeSec >= e.attackAnimUntil ? 1 : 0,
-                attacking: timeSec < e.attackAnimUntil,
-                attackPhase: Math.min(1, Math.max(0, 1 - (e.attackAnimUntil - timeSec) / 0.25)),
-                casting: timeSec < e.castUntil,
-                castPhase: Math.min(1, Math.max(0, 1 - (e.castUntil - timeSec) / 0.45)),
-                hit: timeSec < e.hitFlashUntil ? Math.min(1, (e.hitFlashUntil - timeSec) / 0.15) : 0,
-                stunned: timeSec < e.stunUntil,
-                death: e.dyingUntil > timeSec ? Math.min(1, Math.max(0, 1 - (e.dyingUntil - timeSec) / 0.55)) : e.hp <= 0 ? 1 : 0,
-                flash: timeSec < e.hitFlashUntil,
-              })
-            : false;
+          const rigFolder = ENEMY_SPRITE_FOLDER[e.type];
+          let drew = false;
+          if (rigFolder) {
+            // Enemies march until a defender is in range, then stand and
+            // fight: mirror that here so the gait stops at contact.
+            const nearestStaffDist = roomStaff
+              .filter((s) => !s.knockedOut)
+              .reduce((m, s) => Math.min(m, Math.abs(rx + s.x - (e.worldX + 18))), Infinity);
+            const marching = nearestStaffDist > e.rangePx + 24;
+            const { heading, state: rigState } = roomRigState({
+              enemyType: e.type,
+              isStaff: false,
+              x: e.worldX + 18,
+              time: timeSec,
+              vx: marching ? e.speedPx : 0,
+              dyingUntil: e.dyingUntil,
+              stunned: timeSec < e.stunUntil,
+              casting: timeSec < e.castUntil,
+              castUntil: e.castUntil,
+              attacking: timeSec < e.attackAnimUntil,
+              attackAnimUntil: e.attackAnimUntil,
+              hitFlashUntil: e.hitFlashUntil,
+              seed: (e.uid.charCodeAt(1) ?? 0) * 1.37,
+              castWindow: 0.4,
+              attackWindow: 0.18,
+              deathWindow: 0.5,
+              hpRatio: Math.max(0, e.hp / e.maxHp),
+            });
+            drew = drawDirectionalCharacter(ctx, rigFolder, heading, e.worldX + 18, STAGE_BASELINE_Y, h, rigState);
+          }
           if (!drew) {
+            const pose = selectPose({
+              dying: e.dyingUntil > timeSec,
+              stunned: timeSec < e.stunUntil,
+              casting: timeSec < e.castUntil,
+              attacking: timeSec < e.attackAnimUntil,
+            });
             drew = drawSprite(ctx, enemySpritePath(e.type, pose), e.worldX + 18, STAGE_BASELINE_Y, h, true);
           }
           if (drew) {
@@ -1383,7 +1393,7 @@ if (def.id === 'reception' && st.unlocked && petIds.length > 0) {
       ft.worldX + 18,
       ft.y,
       ft.color,
-      '800 18px "SVN-Retron2000", sans-serif',
+      '800 18px "Barlow Condensed", sans-serif',
       3.5
     );
   }
