@@ -36,41 +36,14 @@ export interface ExtraHeroSpec {
   combatPassive?: string;
   combatPassiveVi?: string;
   appearance: Partial<HeroAppearance>;
+  rangeTiles?: number;
+  moveTiles?: number;
+  manaCap?: number;
 }
 
 export const EXTRA_HEROES: ExtraHeroSpec[] = [
-  // === GLOBAL — gate signature hero (referenced by rooms.ts GATE_ROOM) ===
-  {
-    id: 'gate_keeper',
-    name: 'Gate Keeper',
-    nameVi: 'Ông Bảo Vệ',
-    country: 'global',
-    role: 'support',
-    roomRole: 'fighter',
-    rarity: 'rare',
-    specialtyRoom: 'gate',
-    specialtyDesk: 'oak',
-    unlockLevel: 1,
-    baseCost: 50,
-    skillName: 'Coffee Break',
-    skillNameVi: 'Giờ Cà Phê',
-    econPassive: '+12% → 20% → 32% audit bounty gold',
-    econPassiveVi: '+12% → 20% → 32% vàng thưởng đợt',
-    combatPassive: 'Heals gate staff +2.5 → 4 HP/sec; intruders slowed 10%',
-    combatPassiveVi: 'Hồi máu nhân viên cổng 2.5 → 4 HP/giây; kẻ xâm nhập chậm 10%',
-    appearance: {
-      skin: '#F3C09A',
-      hair: '#334155',
-      hairStyle: 'short',
-      shirt: '#1E3A8A',
-      pants: '#2D3A4B',
-      chair: '#E5809A',
-      glasses: true,
-      headphones: false,
-      hat: 'cap',
-      deskItem: 'shield',
-    },
-  },
+  // NOTE: gate_keeper (Ông Bảo Vệ) is defined in heroes.ts as a Security-room
+  // staff member of the 24-hero roster — nobody is stationed at the gate.
 
   // === RUSSIA (8 Staff) — winter / metro / onion domes / matryoshka ===
   {

@@ -14,7 +14,7 @@ const COUNTRY_HERO_UNLOCKS: Record<CountryId, string[]> = (() => {
   const map = {} as Record<CountryId, string[]>;
   for (const c of COUNTRIES) {
     if (c.id === 'global') {
-      map[c.id] = ['inkjet_lady', 'ledger_witch', 'iron_gate', 'silent_blade', 'violet_shot', 'steel_umbrella'];
+      map[c.id] = ['visitor_badge', 'ledger_witch', 'iron_gate', 'silent_blade', 'billboard', 'steel_umbrella'];
     } else {
       map[c.id] = HEROES.filter((h) => h.country === c.id && h.rarity !== 'heroic')
         .sort((a, b) => a.unlockLevel - b.unlockLevel)
@@ -80,8 +80,11 @@ function buildWave(stageNum: number, waveIdx: number, waveCount: number, isElite
   spend('tax_officer');
   if (stageNum >= 2) spend('tax_sprinter');
 
+  const maxEnemies = isBoss && isFinal ? 20 : 26;
   let guard = 0;
   while (budget >= 1 && guard < 40) {
+    const totalSoFar = [...counts.values()].reduce((a, b) => a + b, 0);
+    if (totalSoFar >= maxEnemies) break;
     guard += 1;
     const r = rand();
     const bucket = r < 0.55 ? frontline : r < 0.8 ? ranged : specials.length > 0 ? specials : frontline;

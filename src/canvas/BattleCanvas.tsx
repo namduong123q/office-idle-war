@@ -151,6 +151,14 @@ interface BattleUnit {
   knockedOut: boolean;
   buffAspdPct: number;
   buffUntil: number;
+  buffDmgPct: number;
+  buffDmgUntil: number;
+  buffCritPct: number;
+  buffCritUntil: number;
+  markPct: number;
+  markUntil: number;
+  dmgDownPct: number;
+  dmgDownUntil: number;
   dmgTakenMult: number;
   healMult: number;
   skillDmgMult: number;
@@ -357,6 +365,14 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
       knockedOut: false,
       buffAspdPct: 0,
       buffUntil: 0,
+      buffDmgPct: 0,
+      buffDmgUntil: 0,
+      buffCritPct: 0,
+      buffCritUntil: 0,
+      markPct: 0,
+      markUntil: 0,
+      dmgDownPct: 0,
+      dmgDownUntil: 0,
       dmgTakenMult: stats.dmgTakenMult,
       healMult: stats.healMult,
       skillDmgMult: stats.skillDmgMult,
@@ -525,6 +541,14 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
         knockedOut: false,
         buffAspdPct: 0,
         buffUntil: 0,
+      buffDmgPct: 0,
+      buffDmgUntil: 0,
+      buffCritPct: 0,
+      buffCritUntil: 0,
+      markPct: 0,
+      markUntil: 0,
+      dmgDownPct: 0,
+      dmgDownUntil: 0,
         dmgTakenMult: 1,
         healMult: 1,
         skillDmgMult: 1,
@@ -640,6 +664,12 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
       return;
     }
     let dmg = rawDmg * target.dmgTakenMult;
+    // Roster-24 modifiers: attacker damage buff / damage-down, target mark.
+    if (opts.attacker) {
+      if (st.time < opts.attacker.buffDmgUntil) dmg *= 1 + opts.attacker.buffDmgPct / 100;
+      if (st.time < opts.attacker.dmgDownUntil) dmg *= 1 - opts.attacker.dmgDownPct / 100;
+    }
+    if (st.time < target.markUntil) dmg *= 1 + target.markPct / 100;
     if (target.enemyType) dmg *= enemyArmorMult(target.enemyType, target.hp, target.maxHp, target.elitePassive);
     // Copycat reflects marksman basics.
     if (
@@ -749,7 +779,20 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     const radiusTiles = skill.radius ?? 0;
     const frontmost = (list: BattleUnit[]) =>
       list.length === 0 ? null : list.reduce((a, b) => (u.side === 'player' ? (a.x > b.x ? a : b) : a.x < b.x ? a : b));
+    const applyKillRewards = (target: BattleUnit) => {
+      if (target.hp > 0) return;
+      if ((skill.manaRefundPctOnKill ?? 0) > 0) u.mana = Math.min(100, u.mana + (skill.manaRefundPctOnKill ?? 0));
+      if ((skill.healOnKillPctMaxHp ?? 0) > 0) healUnit(st, u, (u.maxHp * (skill.healOnKillPctMaxHp ?? 0)) / 100 * u.healMult);
+    };
     const applyDebuffs = (target: BattleUnit) => {
+      if ((skill.markDmgTakenPct ?? 0) > 0) {
+        target.markPct = Math.max(target.markPct, skill.markDmgTakenPct ?? 0);
+        target.markUntil = st.time + (skill.markSec ?? 0);
+      }
+      if ((skill.enemyDmgDownPct ?? 0) > 0) {
+        target.dmgDownPct = Math.max(target.dmgDownPct, skill.enemyDmgDownPct ?? 0);
+        target.dmgDownUntil = st.time + (skill.enemyDmgDownSec ?? 0);
+      }
       if ((skill.slowPct ?? 0) > 0) {
         target.slowPct = Math.max(target.slowPct, (skill.slowPct ?? 0) / 100);
         target.slowUntil = st.time + (skill.slowSec ?? 0);
@@ -777,13 +820,27 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
 
     if (skill.kind === 'heal' || (skill.healPct ?? 0) > 0) {
       const healAmt = (ally: BattleUnit) => (ally.maxHp * (skill.healPct ?? 0)) / 100 * u.healMult;
-      if (radiusTiles > 0) {
+      const healedAllies: BattleUnit[] = [];
+      if ((skill.healTargets ?? 0) > 0) {
+        const sorted = [...allies].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp);
+        for (const a of sorted.slice(0, skill.healTargets)) { healUnit(st, a, healAmt(a)); healedAllies.push(a); }
+      } else if (radiusTiles > 0) {
         for (const a of allies) {
-          if (Math.abs(a.x - u.x) <= radiusTiles * TILE_PX) healUnit(st, a, healAmt(a));
+          if (Math.abs(a.x - u.x) <= radiusTiles * TILE_PX) { healUnit(st, a, healAmt(a)); healedAllies.push(a); }
         }
       } else {
         const weakest = allies.reduce((a, b) => (a.hp / a.maxHp < b.hp / b.maxHp ? a : b), u);
         healUnit(st, weakest, healAmt(weakest));
+        healedAllies.push(weakest);
+      }
+      if ((skill.shieldPct ?? 0) > 0) {
+        for (const a of healedAllies) {
+          a.shield = Math.max(a.shield, (a.maxHp * (skill.shieldPct ?? 0)) / 100);
+          a.shieldUntil = st.time + (skill.shieldSec ?? 0);
+        }
+      }
+      if (skill.cleanseSlow) {
+        for (const a of healedAllies) { a.slowPct = 0; a.slowUntil = 0; }
       }
       if ((skill.buffAspdPct ?? 0) > 0) {
         for (const a of allies) {
@@ -791,11 +848,34 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
           a.buffUntil = st.time + (skill.buffSec ?? 0);
         }
       }
+      if ((skill.buffCritPct ?? 0) > 0) {
+        for (const a of allies) {
+          a.buffCritPct = skill.buffCritPct ?? 0;
+          a.buffCritUntil = st.time + (skill.buffSec ?? 0);
+        }
+      }
+      if ((skill.buffDmgPct ?? 0) > 0) {
+        for (const a of allies) {
+          a.buffDmgPct = skill.buffDmgPct ?? 0;
+          a.buffDmgUntil = st.time + (skill.buffSec ?? 0);
+        }
+      }
+      // Hybrid heal skills (Warm Heart bell, Cooling Fan chill) also hit foes.
+      if (dmgBase > 0 || (skill.slowPct ?? 0) > 0 || (skill.stunSec ?? 0) > 0) {
+        for (const f of foes) {
+          if (Math.abs(f.x - u.x) <= Math.max(radiusTiles, 1.5) * TILE_PX) {
+            if (dmgBase > 0) damageUnit(st, f, dmgBase, { attacker: u, skill: true });
+            applyDebuffs(f);
+            applyKillRewards(f);
+          }
+        }
+      }
       return;
     }
     if (skill.kind === 'shield') {
       u.shield = (u.maxHp * (skill.shieldPct ?? 0)) / 100;
       u.shieldUntil = st.time + (skill.shieldSec ?? 0);
+      if ((skill.healPct ?? 0) > 0) healUnit(st, u, (u.maxHp * (skill.healPct ?? 0)) / 100 * u.healMult);
       if ((skill.tauntSec ?? 0) > 0) {
         for (const f of foes) {
           if (Math.abs(f.x - u.x) <= (skill.tauntRadius ?? 3) * TILE_PX) f.tauntedBy = u.uid;
@@ -806,6 +886,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
           if (Math.abs(f.x - u.x) <= Math.max(1, radiusTiles) * TILE_PX) {
             damageUnit(st, f, dmgBase, { attacker: u, skill: true });
             applyDebuffs(f);
+            applyKillRewards(f);
           }
         }
       }
@@ -825,6 +906,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
         const crit = u.role === 'assassin' || skill.critGuaranteed;
         damageUnit(st, target, dmgBase * (crit ? u.critDmg : 1), { attacker: u, skill: true });
         applyDebuffs(target);
+        applyKillRewards(target);
       }
       return;
     }
@@ -833,18 +915,33 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
       const pool = inRange.length > 0 ? inRange : foes;
       for (let i = 0; i < (skill.hits ?? 1) && pool.length > 0; i++) {
         const target = pool[Math.floor(Math.random() * pool.length)];
-        damageUnit(st, target, dmgBase, { attacker: u, skill: true });
+        const isLast = i === (skill.hits ?? 1) - 1;
+        const hitDmg = dmgBase * (isLast ? (skill.lastHitMult ?? 1) : 1) * (skill.critGuaranteed ? u.critDmg : 1);
+        damageUnit(st, target, hitDmg, { attacker: u, skill: true, crit: Boolean(skill.critGuaranteed) });
         applyDebuffs(target);
+        applyKillRewards(target);
       }
       return;
     }
     if (skill.kind === 'aoe') {
+      if ((skill.shieldPct ?? 0) > 0) {
+        u.shield = Math.max(u.shield, (u.maxHp * (skill.shieldPct ?? 0)) / 100);
+        u.shieldUntil = st.time + (skill.shieldSec ?? 0);
+      }
+      if ((skill.buffDmgPct ?? 0) > 0 || (skill.buffCritPct ?? 0) > 0 || (skill.buffAspdPct ?? 0) > 0) {
+        for (const a of allies) {
+          if ((skill.buffDmgPct ?? 0) > 0) { a.buffDmgPct = skill.buffDmgPct ?? 0; a.buffDmgUntil = st.time + (skill.buffSec ?? 0); }
+          if ((skill.buffCritPct ?? 0) > 0) { a.buffCritPct = skill.buffCritPct ?? 0; a.buffCritUntil = st.time + (skill.buffSec ?? 0); }
+          if ((skill.buffAspdPct ?? 0) > 0) { a.buffAspdPct = skill.buffAspdPct ?? 0; a.buffUntil = st.time + (skill.buffSec ?? 0); }
+        }
+      }
       const center = frontmost(foes);
       if (center) {
         for (const f of foes) {
           if (Math.abs(f.x - center.x) <= radiusTiles * TILE_PX) {
             damageUnit(st, f, dmgBase, { attacker: u, skill: true });
             applyDebuffs(f);
+            applyKillRewards(f);
           }
         }
       }
@@ -855,6 +952,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     if (target) {
       damageUnit(st, target, dmgBase, { attacker: u, skill: true });
       applyDebuffs(target);
+      applyKillRewards(target);
     }
   };
 
@@ -911,6 +1009,14 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
       knockedOut: false,
       buffAspdPct: 0,
       buffUntil: 0,
+      buffDmgPct: 0,
+      buffDmgUntil: 0,
+      buffCritPct: 0,
+      buffCritUntil: 0,
+      markPct: 0,
+      markUntil: 0,
+      dmgDownPct: 0,
+      dmgDownUntil: 0,
       dmgTakenMult: elitePassive === 'armored' ? 0.85 : 1,
       healMult: 1,
       skillDmgMult: 1,
@@ -1232,7 +1338,8 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
             u.cooldown = 1 / Math.max(0.2, u.aspd);
             u.attackAnimUntil = time + 0.25;
             u.lastActionAt = time;
-            const isCrit = Math.random() < u.crit || u.empowered;
+            const critChanceNow = u.crit + (time < u.buffCritUntil ? u.buffCritPct / 100 : 0);
+            const isCrit = Math.random() < critChanceNow || u.empowered;
             // Register the hit first: returns true when this attack is empowered.
             let wasEmpowered = u.empowered;
             if (u.heroId && u.role) {
@@ -1381,7 +1488,11 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
         if (u.tauntedBy) target = st.units.find((x) => x.uid === u.tauntedBy && alive(x) && x.roomIdx === u.roomIdx) ?? null;
         if (!target && slot?.targetUid) target = st.units.find((x) => x.uid === slot.targetUid && alive(x)) ?? null;
         if (!target) {
-          const players = st.units.filter((x) => x.side === 'player' && alive(x) && x.roomIdx === u.roomIdx);
+          const roomPlayers = st.units.filter((x) => x.side === 'player' && alive(x) && x.roomIdx === u.roomIdx);
+          // Assassins are targeted LAST (skill sheet): enemies pick from the
+          // non-assassin pool while any non-assassin defender stands in the room.
+          const nonAssassins = roomPlayers.filter((x) => x.role !== 'assassin');
+          const players = nonAssassins.length > 0 ? nonAssassins : roomPlayers;
           if (players.length > 0) {
             if (u.enemyType === 'undercover_auditor') {
               const backline = players.filter((p) => p.rangePx > 1.6 * TILE_PX);

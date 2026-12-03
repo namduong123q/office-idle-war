@@ -37,6 +37,9 @@ interface ShardIconProps {
 export const ShardIcon: React.FC<ShardIconProps> = ({ heroId, rarity = 'rare', count, size = 44, showCount = true }) => {
   const colors = heroId ? RARITY_COLORS[rarity] : { main: '#D1D5DB', dark: '#6B7280' };
   const portrait = heroId ? spritePortrait(heroId) : null;
+  // Missing sprite file (art not landed yet) -> clean star fallback, never a broken image.
+  const [imgFailed, setImgFailed] = React.useState(false);
+  React.useEffect(() => { setImgFailed(false); }, [portrait]);
   const piece = Math.round(size * 0.86);
   return (
     <span
@@ -64,8 +67,8 @@ export const ShardIcon: React.FC<ShardIconProps> = ({ heroId, rarity = 'rare', c
           boxShadow: colors.glow,
         }}
       >
-        {portrait ? (
-          <img src={portrait} alt="" className="h-full w-full object-cover" draggable={false} />
+        {portrait && !imgFailed ? (
+          <img src={portrait} alt="" className="h-full w-full object-cover" draggable={false} onError={() => setImgFailed(true)} />
         ) : (
           <span className="flex h-full w-full items-center justify-center font-black" style={{ color: colors.main, fontSize: Math.round(size * 0.34) }}>
             ★

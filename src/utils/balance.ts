@@ -302,7 +302,9 @@ export function getHeroCombatStats(
     dmgTakenMult: 1 + Math.max(-60, Math.min(0, passive?.dmgTakenPct ?? 0)) / 100,
     healMult: 1 + (passive?.healPct ?? 0) / 100,
     skillDmgMult: 1 + (passive?.skillDmgPct ?? 0) / 100,
-    manaGainMult: 1 + (passive?.manaPct ?? 0) / 100,
+    // Per-character mana (skill sheet): cap 30 = legacy pace; lower caps cast
+    // sooner, tank caps (45-52) charge slower. Passive mana% still stacks.
+    manaGainMult: (30 / Math.max(8, hero.manaCap ?? 30)) * (1 + (passive?.manaPct ?? 0) / 100),
   };
 }
 
@@ -552,15 +554,18 @@ export function getEnemyStats(
   isElite?: boolean,
   isBoss?: boolean
 ): { hp: number; atk: number } {
-  // Single country factor ×1.5^n (Chu chốt); level growth 1.16 HP / 1.12 ATK.
+  // Single country factor ×1.5^n (Chu chốt); level growth 1.075 HP / 1.125 ATK
+  // (ATK growth tuned so an on-level stage-30 team wins in ~2-3 min, roster sim 4/12)
+  // (roster-24 rebalance: keeps a stage-30 battle near ~3 minutes with an
+  // on-level team instead of scaling the HP pool 74x by stage 30).
   const countryMult = COUNTRY_BY_ID[country]?.enemyMultiplier ?? 1;
   const el = Math.max(1, enemyLevel);
   const eliteHp = isElite ? 3 : 1;
   const eliteAtk = isElite ? 1.5 : 1;
   const bossHp = isBoss ? 4.2 : 1;
   const bossAtk = isBoss ? 1.7 : 1;
-  const hp = Math.round(baseHp * Math.pow(1.16, el - 1) * countryMult * eliteHp * bossHp);
-  const atk = Math.round(baseAtk * Math.pow(1.12, el - 1) * countryMult * eliteAtk * bossAtk);
+  const hp = Math.round(baseHp * Math.pow(1.075, el - 1) * countryMult * eliteHp * bossHp);
+  const atk = Math.round(baseAtk * Math.pow(1.125, el - 1) * countryMult * eliteAtk * bossAtk);
   return { hp, atk };
 }
 

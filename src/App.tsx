@@ -766,8 +766,51 @@ if (!parsed.testMode) {
     }
   }
 }
-          const migratedOwned = normalizeRoomStaff(parsed.ownedHeroes ?? {});
-const heroShards: Record<string, number> = { ...(parsed.heroShards ?? {}) };
+          // Roster-24 migration: retired Global hero ids map to their
+          // designed successors, keeping level/stars/shards/room.
+          const HERO_ID_MIGRATION: Record<string, string> = {
+            inkjet_lady: 'visitor_badge',
+            timber_wall: 'little_safe',
+            neon_scissors: 'network_cable',
+            violet_shot: 'billboard',
+            bright_mentor: 'first_aid_kit',
+            coffee_storm: 'sale_sign',
+          };
+          const remapHeroId = (id: string) => HERO_ID_MIGRATION[id] ?? id;
+          const remappedOwned: Record<string, OwnedHero> = {};
+          for (const [id, o] of Object.entries(parsed.ownedHeroes ?? {})) {
+            const nid = remapHeroId(id);
+            const prev = remappedOwned[nid];
+            const next: OwnedHero = { ...o, heroId: nid };
+            remappedOwned[nid] = prev
+              ? { ...prev, level: Math.max(prev.level, next.level), stars: Math.max(prev.stars, next.stars), shards: (prev.shards ?? 0) + (next.shards ?? 0), assignedRoomId: prev.assignedRoomId ?? next.assignedRoomId }
+              : next;
+          }
+          const migratedOwned = normalizeRoomStaff(remappedOwned);
+const heroShards: Record<string, number> = {};
+for (const [id, n] of Object.entries(parsed.heroShards ?? {})) {
+  const nid = remapHeroId(id);
+  heroShards[nid] = (heroShards[nid] ?? 0) + (n as number);
+}
+if (Array.isArray(parsed.arenaTeams)) {
+  for (const team of parsed.arenaTeams) {
+    if (Array.isArray(team.heroIds)) team.heroIds = [...new Set(team.heroIds.map(remapHeroId))];
+  }
+}
+for (const c of COUNTRIES) {
+  const b = branches[c.id] as CountryBranchState | undefined;
+  if (!b) continue;
+  if (b.heroLevels) {
+    const hl: Record<string, number> = {};
+    for (const [id, lv] of Object.entries(b.heroLevels)) hl[remapHeroId(id)] = Math.max(hl[remapHeroId(id)] ?? 0, lv as number);
+    b.heroLevels = hl;
+  }
+  if (b.levelShardsSpent) {
+    const ls: Record<string, number> = {};
+    for (const [id, n] of Object.entries(b.levelShardsSpent)) ls[remapHeroId(id)] = (ls[remapHeroId(id)] ?? 0) + (n as number);
+    b.levelShardsSpent = ls;
+  }
+}
 for (const o of Object.values(migratedOwned)) {
   if (heroShards[o.heroId] === undefined) heroShards[o.heroId] = o.shards ?? 0;
 }
@@ -1798,22 +1841,26 @@ for (const e of enemySimsRef.current) {
       }
     }
   } else {
-    // Target selection: taunt first, then tank aggro, undercover prefers backline.
-    let nearest = defenders[0];
+    // Target selection: taunt first, then tank aggro, undercover prefers
+    // backline. Assassins are targeted LAST (skill sheet): while any
+    // non-assassin defender stands, enemies pick from that pool.
+    const nonAssassinDefenders = defenders.filter((d) => HERO_BY_ID[d.heroId]?.role !== 'assassin');
+    const targetPool = nonAssassinDefenders.length > 0 ? nonAssassinDefenders : defenders;
+    let nearest = targetPool[0];
     const taunter = e.tauntedBy ? defenders.find((d) => d.heroId === e.tauntedBy && timeSec < d.tauntUntil) : undefined;
     if (taunter) {
       nearest = taunter;
     } else if (e.type === 'undercover_auditor') {
-      const backline = defenders.filter((d) => ['support', 'mage', 'marksman'].includes(HERO_BY_ID[d.heroId]?.role ?? ''));
-      nearest = backline[0] ?? defenders[0];
+      const backline = targetPool.filter((d) => ['support', 'mage', 'marksman'].includes(HERO_BY_ID[d.heroId]?.role ?? ''));
+      nearest = backline[0] ?? targetPool[0];
       if (Math.abs(roomStart + nearest.x - e.worldX) < 70) e.mech.stealthed = false;
     } else {
-      const tank = defenders.find((d) => HERO_BY_ID[d.heroId]?.role === 'tank');
+      const tank = targetPool.find((d) => HERO_BY_ID[d.heroId]?.role === 'tank');
       if (tank && Math.abs(roomStart + tank.x - e.worldX) < 3 * TILE_PX) {
         nearest = tank;
       } else {
         let minDist = Math.abs(roomStart + nearest.x - e.worldX);
-        for (const d of defenders) {
+        for (const d of targetPool) {
           const dist = Math.abs(roomStart + d.x - e.worldX);
           if (dist < minDist) {
             minDist = dist;
@@ -1975,6 +2022,10 @@ for (const e of enemySimsRef.current) {
               const crit = skill.critGuaranteed ? true : Math.random() < s.crit;
               damageEnemySim(target, crit ? Math.round(dmg * s.critDmg) : dmg, { skill: true, crit, attacker: s });
               applyDebuffs(target);
+              if (target.hp <= 0) {
+                if ((skill.manaRefundPctOnKill ?? 0) > 0) s.mana = Math.min(100, s.mana + (skill.manaRefundPctOnKill ?? 0));
+                if ((skill.healOnKillPctMaxHp ?? 0) > 0) s.hp = Math.min(s.maxHp, s.hp + (s.maxHp * (skill.healOnKillPctMaxHp ?? 0)) / 100);
+              }
             }
           } else if (skill.kind === 'multi') {
             const hits = skill.hits ?? 3;
@@ -1982,8 +2033,13 @@ for (const e of enemySimsRef.current) {
               const pool = roomFoes.filter((e) => e.hp > 0 && staffWorldX - e.worldX <= s.rangePx + 40);
               if (pool.length === 0) break;
               const target = pool[Math.floor(Math.random() * pool.length)];
-              damageEnemySim(target, dmg, { skill: true, ranged: true, attacker: s });
+              const hitDmg = Math.round(dmg * (i === hits - 1 ? (skill.lastHitMult ?? 1) : 1) * (skill.critGuaranteed ? s.critDmg : 1));
+              damageEnemySim(target, hitDmg, { skill: true, ranged: true, attacker: s, crit: Boolean(skill.critGuaranteed) });
               applyDebuffs(target);
+              if (target.hp <= 0) {
+                if ((skill.manaRefundPctOnKill ?? 0) > 0) s.mana = Math.min(100, s.mana + (skill.manaRefundPctOnKill ?? 0));
+                if ((skill.healOnKillPctMaxHp ?? 0) > 0) s.hp = Math.min(s.maxHp, s.hp + (s.maxHp * (skill.healOnKillPctMaxHp ?? 0)) / 100);
+              }
             }
           } else if (skill.kind === 'aoe' || skill.kind === 'shield') {
             const center = frontmost ? frontmost.worldX : staffWorldX - TILE_PX;
@@ -2945,9 +3001,9 @@ if (breachedCompany || winWave) {
       if (product.kind === 'starter') {
         next.starterPackBought = true;
         // 300 Gems (product.gems) + 15 minutes of income (min $500) +
-        // 10 Inkjet Lady shards + 1 free Standard Pack + 2 Metallic Keys.
+        // 10 Visitor Badge shards + 1 free Standard Pack + 2 Metallic Keys.
         next.cash += Math.max(500, Math.round(getCompanyIncomePerSec(prev, computePassiveIncomeMult(prev)) * 900));
-        next.heroShards = { ...next.heroShards, inkjet_lady: (next.heroShards.inkjet_lady ?? 0) + 10 };
+        next.heroShards = { ...next.heroShards, visitor_badge: (next.heroShards.visitor_badge ?? 0) + 10 };
         next.freePacks = { ...next.freePacks, standard: next.freePacks.standard + 1 };
         next.keys = { ...next.keys, metallic: next.keys.metallic + 2 };
       } else if (product.kind === 'monthly') {

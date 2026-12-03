@@ -151,6 +151,7 @@ export const TOKEN_COLORS: Record<string, string> = {
   stun: '#22D3EE',
   taunt: '#22D3EE',
   buff: '#FFD23F',
+  buffSec: '#FFD23F',
   dot: '#C084FC',
   dotSec: '#C084FC',
   radius: '#FBBF24',
@@ -175,6 +176,7 @@ function tokenValue(skill: HeroSkillDef, token: string): string {
     case 'stun': return `${skill.stunSec ?? 0}`;
     case 'taunt': return `${skill.tauntSec ?? 0}`;
     case 'buff': return `${skill.buffAspdPct ?? 0}`;
+    case 'buffSec': return `${skill.buffSec ?? 0}`;
     case 'dot': return `${skill.dotPct ?? 0}`;
     case 'dotSec': return `${skill.dotSec ?? 0}`;
     default: return '';

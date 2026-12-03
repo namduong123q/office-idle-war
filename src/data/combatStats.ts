@@ -85,6 +85,13 @@ export interface SkillDef {
   markDmgTakenPct?: number;
   markSec?: number;
   manaRefundPctOnKill?: number;
+  enemyDmgDownPct?: number;
+  enemyDmgDownSec?: number;
+  allyAspdBuffPct?: number;
+  allyAspdBuffSec?: number;
+  healTargets?: number;
+  cleanseSlow?: boolean;
+  healOnKillPctMaxHp?: number;
   guaranteedCrit?: boolean;
   stacksToCast?: number; // alternative cast trigger (Team Spirit)
   coins?: number; // Ledger Witch coin rain
@@ -144,6 +151,23 @@ export interface PassiveDef {
   markSec?: number;
   basicDmgPctMatk?: number;
   behindBonusPct?: number;
+  // roster-24 additions (Chu sheet, 4/12)
+  nthSlowPct?: number;
+  nthSlowSec?: number;
+  nthShredPct?: number;
+  nthShredSec?: number;
+  basicSlowChancePct?: number;
+  healAspdStackPct?: number;
+  healAspdStackSec?: number;
+  healAspdStackMax?: number;
+  hitShieldN?: number;
+  hitShieldPct?: number;
+  hitShieldSec?: number;
+  cleanseSlow?: boolean;
+  intervalHealAspdPct?: number;
+  intervalHealAspdSec?: number;
+  allyLowHpAspdPct?: number;
+  allyLowHpThresholdPct?: number;
   // enemy passives
   auraAspdPct?: number;
   auraDmgPct?: number;
@@ -178,51 +202,51 @@ export const SHEET_STAFF: Record<string, SheetChar> = {
   },
   warm_heart: {
     nameEn: 'Warm Heart', nameVi: 'Ấm Lòng', sprite: 'warm-heart',
-    stats: S({ hp: 700, atk: 30, matk: 55, armor: 20, mr: 26, crit: 0.05, mpen: 5, manaCap: 22, aspd: 0.9, range: 4, moveSpeed: 3.0, hpGrowth: 0.07 }),
-    passive: { id: 'warm_aura', allyRegenPctMaxHpPerSec: 0.5, basicHealPctMatk: 80, basicDmgPctMatk: 60 },
-    skill: { id: 'welcome_aura', healPctMatk: 150, healPctMaxHp: 4, dmgPctMatk: 80, radius: 2.2, stunSec: 0.2 },
+    stats: S({ hp: 760, atk: 34, matk: 68, armor: 23, mr: 30, crit: 0.08, mpen: 8, manaCap: 23, aspd: 0.9, range: 4, moveSpeed: 3.0, hpGrowth: 0.07 }),
+    passive: { id: 'warm_aura', allyRegenPctMaxHpPerSec: 0.8, allyLowHpAspdPct: 10, allyLowHpThresholdPct: 30, basicHealPctMatk: 80, basicDmgPctMatk: 90 },
+    skill: { id: 'welcome_aura', healPctMatk: 180, dmgPctMatk: 90, radius: 2.5, stunSec: 0.4, slowPct: 20, slowSec: 2 },
   },
   team_spirit: {
     nameEn: 'Team Spirit', nameVi: 'Lửa Đội', sprite: 'team-spirit',
-    stats: S({ hp: 720, atk: 65, matk: 10, armor: 22, mr: 22, crit: 0.15, pen: 5, manaCap: 26, aspd: 1.05, range: 4, moveSpeed: 3.1, hpGrowth: 0.075 }),
-    passive: { id: 'morale', killRoomDmgBuffPct: 1, killRoomDmgBuffSec: 5, killRoomDmgBuffStacks: 5 },
-    skill: { id: 'morale_boost', dmgPctAtk: 100, hits: 2, guaranteedCrit: true, stacksToCast: 5 },
+    stats: S({ hp: 760, atk: 78, matk: 15, armor: 24, mr: 24, crit: 0.18, pen: 8, manaCap: 28, aspd: 1.1, range: 4, moveSpeed: 3.2, hpGrowth: 0.075 }),
+    passive: { id: 'morale', killRoomDmgBuffPct: 2, killRoomDmgBuffSec: 5, killRoomDmgBuffStacks: 5 },
+    skill: { id: 'morale_boost', dmgPctAtk: 120, hits: 2, guaranteedCrit: true, stacksToCast: 5, allyAspdBuffPct: 10, allyAspdBuffSec: 3 },
   },
   chief_guard: {
     nameEn: 'Chief Guard', nameVi: 'Trưởng Vệ Sĩ', sprite: 'truong-ve-si',
     stats: S({ hp: 1150, atk: 95, matk: 10, armor: 35, mr: 30, crit: 0.12, pen: 12, manaCap: 34, aspd: 1.0, range: 1, moveSpeed: 3.2 }),
     passive: { id: 'indomitable', lowHpThresholdPct: 40, lowHpDmgBuffPct: 25, lifestealPct: 15, killHealPctMaxHp: 5, everyNthHitN: 3, everyNthHitMult: 2 },
-    skill: { id: 'total_counter', dmgPctAtk: 180, radius: 1.8, stunSec: 0.6, shieldPctMaxHp: 10, shieldSec: 4 },
+    skill: { id: 'total_counter', dmgPctAtk: 240, radius: 1.8, stunSec: 0.6, shieldPctMaxHp: 10, shieldSec: 4 },
   },
   stamp_master: {
     nameEn: 'Stamp Master', nameVi: 'Thần Dấu', sprite: 'stamp-master',
-    stats: S({ hp: 800, atk: 70, matk: 40, armor: 26, mr: 22, crit: 0.08, pen: 5, mpen: 5, manaCap: 24, aspd: 0.95, range: 1, moveSpeed: 3.1 }),
+    stats: S({ hp: 800, atk: 70, matk: 40, armor: 26, mr: 22, crit: 0.08, pen: 5, mpen: 5, manaCap: 24, aspd: 1.0, range: 1, moveSpeed: 3.1 }),
     passive: { id: 'ink_marks', markStacks: 3, markDetonatePctAtk: 120, markSlowPct: 20, markSlowSec: 1 },
     skill: { id: 'paper_storm', durationSec: 3, tickSec: 0.5, tickPctAtk: 60, radius: 1.8 },
   },
   deal_closer: {
     nameEn: 'Deal Closer', nameVi: 'Thánh Chốt Đơn', sprite: 'deal-closer',
-    stats: S({ hp: 760, atk: 88, matk: 10, armor: 20, mr: 18, crit: 0.15, pen: 15, manaCap: 28, aspd: 1.1, range: 3, moveSpeed: 3.6 }),
-    passive: { id: 'closer', executeBonusPct: 15, executeThresholdPct: 30, killMoveBuffPct: 10, killMoveBuffSec: 2 },
-    skill: { id: 'charm_deal', dmgPctAtk: 220, stunSec: 0.7, manaRefundPctOnKill: 50 },
+    stats: S({ hp: 820, atk: 112, matk: 15, armor: 22, mr: 20, crit: 0.2, pen: 20, manaCap: 30, aspd: 1.15, range: 3, moveSpeed: 3.7 }),
+    passive: { id: 'closer', executeBonusPct: 25, executeThresholdPct: 40, killMoveBuffPct: 15, killMoveBuffSec: 3 },
+    skill: { id: 'charm_deal', dmgPctAtk: 260, stunSec: 0.8, manaRefundPctOnKill: 60, healOnKillPctMaxHp: 5 },
   },
   telesales: {
     nameEn: 'Telesales', nameVi: 'Nhân Viên Gọi Điện', sprite: 'telesales',
-    stats: S({ hp: 650, atk: 72, matk: 0, armor: 16, mr: 14, crit: 0.12, pen: 8, manaCap: 27, aspd: 1.15, range: 3, moveSpeed: 3.4 }),
-    passive: { id: 'rapid_calls', hitAspdStackPct: 1, hitAspdStackMax: 5 },
-    skill: { id: 'closing_call', dmgPctAtk: 100, hits: 3, lastHitMult: 2 },
+    stats: S({ hp: 710, atk: 86, matk: 0, armor: 19, mr: 17, crit: 0.15, pen: 12, manaCap: 28, aspd: 1.2, range: 3, moveSpeed: 3.4 }),
+    passive: { id: 'rapid_calls', hitAspdStackPct: 1.5, hitAspdStackMax: 5 },
+    skill: { id: 'closing_call', dmgPctAtk: 120, hits: 3, lastHitMult: 2, manaRefundPctOnKill: 30 },
   },
   code_wizard: {
     nameEn: 'Code Wizard', nameVi: 'Phù Thủy Code', sprite: 'code-wizard',
-    stats: S({ hp: 700, atk: 22, matk: 90, armor: 16, mr: 28, crit: 0.08, mpen: 12, manaCap: 16, aspd: 0.85, range: 4, moveSpeed: 3.0 }),
-    passive: { id: 'overload', bugStacks: 5, bugStunSec: 0.4, bugDmgPctMatk: 100 },
-    skill: { id: 'firewall', durationSec: 4, tickSec: 0.5, tickPctMatk: 40, radius: 2.4, slowPct: 40 },
+    stats: S({ hp: 760, atk: 25, matk: 118, armor: 18, mr: 32, crit: 0.1, mpen: 18, manaCap: 18, aspd: 0.9, range: 4, moveSpeed: 3.1 }),
+    passive: { id: 'overload', bugStacks: 5, bugStunSec: 0.6, bugDmgPctMatk: 140 },
+    skill: { id: 'firewall', durationSec: 4, tickSec: 0.5, tickPctMatk: 55, radius: 2.6, slowPct: 45, slowSec: 4 },
   },
   strategist: {
     nameEn: 'Strategist', nameVi: 'Quân Sư', sprite: 'strategist',
-    stats: S({ hp: 720, atk: 25, matk: 75, armor: 20, mr: 26, crit: 0.08, mpen: 10, manaCap: 19, aspd: 0.9, range: 4, moveSpeed: 3.0, hpGrowth: 0.075 }),
-    passive: { id: 'foresight', intervalSec: 12, armorShredPct: 10, armorShredSec: 3, markDmgTakenPct: 10, markSec: 3 },
-    skill: { id: 'master_plan', durationSec: 6, allyDmgBuffPct: 15, allyCritBuffPct: 10, slowPct: 20 },
+    stats: S({ hp: 780, atk: 30, matk: 98, armor: 24, mr: 31, crit: 0.11, mpen: 16, manaCap: 18, aspd: 0.9, range: 4, moveSpeed: 3.0, hpGrowth: 0.075 }),
+    passive: { id: 'foresight', intervalSec: 10, armorShredPct: 20, armorShredSec: 4, markDmgTakenPct: 15, markSec: 4 },
+    skill: { id: 'master_plan', durationSec: 7, tickSec: 1, tickPctMatk: 40, allyDmgBuffPct: 25, allyCritBuffPct: 15, slowPct: 30, slowSec: 7 },
   },
   ledger_witch: {
     nameEn: 'Ledger Witch', nameVi: 'Bà Chúa Sổ Sách', sprite: 'ledger-witch',
@@ -241,6 +265,72 @@ export const SHEET_STAFF: Record<string, SheetChar> = {
     stats: S({ hp: 880, atk: 120, matk: 30, armor: 26, mr: 24, crit: 0.22, pen: 25, mpen: 10, manaCap: 30, aspd: 1.2, range: 1, moveSpeed: 3.8 }),
     passive: { id: 'ghost', empoweredNextPct: 80, empoweredHealPctMaxHp: 5, stealthSec: 1, behindBonusPct: 30 },
     skill: { id: 'silent_order', durationSec: 3, tickSec: 0.5, tickPctMatk: 60, radius: 2.2, enemyArmorShredPct: 20, stunSec: 0.5 },
+  },
+  gate_latch: {
+    nameEn: 'Gate Latch', nameVi: 'Chốt Cổng', sprite: 'gate-latch',
+    stats: S({ hp: 980, atk: 74, matk: 0, armor: 34, mr: 26, crit: 0.09, pen: 8, manaCap: 27, aspd: 0.95, range: 1, moveSpeed: 3.0 }),
+    passive: { id: 'lock_tight', everyNthHitN: 3, nthSlowPct: 25, nthSlowSec: 1.2, nthShredPct: 10, nthShredSec: 3 },
+    skill: { id: 'slam_latch', dmgPctAtk: 180, radius: 1.6, slowPct: 30, slowSec: 2, stunSec: 0.4 },
+  },
+  visitor_badge: {
+    nameEn: 'Visitor Badge', nameVi: 'Thẻ Khách', sprite: 'visitor-badge',
+    stats: S({ hp: 680, atk: 60, matk: 5, armor: 18, mr: 18, crit: 0.12, pen: 5, manaCap: 38, aspd: 1.05, range: 4, moveSpeed: 3.1 }),
+    passive: { id: 'sticky_badge', basicSlowPct: 15, basicSlowSec: 1, basicSlowChancePct: 20 },
+    skill: { id: 'badge_rain', dmgPctAtk: 80, hits: 5, slowPct: 20, slowSec: 2 },
+  },
+  little_safe: {
+    nameEn: 'Little Safe', nameVi: 'Két Sắt', sprite: 'little-safe',
+    stats: S({ hp: 1250, atk: 45, matk: 0, armor: 42, mr: 34, crit: 0.05, manaCap: 46, aspd: 0.8, range: 1, moveSpeed: 2.7 }),
+    passive: { id: 'heavy_safe', intervalSec: 8, shieldPctMaxHp: 4 },
+    skill: { id: 'slam_safe', shieldPctMaxHp: 12, shieldSec: 3, dmgPctAtk: 120, radius: 1.2 },
+  },
+  pocket_calculator: {
+    nameEn: 'Pocket Calculator', nameVi: 'Máy Tính Bỏ Túi', sprite: 'pocket-calculator',
+    stats: S({ hp: 720, atk: 25, matk: 68, armor: 20, mr: 26, crit: 0.08, mpen: 8, manaCap: 24, aspd: 0.9, range: 4, moveSpeed: 3.0, hpGrowth: 0.075 }),
+    passive: { id: 'carry_sum', healAspdStackPct: 5, healAspdStackSec: 3, healAspdStackMax: 3, basicHealPctMatk: 80 },
+    skill: { id: 'balance_books', healPctMatk: 160, allyCritBuffPct: 10, durationSec: 4 },
+  },
+  swivel_chair: {
+    nameEn: 'Swivel Chair', nameVi: 'Ghế Xoay', sprite: 'swivel-chair',
+    stats: S({ hp: 1180, atk: 50, matk: 0, armor: 36, mr: 28, crit: 0.05, manaCap: 48, aspd: 0.85, range: 1, moveSpeed: 2.9 }),
+    passive: { id: 'sticky_wheels', basicSlowPct: 20, basicSlowSec: 1, basicSlowChancePct: 15 },
+    skill: { id: 'chair_spin', dmgPctAtk: 140, radius: 1.6, slowPct: 30, slowSec: 2 },
+  },
+  first_aid_kit: {
+    nameEn: 'First Aid Kit', nameVi: 'Hộp Sơ Cứu', sprite: 'first-aid-kit',
+    stats: S({ hp: 750, atk: 24, matk: 74, armor: 21, mr: 28, crit: 0.08, mpen: 8, manaCap: 24, aspd: 0.9, range: 4, moveSpeed: 3.0, hpGrowth: 0.07 }),
+    passive: { id: 'bandage_up', intervalSec: 9, healPctMaxHp: 4, cleanseSlow: true, basicHealPctMatk: 80 },
+    skill: { id: 'quick_aid', healPctMatk: 180, healTargets: 2, shieldPctMaxHp: 8, shieldSec: 3, cleanseSlow: true },
+  },
+  sale_sign: {
+    nameEn: 'Sale Sign', nameVi: 'Biển Giảm Giá', sprite: 'sale-sign',
+    stats: S({ hp: 1220, atk: 52, matk: 0, armor: 38, mr: 26, crit: 0.06, pen: 5, manaCap: 47, aspd: 0.85, range: 1, moveSpeed: 2.8 }),
+    passive: { id: 'shock_price', hitShieldN: 5, hitShieldPct: 5, hitShieldSec: 3 },
+    skill: { id: 'clearance_slam', dmgPctAtk: 150, radius: 1.8, enemyDmgDownPct: 15, enemyDmgDownSec: 3 },
+  },
+  network_cable: {
+    nameEn: 'Network Cable', nameVi: 'Cáp Mạng', sprite: 'network-cable',
+    stats: S({ hp: 860, atk: 66, matk: 10, armor: 24, mr: 22, crit: 0.08, pen: 5, manaCap: 25, aspd: 1.0, range: 1, moveSpeed: 3.1 }),
+    passive: { id: 'tangled_cable', everyNthHitN: 4, nthSlowPct: 25, nthSlowSec: 1 },
+    skill: { id: 'cable_sweep', dmgPctAtk: 160, radius: 1.8, slowPct: 30, slowSec: 1.5 },
+  },
+  cooling_fan: {
+    nameEn: 'Cooling Fan', nameVi: 'Quạt Tản Nhiệt', sprite: 'cooling-fan',
+    stats: S({ hp: 730, atk: 22, matk: 72, armor: 18, mr: 28, crit: 0.08, mpen: 10, manaCap: 25, aspd: 0.95, range: 4, moveSpeed: 3.0, hpGrowth: 0.075 }),
+    passive: { id: 'cooling', auraAspdPct: 8, basicSlowPct: 10, basicSlowSec: 1, basicHealPctMatk: 70 },
+    skill: { id: 'cool_breeze', healPctMatk: 130, allyAspdBuffPct: 20, allyAspdBuffSec: 4, slowPct: 20, slowSec: 2 },
+  },
+  billboard: {
+    nameEn: 'Billboard', nameVi: 'Biển Quảng Cáo', sprite: 'billboard',
+    stats: S({ hp: 1200, atk: 48, matk: 0, armor: 40, mr: 30, crit: 0.05, manaCap: 49, aspd: 0.8, range: 1, moveSpeed: 2.7 }),
+    passive: { id: 'sun_shade', intervalSec: 8, shieldPctMaxHp: 4 },
+    skill: { id: 'plant_billboard', shieldPctMaxHp: 14, shieldSec: 3, dmgPctAtk: 130, radius: 1.2, slowPct: 20, slowSec: 2 },
+  },
+  tea_cart: {
+    nameEn: 'Tea Cart', nameVi: 'Xe Trà', sprite: 'tea-cart',
+    stats: S({ hp: 700, atk: 18, matk: 62, armor: 20, mr: 24, crit: 0.05, mpen: 5, manaCap: 24, aspd: 0.85, range: 3, moveSpeed: 2.9, hpGrowth: 0.07 }),
+    passive: { id: 'hot_tea', intervalSec: 9, healPctMaxHp: 2, intervalHealAspdPct: 5, intervalHealAspdSec: 2, basicHealPctMatk: 70 },
+    skill: { id: 'tea_service', healPctMatk: 150, allyAspdBuffPct: 10, allyAspdBuffSec: 4 },
   },
 };
 

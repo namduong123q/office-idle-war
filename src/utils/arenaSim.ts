@@ -104,6 +104,14 @@ export interface ArenaUnit {
   slowUntil: number;
   buffAspdPct: number;
   buffUntil: number;
+  buffDmgPct: number;
+  buffDmgUntil: number;
+  buffCritPct: number;
+  buffCritUntil: number;
+  markPct: number;
+  markUntil: number;
+  dmgDownPct: number;
+  dmgDownUntil: number;
   invulnUntil: number;
   attackAnimUntil: number;
   castUntil: number;
@@ -301,6 +309,14 @@ export class ArenaSim {
       slowUntil: 0,
       buffAspdPct: 0,
       buffUntil: 0,
+      buffDmgPct: 0,
+      buffDmgUntil: 0,
+      buffCritPct: 0,
+      buffCritUntil: 0,
+      markPct: 0,
+      markUntil: 0,
+      dmgDownPct: 0,
+      dmgDownUntil: 0,
       invulnUntil: fromBench ? this.time + BENCH_INVULN_SEC : 0,
       attackAnimUntil: 0,
       castUntil: 0,
@@ -427,6 +443,12 @@ export class ArenaSim {
     if (target.dead || this.time < target.invulnUntil) return;
     const reduction = opts.magic ? 1 - (1 - target.dmgTakenMult) * 0.5 : target.dmgTakenMult;
     let dmg = raw * reduction;
+    // Sheet buffs/debuffs: attacker damage buff + damage-down, target mark.
+    if (source) {
+      if (this.time < source.buffDmgUntil) dmg *= 1 + source.buffDmgPct / 100;
+      if (this.time < source.dmgDownUntil) dmg *= Math.max(0, 1 - source.dmgDownPct / 100);
+    }
+    if (this.time < target.markUntil) dmg *= 1 + target.markPct / 100;
     // Riposte pack: first hit taken reflects 50%.
     if (target.riposteArmed && source && source.side !== target.side) {
       target.riposteArmed = false;
@@ -587,7 +609,7 @@ export class ArenaSim {
     const doHit = () => {
       if (target.dead) return;
       let mult = stackDamageMult(u.stacks);
-      let crit = Math.random() < u.crit;
+      let crit = Math.random() < u.crit + (this.time < u.buffCritUntil ? u.buffCritPct / 100 : 0);
       if (wasEmpowered) {
         mult *= prof.dmgMult;
         if (prof.guaranteedCrit) crit = true;
@@ -702,13 +724,45 @@ export class ArenaSim {
         t.tauntedBy = u.uid;
         t.tauntUntil = this.time + skill.tauntSec;
       }
+      if (skill.markDmgTakenPct && skill.markSec) {
+        t.markPct = Math.max(t.markPct, skill.markDmgTakenPct);
+        t.markUntil = this.time + skill.markSec;
+      }
+      if (skill.enemyDmgDownPct && skill.enemyDmgDownSec) {
+        t.dmgDownPct = Math.max(t.dmgDownPct, skill.enemyDmgDownPct);
+        t.dmgDownUntil = this.time + skill.enemyDmgDownSec;
+      }
     };
-    const crit = skill.critGuaranteed ? true : Math.random() < u.crit;
+    // Skill damage with sheet kill rewards (mana refund / heal on kill).
+    const skillDamage = (t: ArenaUnit, amount: number, opts: { magic?: boolean; crit?: boolean }) => {
+      const wasAlive = !t.dead;
+      this.damage(t, amount, u, opts);
+      if (wasAlive && t.dead) {
+        if (skill.manaRefundPctOnKill) this.gainMana(u, skill.manaRefundPctOnKill);
+        if (skill.healOnKillPctMaxHp) this.heal(u, (u.maxHp * skill.healOnKillPctMaxHp) / 100, u);
+      }
+    };
+    const applyAllyBuffs = (ally: ArenaUnit) => {
+      const sec = skill.buffSec ?? 4;
+      if (skill.buffDmgPct) {
+        ally.buffDmgPct = Math.max(ally.buffDmgPct, skill.buffDmgPct);
+        ally.buffDmgUntil = this.time + sec;
+      }
+      if (skill.buffCritPct) {
+        ally.buffCritPct = Math.max(ally.buffCritPct, skill.buffCritPct);
+        ally.buffCritUntil = this.time + sec;
+      }
+      if (skill.cleanseSlow) {
+        ally.slowPct = 0;
+        ally.slowUntil = 0;
+      }
+    };
+    const crit = skill.critGuaranteed ? true : Math.random() < u.crit + (this.time < u.buffCritUntil ? u.buffCritPct / 100 : 0);
     const critMult = crit ? u.critDmg : 1;
 
     switch (skill.kind) {
       case 'single': {
-        this.damage(target, skillDmg(skill.dmgPct ?? 200) * critMult, u, { magic: skill.dmgType === 'magic', crit });
+        skillDamage(target, skillDmg(skill.dmgPct ?? 200) * critMult, { magic: skill.dmgType === 'magic', crit });
         applyExtras(target);
         break;
       }
@@ -716,7 +770,8 @@ export class ArenaSim {
         const hits = skill.hits ?? 3;
         for (let i = 0; i < hits; i++) {
           const t = foes[i % Math.max(1, foes.length)] ?? target;
-          this.damage(t, skillDmg(skill.dmgPct ?? 120) * critMult, u, { magic: skill.dmgType === 'magic', crit });
+          const mult = i === hits - 1 ? (skill.lastHitMult ?? 1) : 1;
+          skillDamage(t, skillDmg(skill.dmgPct ?? 120) * critMult * mult, { magic: skill.dmgType === 'magic', crit });
           applyExtras(t);
         }
         break;
@@ -726,23 +781,43 @@ export class ArenaSim {
         for (const cell of hexesInRadius(target.cell, radius, this.board)) {
           const t = foes.find((f) => f.cell.col === cell.col && f.cell.row === cell.row);
           if (t) {
-            this.damage(t, skillDmg(skill.dmgPct ?? 150) * critMult, u, { magic: skill.dmgType === 'magic', crit });
+            skillDamage(t, skillDmg(skill.dmgPct ?? 150) * critMult, { magic: skill.dmgType === 'magic', crit });
             applyExtras(t);
+          }
+        }
+        // Self-shield (Chief Guard) + ally buffs around the caster (Strategist).
+        if (skill.shieldPct) {
+          u.shield = Math.max(u.shield, (u.maxHp * skill.shieldPct) / 100);
+          u.shieldUntil = this.time + (skill.shieldSec ?? 4);
+        }
+        if (skill.buffDmgPct || skill.buffCritPct || skill.cleanseSlow) {
+          for (const ally of allies) {
+            if (hexDistance(u.cell, ally.cell) <= Math.max(2, radius)) applyAllyBuffs(ally);
           }
         }
         break;
       }
       case 'heal': {
         const radius = Math.max(1, Math.round(skill.radius ?? 2));
-        for (const ally of allies) {
-          if (hexDistance(u.cell, ally.cell) <= radius) {
-            this.heal(ally, ((ally.maxHp * (skill.healPct ?? 20)) / 100) * u.healMult, u);
-          }
+        let healed = allies.filter((a) => hexDistance(u.cell, a.cell) <= radius);
+        if (skill.healTargets) {
+          healed = [...healed].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp).slice(0, skill.healTargets);
         }
-        if (skill.shieldPct) {
-          for (const ally of allies) {
+        for (const ally of healed) {
+          this.heal(ally, ((ally.maxHp * (skill.healPct ?? 20)) / 100) * u.healMult, u);
+          applyAllyBuffs(ally);
+          if (skill.shieldPct) {
             ally.shield = Math.max(ally.shield, (ally.maxHp * skill.shieldPct) / 100);
             ally.shieldUntil = this.time + (skill.shieldSec ?? 4);
+          }
+        }
+        // Hybrid heals (Warm Heart / Cooling Fan) also hit nearby foes.
+        if (skill.dmgPct) {
+          for (const f of foes) {
+            if (hexDistance(u.cell, f.cell) <= radius) {
+              skillDamage(f, skillDmg(skill.dmgPct) * critMult, { magic: skill.dmgType === 'magic', crit });
+              applyExtras(f);
+            }
           }
         }
         break;
@@ -771,7 +846,7 @@ export class ArenaSim {
           u.cell = adj.sort((a, b) => hexDistance(a, u.cell) - hexDistance(b, u.cell))[0];
           u.path = [];
         }
-        this.damage(target, skillDmg(skill.dmgPct ?? 250) * critMult, u, { magic: skill.dmgType === 'magic', crit });
+        skillDamage(target, skillDmg(skill.dmgPct ?? 250) * critMult, { magic: skill.dmgType === 'magic', crit });
         applyExtras(target);
         break;
       }
@@ -779,6 +854,15 @@ export class ArenaSim {
     if (skill.buffAspdPct && skill.buffSec) {
       u.buffAspdPct = Math.max(u.buffAspdPct, skill.buffAspdPct);
       u.buffUntil = this.time + skill.buffSec;
+    }
+    // Ally-wide attack-speed buffs (Gate Keeper rally) reach nearby allies.
+    if (skill.kind === 'heal' && skill.buffAspdPct && skill.buffSec) {
+      for (const ally of allies) {
+        if (hexDistance(u.cell, ally.cell) <= Math.max(1, Math.round(skill.radius ?? 2))) {
+          ally.buffAspdPct = Math.max(ally.buffAspdPct, skill.buffAspdPct);
+          ally.buffUntil = this.time + skill.buffSec;
+        }
+      }
     }
     if (skill.healPct && skill.kind !== 'heal') {
       this.heal(u, ((u.maxHp * skill.healPct) / 100) * u.healMult, u);

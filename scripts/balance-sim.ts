@@ -18,10 +18,15 @@ import { ROOMS, ROOM_BY_ID } from '../src/data/rooms';
 import { STAGES_BY_COUNTRY } from '../src/data/stages';
 import { ENEMY_BY_ID } from '../src/data/enemies';
 import {
+  SHARD_PER_CARD,
+  UNLOCK_SHARDS,
   createDefaultRooms,
   getEnemyStats,
   getHeroCombatStats,
+  heroLevelUpShards,
+  heroStarUpShards,
   heroUnlockCash,
+  heroUpgradeCost,
   roomBatchUpgradePlan,
   roomCyclePayout,
   roomEffectiveCycleSec,
@@ -29,6 +34,7 @@ import {
   roomUpgradeCost,
   xpRequiredForLevel,
 } from '../src/utils/balance';
+import { HEROES } from '../src/data/heroes';
 import { CountryId, GameState, OwnedHero, RoomState } from '../src/types/game';
 
 const TICK = 10; // seconds
@@ -112,9 +118,9 @@ function teamPower(state: GameState, playerLevel: number): number {
     })
     .sort((a, b) => b - a)
     .slice(0, 5);
-  // Endgame approximation: stars + equipment + relics + Legendary heroes
-  // from the 50-card pity (a real F2P roster by then is not signature-only)
-  const endgameFactor = playerLevel >= 50 ? 3.3 : playerLevel >= 40 ? 2.2 : playerLevel >= 30 ? 1.9 : playerLevel >= 25 ? 1.6 : playerLevel >= 20 ? 1.3 : 1; // ≥50: 5-star heroes + Heroic + relics
+  // Equipment + relics only: hero levels/stars are modeled explicitly via
+  // shard income below (roster-24 sim update, 4 Dec 2026).
+  const endgameFactor = playerLevel >= 50 ? 1.6 : playerLevel >= 40 ? 1.45 : playerLevel >= 30 ? 1.3 : playerLevel >= 25 ? 1.2 : playerLevel >= 20 ? 1.1 : 1;
   return powers.reduce((a, b) => a + b, 0) * endgameFactor;
 }
 
@@ -153,10 +159,70 @@ function simulate(country: CountryId, opts: { inheritedSpeed?: number; startHero
       playerXp -= xpRequiredForLevel(playerLevel);
       playerLevel += 1;
     }
-    // hero level approximation: shard leveling tracks campaign progress
-    // and player level, whichever is further (real heroes level via shards+cash)
-    const heroLv = Math.min(20, Math.max(1 + Math.floor(playerLevel / 3), 1 + Math.floor(stagesCleared / 2)));
-    for (const o of Object.values(state.ownedHeroes)) o.level = heroLv;
+    // Hero levels are shard-gated (modeled in the tick loop), not free.
+  };
+
+  // --- F2P shard economy (sim-balance A: 41 cards/week) ---
+  const heroShards: Record<string, number> = {};
+  let shardRandState = 1234567;
+  const srand = () => { shardRandState = (shardRandState * 1664525 + 1013904223) % 4294967296; return shardRandState / 4294967296; };
+  const CARDS_PER_SEC = 41 / (7 * 7200); // spread over 2h active/day
+  let cardAcc = 0;
+  const drawCard = () => {
+    const r = srand();
+    const rarity = r < 0.707 ? 'rare' : r < 0.929 ? 'epic' : 'legendary';
+    const pool = HEROES.filter((h) => h.country === country && h.rarity === rarity && h.unlockLevel <= playerLevel + 2);
+    if (pool.length === 0) return;
+    const h = pool[Math.floor(srand() * pool.length)];
+    heroShards[h.id] = (heroShards[h.id] ?? 0) + SHARD_PER_CARD[rarity as keyof typeof SHARD_PER_CARD];
+  };
+  const tryUnlockAndLevel = () => {
+    // Unlock heroes whose shards + cash are ready (specialty room first).
+    for (const h of HEROES) {
+      if (h.country !== country || state.ownedHeroes[h.id]) continue;
+      if ((heroShards[h.id] ?? 0) >= UNLOCK_SHARDS[h.rarity] && cash >= heroUnlockCash(h.rarity, country)) {
+        cash -= heroUnlockCash(h.rarity, country);
+        heroShards[h.id] -= UNLOCK_SHARDS[h.rarity];
+        const room = state.rooms.find((r) => r.id === h.specialtyRoom);
+        const inRoom = Object.values(state.ownedHeroes).filter((o) => o.assignedRoomId === h.specialtyRoom).length;
+        state.ownedHeroes[h.id] = {
+          heroId: h.id, level: 1, stars: 1, shards: 0,
+          assignedRoomId: room?.unlocked && inRoom < 3 ? h.specialtyRoom : null,
+          equipment: {},
+        };
+      }
+    }
+    // Assign unassigned heroes to their specialty room when a slot frees up.
+    for (const o of Object.values(state.ownedHeroes)) {
+      if (o.assignedRoomId) continue;
+      const h = HERO_BY_ID[o.heroId];
+      if (!h) continue;
+      const room = state.rooms.find((r) => r.id === h.specialtyRoom);
+      const inRoom = Object.values(state.ownedHeroes).filter((x) => x.assignedRoomId === h.specialtyRoom).length;
+      if (room?.unlocked && inRoom < 3) o.assignedRoomId = h.specialtyRoom;
+    }
+    // Level up greedily (lowest level first) while shards + cash allow.
+    let progressed = true;
+    let guard = 0;
+    while (progressed && guard++ < 60) {
+      progressed = false;
+      const owned = Object.values(state.ownedHeroes).sort((a, b) => a.level - b.level);
+      for (const o of owned) {
+        const h = HERO_BY_ID[o.heroId];
+        if (!h) continue;
+        if (o.level < 20) {
+          const need = heroLevelUpShards(o.level, h.rarity);
+          const cost = heroUpgradeCost(h, o.level);
+          if ((heroShards[h.id] ?? 0) >= need && cash >= cost) {
+            heroShards[h.id] -= need; cash -= cost; o.level += 1; progressed = true; continue;
+          }
+        }
+        if (o.stars < 5) {
+          const need = heroStarUpShards(o.stars);
+          if ((heroShards[h.id] ?? 0) >= need * 2) { heroShards[h.id] -= need; o.stars += 1; progressed = true; }
+        }
+      }
+    }
   };
 
   const totalTicks = ((opts.maxDays ?? MAX_DAYS) * 86400) / TICK;
@@ -209,7 +275,7 @@ function simulate(country: CountryId, opts: { inheritedSpeed?: number; startHero
       cash -= 50;
       state.ownedHeroes['iron_gate'] = {
         heroId: 'iron_gate',
-        level: Math.min(20, 1 + Math.floor(playerLevel / 3)),
+        level: 1,
         stars: 1,
         shards: 0,
         assignedRoomId: securityRoom?.unlocked ? 'security' : 'gate',
@@ -219,27 +285,9 @@ function simulate(country: CountryId, opts: { inheritedSpeed?: number; startHero
     if (securityRoom?.unlocked && state.ownedHeroes['iron_gate']?.assignedRoomId === 'gate') {
       state.ownedHeroes['iron_gate'].assignedRoomId = 'security';
     }
-    for (const r of state.rooms) {
-      if (!r.unlocked || r.id === 'gate') continue;
-      const def = ROOM_BY_ID[r.id];
-      const sigId = def.signatureHeroId;
-      if (!state.ownedHeroes[sigId]) {
-        const hero = HERO_BY_ID[sigId];
-        if (!hero) continue;
-        const cost = heroUnlockCash(hero.rarity, country);
-        if (cash >= cost) {
-          cash -= cost;
-          state.ownedHeroes[sigId] = {
-            heroId: sigId,
-            level: Math.min(20, 1 + Math.floor(playerLevel / 3)),
-            stars: 1,
-            shards: 0,
-            assignedRoomId: r.id,
-            equipment: {},
-          };
-        }
-      }
-    }
+    cardAcc += CARDS_PER_SEC * TICK;
+    while (cardAcc >= 1) { cardAcc -= 1; drawCard(); }
+    tryUnlockAndLevel();
 
     // gate staffing: a real player parks a hero at the gate to unlock Security
     const gateRoom = state.rooms.find((r) => r.id === 'gate');

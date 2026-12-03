@@ -51,6 +51,19 @@ export const HERO_SPRITE_FOLDER: Record<string, string> = {
   aegis_director: 'shadow-executive',
   magma_fist: 'deal-closer',
   silent_blade: 'telesales',
+  // Roster-24 newcomers: folders reserved so Gemini art is picked up
+  // automatically when it lands in public/sprites/<slug>/.
+  gate_latch: 'gate-latch',
+  visitor_badge: 'visitor-badge',
+  little_safe: 'little-safe',
+  pocket_calculator: 'pocket-calculator',
+  swivel_chair: 'swivel-chair',
+  first_aid_kit: 'first-aid-kit',
+  sale_sign: 'sale-sign',
+  network_cable: 'network-cable',
+  cooling_fan: 'cooling-fan',
+  billboard: 'billboard',
+  tea_cart: 'tea-cart',
 };
 
 // Enemy type → sprite folder. Types without art (team_leader,

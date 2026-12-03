@@ -100,6 +100,7 @@ export interface HeroDef {
   attackSpeed: number; // attacks per second
   moveSpeed: number; // tiles per second
   critChance: number; // 0..0.6
+  manaCap: number; // per-character mana cost of the skill (skill sheet)
   baseIncome: number; // $/s contribution
   skillName: string;
   skillNameVi: string;

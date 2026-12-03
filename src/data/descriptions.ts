@@ -79,7 +79,10 @@ type ClauseKey =
   | 'stealthKill' | 'behind' | 'nthHit' | 'bounce' | 'coinDrop'
   | 'basicStun' | 'basicSlow' | 'basicHeal' | 'basicMagic'
   | 'aura' | 'deathStun' | 'disguise' | 'bossPhases' | 'bossBurn'
-  | 'revive' | 'stacksToCast' | 'manaNote';
+  | 'revive' | 'stacksToCast' | 'manaNote'
+  | 'nthSlow' | 'basicSlowChance' | 'healStacks' | 'hitShield' | 'intervalHeal'
+  | 'intervalHealAspd' | 'allyLowHpAspd' | 'dmgDown' | 'allyAspd' | 'healTargets'
+  | 'cleanse' | 'healOnKill' | 'auraAspdOnly';
 
 const C: Record<ClauseKey, Record<Language, string>> = {
   dmgAtk: { en: 'Deals {dmg:%v%%} physical damage', vi: 'Gây {dmg:%v%%} sát thương vật lý', es: 'Inflige {dmg:%v%%} de daño físico', pt: 'Causa {dmg:%v%%} de dano físico', ja: '{dmg:%v%%}の物理ダメージ', ko: '{dmg:%v%%} 물리 피해', zh: '造成{dmg:%v%%}物理伤害', de: 'Verursacht {dmg:%v%%} physischen Schaden', fr: 'Inflige {dmg:%v%%} de dégâts physiques' },
@@ -135,6 +138,19 @@ const C: Record<ClauseKey, Record<Language, string>> = {
   bossBurn: { en: 'below {hp:%v%%} HP, attacks burn for +{magic:%w%%} magic damage', vi: 'máu dưới {hp:%v%%}, đòn đánh cháy thêm {magic:%w%%} sát thương phép', es: 'bajo {hp:%v%%} de salud, quema +{magic:%w%%} de daño mágico', pt: 'abaixo de {hp:%v%%} de vida, queima +{magic:%w%%} de dano mágico', ja: 'HP{hp:%v%%}未満で攻撃に炎上+{magic:%w%%}魔法ダメージ', ko: '체력 {hp:%v%%} 미만 시 공격에 화염 +{magic:%w%%} 마법 피해', zh: '生命低于{hp:%v%%}时攻击附带{magic:%w%%}魔法燃烧伤害', de: 'unter {hp:%v%%} HP brennen Angriffe für +{magic:%w%%} Magieschaden', fr: 'sous {hp:%v%%} PV, les attaques brûlent +{magic:%w%%} dégâts magiques' },
   revive: { en: 'once per wave, escapes at 0 HP and returns at full HP after {buff:%v%s}', vi: 'mỗi đợt 1 lần: máu về 0 thì trốn {buff:%v%s} rồi quay lại đầy máu', es: 'una vez por oleada escapa con 0 de salud y vuelve lleno tras {buff:%v%s}', pt: 'uma vez por onda escapa com 0 de vida e volta cheio após {buff:%v%s}', ja: 'ウェーブごとに1回、HP0で逃げ{buff:%v%s}後に全回復で復帰', ko: '웨이브당 1회, 체력 0에서 도망 후 {buff:%v%s} 뒤 풀피 복귀', zh: '每波一次：生命归零时逃走，{buff:%v%s}后满血返回', de: 'einmal pro Welle flieht es bei 0 HP und kehrt nach {buff:%v%s} voll zurück', fr: 'une fois par vague, fuit à 0 PV et revient plein après {buff:%v%s}' },
   stacksToCast: { en: 'also casts at {buff:%v%} stacks', vi: 'đủ {buff:%v%} cộng dồn cũng tung chiêu', es: 'también se lanza con {buff:%v%} acumulaciones', pt: 'também lança com {buff:%v%} acúmulos', ja: '{buff:%v%}スタックでも発動', ko: '{buff:%v%} 중첩 시에도 발동', zh: '达到{buff:%v%}层时也可释放', de: 'wirkt auch bei {buff:%v%} Stapeln', fr: 'se lance aussi à {buff:%v%} cumuls' },
+  nthSlow: { en: 'every {buff:%v%}rd basic attack slows by {debuff:%w%%} for {debuff:%x%s}', vi: 'đòn thứ {buff:%v%} làm chậm {debuff:%w%%} trong {debuff:%x%s}', es: 'cada {buff:%v%}º básico ralentiza {debuff:%w%%} por {debuff:%x%s}', pt: 'cada {buff:%v%}º básico reduz {debuff:%w%%} por {debuff:%x%s}', ja: '{buff:%v%}回目の通常攻撃で{debuff:%w%%}スロウ{debuff:%x%s}', ko: '{buff:%v%}번째 기본 공격 {debuff:%w%%} 감속 {debuff:%x%s}', zh: '每第{buff:%v%}次普攻减速{debuff:%w%%}持续{debuff:%x%s}', de: 'jeder {buff:%v%}. Basisangriff verlangsamt um {debuff:%w%%} für {debuff:%x%s}', fr: 'chaque {buff:%v%}e attaque de base ralentit de {debuff:%w%%} pendant {debuff:%x%s}' },
+  basicSlowChance: { en: 'basic attacks have a {buff:%v%%} chance to slow by {debuff:%w%%} for {debuff:%x%s}', vi: 'đòn thường có {buff:%v%%} làm chậm {debuff:%w%%} trong {debuff:%x%s}', es: 'los básicos tienen {buff:%v%%} de ralentizar {debuff:%w%%} por {debuff:%x%s}', pt: 'básicos têm {buff:%v%%} de reduzir {debuff:%w%%} por {debuff:%x%s}', ja: '通常攻撃に{buff:%v%%}で{debuff:%w%%}スロウ{debuff:%x%s}', ko: '기본 공격 {buff:%v%%} 확률로 {debuff:%w%%} 감속 {debuff:%x%s}', zh: '普攻有{buff:%v%%}几率减速{debuff:%w%%}持续{debuff:%x%s}', de: 'Basisangriffe verlangsamen mit {buff:%v%%} Chance um {debuff:%w%%} für {debuff:%x%s}', fr: 'les attaques de base ont {buff:%v%%} de ralentir de {debuff:%w%%} pendant {debuff:%x%s}' },
+  healStacks: { en: 'each heal grants the healed ally +{buff:%v%%} attack speed for {buff:%w%s} (max {buff:%x%} stacks)', vi: 'mỗi lần hồi máu: đồng đội được hồi +{buff:%v%%} tốc đánh trong {buff:%w%s} (tối đa {buff:%x%} tầng)', es: 'cada curación da +{buff:%v%%} velocidad de ataque por {buff:%w%s} (máx. {buff:%x%})', pt: 'cada cura dá +{buff:%v%%} velocidade de ataque por {buff:%w%s} (máx. {buff:%x%})', ja: '回復ごとに味方の攻撃速度+{buff:%v%%}（{buff:%w%s}、最大{buff:%x%}）', ko: '회복마다 아군 공격 속도 +{buff:%v%%} ({buff:%w%s}, 최대 {buff:%x%})', zh: '每次治疗使队友攻速+{buff:%v%%}持续{buff:%w%s}（最多{buff:%x%}层）', de: 'jede Heilung gibt +{buff:%v%%} Angriffstempo für {buff:%w%s} (max. {buff:%x%})', fr: 'chaque soin donne +{buff:%v%%} vitesse d’attaque pendant {buff:%w%s} (max {buff:%x%})' },
+  hitShield: { en: 'every {buff:%v%} hits taken grants a shield of {shield:%w%%} max HP for {shield:%x%s}', vi: 'cứ chịu {buff:%v%} đòn: nhận khiên {shield:%w%%} máu tối đa trong {shield:%x%s}', es: 'cada {buff:%v%} golpes recibidos: escudo de {shield:%w%%} de salud máxima por {shield:%x%s}', pt: 'a cada {buff:%v%} golpes recebidos: escudo de {shield:%w%%} da vida máxima por {shield:%x%s}', ja: '{buff:%v%}回被弾ごとに最大HP{shield:%w%%}シールド{shield:%x%s}', ko: '{buff:%v%}회 피격마다 최대 체력 {shield:%w%%} 보호막 {shield:%x%s}', zh: '每受{buff:%v%}次攻击获得{shield:%w%%}最大生命护盾持续{shield:%x%s}', de: 'alle {buff:%v%} erlittenen Treffer: Schild von {shield:%w%%} max. HP für {shield:%x%s}', fr: 'tous les {buff:%v%} coups subis : bouclier de {shield:%w%%} PV max pendant {shield:%x%s}' },
+  intervalHeal: { en: 'heals the most wounded ally for {heal:%v%%} max HP', vi: 'hồi {heal:%v%%} máu tối đa cho đồng đội yếu máu nhất', es: 'cura {heal:%v%%} de salud máxima al aliado más herido', pt: 'cura {heal:%v%%} da vida máxima do aliado mais ferido', ja: '最も傷ついた味方を最大HP{heal:%v%%}回復', ko: '가장 다친 아군 최대 체력 {heal:%v%%} 회복', zh: '为受伤最重队友回复{heal:%v%%}最大生命', de: 'heilt den verwundetsten Verbündeten um {heal:%v%%} max. HP', fr: 'soigne l’allié le plus blessé de {heal:%v%%} PV max' },
+  intervalHealAspd: { en: 'and grants +{buff:%v%%} attack speed for {buff:%w%s}', vi: 'và +{buff:%v%%} tốc đánh trong {buff:%w%s}', es: 'y da +{buff:%v%%} velocidad de ataque por {buff:%w%s}', pt: 'e dá +{buff:%v%%} velocidade de ataque por {buff:%w%s}', ja: 'さらに攻撃速度+{buff:%v%%}（{buff:%w%s}）', ko: '공격 속도 +{buff:%v%%} ({buff:%w%s})', zh: '并使攻速+{buff:%v%%}持续{buff:%w%s}', de: 'und gibt +{buff:%v%%} Angriffstempo für {buff:%w%s}', fr: 'et donne +{buff:%v%%} vitesse d’attaque pendant {buff:%w%s}' },
+  allyLowHpAspd: { en: 'allies below {hp:%v%%} HP gain +{buff:%w%%} attack speed', vi: 'đồng đội dưới {hp:%v%%} máu: +{buff:%w%%} tốc đánh', es: 'los aliados bajo {hp:%v%%} de salud ganan +{buff:%w%%} velocidad de ataque', pt: 'aliados abaixo de {hp:%v%%} de vida ganham +{buff:%w%%} velocidade de ataque', ja: 'HP{hp:%v%%}未満の味方は攻撃速度+{buff:%w%%}', ko: '체력 {hp:%v%%} 미만 아군 공격 속도 +{buff:%w%%}', zh: '生命低于{hp:%v%%}的队友攻速+{buff:%w%%}', de: 'Verbündete unter {hp:%v%%} HP erhalten +{buff:%w%%} Angriffstempo', fr: 'les alliés sous {hp:%v%%} PV gagnent +{buff:%w%%} vitesse d’attaque' },
+  dmgDown: { en: 'enemies deal −{debuff:%v%%} damage for {debuff:%w%s}', vi: 'địch gây −{debuff:%v%%} sát thương trong {debuff:%w%s}', es: 'los enemigos hacen −{debuff:%v%%} daño por {debuff:%w%s}', pt: 'inimigos causam −{debuff:%v%%} dano por {debuff:%w%s}', ja: '敵の与ダメージ−{debuff:%v%%}（{debuff:%w%s}）', ko: '적 피해 −{debuff:%v%%} ({debuff:%w%s})', zh: '敌人伤害−{debuff:%v%%}持续{debuff:%w%s}', de: 'Gegner verursachen −{debuff:%v%%} Schaden für {debuff:%w%s}', fr: 'les ennemis infligent −{debuff:%v%%} dégâts pendant {debuff:%w%s}' },
+  allyAspd: { en: 'allies +{buff:%v%%} attack speed for {buff:%w%s}', vi: 'đồng đội +{buff:%v%%} tốc đánh trong {buff:%w%s}', es: 'aliados +{buff:%v%%} velocidad de ataque por {buff:%w%s}', pt: 'aliados +{buff:%v%%} velocidade de ataque por {buff:%w%s}', ja: '味方の攻撃速度+{buff:%v%%}（{buff:%w%s}）', ko: '아군 공격 속도 +{buff:%v%%} ({buff:%w%s})', zh: '队友攻速+{buff:%v%%}持续{buff:%w%s}', de: 'Verbündete +{buff:%v%%} Angriffstempo für {buff:%w%s}', fr: 'alliés +{buff:%v%%} vitesse d’attaque pendant {buff:%w%s}' },
+  healTargets: { en: 'heals the {buff:%v%} most wounded allies', vi: 'hồi cho {buff:%v%} đồng đội yếu máu nhất', es: 'cura a los {buff:%v%} aliados más heridos', pt: 'cura os {buff:%v%} aliados mais feridos', ja: '最も傷ついた味方{buff:%v%}人を回復', ko: '가장 다친 아군 {buff:%v%}명 회복', zh: '治疗受伤最重的{buff:%v%}名队友', de: 'heilt die {buff:%v%} verwundetsten Verbündeten', fr: 'soigne les {buff:%v%} alliés les plus blessés' },
+  cleanse: { en: 'cleanses slows', vi: 'giải làm chậm', es: 'limpia ralentizaciones', pt: 'remove reduções', ja: 'スロウ解除', ko: '감속 해제', zh: '解除减速', de: 'entfernt Verlangsamungen', fr: 'dissipe les ralentissements' },
+  healOnKill: { en: 'a kill heals {heal:%v%%} max HP', vi: 'hạ địch hồi {heal:%v%%} máu tối đa', es: 'matar cura {heal:%v%%} de salud máxima', pt: 'abater cura {heal:%v%%} da vida máxima', ja: '撃破で最大HP{heal:%v%%}回復', ko: '처치 시 최대 체력 {heal:%v%%} 회복', zh: '击杀回复{heal:%v%%}最大生命', de: 'ein Kill heilt {heal:%v%%} max. HP', fr: 'un kill soigne {heal:%v%%} PV max' },
+  auraAspdOnly: { en: 'allies in the room: +{buff:%v%%} attack speed', vi: 'đồng đội cùng phòng: +{buff:%v%%} tốc đánh', es: 'aliados en la sala: +{buff:%v%%} velocidad de ataque', pt: 'aliados na sala: +{buff:%v%%} velocidade de ataque', ja: '同室の味方：攻撃速度+{buff:%v%%}', ko: '같은 방 아군: 공격 속도 +{buff:%v%%}', zh: '同房间队友：攻速+{buff:%v%%}', de: 'Verbündete im Raum: +{buff:%v%%} Angriffstempo', fr: 'alliés dans la salle : +{buff:%v%%} vitesse d’attaque' },
   manaNote: { en: 'Costs {mana:%v%} mana (≈{mana:%w%s} to charge).', vi: 'Tốn {mana:%v%} mana (tích khoảng {mana:%w%s}).', es: 'Cuesta {mana:%v%} de maná (≈{mana:%w%s} de carga).', pt: 'Custa {mana:%v%} de mana (≈{mana:%w%s} para carregar).', ja: 'マナ{mana:%v%}消費（約{mana:%w%s}で溜まる）。', ko: '마나 {mana:%v%} 소모 (약 {mana:%w%s} 충전).', zh: '消耗{mana:%v%}法力（约{mana:%w%s}蓄满）。', de: 'Kostet {mana:%v%} Mana (≈{mana:%w%s} Ladezeit).', fr: 'Coûte {mana:%v%} de mana (≈{mana:%w%s} de charge).' },
 };
 
@@ -178,6 +194,11 @@ export function describeSkill(skill: SkillDef, manaCap: number, lang: Language):
   if (skill.slowPct) parts.push(clause('slow', lang, skill.slowPct, skill.slowSec ?? skill.durationSec ?? 0));
   if (skill.stunSec && !skill.coins) parts.push(clause('stun', lang, skill.stunSec));
   if (skill.manaRefundPctOnKill) parts.push(clause('refund', lang, skill.manaRefundPctOnKill));
+  if (skill.healOnKillPctMaxHp) parts.push(clause('healOnKill', lang, skill.healOnKillPctMaxHp));
+  if (skill.healTargets) parts.push(clause('healTargets', lang, skill.healTargets));
+  if (skill.allyAspdBuffPct) parts.push(clause('allyAspd', lang, skill.allyAspdBuffPct, skill.allyAspdBuffSec ?? 0));
+  if (skill.enemyDmgDownPct) parts.push(clause('dmgDown', lang, skill.enemyDmgDownPct, skill.enemyDmgDownSec ?? 0));
+  if (skill.cleanseSlow) parts.push(clause('cleanse', lang));
   if (skill.stacksToCast) parts.push(clause('stacksToCast', lang, skill.stacksToCast));
   const body = parts.filter(Boolean).join(', ');
   const note = clause('manaNote', lang, manaCap, manaCap);
@@ -193,6 +214,16 @@ export function describePassive(p: PassiveDef, lang: Language): string {
     parts.push(clause('shieldPct', lang, p.shieldPctMaxHp, p.intervalSec));
   }
   if (p.allyRegenPctMaxHpPerSec) parts.push(clause('regen', lang, p.allyRegenPctMaxHpPerSec));
+  if (p.allyLowHpAspdPct) parts.push(clause('allyLowHpAspd', lang, p.allyLowHpThresholdPct ?? 30, p.allyLowHpAspdPct));
+  if (p.healPctMaxHp && p.intervalSec && !p.aspdBuffPct) {
+    parts.push(clause('intervalHeal', lang, p.healPctMaxHp));
+    if (p.intervalHealAspdPct) parts.push(clause('intervalHealAspd', lang, p.intervalHealAspdPct, p.intervalHealAspdSec ?? 0));
+    if (p.cleanseSlow) parts.push(clause('cleanse', lang));
+  }
+  if (p.nthSlowPct) parts.push(clause('nthSlow', lang, p.everyNthHitN ?? 3, p.nthSlowPct, p.nthSlowSec ?? 0) + (p.nthShredPct ? ', ' + clause('shred', lang, p.nthShredPct) : ''));
+  if (p.basicSlowChancePct) parts.push(clause('basicSlowChance', lang, p.basicSlowChancePct, p.basicSlowPct ?? 0, p.basicSlowSec ?? 0));
+  if (p.healAspdStackPct) parts.push(clause('healStacks', lang, p.healAspdStackPct, p.healAspdStackSec ?? 0, p.healAspdStackMax ?? 0));
+  if (p.hitShieldN) parts.push(clause('hitShield', lang, p.hitShieldN, p.hitShieldPct ?? 0, p.hitShieldSec ?? 0));
   if (p.basicHealPctMatk) parts.push(clause('basicHeal', lang, p.basicHealPctMatk));
   if (p.basicDmgPctMatk) parts.push(clause('basicMagic', lang, p.basicDmgPctMatk));
   else if (p.basicMagic) parts.push(clause('basicMagic', lang, 100));
@@ -216,7 +247,8 @@ export function describePassive(p: PassiveDef, lang: Language): string {
   if (p.behindBonusPct) parts.push(clause('behind', lang, p.behindBonusPct));
   if (p.basicStunSec) parts.push(clause('basicStun', lang, p.basicStunSec));
   if (p.basicSlowPct) parts.push(clause('basicSlow', lang, p.basicSlowPct, p.basicSlowSec ?? 0));
-  if (p.auraAspdPct) parts.push(clause('aura', lang, p.auraAspdPct, p.auraDmgPct ?? 0));
+  if (p.auraAspdPct && p.auraDmgPct) parts.push(clause('aura', lang, p.auraAspdPct, p.auraDmgPct));
+  else if (p.auraAspdPct) parts.push(clause('auraAspdOnly', lang, p.auraAspdPct));
   if (p.deathStunAlliesSec) parts.push(clause('deathStun', lang, p.deathStunAlliesSec));
   if (p.stealthEntrySec) parts.push(clause('disguise', lang, p.stealthEntrySec, p.firstHitMult ?? 2));
   if (p.bossPhaseHpStepPct) parts.push(clause('bossPhases', lang, p.bossPhaseHpStepPct, p.bossPhaseDmgPct ?? 0, p.bossSummonCount ?? 0));
@@ -248,6 +280,17 @@ export const SKILL_NAMES: Record<string, Partial<Record<Language, string>>> = {
   viral_wave: { en: 'Viral Wave', vi: 'Sóng Viral', es: 'Ola Viral', pt: 'Onda Viral', ja: 'バイラルウェーブ', ko: '바이럴 웨이브', zh: '病毒浪潮', de: 'Virale Welle', fr: 'Vague Virale' },
   silent_order: { en: 'Silent Order', vi: 'Lệnh Ngầm', es: 'Orden Silenciosa', pt: 'Ordem Silenciosa', ja: 'サイレントオーダー', ko: '사일런트 오더', zh: '密令', de: 'Stiller Befehl', fr: 'Ordre Silencieux' },
   shredder_vortex: { en: 'Shredder Vortex', vi: 'Lốc Máy Hủy Giấy', es: 'Vórtice Triturador', pt: 'Vórtice Triturador', ja: 'シュレッダー渦', ko: '파쇄 소용돌이', zh: '碎纸漩涡', de: 'Schredder-Wirbel', fr: 'Vortex Broyeur' },
+  slam_latch: { en: 'Slam the Latch', vi: 'Sập Chốt', es: 'Portazo', pt: 'Batida do Trinco', ja: 'ラッチ叩き', ko: '걸쇠 내리찍기', zh: '拍门闩', de: 'Riegelhieb', fr: 'Coup de Verrou' },
+  badge_rain: { en: 'Badge Rain', vi: 'Mưa Thẻ Khách', es: 'Lluvia de Credenciales', pt: 'Chuva de Crachás', ja: '来客証の雨', ko: '방문증 비', zh: '访客牌雨', de: 'Ausweisregen', fr: 'Pluie de Badges' },
+  slam_safe: { en: 'Slam the Safe', vi: 'Đóng Két', es: 'Cierre de Caja', pt: 'Fecha Cofre', ja: '金庫閉め', ko: '금고 닫기', zh: '关保险箱', de: 'Tresor zu', fr: 'Ferme le Coffre' },
+  balance_books: { en: 'Balance the Books', vi: 'Cân Đối Sổ', es: 'Cuadre de Cuentas', pt: 'Fecha as Contas', ja: '帳尻合わせ', ko: '장부 맞추기', zh: '对账', de: 'Bilanz', fr: 'Équilibre des Comptes' },
+  chair_spin: { en: 'Chair Spin', vi: 'Quay Ghế', es: 'Giro de Silla', pt: 'Giro da Cadeira', ja: '椅子回し', ko: '의자 돌리기', zh: '转椅旋风', de: 'Stuhldreh', fr: 'Tour de Chaise' },
+  quick_aid: { en: 'Quick Aid', vi: 'Sơ Cứu Nhanh', es: 'Auxilio Rápido', pt: 'Socorro Rápido', ja: '応急手当', ko: '응급처치', zh: '快速急救', de: 'Erste Hilfe', fr: 'Secours Rapide' },
+  clearance_slam: { en: 'Clearance Slam', vi: 'Xả Hàng', es: 'Liquidación', pt: 'Liquidação', ja: '在庫一掃', ko: '재고 정리', zh: '清仓拍', de: 'Ausverkauf', fr: 'Déstockage' },
+  cable_sweep: { en: 'Cable Sweep', vi: 'Quật Cáp', es: 'Latigazo de Cable', pt: 'Chicotada de Cabo', ja: 'ケーブル薙ぎ', ko: '케이블 휘두르기', zh: '网线横扫', de: 'Kabelhieb', fr: 'Coup de Câble' },
+  cool_breeze: { en: 'Cool Breeze', vi: 'Gió Mát', es: 'Brisa Fresca', pt: 'Brisa Fresca', ja: '涼風', ko: '시원한 바람', zh: '凉风', de: 'Kühle Brise', fr: 'Brise Fraîche' },
+  plant_billboard: { en: 'Plant the Billboard', vi: 'Dựng Biển', es: 'Levanta el Cartel', pt: 'Levanta o Outdoor', ja: '看板立て', ko: '광고판 세우기', zh: '立广告牌', de: 'Tafel aufstellen', fr: 'Pose le Panneau' },
+  tea_service: { en: 'Tea Service', vi: 'Mời Trà', es: 'Servicio de Té', pt: 'Serviço de Chá', ja: 'お茶どうぞ', ko: '차 대접', zh: '请喝茶', de: 'Teezeit', fr: 'Service du Thé' },
   audit_hammer: { en: 'AUDIT Hammer', vi: 'Búa AUDIT', es: 'Martillo AUDIT', pt: 'Martelo AUDIT', ja: 'AUDITハンマー', ko: 'AUDIT 해머', zh: 'AUDIT之锤', de: 'AUDIT-Hammer', fr: 'Marteau AUDIT' },
 };
 
@@ -269,6 +312,17 @@ export const PASSIVE_NAMES: Record<string, Partial<Record<Language, string>>> = 
   ink_throw: { en: 'Ink Throw', vi: 'Ném Dấu Mực', es: 'Tinta Voladora', pt: 'Tinta Voadora', ja: '墨投げ', ko: '잉크 투척', zh: '掷墨', de: 'Tintenwurf', fr: 'Jet d’Encre' },
   disguise: { en: 'Disguise', vi: 'Ngụy Trang', es: 'Disfraz', pt: 'Disfarce', ja: '変装', ko: '위장', zh: '伪装', de: 'Tarnung', fr: 'Déguisement' },
   command_antenna: { en: 'Command Antenna', vi: 'Ăng-ten Chỉ Huy', es: 'Antena de Mando', pt: 'Antena de Comando', ja: '指揮アンテナ', ko: '지휘 안테나', zh: '指挥天线', de: 'Kommandantenne', fr: 'Antenne de Commande' },
+  lock_tight: { en: 'Lock Tight', vi: 'Khóa Chặt', es: 'Cierre Firme', pt: 'Tranca Firme', ja: 'しっかり施錠', ko: '단단히 잠금', zh: '锁紧', de: 'Fest verriegelt', fr: 'Verrouillé' },
+  sticky_badge: { en: 'Sticky Badge', vi: 'Dán Thẻ', es: 'Credencial Pegajosa', pt: 'Crachá Grudento', ja: '貼る来客証', ko: '붙는 방문증', zh: '粘贴访客牌', de: 'Klebeausweis', fr: 'Badge Collant' },
+  heavy_safe: { en: 'Heavy Safe', vi: 'Két Nặng', es: 'Caja Pesada', pt: 'Cofre Pesado', ja: '重い金庫', ko: '무거운 금고', zh: '沉重保险箱', de: 'Schwerer Tresor', fr: 'Coffre Lourd' },
+  carry_sum: { en: 'Carry the Sum', vi: 'Cộng Dồn', es: 'Suma Acumulada', pt: 'Soma Acumulada', ja: '繰り上がり', ko: '누적 합산', zh: '累加', de: 'Übertrag', fr: 'Report' },
+  sticky_wheels: { en: 'Sticky Wheels', vi: 'Kẹt Bánh', es: 'Ruedas Pegadas', pt: 'Rodinhas Presas', ja: '引っかかる車輪', ko: '걸리는 바퀴', zh: '卡轮', de: 'Klemmende Rollen', fr: 'Roulettes Coincées' },
+  bandage_up: { en: 'Bandage Up', vi: 'Băng Bó', es: 'Vendaje', pt: 'Curativo', ja: '包帯', ko: '붕대 감기', zh: '包扎', de: 'Verbinden', fr: 'Pansement' },
+  shock_price: { en: 'Shock Price', vi: 'Giá Sốc', es: 'Precio de Choque', pt: 'Preço de Choque', ja: '衝撃価格', ko: '충격 가격', zh: '惊爆价', de: 'Schockpreis', fr: 'Prix Choc' },
+  tangled_cable: { en: 'Tangled Cable', vi: 'Rối Dây', es: 'Cable Enredado', pt: 'Cabo Emaranhado', ja: '絡まるケーブル', ko: '엉킨 케이블', zh: '缠绕网线', de: 'Verknotetes Kabel', fr: 'Câble Emmêlé' },
+  cooling: { en: 'Cooling', vi: 'Làm Mát', es: 'Enfriamiento', pt: 'Resfriamento', ja: '冷却', ko: '냉각', zh: '散热', de: 'Kühlung', fr: 'Refroidissement' },
+  sun_shade: { en: 'Sun Shade', vi: 'Che Nắng', es: 'Sombra', pt: 'Sombra', ja: '日よけ', ko: '그늘', zh: '遮阳', de: 'Sonnenschutz', fr: 'Ombre' },
+  hot_tea: { en: 'Hot Tea', vi: 'Trà Nóng', es: 'Té Caliente', pt: 'Chá Quente', ja: '熱いお茶', ko: '뜨거운 차', zh: '热茶', de: 'Heißer Tee', fr: 'Thé Chaud' },
   authority: { en: 'Authority', vi: 'Uy Quyền', es: 'Autoridad', pt: 'Autoridade', ja: '威厳', ko: '위엄', zh: '威严', de: 'Autorität', fr: 'Autorité' },
 };
 

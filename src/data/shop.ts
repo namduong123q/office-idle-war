@@ -95,13 +95,13 @@ export const GEM_PACKS: BillingProduct[] = [
 ];
 
 // Starter Pack $0.99 (Chu chốt): 300 Gems + 15 minutes of income (min $500)
-// + 10 Inkjet Lady shards + 1 free Standard Pack + 2 Metallic Keys.
+// + 10 Visitor Badge shards + 1 free Standard Pack + 2 Metallic Keys.
 // Offered for 48h after the first audit win.
 export const SPECIAL_OFFERS: BillingProduct[] = [
   {
     id: 'starter_pack',
     title: 'Starter Guard Pack',
-    desc: '300 Gems + 15m Income + Inkjet Lady ×10 shards + Standard Pack + 2 Metallic Keys',
+    desc: '300 Gems + 15m Income + Visitor Badge ×10 shards + Standard Pack + 2 Metallic Keys',
     priceUsd: 0.99,
     gems: 300,
     baseGems: 300,
