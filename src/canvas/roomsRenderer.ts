@@ -4,6 +4,7 @@ import {
   HeroAppearance,
   Language,
   OwnedHero,
+  PetId,
   RoomDef,
   RoomId,
   RoomState,
@@ -16,6 +17,38 @@ import {
   getTrapEffectLocalized,
   t,
 } from '../utils/i18n';
+import { PET_SPRITE_FOLDER, drawSprite, enemySpritePath, heroSpritePath, selectPose, spritePath } from './artManifest';
+import { drawPetSpriteAt } from './pixelSprites';
+
+// HP/mana/stack bars drawn above a sprite-art actor (procedural actors draw
+// their own bars inside drawPixelChar/drawEnemy2D).
+function drawActorBars(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  baselineY: number,
+  heightPx: number,
+  hpRatio: number,
+  manaRatio: number,
+  stacks: number,
+  isSpecialty: boolean
+) {
+  const topY = baselineY - heightPx - 12;
+  if (isSpecialty) {
+    drawOutlinedText(ctx, '★', x, topY - 4, '#FFD23F', '800 12px "Barlow Condensed", sans-serif', 2.5);
+  }
+  if (hpRatio >= 1 && manaRatio <= 0.05 && stacks <= 0) return;
+  const bw = 44;
+  ctx.fillStyle = '#09040F';
+  ctx.fillRect(x - bw / 2 - 1, topY, bw + 2, 10);
+  ctx.fillStyle = hpRatio > 0.4 ? '#34C759' : '#E53935';
+  ctx.fillRect(x - bw / 2, topY + 1, Math.round(bw * Math.max(0, hpRatio)), 5);
+  ctx.fillStyle = '#38BDF8';
+  ctx.fillRect(x - bw / 2, topY + 7, Math.round(bw * Math.min(1, manaRatio)), 2);
+  for (let i = 0; i < Math.min(5, stacks); i++) {
+    ctx.fillStyle = '#FFB703';
+    ctx.fillRect(x - bw / 2 + i * 9, topY + 11, 7, 3);
+  }
+}
 
 export const ROOM_W = 460;
 export const ROOM_H = 310;
@@ -38,14 +71,29 @@ export interface LiveStaffSim {
   rangePx: number;
   aspd: number;
   crit: number;
+  critDmg: number;
   mana: number;
   stacks: number;
+  empowered: boolean;
+  lastHitAt: number;
   cooldown: number;
   knockedOut: boolean;
   isSacrifice: boolean;
   hitFlashUntil: number;
   attackAnimUntil: number;
+  castUntil: number; // skill-cast pose window (art: skill-start/end)
+  stunUntil: number;
+  boundUntil: number; // red-tape bind: cannot attack, stacks frozen
   shield: number;
+  shieldUntil: number;
+  tauntUntil: number;
+  buffAspdPct: number;
+  buffUntil: number;
+  manaGainMult: number;
+  dmgTakenMult: number;
+  healMult: number;
+  skillDmgMult: number;
+  patrolHomeX: number; // tank patrol anchor
 }
 
 export interface LiveEnemySim {
@@ -61,11 +109,19 @@ export interface LiveEnemySim {
   rangePx: number;
   cooldown: number;
   hitFlashUntil: number;
-
+  attackAnimUntil: number;
+  castUntil: number;
+  dyingUntil: number; // death pose window before removal
   slowUntil: number;
+  slowPct: number;
   stunUntil: number;
   burnUntil: number;
+  burnDps: number;
   isBoss: boolean;
+  isElite: boolean;
+  gold: number; // gold awarded on kill (formula computed at spawn)
+  mech: import('../utils/combat').EnemyMechanicState;
+  tauntedBy: string | null; // heroId of taunting tank
 }
 
 export interface TrapSim {
@@ -264,9 +320,9 @@ if (opts.view === 'front') {
 }
 
   ctx.restore();
-  ctx.restore();
 
-  // Specialty crown indicator + HP/Mana bar
+  // Specialty crown indicator + HP/Mana bar (still inside the character
+  // transform so they track the character, not the room origin).
   if (opts.isSpecialty && !opts.knockedOut) {
     drawOutlinedText(ctx, '★', 0, -58 - totalBob, '#FFD23F', '800 12px "Barlow Condensed", sans-serif', 2.5);
   }
@@ -279,6 +335,13 @@ if (opts.view === 'front') {
     ctx.fillRect(-bw / 2, -56 - totalBob, Math.round(bw * Math.max(0, opts.hpRatio)), 4);
     ctx.fillStyle = '#38BDF8';
     ctx.fillRect(-bw / 2, -51 - totalBob, Math.round(bw * Math.min(1, opts.manaRatio)), 2);
+    // Stack pips (up to 5)
+    if (opts.stacks > 0) {
+      for (let i = 0; i < Math.min(5, opts.stacks); i++) {
+        ctx.fillStyle = '#FFB703';
+        ctx.fillRect(-bw / 2 + i * 7, -48 - totalBob, 5, 2);
+      }
+    }
   }
 
   ctx.restore();
@@ -298,9 +361,18 @@ function drawEnemy2D(
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
 
-  const scale = e.isBoss ? 1.34 : 1;
+  // Match staff height (~110px): base art is ~52px tall at scale 1.
+  const scale = (e.isBoss ? 1.34 : 1) * (e.isElite ? 1.25 : 1) * 2.0;
   ctx.scale(scale, scale);
   if (flip) ctx.scale(-1, 1);
+  if (e.isElite) {
+    ctx.strokeStyle = '#FFD23F';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(0, -26, 17, 28, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  if (e.mech?.stealthed) ctx.globalAlpha = 0.35;
 
   const bob = Math.abs(Math.sin(timeSec * 8 + x * 0.03)) * 3.5;
 
@@ -943,7 +1015,8 @@ export function renderHorizontalRooms(
   timeSec: number,
   activeRoomIndex: number,
   lang: Language = 'en',
-  country: CountryId = 'global'
+  country: CountryId = 'global',
+  petIds: PetId[] = []
 ): RoomHitbox[] {
   const hitboxes: RoomHitbox[] = [];
 
@@ -1086,32 +1159,53 @@ export function renderHorizontalRooms(
       const owned = ownedHeroes[s.heroId];
       if (!heroDef) continue;
       const sx = rx + s.x;
+      const isSpecialty = owned?.assignedRoomId === heroDef.specialtyRoom;
       actors.push({
 y: STAGE_BASELINE_Y,
-        draw: () =>
-drawPixelChar(ctx, sx, STAGE_BASELINE_Y, heroDef.appearance, s.dir, timeSec, {
-            hpRatio: s.hp / s.maxHp,
-            manaRatio: s.mana / 100,
-            stacks: s.stacks,
-            isAttacking: timeSec < s.attackAnimUntil,
-            hitFlash: timeSec < s.hitFlashUntil,
+        draw: () => {
+          const pose = selectPose({
             knockedOut: s.knockedOut,
-            isMoving: Math.abs(s.vx) > 2,
-            isSpecialty: owned?.assignedRoomId === heroDef.specialtyRoom,
-            country,
-            role: heroDef.role,
-          }),
+            stunned: timeSec < s.stunUntil || timeSec < s.boundUntil,
+            casting: timeSec < s.castUntil,
+            castPhase: 0.5,
+            attacking: timeSec < s.attackAnimUntil,
+            attackPhase: 0.5,
+          });
+          const drew = drawSprite(ctx, heroSpritePath(s.heroId, pose), sx, STAGE_BASELINE_Y, 110, s.dir === 1);
+          if (drew) {
+            drawActorBars(ctx, sx, STAGE_BASELINE_Y, 110, s.hp / s.maxHp, s.mana / 100, s.stacks, isSpecialty);
+            if (timeSec < s.hitFlashUntil) {
+              ctx.save();
+              ctx.globalCompositeOperation = 'source-atop';
+              ctx.restore();
+            }
+          } else {
+            drawPixelChar(ctx, sx, STAGE_BASELINE_Y, heroDef.appearance, s.dir, timeSec, {
+              hpRatio: s.hp / s.maxHp,
+              manaRatio: s.mana / 100,
+              stacks: s.stacks,
+              isAttacking: timeSec < s.attackAnimUntil,
+              hitFlash: timeSec < s.hitFlashUntil,
+              knockedOut: s.knockedOut,
+              isMoving: Math.abs(s.vx) > 2,
+              isSpecialty,
+              country,
+              role: heroDef.role,
+            });
+          }
+        },
       });
 
+      // Hitbox covers the full drawn character (~110px tall above baseline).
       hitboxes.push({
         kind: 'staff',
         roomId: def.id,
         roomIndex: i,
         heroId: s.heroId,
-        screenX: (sx - 24 - cameraX) * scale,
-        screenY: topOffset + (s.y - 62) * scale,
-        w: 48 * scale,
-        h: 68 * scale,
+        screenX: (sx - 26 - cameraX) * scale,
+        screenY: topOffset + (STAGE_BASELINE_Y - 112) * scale,
+        w: 52 * scale,
+        h: 114 * scale,
       });
     }
 
@@ -1119,21 +1213,36 @@ drawPixelChar(ctx, sx, STAGE_BASELINE_Y, heroDef.appearance, s.dir, timeSec, {
       const eDef = ENEMY_BY_ID[e.type];
       actors.push({
         y: e.y,
-        draw: () =>
-          drawEnemy2D(
-            ctx,
-            e.worldX + 18,
-STAGE_BASELINE_Y,
-            e,
-            eDef.suitColor,
-            eDef.accentColor,
-            timeSec,
-            lang
-          ),
+        draw: () => {
+          const pose = selectPose({
+            dying: e.dyingUntil > timeSec,
+            stunned: timeSec < e.stunUntil,
+            casting: timeSec < e.castUntil,
+            attacking: timeSec < e.attackAnimUntil,
+          });
+          const h = (e.isBoss ? 138 : 104) * (e.isElite ? 1.25 : 1);
+          const drew = drawSprite(ctx, enemySpritePath(e.type, pose), e.worldX + 18, STAGE_BASELINE_Y, h, true);
+          if (drew) {
+            if (e.isElite) {
+              ctx.strokeStyle = '#FFD23F';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.ellipse(e.worldX + 18, STAGE_BASELINE_Y - h / 2, h * 0.34, h * 0.52, 0, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+            drawActorBars(ctx, e.worldX + 18, STAGE_BASELINE_Y, h, e.hp / e.maxHp, 0, 0, false);
+          } else {
+            drawEnemy2D(ctx, e.worldX + 18, STAGE_BASELINE_Y, e, eDef.suitColor, eDef.accentColor, timeSec, lang);
+          }
+        },
       });
     }
 
-for (let ai = actors.length - 1; ai >= 0; ai--) actors[ai].draw();
+// Depth order: actors share one baseline; draw enemies first, then staff
+// on top only when staff are in front (staff stand right, enemies enter
+// left — staff drawn last keeps the defender readable at contact).
+actors.sort((a, b) => a.y - b.y);
+for (const a of actors) a.draw();
 for (const p of projectiles) {
   if (p.roomIndex !== i) continue;
   ctx.strokeStyle = p.color;
@@ -1144,6 +1253,18 @@ for (const p of projectiles) {
   ctx.stroke();
   ctx.fillStyle = p.color;
   ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+}
+
+// Equipped pets wander the reception floor (mascots; battle pets fight in
+// Campaign/Arena via BattleCanvas).
+if (def.id === 'reception' && st.unlocked && petIds.length > 0) {
+  petIds.forEach((petId, pi) => {
+    const wander = (Math.sin(timeSec * 0.32 + pi * 2.3) * 0.5 + 0.5);
+    const px = rx + 70 + wander * (ROOM_W - 160);
+    const folder = PET_SPRITE_FOLDER[petId];
+    const drew = folder ? drawSprite(ctx, spritePath(folder, 'full-body'), px, STAGE_BASELINE_Y, 54, wander < 0.5) : false;
+    if (!drew) drawPetSpriteAt(ctx, px, STAGE_BASELINE_Y, 1.6, petId, timeSec);
+  });
 }
   }
 

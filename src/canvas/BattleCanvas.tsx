@@ -3,122 +3,148 @@ import {
   BattlePlacement,
   CountryId,
   EnemyType,
+  HeroDef,
   Language,
   OwnedHero,
+  PetId,
+  RelicId,
   StageWave,
 } from '../types/game';
-import { getEnemyFullStats, getHeroCombatStats } from '../utils/balance';
-import { HERO_BY_ID } from '../data/heroes';
-import { ENEMY_BY_ID } from '../data/enemies';
-import { CharStats, MANA_ON_HIT_DEALT, MANA_ON_HIT_TAKEN, MANA_REGEN_PER_SEC, PassiveDef, ROLE_SKILL, SHEET_ENEMIES, SHEET_PET, SHEET_STAFF, SkillDef, statsAtLevel } from '../data/combatStats';
-import { applyDamage, gainMana, healAmount, magicDamage, physicalDamage, pickEnemyTarget, pickStaffTarget, shieldAmount } from '../utils/combat';
-import { skillName } from '../data/descriptions';
-import { COUNTRY_BY_ID } from '../data/countries';
-import { gridToScreen, screenToGrid, TILE_H, TILE_W } from './isoMath';
 import {
-  drawBattleFloorRug,
-  drawBossDesk,
-  drawCountryPlateau,
-  drawEnemySprite,
-  drawFloorSlabEdge,
-  drawFloorTile,
-  drawForegroundSilhouettes,
-  drawHeroStanding,
-  drawOfficeBackWalls,
-  drawOfficeProps,
-} from './pixelSprites';
-import { resolveArenaFacing } from './facing';
+  formatMoney,
+  getEnemyGold,
+  getEnemyStats,
+  getHeroCombatStats,
+} from '../utils/balance';
+import { HEROES, HERO_BY_ID } from '../data/heroes';
+import { ENEMY_BY_ID } from '../data/enemies';
+import { COUNTRY_BY_ID, PET_BY_ID } from '../data/countries';
+import {
+  aggregatePassives,
+  getHeroSkill,
+} from '../utils/passives';
+import {
+  EnemyMechanicState,
+  MAGE_BASIC_SPLASH_PCT,
+  MAGE_BASIC_SPLASH_TILES,
+  SHREDDER_BOSS_HP_PCT,
+  SHREDDER_KNOCKBACK_TILES,
+  SUPPORT_BASIC_HEAL_PCT,
+  TANK_AGGRO_TILES,
+  bossDeskHp,
+  decayStacks,
+  empoweredProfile,
+  enemyArmorMult,
+  freshMechanicState,
+  isFlying,
+  registerStackHit,
+  rollElite,
+  slowResistMult,
+  stackDamageMult,
+  stackManaMult,
+  MANA_ON_HIT,
+  MANA_ON_HURT,
+  MANA_PER_SEC,
+} from '../utils/combat';
+import {
+  drawSprite,
+  enemySpritePath,
+  heroSpritePath,
+  PET_SPRITE_FOLDER,
+  selectPose,
+  spritePath,
+} from './artManifest';
+import { drawEnemySpriteAt, drawHeroStandingAt, drawPetSpriteAt } from './pixelSprites';
 import { sfx } from '../utils/sound';
+
+// ---------------------------------------------------------------------------
+// Flat-stage battle (Campaign / Arena / Bot). The player's team holds the
+// LEFT side facing right (arena-turned-180 artwork); enemies enter from the
+// RIGHT and advance on the boss desk at the left end. One ground line, no
+// isometric grid — built to receive the transparent pose artwork as-is.
+// ---------------------------------------------------------------------------
+
+const STAGE_W = 960;
+const STAGE_H = 540;
+const BASELINE_Y = 440;
+const TILE_PX = 54;
+const DESK_X = 78;
+const SHREDDER_LINE_X = 170;
+const PLAYER_LEASH_X = 540;
+const ENEMY_LEASH_X = 420;
+
+const playerSlotX = (slot: number) => 404 - slot * 30;
+const enemySlotX = (slot: number) => 556 + slot * 30;
 
 interface BattleUnit {
   uid: string;
-  heroId: string;
-  role: string;
-  gx: number;
-  gy: number;
+  side: 'player' | 'enemy';
+  heroId?: string;
+  enemyType?: EnemyType;
+  petId?: PetId;
+  role?: HeroDef['role'];
+  x: number;
+  yOff: number;
+  homeX: number;
   hp: number;
   maxHp: number;
-  baseHp: number;
-  stats: CharStats;
-  skill: SkillDef;
-  passive: PassiveDef;
+  atk: number;
+  rangePx: number;
+  aspd: number;
+  crit: number;
+  critDmg: number;
+  speed: number;
   mana: number;
-  manaCap: number;
   stacks: number;
+  empowered: boolean;
+  lastHitAt: number;
   cooldown: number;
   shield: number;
   shieldUntil: number;
+  stunUntil: number;
   boundUntil: number;
-  isAttackingUntil: number;
-  stunUntil: number;
-  slowUntil: number;
+  castUntil: number;
+  attackAnimUntil: number;
+  hitFlashUntil: number;
+  dyingUntil: number;
+  knockedOut: boolean;
+  buffAspdPct: number;
+  buffUntil: number;
+  dmgTakenMult: number;
+  healMult: number;
+  skillDmgMult: number;
+  manaGainMult: number;
+  tauntedBy: string | null;
   slowPct: number;
-  aspdBuffUntil: number;
-  aspdBuffPct: number;
-  roomDmgBuffPct: number;
-  roomDmgBuffUntil: number;
-  roomDmgStacks: number;
-  hitStacks: number;
-  hitCount: number;
-  passiveTimer: number;
-  empoweredNext: boolean;
-  stealthUntil: number;
-  reviveUsed: boolean;
-  reviveAt: number;
-  killDmgBonusPct: number;
-  targetUid: string;
-}
-
-interface BattleEnemy {
-  uid: string;
-  type: EnemyType;
-  gx: number;
-  gy: number;
-  hp: number;
-  maxHp: number;
-  stats: CharStats;
-  skill: SkillDef;
-  passive: PassiveDef;
-  mana: number;
-  manaCap: number;
-  cooldown: number;
-  buffed: boolean;
   slowUntil: number;
-  slowPct: number;
-  stunUntil: number;
+  burnDps: number;
+  burnUntil: number;
+  gold: number;
   isBoss: boolean;
-  bossPhase: number;
-  phaseDmgPct: number;
-  marks: number;
-  bugs: number;
-  coinHits: number;
-  markUntil: number;
-  markPct: number;
-  shredUntil: number;
-  shredPct: number;
-  stealthUntil: number;
-  firstHitDone: boolean;
-  hitCount: number;
-  stunImmuneUntil: number;
+  isElite: boolean;
+  elitePassive?: string;
+  mech?: EnemyMechanicState;
+  isPet: boolean;
 }
 
-interface BattleZone {
-  gx: number;
-  gy: number;
-  radius: number;
-  until: number;
-  tickSec: number;
-  nextTick: number;
-  side: 'staff' | 'enemy';
-  tickPctAtk: number;
-  tickPctMatk: number;
-  slowPct: number;
-  shredPct: number;
-  pull: boolean;
-  sourceStats: CharStats;
-  sourceUid: string;
-  allyDmgBuffPct: number;
-  allyCritBuffPct: number;
+interface FloatText {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  age: number;
+  big?: boolean;
+}
+
+interface Projectile {
+  x: number;
+  y: number;
+  targetUid: string;
+  dmg: number;
+  side: 'player' | 'enemy';
+  empowered: boolean;
+  fromUid: string;
+  ranged: boolean;
 }
 
 interface BattleCanvasProps {
@@ -131,33 +157,24 @@ interface BattleCanvasProps {
   relics?: Record<string, number>;
   waves: StageWave[];
   enemyLevel: number;
+  stageNum?: number;
   isArena?: boolean;
   arenaEnemyTeam?: BattlePlacement[];
+  arenaOpponentPower?: number;
   speedMult: 1 | 2;
+  /** Increment to buy back one shredder charge. */
   shredderSignal: number;
-  onTileClickPrepare: (gx: number, gy: number) => void;
-  onBattleEnd: (won: boolean, goldEarned: number, bossHpPct: number) => void;
+  equippedPets?: PetId[];
+  onSlotClickPrepare: (slot: number) => void;
+  onBattleEnd: (won: boolean, goldEarned: number, kills: number, totalEnemyHp: number, deskHpPct: number) => void;
   onSkillBanner: (text: string) => void;
   onWaveProgress: (currentWave: number, totalWaves: number) => void;
-  petCatLevel?: number;
+  onProgress?: (goldEarned: number, kills: number, totalEnemyHp: number) => void;
+  onShredderCharges?: (charges: number) => void;
 }
 
-export const PLACEABLE_TILES: { gx: number; gy: number }[] = [
-  { gx: -2, gy: -1 },
-  { gx: -2, gy: 0 },
-  { gx: -2, gy: 1 },
-  { gx: -1, gy: -2 },
-  { gx: -1, gy: -1 },
-  { gx: -1, gy: 1 },
-  { gx: -1, gy: 2 },
-  { gx: 0, gy: -2 },
-  { gx: 0, gy: -1 },
-  { gx: 0, gy: 1 },
-  { gx: 0, gy: 2 },
-  { gx: 1, gy: -1 },
-  { gx: 1, gy: 0 },
-  { gx: 1, gy: 1 },
-];
+let uidCounter = 0;
+const nextUid = () => `u${++uidCounter}`;
 
 export const BattleCanvas: React.FC<BattleCanvasProps> = ({
   country,
@@ -169,224 +186,1144 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
   relics,
   waves,
   enemyLevel,
-  isArena,
+  stageNum = 1,
+  isArena = false,
   arenaEnemyTeam,
+  arenaOpponentPower,
   speedMult,
   shredderSignal,
-  onTileClickPrepare,
+  equippedPets = [],
+  onSlotClickPrepare,
   onBattleEnd,
   onSkillBanner,
   onWaveProgress,
-  petCatLevel,
+  onProgress,
+  onShredderCharges,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stateRef = useRef<{
     units: BattleUnit[];
-    enemies: BattleEnemy[];
-    bossHp: number;
-    bossMaxHp: number;
+    floats: FloatText[];
+    projectiles: Projectile[];
+    time: number;
     waveIdx: number;
-    waveTimer: number;
-    elapsed: number;
+    spawnQueue: { type: EnemyType; at: number; hpScale: number }[];
+    waveDelayUntil: number;
     goldEarned: number;
-    finished: boolean;
-    shredderUsed: boolean;
-    projectiles: { x: number; y: number; tx: number; ty: number; p: number; color: string }[];
-    floats: { x: number; y: number; text: string; color: string; age: number }[];
-    rings: { x: number; y: number; r: number; color: string; age: number }[];
-    zones: BattleZone[];
-    coins: { gx: number; gy: number; value: number }[];
-  }>({
-    units: [],
-    enemies: [],
-    bossHp: 600,
-    bossMaxHp: 600,
-    waveIdx: 0,
-    waveTimer: 0.6,
-    elapsed: 0,
-    goldEarned: 0,
-    finished: false,
-    shredderUsed: false,
-    projectiles: [],
-    floats: [],
-    rings: [],
-    zones: [],
-    coins: [],
-  });
+    kills: number;
+    totalEnemyHp: number;
+    deskHp: number;
+    deskMaxHp: number;
+    shredderCharges: number;
+    banner: string;
+    bannerUntil: number;
+    ended: boolean;
+    lastShredderSignal: number;
+    lastProgressAt: number;
+  } | null>(null);
+  const propsRef = useRef({ phase, placements, selectedHeroToPlace, speedMult, shredderSignal });
+  propsRef.current = { phase, placements, selectedHeroToPlace, speedMult, shredderSignal };
 
-  useEffect(() => {
-    if (phase !== 'fighting') return;
+  const buildHeroUnit = (
+    heroId: string,
+    side: 'player' | 'enemy',
+    slot: number,
+    owned: OwnedHero,
+    bonuses: ReturnType<typeof aggregatePassives>['perHero'][string] | undefined,
+    scale = 1
+  ): BattleUnit => {
+    const hero = HERO_BY_ID[heroId];
+    const stats = getHeroCombatStats(hero, owned, relics as Record<RelicId, number> | undefined, bonuses);
+    const x = side === 'player' ? playerSlotX(slot) : enemySlotX(slot);
+    return {
+      uid: nextUid(),
+      side,
+      heroId,
+      role: hero.role,
+      x,
+      yOff: (slot % 2) * 7,
+      homeX: x,
+      hp: Math.round(stats.hp * scale),
+      maxHp: Math.round(stats.hp * scale),
+      atk: stats.atk * scale,
+      rangePx: stats.range * TILE_PX,
+      aspd: stats.aspd,
+      crit: stats.crit,
+      critDmg: stats.critDmg,
+      speed: Math.max(30, stats.moveSpeed * TILE_PX),
+      mana: 0,
+      stacks: 0,
+      empowered: false,
+      lastHitAt: 0,
+      cooldown: 0,
+      shield: 0,
+      shieldUntil: 0,
+      stunUntil: 0,
+      boundUntil: 0,
+      castUntil: 0,
+      attackAnimUntil: 0,
+      hitFlashUntil: 0,
+      dyingUntil: 0,
+      knockedOut: false,
+      buffAspdPct: 0,
+      buffUntil: 0,
+      dmgTakenMult: stats.dmgTakenMult,
+      healMult: stats.healMult,
+      skillDmgMult: stats.skillDmgMult,
+      manaGainMult: stats.manaGainMult,
+      tauntedBy: null,
+      slowPct: 0,
+      slowUntil: 0,
+      burnDps: 0,
+      burnUntil: 0,
+      gold: 0,
+      isBoss: false,
+      isElite: false,
+      isPet: false,
+    };
+  };
 
-    const units: BattleUnit[] = placements.map((pl, idx) => {
-      const def = HERO_BY_ID[pl.heroId];
-      const owned = ownedHeroes[pl.heroId];
-      const stats = getHeroCombatStats(def, owned, relics as any);
-      const sheet = SHEET_STAFF[pl.heroId];
-      return {
-        uid: `u_${idx}_${pl.heroId}`,
-        heroId: pl.heroId,
-        role: def.role,
-        gx: pl.gx,
-        gy: pl.gy,
-        hp: stats.hp,
-        maxHp: stats.hp,
-        baseHp: sheet ? sheet.stats.hp : stats.hp,
-        stats: stats.full,
-        skill: sheet ? sheet.skill : ROLE_SKILL[def.role],
-        passive: sheet ? sheet.passive : { id: 'none' },
+  const buildOpponentTeam = (): BattleUnit[] => {
+    let team = arenaEnemyTeam;
+    if (!team || team.length === 0) {
+      // Revenge / power-only opponents: pick strong heroes of the country.
+      const synth = (h: HeroDef): OwnedHero => ({
+        heroId: h.id,
+        level: Math.max(1, enemyLevel),
+        stars: 1,
+        shards: 0,
+        assignedRoomId: null,
+        equipment: {},
+      });
+      const pool = HEROES.filter((h) => h.country === country)
+        .sort(
+          (a, b) =>
+            getHeroCombatStats(b, synth(b), relics as Record<RelicId, number> | undefined).power -
+            getHeroCombatStats(a, synth(a), relics as Record<RelicId, number> | undefined).power
+        )
+        .slice(0, 5);
+      team = pool.map((h, i) => ({ heroId: h.id, slot: i }));
+    }
+    const synthOwned: Record<string, OwnedHero> = {};
+    for (const p of team) {
+      synthOwned[p.heroId] = {
+        heroId: p.heroId,
+        level: Math.max(1, enemyLevel),
+        stars: 1,
+        shards: 0,
+        assignedRoomId: null,
+        equipment: {},
+      };
+    }
+    const rawPower = team.reduce((sum, p) => {
+      const h = HERO_BY_ID[p.heroId];
+      return h ? sum + getHeroCombatStats(h, synthOwned[p.heroId], relics as Record<RelicId, number> | undefined).power : sum;
+    }, 0);
+    const target = arenaOpponentPower ?? rawPower;
+    const scale = rawPower > 0 ? Math.max(0.3, Math.min(3, target / rawPower)) : 1;
+    const oppPassives = aggregatePassives(
+      team
+        .map((p) => ({ def: HERO_BY_ID[p.heroId], owned: synthOwned[p.heroId] }))
+        .filter((x) => x.def)
+    );
+    return team
+      .filter((p) => HERO_BY_ID[p.heroId])
+      .map((p) => buildHeroUnit(p.heroId, 'enemy', p.slot, synthOwned[p.heroId], oppPassives.perHero[p.heroId], scale));
+  };
+
+  const initBattle = () => {
+    const placedHeroes = placements
+      .map((p) => ({ def: HERO_BY_ID[p.heroId], owned: ownedHeroes[p.heroId] }))
+      .filter((x) => x.def && x.owned);
+    const passives = aggregatePassives(placedHeroes);
+    const units: BattleUnit[] = placements
+      .filter((p) => HERO_BY_ID[p.heroId] && ownedHeroes[p.heroId])
+      .map((p) => buildHeroUnit(p.heroId, 'player', p.slot, ownedHeroes[p.heroId], passives.perHero[p.heroId]));
+
+    // Equipped pets fight beside the team (simple melee, no mana/skills).
+    const ctf = COUNTRY_BY_ID[country]?.costMultiplier ?? 1;
+    equippedPets.forEach((petId, i) => {
+      const pet = PET_BY_ID[petId];
+      if (!pet) return;
+      const x = playerSlotX(Math.min(7, placements.length + i)) - 14;
+      units.push({
+        uid: nextUid(),
+        side: 'player',
+        petId,
+        x,
+        yOff: 4,
+        homeX: x,
+        hp: Math.round(pet.battleHp * ctf),
+        maxHp: Math.round(pet.battleHp * ctf),
+        atk: pet.battleAtk * ctf,
+        rangePx: 1.1 * TILE_PX,
+        aspd: 1.1,
+        crit: 0.1,
+        critDmg: 1.65,
+        speed: 62,
         mana: 0,
-        manaCap: stats.manaCap,
         stacks: 0,
-        cooldown: 0.2,
+        empowered: false,
+        lastHitAt: 0,
+        cooldown: 0,
         shield: 0,
         shieldUntil: 0,
-        boundUntil: 0,
-        isAttackingUntil: 0,
         stunUntil: 0,
-        slowUntil: 0,
+        boundUntil: 0,
+        castUntil: 0,
+        attackAnimUntil: 0,
+        hitFlashUntil: 0,
+        dyingUntil: 0,
+        knockedOut: false,
+        buffAspdPct: 0,
+        buffUntil: 0,
+        dmgTakenMult: 1,
+        healMult: 1,
+        skillDmgMult: 1,
+        manaGainMult: 1,
+        tauntedBy: null,
         slowPct: 0,
-        aspdBuffUntil: 0,
-        aspdBuffPct: 0,
-        roomDmgBuffPct: 0,
-        roomDmgBuffUntil: 0,
-        roomDmgStacks: 0,
-        hitStacks: 0,
-        hitCount: 0,
-        passiveTimer: 0,
-        empoweredNext: false,
-        stealthUntil: 0,
-        reviveUsed: false,
-        reviveAt: 0,
-        killDmgBonusPct: 0,
-        targetUid: '',
-      };
+        slowUntil: 0,
+        burnDps: 0,
+        burnUntil: 0,
+        gold: 0,
+        isBoss: false,
+        isElite: false,
+        isPet: true,
+      });
     });
 
-    if (propsRef.current.petCatLevel && propsRef.current.petCatLevel > 0) {
-      const catStats = statsAtLevel(SHEET_PET.stats, Math.min(20, propsRef.current.petCatLevel));
-      units.push({
-        uid: 'u_pet_cat', heroId: 'office_cat', role: 'support',
-        gx: -1.5, gy: 2.2, hp: catStats.hp, maxHp: catStats.hp, baseHp: SHEET_PET.stats.hp,
-        stats: catStats, skill: SHEET_PET.skill, passive: SHEET_PET.passive,
-        mana: 0, manaCap: catStats.manaCap, stacks: 0, cooldown: 0.2, shield: 0, shieldUntil: 0,
-        boundUntil: 0, isAttackingUntil: 0, stunUntil: 0, slowUntil: 0, slowPct: 0,
-        aspdBuffUntil: 0, aspdBuffPct: 0, roomDmgBuffPct: 0, roomDmgBuffUntil: 0, roomDmgStacks: 0,
-        hitStacks: 0, hitCount: 0, passiveTimer: 0, empoweredNext: false, stealthUntil: 0,
-        reviveUsed: false, reviveAt: 0, killDmgBonusPct: 0, targetUid: '',
-      });
-    }
-    const initialEnemies: BattleEnemy[] = [];
-    if (isArena && arenaEnemyTeam) {
-      arenaEnemyTeam.forEach((op, idx) => {
-        const def = HERO_BY_ID[op.heroId];
-        const stats = getHeroCombatStats(def, {
-          heroId: op.heroId,
-          level: Math.max(1, enemyLevel),
-          stars: 1,
-          shards: 0,
-        });
-        const arenaType: EnemyType =
-          def.role === 'tank' ? 'senior_inspector' : def.role === 'mage' ? 'audit_drone' : 'tax_officer';
-        const sheetE = SHEET_ENEMIES[arenaType];
-        initialEnemies.push({
-          uid: `ae_${idx}`,
-          type: arenaType,
-          gx: 2.8 - (idx % 2) * 0.7,
-          gy: -1.5 + idx * 0.75,
-          hp: stats.hp,
-          maxHp: stats.hp,
-          stats: stats.full,
-          skill: { id: 'none' },
-          passive: sheetE ? sheetE.passive : { id: 'none' },
-          mana: 0,
-          manaCap: stats.manaCap,
-          cooldown: 0.4,
-          buffed: false,
-          slowUntil: 0,
-          slowPct: 0,
-          stunUntil: 0,
-          isBoss: false,
-          bossPhase: 1,
-          phaseDmgPct: 0,
-          marks: 0,
-          bugs: 0,
-          coinHits: 0,
-          markUntil: 0,
-          markPct: 0,
-          shredUntil: 0,
-          shredPct: 0,
-          stealthUntil: 0,
-          firstHitDone: true,
-          hitCount: 0,
-          stunImmuneUntil: 0,
-        });
-      });
-    }
+    if (isArena) units.push(...buildOpponentTeam());
 
+    const deskMax = isArena ? 0 : bossDeskHp(stageNum, COUNTRY_BY_ID[country]?.costMultiplier ?? 1);
     stateRef.current = {
       units,
-      enemies: initialEnemies,
-      bossHp: 600 + enemyLevel * 30,
-      bossMaxHp: 600 + enemyLevel * 30,
-      waveIdx: isArena ? 1 : 0,
-      waveTimer: 0.8,
-      elapsed: 0,
-      goldEarned: 0,
-      finished: false,
-      shredderUsed: false,
-      projectiles: [],
       floats: [],
-      rings: [],
-      zones: [],
-      coins: [],
+      projectiles: [],
+      time: 0,
+      waveIdx: -1,
+      spawnQueue: [],
+      waveDelayUntil: 0.6,
+      goldEarned: 0,
+      kills: 0,
+      totalEnemyHp: 0,
+      deskHp: deskMax,
+      deskMaxHp: deskMax,
+      shredderCharges: 1,
+      banner: '',
+      bannerUntil: 0,
+      ended: false,
+      lastShredderSignal: shredderSignal,
+      lastProgressAt: 0,
     };
-    onWaveProgress(isArena ? 1 : 0, isArena ? 1 : waves.length);
-  }, [phase]);
+    onWaveProgress(0, isArena ? 1 : waves.length);
+    onShredderCharges?.(1);
+  };
 
   useEffect(() => {
-    if (shredderSignal <= 0 || phase !== 'fighting') return;
-    const st = stateRef.current;
-    if (st.shredderUsed) return;
-    st.shredderUsed = true;
-    sfx.skill();
-    onSkillBanner(lang === 'vi' ? 'MÁY HỦY TÀI LIỆU KHẨN CẤP!' : 'EMERGENCY PAPER SHREDDER!');
-    for (const e of st.enemies) {
-      const dmg = Math.round(e.maxHp * 0.55);
-      e.hp -= dmg;
-      const pt = gridToScreen(e.gx, e.gy);
-      st.floats.push({ x: pt.x, y: pt.y - 35, text: `-${dmg}`, color: '#F97316', age: 0 });
-    }
-  }, [shredderSignal, phase, lang]);
+    initBattle();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const propsRef = useRef({
-    country,
-    lang,
-    phase,
-    placements,
-    selectedHeroToPlace,
-    waves,
-    enemyLevel,
-    isArena,
-    speedMult,
-    onBattleEnd,
-    onSkillBanner,
-    onWaveProgress,
-    petCatLevel,
-  });
-  propsRef.current = {
-    country,
-    lang,
-    phase,
-    placements,
-    selectedHeroToPlace,
-    waves,
-    enemyLevel,
-    isArena,
-    speedMult,
-    onBattleEnd,
-    onSkillBanner,
-    onWaveProgress,
-    petCatLevel,
+  useEffect(() => {
+    if (phase === 'fighting') initBattle();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase === 'fighting']);
+
+  // ---- combat helpers ------------------------------------------------------
+  const alive = (u: BattleUnit) => u.hp > 0 && !u.knockedOut;
+  const foesOf = (st: NonNullable<typeof stateRef.current>, u: BattleUnit) =>
+    st.units.filter((x) => x.side !== u.side && alive(x));
+  const alliesOf = (st: NonNullable<typeof stateRef.current>, u: BattleUnit) =>
+    st.units.filter((x) => x.side === u.side && alive(x));
+
+  const addFloat = (st: NonNullable<typeof stateRef.current>, x: number, y: number, text: string, color: string, big = false) => {
+    st.floats.push({ x, y, text, color, age: 0, big });
+  };
+
+  const damageUnit = (
+    st: NonNullable<typeof stateRef.current>,
+    target: BattleUnit,
+    rawDmg: number,
+    opts: { attacker?: BattleUnit; ranged?: boolean; empowered?: boolean; skill?: boolean } = {}
+  ) => {
+    if (!alive(target)) return;
+    const mech = target.mech;
+    // Stamp Officer shield blocks ranged basics (not empowered / skills).
+    if (mech && mech.shieldHp > 0 && opts.ranged && !opts.empowered && !opts.skill) {
+      mech.shieldHp -= rawDmg;
+      addFloat(st, target.x, BASELINE_Y - 120, 'BLOCKED', '#E2E8F0');
+      return;
+    }
+    let dmg = rawDmg * target.dmgTakenMult;
+    if (target.enemyType) dmg *= enemyArmorMult(target.enemyType, target.hp, target.maxHp, target.elitePassive);
+    // Copycat reflects marksman basics.
+    if (
+      target.enemyType === 'copycat_auditor' &&
+      opts.attacker?.role === 'marksman' &&
+      !opts.empowered &&
+      !opts.skill
+    ) {
+      damageUnit(st, opts.attacker, rawDmg * 0.35, {});
+    }
+    if (target.shield > 0 && st.time < target.shieldUntil) {
+      const absorbed = Math.min(target.shield, dmg);
+      target.shield -= absorbed;
+      dmg -= absorbed;
+    }
+    target.hp -= dmg;
+    target.hitFlashUntil = st.time + 0.12;
+    if (target.heroId) {
+      const stackMana = stackManaMult(target.stacks);
+      target.mana = Math.min(100, target.mana + MANA_ON_HURT * target.manaGainMult * stackMana);
+      if (target.role === 'tank') target.lastHitAt = st.time;
+    }
+    addFloat(st, target.x, BASELINE_Y - 118, `-${Math.round(dmg)}`, target.side === 'player' ? '#FB7185' : '#FFD23F');
+    if (target.hp <= 0) {
+      target.hp = 0;
+      target.dyingUntil = st.time + 0.55;
+      if (target.heroId || target.isPet) target.knockedOut = true;
+      if (target.enemyType) {
+        st.kills += 1;
+        const tankKill = opts.attacker?.role === 'tank';
+        const g = Math.round(target.gold * (tankKill ? 1.25 : 1));
+        st.goldEarned += g;
+        addFloat(st, target.x, BASELINE_Y - 140, `+${formatMoney(g)}`, '#FFD23F');
+        if (target.enemyType === 'audit_robot') {
+          for (const u of st.units) {
+            if (u.side === 'enemy' && u.uid !== target.uid && alive(u)) {
+              u.stunUntil = Math.max(u.stunUntil, st.time + 0.5);
+            }
+          }
+          addFloat(st, target.x, BASELINE_Y - 160, 'EMP!', '#22D3EE', true);
+        }
+      }
+    }
+  };
+
+  const healUnit = (st: NonNullable<typeof stateRef.current>, target: BattleUnit, amount: number) => {
+    if (!alive(target)) return;
+    const healed = Math.min(target.maxHp - target.hp, amount);
+    if (healed <= 0) return;
+    target.hp += healed;
+    addFloat(st, target.x, BASELINE_Y - 118, `+${Math.round(healed)}`, '#34D399');
+  };
+
+  const castSkill = (st: NonNullable<typeof stateRef.current>, u: BattleUnit) => {
+    const hero = u.heroId ? HERO_BY_ID[u.heroId] : null;
+    if (!hero) return;
+    const skill = getHeroSkill(hero);
+    u.mana = 0;
+    u.castUntil = st.time + 0.45;
+    const name = lang === 'vi' ? hero.skillNameVi : hero.skillName;
+    addFloat(st, u.x, BASELINE_Y - 150, name.toUpperCase(), '#FFD23F', true);
+    if (u.side === 'player') onSkillBanner(name);
+    const foes = foesOf(st, u);
+    const allies = alliesOf(st, u);
+    const dmgBase = u.atk * ((skill.dmgPct ?? 0) / 100) * u.skillDmgMult;
+    const radiusTiles = skill.radius ?? 0;
+    const frontmost = (list: BattleUnit[]) =>
+      list.length === 0 ? null : list.reduce((a, b) => (u.side === 'player' ? (a.x < b.x ? a : b) : a.x > b.x ? a : b));
+    const applyDebuffs = (target: BattleUnit) => {
+      if ((skill.slowPct ?? 0) > 0) {
+        target.slowPct = Math.max(target.slowPct, (skill.slowPct ?? 0) / 100);
+        target.slowUntil = st.time + (skill.slowSec ?? 0);
+      }
+      if ((skill.stunSec ?? 0) > 0) target.stunUntil = Math.max(target.stunUntil, st.time + (skill.stunSec ?? 0));
+      if ((skill.dotPct ?? 0) > 0) {
+        target.burnDps = (u.atk * (skill.dotPct ?? 0)) / 100;
+        target.burnUntil = st.time + (skill.dotSec ?? 0);
+      }
+      if (skill.knockback) {
+        target.x += (u.side === 'player' ? 1 : -1) * 2 * TILE_PX;
+      }
+    };
+
+    if (skill.kind === 'heal' || (skill.healPct ?? 0) > 0) {
+      const healAmt = (ally: BattleUnit) => (ally.maxHp * (skill.healPct ?? 0)) / 100 * u.healMult;
+      if (radiusTiles > 0) {
+        for (const a of allies) {
+          if (Math.abs(a.x - u.x) <= radiusTiles * TILE_PX) healUnit(st, a, healAmt(a));
+        }
+      } else {
+        const weakest = allies.reduce((a, b) => (a.hp / a.maxHp < b.hp / b.maxHp ? a : b), u);
+        healUnit(st, weakest, healAmt(weakest));
+      }
+      if ((skill.buffAspdPct ?? 0) > 0) {
+        for (const a of allies) {
+          a.buffAspdPct = skill.buffAspdPct ?? 0;
+          a.buffUntil = st.time + (skill.buffSec ?? 0);
+        }
+      }
+      return;
+    }
+    if (skill.kind === 'shield') {
+      u.shield = (u.maxHp * (skill.shieldPct ?? 0)) / 100;
+      u.shieldUntil = st.time + (skill.shieldSec ?? 0);
+      if ((skill.tauntSec ?? 0) > 0) {
+        for (const f of foes) {
+          if (Math.abs(f.x - u.x) <= (skill.tauntRadius ?? 3) * TILE_PX) f.tauntedBy = u.uid;
+        }
+      }
+      if (dmgBase > 0) {
+        for (const f of foes) {
+          if (Math.abs(f.x - u.x) <= Math.max(1, radiusTiles) * TILE_PX) {
+            damageUnit(st, f, dmgBase, { attacker: u, skill: true });
+            applyDebuffs(f);
+          }
+        }
+      }
+      return;
+    }
+    if (skill.kind === 'dash') {
+      const target =
+        u.role === 'assassin'
+          ? foes.reduce((a, b) => (a.hp < b.hp ? a : b), foes[0])
+          : frontmost(foes);
+      if (target) {
+        u.x = target.x + (u.side === 'player' ? -46 : 46);
+        const crit = u.role === 'assassin' || skill.critGuaranteed;
+        damageUnit(st, target, dmgBase * (crit ? u.critDmg : 1), { attacker: u, skill: true });
+        applyDebuffs(target);
+      }
+      return;
+    }
+    if (skill.kind === 'multi') {
+      const inRange = foes.filter((f) => Math.abs(f.x - u.x) <= Math.max(u.rangePx, 3.5 * TILE_PX));
+      const pool = inRange.length > 0 ? inRange : foes;
+      for (let i = 0; i < (skill.hits ?? 1) && pool.length > 0; i++) {
+        const target = pool[Math.floor(Math.random() * pool.length)];
+        damageUnit(st, target, dmgBase, { attacker: u, skill: true });
+        applyDebuffs(target);
+      }
+      return;
+    }
+    if (skill.kind === 'aoe') {
+      const center = frontmost(foes);
+      if (center) {
+        for (const f of foes) {
+          if (Math.abs(f.x - center.x) <= radiusTiles * TILE_PX) {
+            damageUnit(st, f, dmgBase, { attacker: u, skill: true });
+            applyDebuffs(f);
+          }
+        }
+      }
+      return;
+    }
+    // single
+    const target = frontmost(foes);
+    if (target) {
+      damageUnit(st, target, dmgBase, { attacker: u, skill: true });
+      applyDebuffs(target);
+    }
+  };
+
+  const spawnEnemy = (st: NonNullable<typeof stateRef.current>, type: EnemyType, hpScale = 1) => {
+    const def = ENEMY_BY_ID[type];
+    const elitePassive = def.isBoss ? undefined : rollElite(stageNum);
+    const isElite = Boolean(elitePassive);
+    const stats = getEnemyStats(def.baseHp, def.baseAtk, enemyLevel, country, isElite, def.isBoss);
+    const maxHp = Math.round(stats.hp * hpScale);
+    st.totalEnemyHp += maxHp;
+    st.units.push({
+      uid: nextUid(),
+      side: 'enemy',
+      enemyType: type,
+      x: STAGE_W + 40 + Math.random() * 60,
+      yOff: Math.random() * 10,
+      homeX: STAGE_W,
+      hp: maxHp,
+      maxHp,
+      atk: Math.round(stats.atk * (elitePassive === 'brutal' ? 1.2 : 1)),
+      rangePx: Math.max(40, def.range * 42),
+      aspd: 0.9,
+      crit: 0,
+      critDmg: 1,
+      speed: def.speed * 42 * (elitePassive === 'swift' ? 1.2 : 1),
+      mana: 0,
+      stacks: 0,
+      empowered: false,
+      lastHitAt: 0,
+      cooldown: 0.4,
+      shield: 0,
+      shieldUntil: 0,
+      stunUntil: 0,
+      boundUntil: 0,
+      castUntil: 0,
+      attackAnimUntil: 0,
+      hitFlashUntil: 0,
+      dyingUntil: 0,
+      knockedOut: false,
+      buffAspdPct: 0,
+      buffUntil: 0,
+      dmgTakenMult: elitePassive === 'armored' ? 0.85 : 1,
+      healMult: 1,
+      skillDmgMult: 1,
+      manaGainMult: 1,
+      tauntedBy: null,
+      slowPct: 0,
+      slowUntil: 0,
+      burnDps: 0,
+      burnUntil: 0,
+      gold: getEnemyGold(def.goldReward, enemyLevel, country, isElite, def.isBoss),
+      isBoss: Boolean(def.isBoss),
+      isElite,
+      elitePassive,
+      mech: { ...freshMechanicState(type, maxHp, st.time), elitePassive },
+      isPet: false,
+    });
+  };
+
+  const startWave = (st: NonNullable<typeof stateRef.current>, idx: number) => {
+    st.waveIdx = idx;
+    st.shredderCharges = 1;
+    onShredderCharges?.(1);
+    // Revive the team between waves.
+    for (const u of st.units) {
+      if (u.side === 'player') {
+        u.hp = u.maxHp;
+        u.knockedOut = false;
+        u.mana = 0;
+        u.stacks = 0;
+        u.empowered = false;
+        u.shield = 0;
+        u.x = u.homeX;
+      }
+    }
+    const wave = waves[idx];
+    st.spawnQueue = [];
+    let t = st.time + 0.4;
+    for (const group of wave.enemies) {
+      for (let i = 0; i < group.count; i++) {
+        st.spawnQueue.push({ type: group.type, at: t, hpScale: 1 });
+        t += 0.7;
+      }
+    }
+    const label =
+      wave.flag === 'huge'
+        ? lang === 'vi'
+          ? 'ĐỢT KHỔNG LỒ!'
+          : 'HUGE WAVE!'
+        : wave.flag === 'final'
+        ? lang === 'vi'
+          ? 'ĐỢT CUỐI!'
+          : 'FINAL WAVE!'
+        : `${lang === 'vi' ? 'ĐỢT' : 'WAVE'} ${idx + 1}`;
+    st.banner = label;
+    st.bannerUntil = st.time + 1.6;
+    onWaveProgress(idx + 1, waves.length);
+    sfx.click();
+  };
+
+  const fireShredder = (st: NonNullable<typeof stateRef.current>) => {
+    if (st.shredderCharges <= 0) return;
+    st.shredderCharges -= 1;
+    onShredderCharges?.(st.shredderCharges);
+    sfx.victory();
+    st.banner = lang === 'vi' ? 'MÁY HỦY TÀI LIỆU!' : 'EMERGENCY SHREDDER!';
+    st.bannerUntil = st.time + 1.4;
+    for (const u of st.units) {
+      if (u.side !== 'enemy' || !alive(u) || u.x > STAGE_W / 2) continue;
+      if (u.isBoss) {
+        damageUnit(st, u, u.maxHp * SHREDDER_BOSS_HP_PCT, { skill: true });
+        u.x += SHREDDER_KNOCKBACK_TILES * TILE_PX;
+      } else {
+        damageUnit(st, u, u.hp + u.shield + 9999, { skill: true });
+      }
+    }
+  };
+
+  const stepBattle = (st: NonNullable<typeof stateRef.current>, dt: number) => {
+    st.time += dt;
+    const time = st.time;
+
+    // Shredder rebuy signal
+    if (propsRef.current.shredderSignal !== st.lastShredderSignal) {
+      st.lastShredderSignal = propsRef.current.shredderSignal;
+      st.shredderCharges += 1;
+      onShredderCharges?.(st.shredderCharges);
+    }
+
+    if (!isArena) {
+      // Spawn queue
+      while (st.spawnQueue.length > 0 && st.spawnQueue[0].at <= time) {
+        const s = st.spawnQueue.shift()!;
+        spawnEnemy(st, s.type, s.hpScale);
+      }
+      const enemiesLeft = st.units.some((u) => u.side === 'enemy' && (alive(u) || u.dyingUntil > time));
+      if (!enemiesLeft && st.spawnQueue.length === 0 && !st.ended) {
+        if (st.waveIdx + 1 < waves.length) {
+          if (time >= st.waveDelayUntil) startWave(st, st.waveIdx + 1);
+        } else if (st.waveIdx >= 0) {
+          st.ended = true;
+          onBattleEnd(true, st.goldEarned, st.kills, st.totalEnemyHp, st.deskMaxHp > 0 ? st.deskHp / st.deskMaxHp : 1);
+          return;
+        }
+      }
+      if (st.waveIdx < 0 && time >= st.waveDelayUntil && waves.length > 0) startWave(st, 0);
+      // Shredder auto-fire at the desk line
+      if (st.shredderCharges > 0 && st.units.some((u) => u.side === 'enemy' && alive(u) && u.x < SHREDDER_LINE_X)) {
+        fireShredder(st);
+      }
+      if (st.deskHp <= 0 && !st.ended) {
+        st.ended = true;
+        onBattleEnd(false, st.goldEarned, st.kills, st.totalEnemyHp, 0);
+        return;
+      }
+    } else {
+      const playerAlive = st.units.some((u) => u.side === 'player' && alive(u));
+      const enemyAlive = st.units.some((u) => u.side === 'enemy' && alive(u));
+      if ((!playerAlive || !enemyAlive) && !st.ended && time > 0.5) {
+        st.ended = true;
+        onBattleEnd(enemyAlive === false && playerAlive, st.goldEarned, st.kills, st.totalEnemyHp, 1);
+        return;
+      }
+    }
+
+    // Robot aura + team-leader heal aura (campaign enemies)
+    const robotAlive = st.units.some((u) => u.enemyType === 'audit_robot' && alive(u));
+    const leaderAlive = st.units.filter((u) => u.enemyType === 'team_leader' && alive(u));
+
+    for (const u of st.units) {
+      if (!alive(u)) continue;
+      // Burn / regen
+      if (u.burnDps > 0 && time < u.burnUntil) damageUnit(st, u, u.burnDps * dt, {});
+      if (u.elitePassive === 'regen') u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.01 * dt);
+      if (!alive(u)) continue;
+
+      const stunned = time < u.stunUntil || time < u.boundUntil;
+      const mech = u.mech;
+      if (mech && mech.undergroundUntil > time) continue;
+      if (mech && u.enemyType === 'undercover_auditor' && mech.stealthed) {
+        const near = st.units.some((x) => x.side === 'player' && alive(x) && Math.abs(x.x - u.x) < 70);
+        if (near) mech.stealthed = false;
+      }
+      // Boss phases
+      if (mech && u.isBoss) {
+        const frac = u.hp / u.maxHp;
+        if (mech.bossPhase === 1 && frac < 0.66) {
+          mech.bossPhase = 2;
+          u.shield = u.maxHp * 0.25;
+          u.shieldUntil = time + 9999;
+          addFloat(st, u.x, BASELINE_Y - 170, 'PHASE 2!', '#FB7185', true);
+          for (let i = 0; i < 3; i++) spawnEnemy(st, 'tax_officer', 0.6);
+        } else if (mech.bossPhase === 2 && frac < 0.33) {
+          mech.bossPhase = 3;
+          u.speed *= 1.3;
+          addFloat(st, u.x, BASELINE_Y - 170, 'PHASE 3!', '#FB7185', true);
+        }
+      }
+      if (mech && u.enemyType === 'stamp_officer' && !mech.enraged && u.hp / u.maxHp < 0.3) {
+        mech.enraged = true;
+        u.speed *= 1.4;
+        u.atk *= 1.4;
+        addFloat(st, u.x, BASELINE_Y - 150, 'ENRAGE!', '#FB7185', true);
+      }
+      if (stunned) continue;
+
+      const foes = foesOf(st, u);
+      const slowMult = time < u.slowUntil ? 1 - u.slowPct * (u.enemyType ? slowResistMult(u.enemyType) : 1) : 1;
+
+      // ---- hero / pet AI ----
+      if (u.heroId || u.isPet) {
+        if (u.heroId) {
+          const ss = { stacks: u.stacks, empowered: u.empowered, lastHitAt: u.lastHitAt };
+          decayStacks(ss, time);
+          u.stacks = ss.stacks;
+          u.empowered = ss.empowered;
+          u.lastHitAt = ss.lastHitAt;
+          if (foes.length > 0) {
+            u.mana = Math.min(100, u.mana + MANA_PER_SEC * dt * u.manaGainMult * stackManaMult(u.stacks));
+          }
+          if (u.mana >= 100) {
+            const skill = getHeroSkill(HERO_BY_ID[u.heroId]);
+            const needsTarget = skill.kind !== 'heal' && skill.kind !== 'shield' && (skill.healPct ?? 0) <= 0;
+            if (!needsTarget || foes.length > 0) castSkill(st, u);
+          }
+        }
+        // Target: assassin weakest; others frontmost (closest to own side).
+        const canHit = (f: BattleUnit) =>
+          !(f.enemyType ? isFlying(f.enemyType) : false) || u.rangePx > 1.6 * TILE_PX || u.role === 'mage' || u.role === 'support';
+        const candidates = foes.filter(canHit);
+        let target: BattleUnit | null = null;
+        if (u.tauntedBy) target = foes.find((f) => f.uid === u.tauntedBy) ?? null;
+        if (!target && candidates.length > 0) {
+          target =
+            u.role === 'assassin'
+              ? candidates.reduce((a, b) => (a.hp < b.hp ? a : b))
+              : candidates.reduce((a, b) => (u.side === 'player' ? (a.x < b.x ? a : b) : a.x > b.x ? a : b));
+        }
+        const buffMult = time < u.buffUntil ? 1 + u.buffAspdPct / 100 : 1;
+        u.cooldown -= dt * buffMult;
+        if (target) {
+          const dist = Math.abs(target.x - u.x);
+          if (dist > u.rangePx) {
+            // Advance (melee), leashed to own half.
+            const dir = target.x > u.x ? 1 : -1;
+            const leash = u.side === 'player' ? PLAYER_LEASH_X : ENEMY_LEASH_X;
+            const next = u.x + dir * u.speed * slowMult * dt;
+            u.x = u.side === 'player' ? Math.min(next, leash) : Math.max(next, leash);
+          } else if (u.cooldown <= 0) {
+            u.cooldown = 1 / Math.max(0.2, u.aspd);
+            u.attackAnimUntil = time + 0.25;
+            const isCrit = Math.random() < u.crit || u.empowered;
+            // Register the hit first: returns true when this attack is empowered.
+            let wasEmpowered = u.empowered;
+            if (u.heroId && u.role) {
+              const ss = { stacks: u.stacks, empowered: u.empowered, lastHitAt: u.lastHitAt };
+              wasEmpowered = registerStackHit(ss, time, u.role, isCrit);
+              u.stacks = ss.stacks;
+              u.empowered = ss.empowered;
+              u.lastHitAt = ss.lastHitAt;
+              u.mana = Math.min(100, u.mana + MANA_ON_HIT * u.manaGainMult * stackManaMult(u.stacks));
+            }
+            const stackMult = wasEmpowered ? 1 : stackDamageMult(u.stacks);
+            let dmg = u.atk * stackMult * (isCrit ? u.critDmg : 1);
+            const ranged = u.rangePx > 1.6 * TILE_PX;
+            if (wasEmpowered && u.role) {
+              const prof = empoweredProfile(u.role);
+              dmg *= prof.dmgMult;
+              if (prof.healAoePct > 0) {
+                for (const a of alliesOf(st, u)) {
+                  if (Math.abs(a.x - u.x) <= prof.healRadiusTiles * TILE_PX) {
+                    healUnit(st, a, (a.maxHp * prof.healAoePct) / 100 * u.healMult);
+                  }
+                }
+              }
+              if (prof.selfShieldPct > 0) {
+                u.shield = (u.maxHp * prof.selfShieldPct) / 100;
+                u.shieldUntil = time + 4;
+              }
+              if (prof.pierce) {
+                for (const f of foes) damageUnit(st, f, dmg, { attacker: u, ranged, empowered: true });
+              } else {
+                damageUnit(st, target, dmg, { attacker: u, ranged, empowered: true });
+                if (prof.splashPct > 0) {
+                  for (const f of foes) {
+                    if (f.uid !== target.uid && Math.abs(f.x - target.x) <= prof.splashRadiusTiles * TILE_PX) {
+                      damageUnit(st, f, dmg * (prof.splashPct / 100), { attacker: u, ranged, empowered: true });
+                    }
+                  }
+                }
+                if (prof.knockback) target.x += (u.side === 'player' ? 1 : -1) * 2 * TILE_PX;
+                if (prof.slowPct > 0) {
+                  target.slowPct = Math.max(target.slowPct, prof.slowPct / 100);
+                  target.slowUntil = time + prof.slowSec;
+                }
+              }
+            } else if (ranged) {
+              st.projectiles.push({
+                x: u.x,
+                y: BASELINE_Y - 80,
+                targetUid: target.uid,
+                dmg,
+                side: u.side,
+                empowered: false,
+                fromUid: u.uid,
+                ranged: true,
+              });
+              if (u.role === 'mage') {
+                for (const f of foes) {
+                  if (f.uid !== target.uid && Math.abs(f.x - target.x) <= MAGE_BASIC_SPLASH_TILES * TILE_PX) {
+                    damageUnit(st, f, dmg * (MAGE_BASIC_SPLASH_PCT / 100), { attacker: u, ranged: true });
+                  }
+                }
+              }
+            } else {
+              damageUnit(st, target, dmg, { attacker: u, ranged: false });
+            }
+            // Support basics also mend the weakest ally.
+            if (u.role === 'support') {
+              const allies = alliesOf(st, u);
+              const weakest = allies.reduce((a, b) => (a.hp / a.maxHp < b.hp / b.maxHp ? a : b), u);
+              healUnit(st, weakest, (weakest.maxHp * SUPPORT_BASIC_HEAL_PCT) / 100 * u.healMult);
+              const ss = { stacks: u.stacks, empowered: u.empowered, lastHitAt: u.lastHitAt };
+              registerStackHit(ss, time, 'support', false);
+              u.stacks = ss.stacks;
+              u.empowered = ss.empowered;
+              u.lastHitAt = ss.lastHitAt;
+            }
+          }
+        } else if (u.role === 'tank') {
+          // Patrol around home.
+          const patrolTarget = u.homeX + Math.sin(time * 0.7 + u.homeX) * 34;
+          u.x += Math.sign(patrolTarget - u.x) * Math.min(Math.abs(patrolTarget - u.x), 46 * dt);
+        } else {
+          u.x += (u.homeX - u.x) * Math.min(1, dt * 2);
+        }
+        continue;
+      }
+
+      // ---- campaign enemy AI ----
+      if (u.enemyType) {
+        // Team-leader heal aura
+        if (leaderAlive.length > 0 && u.enemyType !== 'team_leader') {
+          const near = leaderAlive.some((l) => Math.abs(l.x - u.x) < 150);
+          if (near) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.04 * dt);
+        }
+        const auraSpeed = robotAlive && u.enemyType !== 'audit_robot' ? 1.3 : 1;
+        const auraAtk = robotAlive && u.enemyType !== 'audit_robot' ? 1.25 : 1;
+        // Sprinter burst
+        let burstMult = 1;
+        if (mech && u.enemyType === 'tax_sprinter') {
+          if (time >= mech.burstUntil && time >= mech.burstCooldownAt) {
+            mech.burstUntil = time + 1;
+            mech.burstCooldownAt = time + 4;
+          }
+          if (time < mech.burstUntil) burstMult = 1.6;
+        }
+        // Demolition throws mini sprinters
+        if (mech && u.enemyType === 'demolition_auditor' && time >= mech.throwCooldownAt) {
+          mech.throwCooldownAt = time + 6;
+          spawnEnemy(st, 'tax_sprinter', 0.5);
+        }
+        // Red-tape bind
+        if (mech && u.enemyType === 'red_tape_officer') {
+          if (mech.bindWarnAt > 0 && time >= mech.bindWarnAt) {
+            const target = st.units.find((x) => x.uid === mech.bindTargetUid && alive(x));
+            if (target) {
+              target.boundUntil = time + 3;
+              addFloat(st, target.x, BASELINE_Y - 150, 'BOUND!', '#22D3EE', true);
+            }
+            mech.bindWarnAt = 0;
+            mech.bindTargetUid = null;
+          } else if (time >= mech.bindCooldownAt) {
+            const candidates = st.units.filter((x) => x.side === 'player' && alive(x) && Math.abs(x.x - u.x) <= u.rangePx + 60);
+            if (candidates.length > 0) {
+              mech.bindCooldownAt = time + 6;
+              mech.bindWarnAt = time + 1;
+              mech.bindTargetUid = candidates[0].uid;
+              u.castUntil = time + 1;
+              addFloat(st, u.x, BASELINE_Y - 150, '!', '#FB7185', true);
+            }
+          }
+        }
+
+        // Target selection
+        let target: BattleUnit | null = null;
+        if (u.tauntedBy) target = st.units.find((x) => x.uid === u.tauntedBy && alive(x)) ?? null;
+        if (!target) {
+          const players = st.units.filter((x) => x.side === 'player' && alive(x));
+          if (players.length > 0) {
+            if (u.enemyType === 'undercover_auditor') {
+              const backline = players.filter((p) => p.rangePx > 1.6 * TILE_PX);
+              target = (backline.length > 0 ? backline : players).reduce((a, b) => (a.x < b.x ? a : b));
+            } else {
+              const tankNear = players.find((p) => p.role === 'tank' && Math.abs(p.x - u.x) <= TANK_AGGRO_TILES * TILE_PX);
+              target = tankNear ?? players.reduce((a, b) => (Math.abs(a.x - u.x) < Math.abs(b.x - u.x) ? a : b));
+            }
+          }
+        }
+
+        u.cooldown -= dt * auraSpeed;
+        if (target) {
+          const dist = Math.abs(target.x - u.x);
+          if (dist > u.rangePx) {
+            u.x -= u.speed * slowMult * auraSpeed * burstMult * dt;
+          } else if (u.cooldown <= 0) {
+            u.cooldown = 1 / Math.max(0.2, u.aspd);
+            u.attackAnimUntil = time + 0.25;
+            // Tax Officer Stamp Slam / boss P3 slam
+            const slamReady =
+              mech &&
+              ((u.enemyType === 'tax_officer' && time >= mech.slamCooldownAt) ||
+                (u.isBoss && mech.bossPhase === 3 && time >= mech.slamCooldownAt));
+            if (slamReady && mech) {
+              mech.slamCooldownAt = time + (u.isBoss ? 4 : 5);
+              const slamDmg = u.atk * (u.isBoss ? 2 : 1.5) * auraAtk;
+              for (const p of st.units) {
+                if (p.side === 'player' && alive(p) && Math.abs(p.x - u.x) <= 70) {
+                  damageUnit(st, p, slamDmg, { attacker: u });
+                  p.stunUntil = Math.max(p.stunUntil, time + 0.5);
+                }
+              }
+              addFloat(st, u.x, BASELINE_Y - 150, 'STAMP SLAM!', '#FB7185', true);
+            } else if (u.rangePx > 1.6 * TILE_PX) {
+              st.projectiles.push({
+                x: u.x,
+                y: BASELINE_Y - 80,
+                targetUid: target.uid,
+                dmg: u.atk * auraAtk,
+                side: 'enemy',
+                empowered: false,
+                fromUid: u.uid,
+                ranged: true,
+              });
+            } else {
+              let atkMult = auraAtk;
+              if (u.enemyType === 'tax_officer') {
+                const mates = st.units.filter((x) => x.enemyType === 'tax_officer' && x.uid !== u.uid && alive(x) && Math.abs(x.x - u.x) < 80).length;
+                atkMult *= 1 + Math.min(0.25, mates * 0.05);
+              }
+              if (u.enemyType === 'team_leader') atkMult *= 1.1;
+              damageUnit(st, target, u.atk * atkMult, { attacker: u });
+            }
+          }
+        } else {
+          // No defenders left: march on the desk.
+          if (u.x > DESK_X + 30) {
+            u.x -= u.speed * slowMult * auraSpeed * burstMult * dt;
+          } else if (u.cooldown <= 0) {
+            u.cooldown = 1 / Math.max(0.2, u.aspd);
+            u.attackAnimUntil = time + 0.25;
+            st.deskHp -= u.atk * auraAtk;
+            addFloat(st, DESK_X, BASELINE_Y - 150, `-${Math.round(u.atk * auraAtk)}`, '#FB7185');
+          }
+        }
+      }
+    }
+
+    // Projectiles
+    st.projectiles = st.projectiles.filter((p) => {
+      const target = st.units.find((x) => x.uid === p.targetUid);
+      if (!target || !alive(target)) return false;
+      const dir = target.x > p.x ? 1 : -1;
+      p.x += dir * 420 * dt;
+      if (Math.abs(target.x - p.x) < 18) {
+        const attacker = st.units.find((x) => x.uid === p.fromUid);
+        damageUnit(st, target, p.dmg, { attacker, ranged: p.ranged, empowered: p.empowered });
+        return false;
+      }
+      return p.x > -60 && p.x < STAGE_W + 60;
+    });
+
+    // Cleanup dead enemies after death pose
+    st.units = st.units.filter((u) => !(u.enemyType && u.hp <= 0 && u.dyingUntil > 0 && time >= u.dyingUntil));
+
+    // Floats
+    st.floats = st.floats
+      .map((f) => ({ ...f, age: f.age + dt, y: f.y - dt * 26 }))
+      .filter((f) => f.age < 0.9);
+
+    if (onProgress && time - st.lastProgressAt > 0.5) {
+      st.lastProgressAt = time;
+      onProgress(st.goldEarned, st.kills, st.totalEnemyHp);
+    }
+  };
+
+  // ---- rendering -----------------------------------------------------------
+  const drawBars = (ctx: CanvasRenderingContext2D, u: BattleUnit, cx: number, topY: number) => {
+    const bw = 46;
+    ctx.fillStyle = '#09040F';
+    ctx.fillRect(cx - bw / 2 - 1, topY - 1, bw + 2, 7);
+    ctx.fillStyle = u.side === 'player' ? '#34C759' : '#D92B2B';
+    ctx.fillRect(cx - bw / 2, topY, Math.max(0, bw * Math.max(0, u.hp / u.maxHp)), 5);
+    if (u.shield > 0) {
+      ctx.fillStyle = '#E2E8F0';
+      ctx.fillRect(cx - bw / 2, topY, Math.min(bw, (bw * u.shield) / u.maxHp), 2);
+    }
+    if (u.heroId) {
+      ctx.fillStyle = '#09040F';
+      ctx.fillRect(cx - bw / 2 - 1, topY + 6, bw + 2, 5);
+      ctx.fillStyle = '#1CCAD8';
+      ctx.fillRect(cx - bw / 2, topY + 7, bw * Math.min(1, u.mana / 100), 3);
+      for (let i = 0; i < Math.min(5, u.stacks); i++) {
+        ctx.fillStyle = u.empowered ? '#FF7A00' : '#FFD23F';
+        ctx.fillRect(cx - 14 + i * 6, topY - 7, 5, 4);
+      }
+    }
+  };
+
+  const drawUnit = (ctx: CanvasRenderingContext2D, st: NonNullable<typeof stateRef.current>, u: BattleUnit) => {
+    const time = st.time;
+    const baseY = BASELINE_Y + u.yOff;
+    const flying = u.enemyType ? isFlying(u.enemyType) : false;
+    const drawY = flying ? baseY - 56 : baseY;
+    const knocked = u.knockedOut || u.hp <= 0;
+    const casting = time < u.castUntil;
+    const attacking = time < u.attackAnimUntil;
+    const stunned = time < u.stunUntil || time < u.boundUntil;
+    const moving = alive(u) && !attacking && !casting && !stunned;
+
+    let drewSprite = false;
+    if (u.heroId) {
+      const pose = selectPose({
+        dying: knocked && u.dyingUntil > 0,
+        knockedOut: knocked,
+        stunned,
+        casting,
+        castPhase: casting ? 1 - (u.castUntil - time) / 0.45 : 0,
+        attacking,
+        attackPhase: attacking ? 1 - (u.attackAnimUntil - time) / 0.25 : 0,
+        arena: true,
+      });
+      const path = heroSpritePath(u.heroId, pose);
+      if (path) {
+        // Player team faces right (arena pose as-is); opponents face left.
+        drewSprite = drawSprite(ctx, path, u.x, drawY, 128, u.side === 'enemy', knocked ? 0.85 : 1);
+      }
+      if (!drewSprite) {
+        const hero = HERO_BY_ID[u.heroId];
+        drawHeroStandingAt(ctx, u.x, drawY, 2.7, hero.appearance, time, {
+          hpRatio: Math.max(0, u.hp / u.maxHp),
+          manaRatio: u.mana / 100,
+          stacks: u.stacks,
+          isAttacking: attacking,
+          hitFlash: time < u.hitFlashUntil,
+          knockedOut: knocked,
+          isMoving: moving,
+          heroId: u.heroId,
+          role: u.role,
+          country: hero.country,
+          dir: u.side === 'player' ? 1 : -1,
+        });
+        drewSprite = true; // bars drawn by fallback
+      }
+    } else if (u.enemyType) {
+      const def = ENEMY_BY_ID[u.enemyType];
+      const pose = selectPose({
+        dying: u.hp <= 0,
+        knockedOut: false,
+        stunned,
+        casting,
+        castPhase: casting ? 1 - (u.castUntil - time) / 0.45 : 0,
+        attacking,
+        attackPhase: attacking ? 1 - (u.attackAnimUntil - time) / 0.25 : 0,
+        arena: false,
+      });
+      const path = enemySpritePath(u.enemyType, pose);
+      const h = u.isBoss ? 168 : u.isElite ? 140 : 120;
+      if (path) {
+        drewSprite = drawSprite(ctx, path, u.x, drawY, h, false, u.mech?.stealthed ? 0.4 : 1);
+      }
+      if (!drewSprite) {
+        drawEnemySpriteAt(ctx, u.x, drawY, 2.5, u.enemyType, def.suitColor, def.accentColor, time, {
+          hpRatio: Math.max(0, u.hp / u.maxHp),
+          isBoss: u.isBoss,
+          hitFlash: time < u.hitFlashUntil,
+          flip: true,
+        });
+        drewSprite = true;
+      }
+      if (u.isElite) {
+        ctx.strokeStyle = '#FFD23F';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(u.x, drawY + 2, 30, 8, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    } else if (u.petId) {
+      const folder = PET_SPRITE_FOLDER[u.petId];
+      if (folder) {
+        drewSprite = drawSprite(ctx, spritePath(folder, 'full-body'), u.x, drawY, 64, false, 1);
+      }
+      if (!drewSprite) {
+        drawPetSpriteAt(ctx, u.x, drawY, 2.2, u.petId, time);
+        drewSprite = true;
+      }
+    }
+    drawBars(ctx, u, u.x, drawY - (u.isBoss ? 178 : 138));
+  };
+
+  const drawScene = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+    const st = stateRef.current;
+    if (!st) return;
+    const scale = Math.max(0.4, Math.min(w / STAGE_W, h / STAGE_H, 1.6));
+    const ox = (w - STAGE_W * scale) / 2;
+    const oy = (h - STAGE_H * scale) / 2;
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.scale(scale, scale);
+
+    // Backdrop: office wall + floor (flat stage)
+    const wallGrad = ctx.createLinearGradient(0, 0, 0, BASELINE_Y);
+    wallGrad.addColorStop(0, '#2B1B45');
+    wallGrad.addColorStop(1, '#1B1030');
+    ctx.fillStyle = wallGrad;
+    ctx.fillRect(0, 0, STAGE_W, BASELINE_Y);
+    ctx.fillStyle = '#3A2A18';
+    ctx.fillRect(0, BASELINE_Y, STAGE_W, STAGE_H - BASELINE_Y);
+    ctx.fillStyle = '#54391F';
+    ctx.fillRect(0, BASELINE_Y, STAGE_W, 6);
+    // Windows + country sign
+    ctx.fillStyle = '#16283F';
+    for (let i = 0; i < 5; i++) ctx.fillRect(140 + i * 170, 60, 110, 130);
+    ctx.fillStyle = '#1E3A5C';
+    for (let i = 0; i < 5; i++) ctx.fillRect(146 + i * 170, 66, 98, 118);
+    ctx.fillStyle = '#FFD23F';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.textAlign = 'center';
+    const cDef = COUNTRY_BY_ID[country];
+    ctx.fillText(`${cDef?.flag ?? ''} ${lang === 'vi' ? cDef?.nameVi ?? '' : cDef?.name ?? ''}`, STAGE_W / 2, 40);
+
+    // Boss desk (campaign): the lose condition, at the left end.
+    if (!isArena) {
+      ctx.fillStyle = '#4A2C14';
+      ctx.fillRect(DESK_X - 52, BASELINE_Y - 58, 104, 58);
+      ctx.fillStyle = '#6B4220';
+      ctx.fillRect(DESK_X - 58, BASELINE_Y - 66, 116, 12);
+      ctx.fillStyle = '#FFD23F';
+      ctx.font = 'bold 20px sans-serif';
+      ctx.fillText('👑', DESK_X, BASELINE_Y - 76);
+      // Desk HP bar
+      const bw = 120;
+      ctx.fillStyle = '#09040F';
+      ctx.fillRect(DESK_X - bw / 2 - 1, BASELINE_Y - 104, bw + 2, 10);
+      ctx.fillStyle = st.deskHp / Math.max(1, st.deskMaxHp) > 0.35 ? '#34C759' : '#D92B2B';
+      ctx.fillRect(DESK_X - bw / 2, BASELINE_Y - 103, bw * Math.max(0, st.deskHp / Math.max(1, st.deskMaxHp)), 8);
+      // Shredder line marker
+      ctx.strokeStyle = st.shredderCharges > 0 ? 'rgba(255,210,63,0.7)' : 'rgba(148,163,184,0.35)';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(SHREDDER_LINE_X, BASELINE_Y - 190);
+      ctx.lineTo(SHREDDER_LINE_X, BASELINE_Y + 14);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#FFD23F';
+      ctx.font = 'bold 16px sans-serif';
+      ctx.fillText('🗑️', SHREDDER_LINE_X, BASELINE_Y - 196);
+    }
+
+    // Prepare-phase slot markers
+    if (propsRef.current.phase === 'prepare') {
+      const placedSlots = new Set(propsRef.current.placements.map((p) => p.slot));
+      for (let s = 0; s < 8; s++) {
+        const x = playerSlotX(s);
+        ctx.strokeStyle = placedSlots.has(s) ? 'rgba(52,199,89,0.9)' : 'rgba(255,210,63,0.8)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(x, BASELINE_Y + 6, 26, 9, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#FFD23F';
+        ctx.font = 'bold 15px sans-serif';
+        ctx.fillText(String(s + 1), x, BASELINE_Y + 26);
+      }
+    }
+
+    // Units sorted by yOff (depth)
+    const sorted = [...st.units].sort((a, b) => a.yOff - b.yOff);
+    for (const u of sorted) drawUnit(ctx, st, u);
+
+    // Projectiles
+    for (const p of st.projectiles) {
+      ctx.fillStyle = p.side === 'player' ? '#7DD3FC' : '#FB7185';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Floats
+    ctx.textAlign = 'center';
+    for (const f of st.floats) {
+      ctx.font = f.big ? 'bold 26px sans-serif' : 'bold 17px sans-serif';
+      ctx.fillStyle = f.color;
+      ctx.globalAlpha = Math.max(0, 1 - f.age / 0.9);
+      ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.globalAlpha = 1;
+
+    // Banner
+    if (st.banner && st.time < st.bannerUntil) {
+      ctx.font = 'bold 44px sans-serif';
+      ctx.fillStyle = '#FFD23F';
+      ctx.strokeStyle = '#09040F';
+      ctx.lineWidth = 6;
+      ctx.strokeText(st.banner, STAGE_W / 2, 150);
+      ctx.fillText(st.banner, STAGE_W / 2, 150);
+    }
+
+    ctx.restore();
   };
 
   useEffect(() => {
@@ -394,733 +1331,70 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-
-    let animId = 0;
+    let raf = 0;
     let last = performance.now();
-
     const loop = (now: number) => {
-      const rawDt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      const {
-        country: curCountry,
-        phase: curPhase,
-        placements: curPlacements,
-        waves: curWaves,
-        enemyLevel: curLv,
-        isArena: arenaMode,
-        speedMult: spdM,
-      } = propsRef.current;
-
-      const dt = rawDt * (curPhase === 'fighting' ? spdM : 1);
-      const timeSec = now / 1000;
-
-      const parent = canvas.parentElement;
-      if (parent) {
-        const dpr = window.devicePixelRatio || 1;
-        const w = parent.clientWidth;
-        const h = parent.clientHeight;
-        if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
-          canvas.width = Math.floor(w * dpr);
-          canvas.height = Math.floor(h * dpr);
+      try {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const W = Math.max(1, Math.round(rect.width * dpr));
+        const H = Math.max(1, Math.round(rect.height * dpr));
+        if (canvas.width !== W || canvas.height !== H) {
+          canvas.width = W;
+          canvas.height = H;
         }
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const rawDt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        const st = stateRef.current;
+        if (st && propsRef.current.phase === 'fighting' && !st.ended) {
+          stepBattle(st, rawDt * propsRef.current.speedMult);
+        } else if (st) {
+          st.time += rawDt; // idle animation in prepare
+        }
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.fillStyle = '#0D0617';
+        ctx.fillRect(0, 0, W, H);
+        drawScene(ctx, W, H);
+      } catch (err) {
+        // Never freeze on a black frame: log and keep the loop alive.
+        console.error('BattleCanvas frame error', err);
       }
-
-      const viewW = canvas.clientWidth;
-      const viewH = canvas.clientHeight;
-      const st = stateRef.current;
-
-      if (curPhase === 'fighting' && !st.finished) {
-        st.elapsed += dt;
-        const now = st.elapsed;
-        const cLang = propsRef.current.lang;
-
-        const floatAt = (gx: number, gy: number, text: string, color: string, dy = -30) => {
-          const pt = gridToScreen(gx, gy);
-          st.floats.push({ x: pt.x, y: pt.y + dy, text, color, age: 0 });
-        };
-        const effArmor = (e: BattleEnemy) => Math.max(0, e.stats.armor * (1 - (now < e.shredUntil ? e.shredPct / 100 : 0)));
-        const effMr = (e: BattleEnemy) => e.stats.mr;
-        const markMult = (e: BattleEnemy) => 1 + (now < e.markUntil ? e.markPct / 100 : 0);
-        const unitDmgMult = (u: BattleUnit) => {
-          let m = 1 + u.killDmgBonusPct / 100;
-          if (now < u.roomDmgBuffUntil) m *= 1 + (u.roomDmgBuffPct * u.roomDmgStacks) / 100;
-          const ps = u.passive;
-          if (ps.lowHpDmgBuffPct && u.hp / u.maxHp < (ps.lowHpThresholdPct ?? 40) / 100) m *= 1 + ps.lowHpDmgBuffPct / 100;
-          for (const z of st.zones) {
-            if (z.side === 'staff' && now < z.until && Math.hypot(z.gx - u.gx, z.gy - u.gy) <= z.radius) m *= 1 + z.allyDmgBuffPct / 100;
-          }
-          return m;
-        };
-        const unitCrit = (u: BattleUnit) => {
-          let c = u.stats.crit;
-          for (const z of st.zones) {
-            if (z.side === 'staff' && now < z.until && Math.hypot(z.gx - u.gx, z.gy - u.gy) <= z.radius) c += z.allyCritBuffPct / 100;
-          }
-          return Math.min(0.6, c);
-        };
-        const unitAspd = (u: BattleUnit) => {
-          let a = u.stats.aspd;
-          if (now < u.aspdBuffUntil) a *= 1 + u.aspdBuffPct / 100;
-          if (u.passive.hitAspdStackPct) a *= 1 + (u.passive.hitAspdStackPct * u.hitStacks) / 100;
-          if (now < u.slowUntil) a *= 1 - u.slowPct / 100;
-          if (now < u.boundUntil) a *= 0.55;
-          return a;
-        };
-
-        const damageEnemy = (src: BattleUnit, e: BattleEnemy, pct: number, kind: 'physical' | 'magic', guaranteedCrit = false): number => {
-          if (e.hp <= 0) return 0;
-          const mult = unitDmgMult(src) * markMult(e);
-          const res = kind === 'physical'
-            ? physicalDamage(src.stats.atk * mult, pct, effArmor(e), src.stats.pen, unitCrit(src), Math.random, guaranteedCrit)
-            : magicDamage(src.stats.matk * mult, pct, effMr(e), src.stats.mpen, unitCrit(src), Math.random, guaranteedCrit);
-          e.hp -= res.amount;
-          floatAt(e.gx, e.gy, `-${res.amount}${res.isCrit ? '!' : ''}`, res.isCrit ? '#FB923C' : '#FACC15', res.isCrit ? -36 : -30);
-          gainMana(src, MANA_ON_HIT_DEALT);
-          if (src.passive.lifestealPct && src.hp / src.maxHp < (src.passive.lowHpThresholdPct ?? 40) / 100) {
-            const heal = Math.round(res.amount * (src.passive.lifestealPct / 100));
-            src.hp = Math.min(src.maxHp, src.hp + heal);
-            if (heal > 0) floatAt(src.gx, src.gy, `+${heal}`, '#4ADE80');
-          }
-          if (e.hp <= 0) onEnemyKilled(src, e);
-          return res.amount;
-        };
-
-        const damageUnit = (e: BattleEnemy, u: BattleUnit, pct: number, kind: 'physical' | 'magic', multOverride?: number): number => {
-          if (u.hp <= 0) return 0;
-          let mult = (multOverride ?? 1) * (1 + e.phaseDmgPct / 100) * (e.buffed ? 1 + (e.passive.auraDmgPct ?? 10) / 100 : 1);
-          if (e.passive.firstHitMult && !e.firstHitDone) { mult *= e.passive.firstHitMult; e.firstHitDone = true; }
-          if (e.passive.bossBurnPct && e.hp / e.maxHp < (e.passive.bossBurnThresholdPct ?? 30) / 100 && kind === 'physical') {
-            const burn = magicDamage(e.stats.matk, e.passive.bossBurnPct * 4, u.stats.mr, e.stats.mpen, 0);
-            applyDamage(u, burn.amount);
-          }
-          const res = kind === 'physical'
-            ? physicalDamage(e.stats.atk * mult, pct, u.stats.armor, e.stats.pen, e.stats.crit)
-            : magicDamage(e.stats.matk * mult, pct, u.stats.mr, e.stats.mpen, e.stats.crit);
-          const dealt = applyDamage(u, res.amount);
-          floatAt(u.gx, u.gy, `-${res.amount}`, '#EF4444', -26);
-          gainMana(u, MANA_ON_HIT_TAKEN);
-          if (u.hp <= 0) onUnitDown(u);
-          return dealt;
-        };
-
-        const healUnit = (healer: BattleUnit, target: BattleUnit, pctMatk: number, pctMaxHp = 0, pctMissing = 0) => {
-          if (target.hp <= 0) return;
-          const heal = healAmount(healer.stats.matk, pctMatk, target.maxHp, target.hp, pctMaxHp, pctMissing);
-          target.hp = Math.min(target.maxHp, target.hp + heal);
-          if (heal > 0) floatAt(target.gx, target.gy, `+${heal}`, '#4ADE80', -32);
-        };
-
-        const onEnemyKilled = (src: BattleUnit | null, e: BattleEnemy) => {
-          st.goldEarned += ENEMY_BY_ID[e.type].goldReward;
-          if (e.passive.deathStunAlliesSec) {
-            for (const o of st.enemies) {
-              if (o !== e && o.hp > 0 && Math.hypot(o.gx - e.gx, o.gy - e.gy) <= (e.passive.auraRadius ?? 3)) {
-                o.stunUntil = now + (e.passive.deathStunAlliesSec ?? 0.5);
-              }
-            }
-          }
-          if (src) {
-            const ps = src.passive;
-            if (ps.killHealPctMaxHp) healUnit(src, src, 0, ps.killHealPctMaxHp);
-            if (ps.killMoveBuffPct) { src.aspdBuffPct = Math.max(src.aspdBuffPct, ps.killMoveBuffPct); src.aspdBuffUntil = now + (ps.killMoveBuffSec ?? 2); }
-            if (ps.stealthSec) src.stealthUntil = now + ps.stealthSec;
-            if (ps.killDmgStackPct) src.killDmgBonusPct = Math.min(ps.killDmgStackMaxPct ?? 20, src.killDmgBonusPct + ps.killDmgStackPct);
-            if (ps.coinDropChance && Math.random() * 100 < ps.coinDropChance) {
-              st.coins.push({ gx: e.gx, gy: e.gy, value: 3 });
-            }
-          }
-          // Team Spirit room morale: any ally kill buffs the room
-          for (const u of st.units) {
-            if (u.hp > 0 && u.passive.killRoomDmgBuffPct) {
-              u.roomDmgBuffPct = u.passive.killRoomDmgBuffPct;
-              u.roomDmgStacks = Math.min(u.passive.killRoomDmgBuffStacks ?? 5, u.roomDmgStacks + 1);
-              u.roomDmgBuffUntil = now + (u.passive.killRoomDmgBuffSec ?? 5);
-            }
-          }
-        };
-
-        const onUnitDown = (u: BattleUnit) => {
-          if (u.passive.reviveOnce && !u.reviveUsed) {
-            u.reviveUsed = true;
-            u.hp = 1;
-            u.reviveAt = now + 3;
-            u.stealthUntil = now + 3;
-            floatAt(u.gx, u.gy, cLang === 'vi' ? 'CHÍN MẠNG!' : 'NINE LIVES!', '#4ADE80', -36);
-          }
-        };
-
-        const castSkill = (u: BattleUnit, target: BattleEnemy | null) => {
-          const sk = u.skill;
-          u.mana = 0;
-          u.stacks = 0;
-          sfx.skill();
-          const def = HERO_BY_ID[u.heroId];
-          const hName = u.heroId === 'office_cat' ? (cLang === 'vi' ? SHEET_PET.nameVi : SHEET_PET.nameEn) : cLang === 'vi' && def.nameVi ? def.nameVi : def.name;
-          const sName = SHEET_STAFF[u.heroId] || u.heroId === 'office_cat' ? skillName(sk.id, cLang) : (cLang === 'vi' ? def.skillNameVi : def.skillName);
-          propsRef.current.onSkillBanner(`${hName}: ${sName}!`);
-          const sp = gridToScreen(u.gx, u.gy);
-          st.rings.push({ x: sp.x, y: sp.y, r: 10, color: '#FACC15', age: 0 });
-          if (u.passive.empoweredNextPct) u.empoweredNext = true;
-
-          const aliveEnemies = st.enemies.filter((e) => e.hp > 0);
-          const aliveUnits = st.units.filter((x) => x.hp > 0);
-          const lowestAlly = [...aliveUnits].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
-
-          if (sk.coins && sk.dmgPctAtk) {
-            for (let i = 0; i < sk.coins && aliveEnemies.length > 0; i++) {
-              const e = aliveEnemies[Math.floor(Math.random() * aliveEnemies.length)];
-              if (e.hp <= 0) continue;
-              e.coinHits += 1;
-              damageEnemy(u, e, sk.dmgPctAtk, 'physical');
-              if (sk.stunCoinThreshold && e.coinHits >= sk.stunCoinThreshold && sk.stunSec) {
-                e.stunUntil = now + sk.stunSec;
-                e.coinHits = 0;
-              }
-            }
-            return;
-          }
-          if (sk.healPctMatk || sk.healPctMaxHp || sk.healPctMissingHp) {
-            if (sk.radius) {
-              for (const a of aliveUnits) healUnit(u, a, sk.healPctMatk ?? 0, sk.healPctMaxHp ?? 0, sk.healPctMissingHp ?? 0);
-            } else if (lowestAlly) {
-              healUnit(u, lowestAlly, sk.healPctMatk ?? 0, sk.healPctMaxHp ?? 0, sk.healPctMissingHp ?? 0);
-            }
-          }
-          if (sk.shieldFlatBase || sk.shieldPctMaxHp) {
-            u.shield = Math.max(u.shield, shieldAmount(u.maxHp, u.baseHp, sk.shieldFlatBase ?? 0, sk.shieldPctMaxHp ?? 0));
-            u.shieldUntil = now + (sk.shieldSec ?? 4);
-            floatAt(u.gx, u.gy, cLang === 'vi' ? 'LÁ CHẮN!' : 'SHIELD!', '#E5E7EB', -34);
-          }
-          if (sk.selfAspdBuffPct) { u.aspdBuffPct = sk.selfAspdBuffPct; u.aspdBuffUntil = now + (sk.selfAspdBuffSec ?? 3); }
-          if (sk.durationSec && (sk.tickPctAtk || sk.tickPctMatk || sk.allyDmgBuffPct || sk.slowPct)) {
-            st.zones.push({
-              gx: target ? target.gx : u.gx, gy: target ? target.gy : u.gy,
-              radius: sk.radius ?? 2.2, until: now + sk.durationSec,
-              tickSec: sk.tickSec ?? 0.5, nextTick: now + (sk.tickSec ?? 0.5),
-              side: 'staff', tickPctAtk: sk.tickPctAtk ?? 0, tickPctMatk: sk.tickPctMatk ?? 0,
-              slowPct: sk.slowPct ?? 0, shredPct: sk.enemyArmorShredPct ?? 0,
-              pull: sk.id === 'paper_storm', sourceStats: u.stats, sourceUid: u.uid,
-              allyDmgBuffPct: sk.allyDmgBuffPct ?? 0, allyCritBuffPct: sk.allyCritBuffPct ?? 0,
-            });
-          }
-          if (sk.dmgPctAtk || sk.dmgPctMatk) {
-            const kind: 'physical' | 'magic' = sk.dmgPctMatk ? 'magic' : 'physical';
-            const pct = sk.dmgPctMatk ?? sk.dmgPctAtk ?? 100;
-            const hits = sk.hits ?? 1;
-            const targets = sk.radius && target
-              ? aliveEnemies.filter((e) => Math.hypot(e.gx - target.gx, e.gy - target.gy) <= (sk.radius ?? 0))
-              : target ? [target] : [];
-            for (const e of targets) {
-              for (let h = 0; h < hits; h++) {
-                if (e.hp <= 0) break;
-                const hpBefore = e.hp;
-                damageEnemy(u, e, pct * (h === hits - 1 && sk.lastHitMult ? sk.lastHitMult : 1), kind, sk.guaranteedCrit);
-                if (sk.stunSec && e.hp > 0) e.stunUntil = now + sk.stunSec;
-                if (sk.markDmgTakenPct && e.hp > 0) { e.markPct = sk.markDmgTakenPct; e.markUntil = now + (sk.markSec ?? 3); }
-                if (hpBefore > 0 && e.hp <= 0 && sk.manaRefundPctOnKill) {
-                  u.mana = Math.min(u.manaCap, u.mana + (u.manaCap * sk.manaRefundPctOnKill) / 100);
-                }
-              }
-            }
-          }
-        };
-
-        const castEnemySkill = (e: BattleEnemy) => {
-          const sk = e.skill;
-          e.mana = 0;
-          sfx.skill();
-          const targets = st.units.filter((u) => u.hp > 0);
-          if (targets.length === 0) return;
-          // densest cluster center
-          let cx = targets[0].gx, cy = targets[0].gy, best = -1;
-          for (const t of targets) {
-            const n = targets.filter((o) => Math.hypot(o.gx - t.gx, o.gy - t.gy) <= (sk.radius ?? 2)).length;
-            if (n > best) { best = n; cx = t.gx; cy = t.gy; }
-          }
-          if (sk.dmgPctAtk) {
-            for (const u of targets) {
-              if (Math.hypot(u.gx - cx, u.gy - cy) <= (sk.radius ?? 2)) {
-                damageUnit(e, u, sk.dmgPctAtk, 'physical');
-                if (sk.stunSec && u.hp > 0) u.stunUntil = now + sk.stunSec;
-              }
-            }
-          }
-          if (sk.durationSec) {
-            st.zones.push({
-              gx: cx, gy: cy, radius: sk.radius ?? 1.8, until: now + sk.durationSec,
-              tickSec: sk.tickSec ?? 0.5, nextTick: now + (sk.tickSec ?? 0.5),
-              side: 'enemy', tickPctAtk: sk.tickPctAtk ?? 0, tickPctMatk: sk.tickPctMatk ?? 0,
-              slowPct: 0, shredPct: 0, pull: sk.id === 'shredder_vortex',
-              sourceStats: e.stats, sourceUid: e.uid, allyDmgBuffPct: 0, allyCritBuffPct: 0,
-            });
-          }
-          floatAt(cx, cy, cLang === 'vi' ? 'ĐẶC KỸ!' : 'SPECIAL!', '#F87171', -40);
-        };
-
-        // --- waves ---
-        if (!arenaMode && st.waveIdx < curWaves.length) {
-          st.waveTimer -= dt;
-          if (st.waveTimer <= 0) {
-            const wave = curWaves[st.waveIdx];
-            st.waveIdx += 1;
-            propsRef.current.onWaveProgress(st.waveIdx, curWaves.length);
-            st.waveTimer = wave.delaySec;
-            for (const u of st.units) { u.mana = 0; u.stacks = 0; u.hitStacks = 0; }
-            let idx = 0;
-            for (const group of wave.enemies) {
-              const def = ENEMY_BY_ID[group.type];
-              const eStats = getEnemyFullStats(group.type, def.baseHp, def.baseAtk, curLv, curCountry, def.isElite, def.isBoss);
-              const sheetE = SHEET_ENEMIES[group.type];
-              for (let c = 0; c < group.count; c++) {
-                const isTunnel = group.type === 'tunnel_auditor';
-                const sx = isTunnel ? 1.8 : 3.2;
-                const sy = isTunnel ? (idx % 2 === 0 ? 1 : -1) * 1.1 : -2.2 + (idx % 5) * 1.1;
-                st.enemies.push({
-                  uid: `e_${st.waveIdx}_${idx}_${Math.random()}`,
-                  type: group.type, gx: sx, gy: sy,
-                  hp: eStats.hp, maxHp: eStats.hp, stats: eStats,
-                  skill: sheetE ? sheetE.skill : { id: 'none' },
-                  passive: sheetE ? sheetE.passive : { id: 'none' },
-                  mana: 0, manaCap: eStats.manaCap, cooldown: 0.3, buffed: false,
-                  slowUntil: 0, slowPct: 0, stunUntil: 0,
-                  isBoss: Boolean(def.isBoss), bossPhase: 1, phaseDmgPct: 0,
-                  marks: 0, bugs: 0, coinHits: 0, markUntil: 0, markPct: 0,
-                  shredUntil: 0, shredPct: 0,
-                  stealthUntil: sheetE?.passive.stealthEntrySec ? now + sheetE.passive.stealthEntrySec : 0,
-                  firstHitDone: !sheetE?.passive.firstHitMult, hitCount: 0, stunImmuneUntil: 0,
-                });
-                idx++;
-              }
-            }
-          }
-        }
-
-        // --- zones tick ---
-        for (const z of st.zones) {
-          if (now >= z.until) continue;
-          if (z.pull) {
-            const victims = z.side === 'staff' ? st.enemies.filter((e) => e.hp > 0) : st.units.filter((u) => u.hp > 0);
-            for (const v of victims) {
-              const d = Math.hypot(z.gx - v.gx, z.gy - v.gy);
-              if (d > 0.3 && d <= z.radius + 0.6) {
-                v.gx += ((z.gx - v.gx) / d) * 1.1 * dt;
-                v.gy += ((z.gy - v.gy) / d) * 1.1 * dt;
-              }
-            }
-          }
-          if (now >= z.nextTick) {
-            z.nextTick = now + z.tickSec;
-            if (z.side === 'staff') {
-              const src = st.units.find((u) => u.uid === z.sourceUid);
-              for (const e of st.enemies) {
-                if (e.hp <= 0 || Math.hypot(z.gx - e.gx, z.gy - e.gy) > z.radius) continue;
-                if (z.shredPct) { e.shredPct = z.shredPct; e.shredUntil = now + z.tickSec + 0.1; }
-                if (src && z.tickPctAtk) damageEnemy(src, e, z.tickPctAtk, 'physical');
-                if (src && z.tickPctMatk) damageEnemy(src, e, z.tickPctMatk, 'magic');
-                if (z.slowPct) { e.slowPct = z.slowPct; e.slowUntil = now + z.tickSec + 0.1; }
-                if (src && src.passive.markStacks) {
-                  e.marks = Math.min(src.passive.markStacks, e.marks + 1);
-                }
-              }
-            } else {
-              const srcE = st.enemies.find((e) => e.uid === z.sourceUid);
-              for (const u of st.units) {
-                if (u.hp <= 0 || Math.hypot(z.gx - u.gx, z.gy - u.gy) > z.radius) continue;
-                if (srcE && z.tickPctAtk) damageUnit(srcE, u, z.tickPctAtk, 'physical');
-                if (srcE && z.tickPctMatk) damageUnit(srcE, u, z.tickPctMatk, 'magic');
-              }
-            }
-          }
-        }
-        st.zones = st.zones.filter((z) => now < z.until);
-
-        // --- enemies act ---
-        const robots = st.enemies.filter((e) => e.type === 'audit_robot' && e.hp > 0);
-        for (const e of st.enemies) {
-          if (e.hp <= 0) continue;
-          e.buffed = robots.some((r) => r !== e && Math.hypot(r.gx - e.gx, r.gy - e.gy) <= (r.passive.auraRadius ?? 3));
-          gainMana(e, MANA_REGEN_PER_SEC * dt);
-          if (e.skill.id !== 'none' && e.mana >= e.stats.manaCap) castEnemySkill(e);
-
-          if (e.isBoss && e.passive.bossPhaseHpStepPct) {
-            const lostSteps = Math.floor((1 - e.hp / e.maxHp) / ((e.passive.bossPhaseHpStepPct ?? 20) / 100));
-            if (lostSteps > e.bossPhase - 1) {
-              e.bossPhase = lostSteps + 1;
-              e.phaseDmgPct = lostSteps * (e.passive.bossPhaseDmgPct ?? 10);
-              propsRef.current.onSkillBanner(cLang === 'vi' ? 'UY QUYỀN: GỌI THÊM LÍNH!' : 'AUTHORITY: REINFORCEMENTS!');
-              const def = ENEMY_BY_ID['tax_officer'];
-              const eStats = getEnemyFullStats('tax_officer', def.baseHp, def.baseAtk, curLv, curCountry, false, false);
-              for (let i = 0; i < (e.passive.bossSummonCount ?? 2); i++) {
-                st.enemies.push({
-                  uid: `sum_${now}_${i}_${Math.random()}`, type: 'tax_officer', gx: e.gx + 0.4, gy: e.gy + (i === 0 ? 0.5 : -0.5),
-                  hp: eStats.hp, maxHp: eStats.hp, stats: eStats,
-                  skill: { id: 'none' }, passive: { id: 'none' },
-                  mana: 0, manaCap: eStats.manaCap, cooldown: 0.3, buffed: false, slowUntil: 0, slowPct: 0, stunUntil: 0,
-                  isBoss: false, bossPhase: 1, phaseDmgPct: 0, marks: 0, bugs: 0, coinHits: 0,
-                  markUntil: 0, markPct: 0, shredUntil: 0, shredPct: 0, stealthUntil: 0,
-                  firstHitDone: true, hitCount: 0, stunImmuneUntil: 0,
-                });
-              }
-            }
-          }
-
-          if (now < e.stunUntil) continue;
-          const targetUnit = pickEnemyTarget(st.units, e.gx, e.gy, now);
-          const targetGx = targetUnit ? targetUnit.gx : -2.5;
-          const targetGy = targetUnit ? targetUnit.gy : 0;
-          const dist = Math.hypot(targetGx - e.gx, targetGy - e.gy);
-          const slowMult = now < e.slowUntil ? 1 - e.slowPct / 100 : 1;
-          const effSpeed = e.stats.moveSpeed * 0.3 * (e.buffed ? 1 + (e.passive.auraAspdPct ?? 15) / 100 : 1) * slowMult;
-          if (dist > e.stats.range * 0.55) {
-            e.gx += ((targetGx - e.gx) / dist) * effSpeed * dt;
-            e.gy += ((targetGy - e.gy) / dist) * effSpeed * dt;
-          } else {
-            e.cooldown -= dt * (e.buffed ? 1 + (e.passive.auraAspdPct ?? 15) / 100 : 1);
-            if (e.cooldown <= 0) {
-              e.cooldown = 1 / e.stats.aspd;
-              e.hitCount += 1;
-              if (targetUnit) {
-                const kind: 'physical' | 'magic' = e.stats.matk > e.stats.atk ? 'magic' : 'physical';
-                damageUnit(e, targetUnit, 100, kind);
-                if (e.passive.basicSlowPct && targetUnit.hp > 0) {
-                  targetUnit.slowPct = e.passive.basicSlowPct;
-                  targetUnit.slowUntil = now + (e.passive.basicSlowSec ?? 1);
-                }
-                if (e.type === 'red_tape_officer') targetUnit.boundUntil = now + 2.5;
-              } else {
-                const dmg = Math.round(e.stats.atk * (1 + e.phaseDmgPct / 100));
-                st.bossHp -= dmg;
-                floatAt(-2.5, 0, `-${dmg}`, '#EF4444', -36);
-              }
-            }
-          }
-        }
-
-        // --- units act ---
-        for (const u of st.units) {
-          if (u.hp <= 0) continue;
-          if (u.reviveAt > 0 && now >= u.reviveAt) { u.hp = u.maxHp; u.reviveAt = 0; }
-          if (u.shield > 0 && now >= u.shieldUntil) u.shield = 0;
-          gainMana(u, MANA_REGEN_PER_SEC * dt);
-          const ps = u.passive;
-
-          // interval passives
-          if (ps.intervalSec) {
-            u.passiveTimer += dt;
-            if (u.passiveTimer >= ps.intervalSec) {
-              u.passiveTimer = 0;
-              if (ps.shieldPctMaxHp) {
-                u.shield = Math.max(u.shield, shieldAmount(u.maxHp, u.baseHp, 0, ps.shieldPctMaxHp));
-                u.shieldUntil = now + ps.intervalSec;
-              }
-              if (ps.aspdBuffPct) { u.aspdBuffPct = ps.aspdBuffPct; u.aspdBuffUntil = now + (ps.aspdBuffSec ?? 3); }
-              if (ps.healPctMaxHp) healUnit(u, u, 0, ps.healPctMaxHp);
-              if (ps.armorShredPct) {
-                const top = st.enemies.filter((e) => e.hp > 0).sort((a, b) => b.hp - a.hp)[0];
-                if (top) { top.shredPct = ps.armorShredPct; top.shredUntil = now + (ps.armorShredSec ?? 3); }
-              }
-            }
-          }
-          if (ps.allyRegenPctMaxHpPerSec) {
-            for (const a of st.units) {
-              if (a.hp > 0 && a.hp < a.maxHp) a.hp = Math.min(a.maxHp, a.hp + (a.maxHp * ps.allyRegenPctMaxHpPerSec * dt) / 100);
-            }
-          }
-          if (now < u.stunUntil) continue;
-
-          const target = pickStaffTarget(st.enemies, u.role, u.gx, u.gy, now);
-          if (target && u.targetUid && target.uid !== u.targetUid && ps.hitAspdStackPct) u.hitStacks = 0;
-          if (target) u.targetUid = target.uid;
-
-          if (target) {
-            const bestDist = Math.hypot(target.gx - u.gx, target.gy - u.gy);
-            const reach = u.stats.range * 0.55;
-            if ((u.role === 'tank' || u.role === 'assassin' || u.role === 'brawler') && bestDist > reach && bestDist < 3.6) {
-              const spd = u.stats.moveSpeed * 0.3;
-              u.gx += ((target.gx - u.gx) / bestDist) * spd * dt;
-              u.gy += ((target.gy - u.gy) / bestDist) * spd * dt;
-            }
-          }
-
-          u.cooldown -= dt;
-          const manaFull = u.mana >= u.manaCap;
-          const stackReady = u.skill.stacksToCast ? u.stacks >= u.skill.stacksToCast : false;
-          if ((manaFull || stackReady) && target) {
-            castSkill(u, target);
-            u.cooldown = 1 / unitAspd(u);
-            continue;
-          }
-          if (!target) continue;
-          const distNow = Math.hypot(target.gx - u.gx, target.gy - u.gy);
-          if (distNow > u.stats.range * 0.55 + 0.35 || u.cooldown > 0) continue;
-          u.cooldown = 1 / unitAspd(u);
-          u.isAttackingUntil = now + 0.18;
-          u.hitCount += 1;
-          u.stacks += 1;
-
-          // support basic: heal most-wounded ally when someone is hurt
-          const hurtAlly = st.units.filter((x) => x.hp > 0 && x.hp < x.maxHp * 0.92).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
-          if (ps.basicHealPctMatk && hurtAlly) {
-            healUnit(u, hurtAlly, ps.basicHealPctMatk);
-            gainMana(u, MANA_ON_HIT_DEALT);
-            continue;
-          }
-
-          let pct = 100;
-          let kind: 'physical' | 'magic' = u.stats.matk > u.stats.atk && (u.role === 'mage' || ps.basicMagic) ? 'magic' : 'physical';
-          if (ps.basicDmgPctMatk && u.role === 'support') { kind = 'magic'; pct = ps.basicDmgPctMatk; }
-          let guaranteedCrit = false;
-          if (ps.everyNthHitN && u.hitCount % ps.everyNthHitN === 0) {
-            pct *= ps.everyNthHitMult ?? 2;
-            target.gx = Math.min(3.4, target.gx + 0.35);
-          }
-          if (ps.executeBonusPct && target.hp / target.maxHp < (ps.executeThresholdPct ?? 30) / 100) pct *= 1 + ps.executeBonusPct / 100;
-          if (ps.stackDmgPct) pct *= 1 + (ps.stackDmgPct * Math.min(ps.stackMax ?? 5, u.stacks - 1)) / 100;
-          if (ps.stackDashPctAtk && u.stacks > (ps.stackMax ?? 5)) { pct = ps.stackDashPctAtk; u.stacks = 0; }
-          if (u.empoweredNext) { pct *= 1 + (ps.empoweredNextPct ?? 80) / 100; u.empoweredNext = false; healUnit(u, u, 0, ps.empoweredHealPctMaxHp ?? 0); }
-          if (ps.behindBonusPct) pct *= 1 + ps.behindBonusPct / 100;
-          if (u.stacks >= 5 && !u.skill.stacksToCast && !ps.stackDmgPct) { pct *= 2; guaranteedCrit = true; u.stacks = 0; }
-
-          const hpBefore = target.hp;
-          if (target.type === 'copycat_auditor' && u.role === 'marksman') {
-            const refl = Math.round(u.stats.atk * 0.35);
-            applyDamage(u, refl);
-            pct *= 0.65;
-          }
-          damageEnemy(u, target, pct, kind, guaranteedCrit);
-          sfx.hit();
-          if (ps.hitAspdStackPct) u.hitStacks = Math.min(ps.hitAspdStackMax ?? 5, u.hitStacks + 1);
-          if (ps.bouncePct && target.hp >= 0) {
-            const other = st.enemies.filter((e) => e.hp > 0 && e !== target).sort((a, b) => Math.hypot(a.gx - target.gx, a.gy - target.gy) - Math.hypot(b.gx - target.gx, b.gy - target.gy))[0];
-            if (other) damageEnemy(u, other, ps.bouncePct, 'physical');
-          }
-          if (ps.markStacks && target.hp > 0) {
-            target.marks += 1;
-            if (target.marks >= ps.markStacks) {
-              target.marks = 0;
-              damageEnemy(u, target, ps.markDetonatePctAtk ?? 120, 'physical');
-              if (target.hp > 0) { target.slowPct = ps.markSlowPct ?? 20; target.slowUntil = now + (ps.markSlowSec ?? 1); }
-            }
-          }
-          if (ps.bugStacks && target.hp > 0) {
-            target.bugs += 1;
-            if (target.bugs >= ps.bugStacks) {
-              target.bugs = 0;
-              target.stunUntil = now + (ps.bugStunSec ?? 0.4);
-              damageEnemy(u, target, ps.bugDmgPctMatk ?? 100, 'magic');
-            }
-          }
-          if (ps.markDmgTakenPct && target.hp > 0) { target.markPct = ps.markDmgTakenPct; target.markUntil = now + (ps.markSec ?? 3); }
-          if (ps.basicStunSec && target.hp > 0 && now >= target.stunImmuneUntil) {
-            target.stunUntil = now + ps.basicStunSec;
-            target.stunImmuneUntil = now + 2;
-          }
-          if (u.role === 'marksman' || u.role === 'mage' || u.role === 'support') {
-            const sp = gridToScreen(u.gx, u.gy);
-            const ep = gridToScreen(target.gx, target.gy);
-            st.projectiles.push({ x: sp.x, y: sp.y - 18, tx: ep.x, ty: ep.y - 16, p: 0, color: kind === 'magic' ? '#C084FC' : u.role === 'support' ? '#4ADE80' : '#F8FAFC' });
-          }
-          void hpBefore;
-        }
-
-        // coins on the field: cat collects, others auto-collect slowly
-        for (const c of st.coins) {
-          const cat = st.units.find((u) => u.heroId === 'office_cat' && u.hp > 0);
-          if (cat) {
-            const low = st.units.filter((x) => x.hp > 0).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
-            if (low) healUnit(cat, low, 0, 1);
-          }
-          st.goldEarned += c.value;
-        }
-        st.coins = [];
-
-        st.enemies = st.enemies.filter((e) => e.hp > 0);
-        st.projectiles = st.projectiles.filter((pr) => { pr.p += dt * 5; return pr.p < 1; });
-        st.floats = st.floats.filter((ft) => { ft.age += dt; ft.y -= dt * 24; return ft.age < 0.85; });
-        st.rings = st.rings.filter((rg) => { rg.age += dt; rg.r += dt * 75; return rg.age < 0.45; });
-
-        const aliveUnits = st.units.some((u) => u.hp > 0);
-        const wavesDone = arenaMode || st.waveIdx >= curWaves.length;
-        if (st.bossHp <= 0 || !aliveUnits) {
-          st.finished = true;
-          sfx.defeat();
-          propsRef.current.onBattleEnd(false, st.goldEarned, Math.max(0, st.bossHp / st.bossMaxHp));
-        } else if (wavesDone && st.enemies.length === 0) {
-          st.finished = true;
-          sfx.victory();
-          propsRef.current.onBattleEnd(true, st.goldEarned, st.bossHp / st.bossMaxHp);
-        }
-      }
-
-      // === RENDER HIGH-CONTRAST DARK GUILD-HALL BATTLE ARENA ===
-      const cDef = COUNTRY_BY_ID[curCountry];
-      const bg = ctx.createLinearGradient(0, 0, 0, viewH);
-      bg.addColorStop(0, '#0D0617');
-      bg.addColorStop(1, '#1E1033');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, viewW, viewH);
-
-      ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      const scale = Math.min(viewW / 660, viewH / 300, 1.5);
-      ctx.translate(Math.round(viewW / 2), Math.round(viewH * 0.56));
-      ctx.scale(scale, scale);
-
-      drawCountryPlateau(
-        ctx,
-        -3,
-        3,
-        cDef.plateauTop,
-        cDef.plateauSide,
-        cDef.sceneryAccent,
-        curCountry,
-        timeSec
-      );
-
-      for (let gx = -3; gx <= 3; gx++) {
-        for (let gy = -3; gy <= 3; gy++) {
-          drawFloorTile(ctx, gx, gy, true);
-          if (
-            curPhase === 'prepare' &&
-            PLACEABLE_TILES.some((t) => t.gx === gx && t.gy === gy)
-          ) {
-            const pt = gridToScreen(gx, gy);
-            ctx.beginPath();
-            ctx.moveTo(pt.x, pt.y - TILE_H / 2 + 2);
-            ctx.lineTo(pt.x + TILE_W / 2 - 4, pt.y);
-            ctx.lineTo(pt.x, pt.y + TILE_H / 2 - 2);
-            ctx.lineTo(pt.x - TILE_W / 2 + 4, pt.y);
-            ctx.closePath();
-            ctx.fillStyle = propsRef.current.selectedHeroToPlace
-              ? 'rgba(56, 178, 77, 0.30)'
-              : 'rgba(245, 166, 35, 0.18)';
-            ctx.fill();
-            ctx.strokeStyle = propsRef.current.selectedHeroToPlace ? '#22C55E' : '#D97706';
-            ctx.lineWidth = 1.6;
-            ctx.stroke();
-          }
-        }
-      }
-
-      drawBattleFloorRug(ctx, -3, 3, cDef.sceneryAccent);
-
-      drawFloorSlabEdge(ctx, -3, 3);
-      drawOfficeBackWalls(ctx, -3, 3, timeSec);
-      drawOfficeProps(ctx, -3, 3);
-
-      const drawList: { depth: number; draw: () => void }[] = [];
-      drawList.push({
-        depth: -2.5,
-        draw: () =>
-          drawBossDesk(ctx, -2.5, 0, timeSec, {
-            enemyClose: st.enemies.some((e) => Math.hypot(e.gx + 2.5, e.gy) < 2),
-            celebrating: curPhase === 'victory',
-          }),
-      });
-
-      if (curPhase === 'prepare') {
-        for (const pl of curPlacements) {
-          const hero = HERO_BY_ID[pl.heroId];
-          drawList.push({
-            depth: pl.gx + pl.gy,
-            draw: () =>
-              drawHeroStanding(ctx, pl.gx, pl.gy, hero.appearance, timeSec, {
-                hpRatio: 1,
-                manaRatio: 0,
-                dir: resolveArenaFacing(pl.heroId).dir,
-                stacks: 0,
-              }),
-          });
-        }
-      } else {
-        for (const u of st.units) {
-          if (u.hp <= 0) continue;
-          const hero = HERO_BY_ID[u.heroId];
-          const appearance = hero ? hero.appearance : { skin: '#F5C542', hair: '#F5C542', hairStyle: 'cat', shirt: '#F5C542', pants: '#F5C542', accessory: 'none' };
-          drawList.push({
-            depth: u.gx + u.gy,
-            draw: () =>
-              drawHeroStanding(ctx, u.gx, u.gy, appearance as any, timeSec, {
-                hpRatio: u.hp / u.maxHp,
-                manaRatio: u.manaCap > 0 ? u.mana / u.manaCap : 0,
-                stacks: u.stacks,
-                isAttacking: st.elapsed < u.isAttackingUntil,
-                dir: resolveArenaFacing(u.heroId).dir,
-              }),
-          });
-        }
-        for (const e of st.enemies) {
-          const def = ENEMY_BY_ID[e.type];
-          drawList.push({
-            depth: e.gx + e.gy + 0.05,
-            draw: () =>
-              drawEnemySprite(ctx, e.gx, e.gy, e.type, def.suitColor, def.accentColor, timeSec, {
-                hpRatio: e.hp / e.maxHp,
-                buffed: e.buffed,
-                isBoss: e.isBoss,
-                flip: resolveArenaFacing(e.type).flip,
-              }),
-          });
-        }
-      }
-
-      drawList.sort((a, b) => a.depth - b.depth);
-      for (const item of drawList) item.draw();
-
-      for (const rg of st.rings) {
-        ctx.strokeStyle = rg.color;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.ellipse(rg.x, rg.y, rg.r, rg.r * 0.5, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      for (const pr of st.projectiles) {
-        const px = pr.x + (pr.tx - pr.x) * pr.p;
-        const py = pr.y + (pr.ty - pr.y) * pr.p - Math.sin(pr.p * Math.PI) * 16;
-        ctx.fillStyle = pr.color;
-        ctx.fillRect(Math.round(px - 3), Math.round(py - 3), 6, 6);
-      }
-
-      ctx.font = '800 20px "Barlow Condensed", sans-serif';
-      ctx.textAlign = 'center';
-      for (const ft of st.floats) {
-        ctx.strokeStyle = '#09040F';
-        ctx.lineWidth = 4;
-        ctx.strokeText(ft.text.toUpperCase(), ft.x, ft.y);
-        ctx.fillStyle = ft.color;
-        ctx.fillText(ft.text.toUpperCase(), ft.x, ft.y);
-      }
-
-      ctx.restore();
-      drawForegroundSilhouettes(ctx, viewW, viewH);
-      animId = requestAnimationFrame(loop);
+      raf = requestAnimationFrame(loop);
     };
-
-    animId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(animId);
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleClick = (e: React.MouseEvent) => {
-    if (phase !== 'prepare') return;
+  const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (propsRef.current.phase !== 'prepare') return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const scale = Math.min(rect.width / 660, rect.height / 300, 1.5);
-    const sx = (e.clientX - rect.left - rect.width / 2) / scale;
-    const sy = (e.clientY - rect.top - rect.height * 0.56) / scale;
-    const g = screenToGrid(sx, sy);
-    if (PLACEABLE_TILES.some((t) => t.gx === g.gx && t.gy === g.gy)) {
-      sfx.place();
-      onTileClickPrepare(g.gx, g.gy);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const W = rect.width * dpr;
+    const H = rect.height * dpr;
+    const scale = Math.max(0.4, Math.min(W / STAGE_W, H / STAGE_H, 1.6));
+    const ox = (W - STAGE_W * scale) / 2;
+    const x = ((e.clientX - rect.left) * dpr - ox) / scale;
+    let best = -1;
+    let bestDist = 60;
+    for (let s = 0; s < 8; s++) {
+      const d = Math.abs(playerSlotX(s) - x);
+      if (d < bestDist) {
+        bestDist = d;
+        best = s;
+      }
     }
+    if (best >= 0) onSlotClickPrepare(best);
   };
 
   return (
     <canvas
       ref={canvasRef}
       onClick={handleClick}
-      className="w-full h-full block pixelated cursor-pointer"
+      className="absolute inset-0 w-full h-full block touch-none"
+      aria-label={lang === 'vi' ? 'Sân đấu' : 'Battle stage'}
     />
   );
 };

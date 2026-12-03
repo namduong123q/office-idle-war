@@ -1,18 +1,21 @@
 import React, { useState } from 'react';
-import { ArenaDefenseLog, CountryId, GameState } from '../types/game';
+import { ArenaDefenseLog, BattlePlacement, GameState, OwnedHero } from '../types/game';
 import { HEROES } from '../data/heroes';
-import { formatMoney, getArenaRank, getCompanyCombatPower } from '../utils/balance';
+import { COUNTRY_BY_ID } from '../data/countries';
+import { ARENA_CUP_LOSS, ARENA_CUP_WIN, formatMoney, getCompanyCombatPower, getHeroCombatStats } from '../utils/balance';
+import { RankBadge } from './RankBadge';
 import { t } from '../utils/i18n';
 import { SkullCoinIcon, TactileButton, WoodModal } from './ChunkyUI';
 import { VipAvatar } from './VipFrames';
 import { BattleLaunchConfig } from './BattleScreen';
-import { Bot, Shield } from 'lucide-react';
+import { Bot, Shield, Swords } from 'lucide-react';
 
 interface ArenaModalProps {
   state: GameState;
   onClose: () => void;
   onLaunchBattle: (config: BattleLaunchConfig) => void;
   onClaimDefenseRewards: () => void;
+  onRevenge: (log: ArenaDefenseLog) => void;
 }
 
 const INTERNATIONAL_NAMES = [
@@ -24,6 +27,10 @@ const INTERNATIONAL_NAMES = [
   'ChloeParis',
   'MaxMunich',
   'SoraTokyo',
+  'IvanMoscow',
+  'PriyaDelhi',
+  'DiegoLima',
+  'EmmaBerlin',
 ];
 
 export const ArenaModal: React.FC<ArenaModalProps> = ({
@@ -31,84 +38,119 @@ export const ArenaModal: React.FC<ArenaModalProps> = ({
   onClose,
   onLaunchBattle,
   onClaimDefenseRewards,
+  onRevenge,
 }) => {
   const [matching, setMatching] = useState(false);
   const lang = state.language;
   const cups = state.arenaCups;
   const playerLevel = state.playerLevel;
-  const rank = getArenaRank(cups);
   const myPower = getCompanyCombatPower(state);
   const minFair = Math.round(myPower * 0.85);
   const maxFair = Math.round(myPower * 1.15);
+  const ctf = COUNTRY_BY_ID[state.activeCountry]?.costMultiplier ?? 1;
 
   const pendingDefenseCash = state.arenaDefenseLogs
-    .filter((l) => l.wonDefense && l.cashReward > 0)
+    .filter((l) => l.wonDefense && !l.claimed && l.cashReward > 0)
     .reduce((acc, l) => acc + l.cashReward, 0);
+
+  // Build a rival office team from the active country's heroes, scaled so its
+  // total power lands inside the ±15% fair-match window.
+  const buildOpponent = (targetPower: number): { team: BattlePlacement[]; level: number } => {
+    const pool = HEROES.filter((h) => h.country === state.activeCountry);
+    const shuffled = [...pool].sort(() => Math.random() - 0.5);
+    const teamSize = Math.min(5, Math.max(3, Math.floor(playerLevel / 4) + 3));
+    const picked = shuffled.slice(0, teamSize);
+    const synth = (heroId: string, level: number): OwnedHero => ({
+      heroId,
+      level,
+      stars: 1,
+      shards: 0,
+      assignedRoomId: null,
+      equipment: {},
+    });
+    const powerAt = (level: number) =>
+      picked.reduce((s, h) => s + getHeroCombatStats(h, synth(h.id, level), state.relics).power, 0);
+    // Search the level whose raw power is closest to the target; BattleCanvas
+    // applies the final fine scale.
+    let bestLevel = Math.max(1, playerLevel);
+    let bestDiff = Infinity;
+    for (let lv = 1; lv <= 20; lv++) {
+      const diff = Math.abs(powerAt(lv) - targetPower);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestLevel = lv;
+      }
+    }
+    return {
+      team: picked.map((h, i) => ({ heroId: h.id, slot: i })),
+      level: bestLevel,
+    };
+  };
 
   const startRankedMatch = () => {
     setMatching(true);
+    // Disguised-bot search takes 3–8 seconds, like a real queue.
+    const waitMs = 3000 + Math.random() * 5000;
     setTimeout(() => {
       setMatching(false);
       const name = INTERNATIONAL_NAMES[Math.floor(Math.random() * INTERNATIONAL_NAMES.length)];
-      const oppPool = HEROES.slice(0, 16);
-      const oppTeam = [0, 1, 2, 3].map((i) => ({
-        heroId: oppPool[(Math.floor(Math.random() * oppPool.length) + i) % oppPool.length].id,
-        gx: 2,
-        gy: -1 + i,
-      }));
-      // Match opponent power strictly within ±15% of player's team power
       const fairRatio = 0.85 + Math.random() * 0.3;
       const oppPower = Math.round(myPower * fairRatio);
-      const scaledEnemyLv = Math.max(1, Math.min(20, Math.round((playerLevel * fairRatio))));
-      const stealAmount = Math.round(450 + playerLevel * 140 + oppPower * 0.25);
+      const { team, level } = buildOpponent(oppPower);
+      // Winner steals 10% of the loser's accumulating cash; the rival's
+      // stored cash is simulated from their power and country tier.
+      const rivalStored = Math.round(oppPower * 25 * ctf);
+      const stealAmount = Math.round(rivalStored * 0.1);
 
       onLaunchBattle({
         mode: 'arena',
         country: state.activeCountry,
-        title: `Ranked Arena vs ${name} (${oppPower}P)`,
+        title: `${t(lang, 'rankedArena')} vs ${name} (${oppPower}P)`,
         slotsAvailable: Math.min(8, 4 + Math.floor(playerLevel / 5)),
         waves: [],
-        enemyLevel: scaledEnemyLv,
-        rewardGold: 150 + Math.round(oppPower * 0.1),
-        rewardXp: 70,
-        arenaOpponentName: `${name} · ${oppPower} Power`,
-        arenaOpponentTeam: oppTeam,
+        enemyLevel: level,
+        rewardGold: 0,
+        rewardXp: 0,
+        arenaOpponentName: `${name} · ${oppPower}P`,
+        arenaOpponentTeam: team,
+        arenaOpponentPower: oppPower,
         arenaStealAmount: stealAmount,
-        arenaCupDelta: 28,
+        arenaCupDelta: ARENA_CUP_WIN,
       });
-    }, 1800);
+    }, waitMs);
   };
 
   const startBotBattle = () => {
-    const botLv = Math.max(1, Math.min(25, playerLevel));
+    const botPower = Math.round(myPower * 0.9);
+    const { team, level } = buildOpponent(botPower);
     onLaunchBattle({
       mode: 'bot',
-      country: state.activeCountry as CountryId,
-      title: `Bot Training · Lv.${botLv}`,
+      country: state.activeCountry,
+      title: `${t(lang, 'botBattle')} · ${botPower}P`,
       slotsAvailable: Math.min(8, 4 + Math.floor(playerLevel / 5)),
-      waves: [
-        { enemies: [{ type: 'tax_officer', count: 3 }, { type: 'tax_sprinter', count: 2 }], delaySec: 2 },
-        { enemies: [{ type: 'senior_inspector', count: 2 }, { type: 'audit_drone', count: 2 }], delaySec: 7 },
-        { enemies: [{ type: 'audit_robot', count: 1 }, { type: 'team_leader', count: 2 }], delaySec: 7 },
-      ],
-      enemyLevel: Math.min(18, botLv),
-      rewardGold: 95 + botLv * 25,
-      rewardXp: 110 + botLv * 25,
+      waves: [],
+      enemyLevel: level,
+      rewardGold: 95 + playerLevel * 25,
+      rewardXp: 110 + playerLevel * 25,
+      arenaOpponentName: `Training Bot · ${botPower}P`,
+      arenaOpponentTeam: team,
+      arenaOpponentPower: botPower,
     });
   };
 
   return (
-    <WoodModal title={t(lang, 'arenaTitle')} onClose={onClose} maxWidth="max-w-2xl">
+    <WoodModal title={t(lang, 'arenaTitle')} onClose={onClose} maxWidth="max-w-2xl" lang={lang}>
       <div className="space-y-4">
         <div className="card-gold-glow p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <VipAvatar avatar={state.account.avatarId} image={state.account.avatarImage} frameLevel={state.vipFrameId} size={64} />
             <div>
-              <div className="font-display font-extrabold text-2xl text-[#FFD23F] text-stroke-dark">
-                {rank} {lang === 'vi' ? 'HẠNG' : 'DIVISION'}
-              </div>
+              <RankBadge cups={cups} lang={lang} size={44} showCups={false} />
               <div className="text-[24px] font-bold text-[#E9D5FF] tabular-nums">
-                {cups} {lang === 'vi' ? 'CÚP' : 'CUPS'} · {lang === 'vi' ? 'LỰC CHIẾN' : 'YOUR POWER'}: {myPower}P · {lang === 'vi' ? 'ĐỐI THỦ CÂN SỨC' : 'FAIR MATCH'}: {minFair}–{maxFair}P (±15%)
+                {cups} {t(lang, 'cupsWord')} · {t(lang, 'powerWord')}: {myPower}P · {t(lang, 'fairMatch')}: {minFair}–{maxFair}P (±15%)
+              </div>
+              <div className="text-[20px] font-bold text-[#B8A6D9]">
+                {t(lang, 'arenaRulesLine')} (+{ARENA_CUP_WIN}/−{ARENA_CUP_LOSS} {t(lang, 'cupsWord')})
               </div>
             </div>
           </div>
@@ -118,13 +160,9 @@ export const ArenaModal: React.FC<ArenaModalProps> = ({
           <div className="card-plum p-4 flex flex-col justify-between gap-3">
             <div>
               <h4 className="font-display font-extrabold text-lg text-[#FFD23F] text-stroke-sm">
-                {lang === 'vi' ? 'Đột Kích Xếp Hạng (Cân Bằng Lực Chiến)' : 'Ranked Raid (Power Matched)'}
+                {t(lang, 'rankedArena')}
               </h4>
-              <p className="text-[24px] text-[#B8A6D9] mt-1">
-                {lang === 'vi'
-                  ? 'Đối thủ được khóa trong khoảng ±15% lực chiến của bạn để trận đấu công bằng.'
-                  : 'Opponents are locked within ±15% of your combat power for fair tactical raids.'}
-              </p>
+              <p className="text-[24px] text-[#B8A6D9] mt-1">{t(lang, 'rankedArenaDesc')}</p>
             </div>
             <TactileButton variant="gold" disabled={matching} onClick={startRankedMatch} className="w-full">
               {matching ? t(lang, 'matching') : t(lang, 'findMatch')}
@@ -137,11 +175,7 @@ export const ArenaModal: React.FC<ArenaModalProps> = ({
                 <Bot className="w-5 h-5 text-[#1CCAD8]" />
                 {t(lang, 'botBattle')}
               </h4>
-              <p className="text-[24px] text-[#B8A6D9] mt-1">
-                {lang === 'vi'
-                  ? 'Luyện tập bố trí đội hình và cày kinh nghiệm cùng tiền thưởng an toàn.'
-                  : 'Practice placements and grind guaranteed XP & bounty cash waves.'}
-              </p>
+              <p className="text-[24px] text-[#B8A6D9] mt-1">{t(lang, 'botBattleDesc')}</p>
             </div>
             <TactileButton variant="blue" onClick={startBotBattle} className="w-full">
               <span className="flex items-center justify-center gap-1.5">
@@ -157,44 +191,48 @@ export const ArenaModal: React.FC<ArenaModalProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="font-display font-extrabold text-[28px] text-[#34D399] flex items-center gap-1.5">
               <Shield className="w-4 h-4" />
-              {lang === 'vi'
-                ? 'NHẬT KÝ PHÒNG THỦ (ĐẨY LÙI ĐỘT KÍCH ĐỂ NHẬN CÚP & VÀNG)'
-                : 'OFFICE DEFENSE LOGS (REPEL RAIDERS FOR CUPS & CASH)'}
+              {t(lang, 'defenseLogsTitle')}
             </div>
             {pendingDefenseCash > 0 && (
               <TactileButton variant="green" onClick={onClaimDefenseRewards} className="!px-3 !py-1 text-[24px]">
-                {lang === 'vi' ? 'NHẬN' : 'CLAIM'} +{formatMoney(pendingDefenseCash)}
+                {t(lang, 'claim')} +{formatMoney(pendingDefenseCash)}
               </TactileButton>
             )}
           </div>
           {state.arenaDefenseLogs.length === 0 ? (
-            <div className="text-[24px] text-[#94A3B8]">
-              {lang === 'vi'
-                ? 'Cổng An Ninh & các phòng tự động phòng thủ khi có kẻ đột kích khi bạn ngoại tuyến.'
-                : 'Your Security Gate & rooms auto-defend when offline raiders attack.'}
-            </div>
+            <div className="text-[24px] text-[#94A3B8]">{t(lang, 'defenseLogsEmpty')}</div>
           ) : (
             <div className="space-y-1.5 max-h-60 overflow-y-auto parchment-scroll">
               {state.arenaDefenseLogs.map((log: ArenaDefenseLog) => (
                 <div
                   key={log.id}
-                  className="bg-[#12081F] border border-[#09040F] px-2.5 py-1.5 flex items-center justify-between text-[24px]"
+                  className="bg-[#12081F] border border-[#09040F] px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[24px]"
                 >
                   <span>
                     <strong className={log.wonDefense ? 'text-[#34D399]' : 'text-[#FB7185]'}>
-                      {log.wonDefense
-                        ? lang === 'vi'
-                          ? 'PHÒNG THỦ THÀNH CÔNG'
-                          : 'DEFENDED'
-                        : lang === 'vi'
-                        ? 'BỊ ĐỘT PHÁ'
-                        : 'BREACHED'}
+                      {log.wonDefense ? t(lang, 'defendedWord') : t(lang, 'breachedWord')}
                     </strong>{' '}
                     vs {log.attackerName} ({log.attackerPower}P)
                   </span>
-                  <span className="font-display font-extrabold text-[#FFD23F]">
-                    {log.cupsDelta >= 0 ? `+${log.cupsDelta}` : log.cupsDelta} {lang === 'vi' ? 'CÚP' : 'CUPS'}
-                    {log.cashReward > 0 ? ` · +${formatMoney(log.cashReward)}` : ''}
+                  <span className="flex items-center gap-2">
+                    <span className="font-display font-extrabold text-[#FFD23F]">
+                      {log.cupsDelta >= 0 ? `+${log.cupsDelta}` : log.cupsDelta} {t(lang, 'cupsWord')}
+                      {log.cashReward > 0 && !log.claimed ? ` · +${formatMoney(log.cashReward)}` : ''}
+                      {log.stolenCash > 0 ? ` · −${formatMoney(log.stolenCash)}` : ''}
+                    </span>
+                    {!log.wonDefense && (
+                      <TactileButton
+                        variant="red"
+                        onClick={() => onRevenge(log)}
+                        className="!px-2 !py-0.5 text-[20px]"
+                      >
+                        <span className="flex items-center gap-1">
+                          <Swords className="w-4 h-4" />
+                          {t(lang, 'revenge')}
+                          {state.vipLevel >= 7 ? '' : ' 💎10'}
+                        </span>
+                      </TactileButton>
+                    )}
                   </span>
                 </div>
               ))}

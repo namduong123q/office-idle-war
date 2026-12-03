@@ -1022,10 +1022,42 @@ export function drawHeroStanding(
   }
 ) {
   const { x, y } = gridToScreen(gx, gy);
+  drawHeroStandingAt(ctx, x, y, 1, appearance, time, options);
+}
+
+/** Screen-space variant for the flat battle stage: feet at (sx, sy). */
+export function drawHeroStandingAt(
+  ctx: CanvasRenderingContext2D,
+  sx: number,
+  sy: number,
+  scale: number,
+  appearance: HeroAppearance,
+  time: number,
+  options: {
+    hpRatio: number;
+    manaRatio: number;
+    stacks: number;
+    isAttacking?: boolean;
+    hitFlash?: boolean;
+    knockedOut?: boolean;
+    isMoving?: boolean;
+    isSpecialty?: boolean;
+    heroId?: string;
+    role?: string;
+    country?: CountryId;
+    dir?: 1 | -1;
+    facingVariant?: 'standard' | 'turned';
+    isCheering?: boolean;
+    view?: 'side' | 'front';
+  }
+) {
+  const x = sx;
+  const y = sy;
   const dir = options.dir ?? 1;
 
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
+  ctx.scale(scale, scale);
 
   // Contact shadow
   drawContactShadow(ctx, 0, 3, 15, 6, 0.52);
@@ -1169,7 +1201,7 @@ if (options.view === 'front') {
   ctx.restore();
 
   // Floating combat status bars
-  drawCombatBars(ctx, x, y - 48 + totalBob, options.hpRatio, options.manaRatio, options.stacks, true);
+  drawCombatBars(ctx, x, y - 48 * scale + totalBob * scale, options.hpRatio, options.manaRatio, options.stacks, true);
 }
 
 export function drawEnemySprite(
@@ -1190,7 +1222,31 @@ export function drawEnemySprite(
   }
 ) {
   const { x, y } = gridToScreen(gx, gy);
-  const scale = options.isBoss ? 1.38 : 1;
+  drawEnemySpriteAt(ctx, x, y, 1, type, suitColor, accentColor, time, options);
+}
+
+/** Screen-space variant for the flat battle stage: feet at (sx, sy). */
+export function drawEnemySpriteAt(
+  ctx: CanvasRenderingContext2D,
+  sx: number,
+  sy: number,
+  baseScale: number,
+  type: EnemyType,
+  suitColor: string,
+  accentColor: string,
+  time: number,
+  options: {
+    hpRatio: number;
+    buffed?: boolean;
+    isBoss?: boolean;
+    hitFlash?: boolean;
+    flip?: boolean;
+    facingVariant?: 'standard' | 'turned';
+  }
+) {
+  const x = sx;
+  const y = sy;
+  const scale = baseScale * (options.isBoss ? 1.38 : 1);
   const flash = Boolean(options.hitFlash);
 
   ctx.save();
@@ -1200,8 +1256,8 @@ export function drawEnemySprite(
 
   drawContactShadow(ctx, 0, 3, 15, 6, 0.55);
 
-  const bob = Math.round(Math.abs(Math.sin(time * 8 + gx * 2)) * 2);
-  const walk = Math.round(Math.sin(time * 8 + gx * 2) * 2);
+  const bob = Math.round(Math.abs(Math.sin(time * 8 + sx * 0.05)) * 2);
+  const walk = Math.round(Math.sin(time * 8 + sx * 0.05) * 2);
 
   if (type === 'audit_robot') {
     // 1. Audit Robot (flame aura + red eyes + antennas + radio pulse)
@@ -1293,8 +1349,25 @@ export function drawPetSprite(
   time: number
 ) {
   const { x, y } = gridToScreen(gx, gy);
+  drawPetSpriteAt(ctx, x, y, 1, petId, time);
+}
+
+/** Screen-space variant for the flat battle stage: feet at (sx, sy). */
+export function drawPetSpriteAt(
+  ctx: CanvasRenderingContext2D,
+  sx: number,
+  sy: number,
+  scale: number,
+  petId: PetId,
+  time: number
+) {
+  ctx.save();
+  ctx.translate(Math.round(sx), Math.round(sy));
+  ctx.scale(scale, scale);
+  const x = 0;
+  const y = 0;
   drawContactShadow(ctx, x, y + 2, 11, 5, 0.45);
-  const hop = Math.round(Math.abs(Math.sin(time * 5 + gx)) * -2);
+  const hop = Math.round(Math.abs(Math.sin(time * 5 + sx * 0.05)) * -2);
 
   if (petId === 'pepper') {
     pOutline(ctx, x - 8, y - 17 + hop, 16, 14, '#7E8BA3');
@@ -1315,6 +1388,7 @@ export function drawPetSprite(
     p(ctx, x - 2, y - 15 + hop, 2, 2, '#09040F');
     p(ctx, x + 2, y - 15 + hop, 2, 2, '#09040F');
   }
+  ctx.restore();
 }
 
 function drawCombatBars(
