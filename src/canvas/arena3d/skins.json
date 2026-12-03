@@ -1,0 +1,1203 @@
+{
+  "generatedBy": "scripts/skin-pipeline.mjs",
+  "model": "/models/UAL1.glb",
+  "clips": {
+    "idle": "Idle_Loop",
+    "walk": "Walk_Loop",
+    "hit": "Hit_Chest",
+    "stun": "Hit_Head",
+    "death": "Death01",
+    "win": "Dance_Loop"
+  },
+  "skins": {
+    "iron_gate": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#1E3A8A",
+        "sleeves": "#1c357f",
+        "legs": "#0e1a3e",
+        "shoes": "#17181c",
+        "hair": "#FACC15"
+      },
+      "face": "glasses",
+      "props": [
+        "cap",
+        "shield"
+      ],
+      "attackClip": "Sword_Attack",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "magma_fist": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#F5C542",
+        "sleeves": "#e1b53d",
+        "legs": "#6e591e",
+        "shoes": "#17181c",
+        "hair": "#2E7DF6"
+      },
+      "face": "glasses",
+      "props": [
+        "hair",
+        "gauntlet"
+      ],
+      "attackClip": "Punch_Jab",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "inkjet_lady": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#269E99",
+        "sleeves": "#23918d",
+        "legs": "#114745",
+        "shoes": "#17181c",
+        "hair": "#F472B6"
+      },
+      "face": "plain",
+      "props": [
+        "hair",
+        "plant"
+      ],
+      "attackClip": "Pistol_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "warm_heart": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#F59E0B",
+        "sleeves": "#e1910a",
+        "legs": "#6e4705",
+        "shoes": "#17181c",
+        "hair": "#1E293B"
+      },
+      "face": "plain",
+      "props": [
+        "hair",
+        "cup"
+      ],
+      "attackClip": "Spell_Simple_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "iron_stapler": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#EA580C",
+        "sleeves": "#d7510b",
+        "legs": "#692805",
+        "shoes": "#17181c",
+        "hair": "#9333EA"
+      },
+      "face": "plain",
+      "props": [
+        "hair",
+        "gauntlet"
+      ],
+      "attackClip": "Punch_Jab",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "ledger_witch": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#9E4B5B",
+        "sleeves": "#914554",
+        "legs": "#472229",
+        "shoes": "#17181c",
+        "hair": "#7C4D33"
+      },
+      "face": "plain",
+      "props": [
+        "hair",
+        "pen"
+      ],
+      "attackClip": "Spell_Simple_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "silent_blade": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#76D18B",
+        "sleeves": "#6dc080",
+        "legs": "#355e3f",
+        "shoes": "#17181c",
+        "hair": "#1E293B"
+      },
+      "face": "plain",
+      "props": [
+        "hair",
+        "blade"
+      ],
+      "attackClip": "Sword_Attack",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "timber_wall": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#EA580C",
+        "sleeves": "#d7510b",
+        "legs": "#692805",
+        "shoes": "#17181c",
+        "hair": "#475569"
+      },
+      "face": "plain",
+      "props": [
+        "hair",
+        "shield"
+      ],
+      "attackClip": "Sword_Attack",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "color_rain": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#EC4899",
+        "sleeves": "#d9428d",
+        "legs": "#6a2045",
+        "shoes": "#17181c",
+        "hair": "#FACC15"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Pistol_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "tea_lady": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#FEF08A",
+        "sleeves": "#eadd7f",
+        "legs": "#726c3e",
+        "shoes": "#17181c",
+        "hair": "#7C4D33"
+      },
+      "face": "plain",
+      "props": [
+        "hair",
+        "cup"
+      ],
+      "attackClip": "Spell_Simple_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "pixel_oracle": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#0EA5E9",
+        "sleeves": "#0d98d6",
+        "legs": "#064a69",
+        "shoes": "#17181c",
+        "hair": "#A855F7"
+      },
+      "face": "plain",
+      "props": [
+        "hair",
+        "pen"
+      ],
+      "attackClip": "Spell_Simple_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "neon_scissors": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#0F172A",
+        "sleeves": "#0e1527",
+        "legs": "#070a13",
+        "shoes": "#17181c",
+        "hair": "#2E7DF6"
+      },
+      "face": "plain",
+      "props": [
+        "hair",
+        "blade"
+      ],
+      "attackClip": "Sword_Attack",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "cold_ruler": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#1E293B",
+        "sleeves": "#1c2636",
+        "legs": "#0e121b",
+        "shoes": "#17181c",
+        "hair": "#7C4D33"
+      },
+      "face": "glasses",
+      "props": [
+        "hair",
+        "gauntlet"
+      ],
+      "attackClip": "Punch_Jab",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "steel_umbrella": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#78350F",
+        "sleeves": "#6e310e",
+        "legs": "#361807",
+        "shoes": "#17181c",
+        "hair": "#E2E8F0"
+      },
+      "face": "plain",
+      "props": [
+        "hair",
+        "shield"
+      ],
+      "attackClip": "Sword_Attack",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "violet_shot": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#1E293B",
+        "sleeves": "#1c2636",
+        "legs": "#0e121b",
+        "shoes": "#17181c",
+        "hair": "#9333EA"
+      },
+      "face": "glasses",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Pistol_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "bright_mentor": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#E2E8F0",
+        "sleeves": "#d0d5dd",
+        "legs": "#66686c",
+        "shoes": "#17181c",
+        "hair": "#F8FAFC"
+      },
+      "face": "plain",
+      "props": [
+        "hair",
+        "cup"
+      ],
+      "attackClip": "Spell_Simple_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "coffee_storm": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#8B5CF6",
+        "sleeves": "#8055e2",
+        "legs": "#3f296f",
+        "shoes": "#17181c",
+        "hair": "#F97316"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Spell_Simple_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "aegis_director": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#1F2937",
+        "sleeves": "#1d2633",
+        "legs": "#0e1219",
+        "shoes": "#17181c",
+        "hair": "#111827"
+      },
+      "face": "plain",
+      "props": [
+        "hair",
+        "blade"
+      ],
+      "attackClip": "Sword_Attack",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "pho_striker": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#E11D48",
+        "sleeves": "#cf1b42",
+        "legs": "#650d20",
+        "shoes": "#17181c",
+        "hair": "#1E293B"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Punch_Jab",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "lotus_scribe": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#F472B6",
+        "sleeves": "#e069a7",
+        "legs": "#6e3352",
+        "shoes": "#17181c",
+        "hair": "#1E293B"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Spell_Simple_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "bamboo_guard": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#16A34A",
+        "sleeves": "#149644",
+        "legs": "#0a4921",
+        "shoes": "#17181c",
+        "hair": "#1E293B"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Sword_Attack",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "iced_coffee": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#D97706",
+        "sleeves": "#c86d06",
+        "legs": "#623603",
+        "shoes": "#17181c",
+        "hair": "#7C4D33"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Spell_Simple_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "dragon_courier": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#0EA5E9",
+        "sleeves": "#0d98d6",
+        "legs": "#064a69",
+        "shoes": "#17181c",
+        "hair": "#1E293B"
+      },
+      "face": "plain",
+      "props": [
+        "cap"
+      ],
+      "attackClip": "Pistol_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "silk_dagger": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#9333EA",
+        "sleeves": "#872fd7",
+        "legs": "#421769",
+        "shoes": "#17181c",
+        "hair": "#1E293B"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Sword_Attack",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "golden_buffalo": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#F59E0B",
+        "sleeves": "#e1910a",
+        "legs": "#6e4705",
+        "shoes": "#17181c",
+        "hair": "#92400E"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Punch_Jab",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "jade_phoenix": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#DC2626",
+        "sleeves": "#ca2323",
+        "legs": "#631111",
+        "shoes": "#17181c",
+        "hair": "#FACC15"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Spell_Simple_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "wall_street_bull": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#2563EB",
+        "sleeves": "#225bd8",
+        "legs": "#112d6a",
+        "shoes": "#17181c",
+        "hair": "#7C4D33"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Sword_Attack",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "donut_sheriff": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#EA580C",
+        "sleeves": "#d7510b",
+        "legs": "#692805",
+        "shoes": "#17181c",
+        "hair": "#FACC15"
+      },
+      "face": "plain",
+      "props": [
+        "cap"
+      ],
+      "attackClip": "Pistol_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "silicon_spark": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#6366F1",
+        "sleeves": "#5b5ede",
+        "legs": "#2d2e6c",
+        "shoes": "#17181c",
+        "hair": "#38BDF8"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Spell_Simple_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "burger_brawler": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#DC2626",
+        "sleeves": "#ca2323",
+        "legs": "#631111",
+        "shoes": "#17181c",
+        "hair": "#F97316"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Punch_Jab",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "soda_cheer": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#EC4899",
+        "sleeves": "#d9428d",
+        "legs": "#6a2045",
+        "shoes": "#17181c",
+        "hair": "#F472B6"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Spell_Simple_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "night_hawk": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#0F172A",
+        "sleeves": "#0e1527",
+        "legs": "#070a13",
+        "shoes": "#17181c",
+        "hair": "#1E293B"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Sword_Attack",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "venture_titan": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#4F46E5",
+        "sleeves": "#4940d3",
+        "legs": "#242067",
+        "shoes": "#17181c",
+        "hair": "#E2E8F0"
+      },
+      "face": "glasses",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Sword_Attack",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "star_ceo": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#1D4ED8",
+        "sleeves": "#1b48c7",
+        "legs": "#0d2361",
+        "shoes": "#17181c",
+        "hair": "#FACC15"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Pistol_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "sushi_blade": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#F8FAFC",
+        "sleeves": "#e4e6e8",
+        "legs": "#707171",
+        "shoes": "#17181c",
+        "hair": "#1E293B"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Sword_Attack",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "matcha_monk": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#16A34A",
+        "sleeves": "#149644",
+        "legs": "#0a4921",
+        "shoes": "#17181c",
+        "hair": "#1E293B"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Spell_Simple_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "mecha_intern": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#64748B",
+        "sleeves": "#5c6b80",
+        "legs": "#2d343f",
+        "shoes": "#17181c",
+        "hair": "#2563EB"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Sword_Attack",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "origami_mage": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#F472B6",
+        "sleeves": "#e069a7",
+        "legs": "#6e3352",
+        "shoes": "#17181c",
+        "hair": "#9333EA"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Spell_Simple_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "shuriken_rep": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#0EA5E9",
+        "sleeves": "#0d98d6",
+        "legs": "#064a69",
+        "shoes": "#17181c",
+        "hair": "#1E293B"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Pistol_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "sumo_manager": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#B45309",
+        "sleeves": "#a64c08",
+        "legs": "#512504",
+        "shoes": "#17181c",
+        "hair": "#1E293B"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Punch_Jab",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "sakura_kunoichi": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#BE185D",
+        "sleeves": "#af1656",
+        "legs": "#560b2a",
+        "shoes": "#17181c",
+        "hair": "#F472B6"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Sword_Attack",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "shogun_desk": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#991B1B",
+        "sleeves": "#8d1919",
+        "legs": "#450c0c",
+        "shoes": "#17181c",
+        "hair": "#F8FAFC"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Punch_Jab",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "kungfu_clerk": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#DC2626",
+        "sleeves": "#ca2323",
+        "legs": "#631111",
+        "shoes": "#17181c",
+        "hair": "#1E293B"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Punch_Jab",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "abacus_wizard": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#7C3AED",
+        "sleeves": "#7235da",
+        "legs": "#381a6b",
+        "shoes": "#17181c",
+        "hair": "#1E293B"
+      },
+      "face": "glasses",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Spell_Simple_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "panda_bouncer": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#1E293B",
+        "sleeves": "#1c2636",
+        "legs": "#0e121b",
+        "shoes": "#17181c",
+        "hair": "#F8FAFC"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Sword_Attack",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "jasmine_brew": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#10B981",
+        "sleeves": "#0faa77",
+        "legs": "#07533a",
+        "shoes": "#17181c",
+        "hair": "#1E293B"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Spell_Simple_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "firecracker_pro": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#F59E0B",
+        "sleeves": "#e1910a",
+        "legs": "#6e4705",
+        "shoes": "#17181c",
+        "hair": "#1E293B"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Pistol_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "jade_viper": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#065F46",
+        "sleeves": "#065740",
+        "legs": "#032b20",
+        "shoes": "#17181c",
+        "hair": "#10B981"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Sword_Attack",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "dragon_sage": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#B45309",
+        "sleeves": "#a64c08",
+        "legs": "#512504",
+        "shoes": "#17181c",
+        "hair": "#E2E8F0"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Spell_Simple_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "monkey_exec": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#B91C1C",
+        "sleeves": "#aa1a1a",
+        "legs": "#530d0d",
+        "shoes": "#17181c",
+        "hair": "#F59E0B"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Punch_Jab",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "idol_intern": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#EC4899",
+        "sleeves": "#d9428d",
+        "legs": "#6a2045",
+        "shoes": "#17181c",
+        "hair": "#F472B6"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Spell_Simple_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "esports_ace": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#2563EB",
+        "sleeves": "#225bd8",
+        "legs": "#112d6a",
+        "shoes": "#17181c",
+        "hair": "#38BDF8"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Pistol_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "taekwondo_lead": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#F8FAFC",
+        "sleeves": "#e4e6e8",
+        "legs": "#707171",
+        "shoes": "#17181c",
+        "hair": "#1E293B"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Punch_Jab",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "neon_hacker": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#0EA5E9",
+        "sleeves": "#0d98d6",
+        "legs": "#064a69",
+        "shoes": "#17181c",
+        "hair": "#A855F7"
+      },
+      "face": "glasses",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Spell_Simple_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "kimchi_tank": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#475569",
+        "sleeves": "#414e61",
+        "legs": "#20262f",
+        "shoes": "#17181c",
+        "hair": "#1E293B"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Sword_Attack",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "ghost_runner": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#312E81",
+        "sleeves": "#2d2a77",
+        "legs": "#16153a",
+        "shoes": "#17181c",
+        "hair": "#E2E8F0"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Sword_Attack",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "star_producer": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#9333EA",
+        "sleeves": "#872fd7",
+        "legs": "#421769",
+        "shoes": "#17181c",
+        "hair": "#FACC15"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Spell_Simple_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "cyber_director": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#1E1B4B",
+        "sleeves": "#1c1945",
+        "legs": "#0e0c22",
+        "shoes": "#17181c",
+        "hair": "#39C2D7"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Spell_Simple_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "samba_striker": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#16A34A",
+        "sleeves": "#149644",
+        "legs": "#0a4921",
+        "shoes": "#17181c",
+        "hair": "#1E293B"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Punch_Jab",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "carnival_mage": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#FACC15",
+        "sleeves": "#e6bc13",
+        "legs": "#715c09",
+        "shoes": "#17181c",
+        "hair": "#7C4D33"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Spell_Simple_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "espresso_roast": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#B45309",
+        "sleeves": "#a64c08",
+        "legs": "#512504",
+        "shoes": "#17181c",
+        "hair": "#1E293B"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Spell_Simple_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "goalie_wall": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#EAB308",
+        "sleeves": "#d7a507",
+        "legs": "#695104",
+        "shoes": "#17181c",
+        "hair": "#1E293B"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Sword_Attack",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "futsal_sniper": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#2563EB",
+        "sleeves": "#225bd8",
+        "legs": "#112d6a",
+        "shoes": "#17181c",
+        "hair": "#F97316"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Pistol_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "jungle_jaguar": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#CA8A04",
+        "sleeves": "#ba7f04",
+        "legs": "#5b3e02",
+        "shoes": "#17181c",
+        "hair": "#1E293B"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Sword_Attack",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "sun_captain": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#15803D",
+        "sleeves": "#137638",
+        "legs": "#093a1b",
+        "shoes": "#17181c",
+        "hair": "#FACC15"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Sword_Attack",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "emerald_king": {
+      "palette": {
+        "skin": "#f0bd8f",
+        "torso": "#047857",
+        "sleeves": "#046e50",
+        "legs": "#023627",
+        "shoes": "#17181c",
+        "hair": "#10B981"
+      },
+      "face": "plain",
+      "props": [
+        "hair"
+      ],
+      "attackClip": "Spell_Simple_Shoot",
+      "headScale": 1.4,
+      "armScale": 1.15
+    },
+    "gate_keeper": {
+      "palette": {
+        "skin": "#f5dfb9",
+        "torso": "#46608a",
+        "sleeves": "#46608a",
+        "legs": "#4f637c",
+        "shoes": "#2f2f38",
+        "hair": "#e8e2d4",
+        "cap": "#34455c"
+      },
+      "face": "guard",
+      "props": [
+        "cap",
+        "ears",
+        "sideHair",
+        "baton",
+        "cupL",
+        "nameCard",
+        "pockets",
+        "epaulettes",
+        "pouches"
+      ],
+      "attackClip": "Sword_Attack",
+      "headScale": 2.25,
+      "armScale": 1
+    },
+    "__enemy_sample": {
+      "palette": {
+        "skin": "#fbf79d",
+        "torso": "#75837c",
+        "sleeves": "#75837c",
+        "legs": "#697571",
+        "shoes": "#26262b",
+        "hair": "#4a4a4a",
+        "cap": "#7563a0"
+      },
+      "face": "inspector",
+      "props": [
+        "cap",
+        "ears",
+        "sideHair",
+        "shirtV",
+        "lapels",
+        "tie",
+        "idBadge",
+        "clipboard",
+        "pen"
+      ],
+      "attackClip": "Punch_Jab",
+      "headScale": 2.2,
+      "armScale": 1
+    }
+  }
+}

@@ -13,6 +13,12 @@ import {
 import { HEROES, HERO_BY_ID } from '../data/heroes';
 import { ENEMY_BY_ID } from '../data/enemies';
 import { BattleCanvas } from '../canvas/BattleCanvas';
+import { PixiBattle } from '../canvas/pixi/PixiBattle';
+import { USE_PIXI } from '../canvas/pixi/PixiApp';
+
+// Phần 1B: PixiJS battle renderer by default; legacy Canvas2D stays
+// as the fallback behind the core USE_PIXI switch (?pixi0).
+const BattleView = (USE_PIXI ? PixiBattle : BattleCanvas) as typeof BattleCanvas;
 import { RichText } from './RichText';
 import { WarningBoardModal } from './WarningBoardModal';
 import { enemyDescText, enemySkillText } from '../data/descriptions';
@@ -338,7 +344,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
 
       {/* Flat-stage battle area */}
       <div className="relative flex-1 min-h-[120px] overflow-hidden">
-        <BattleCanvas
+        <BattleView
           country={config.country}
           lang={lang}
           phase={phase}

@@ -914,7 +914,10 @@ export class ArenaSim {
           u.pathTimer = 0.35;
           const path = findPath(u.cell, target.cell, u.range, this.board, this.occupiedSet(u.uid));
           u.path = path ?? [];
-          u.moveProgress = 0;
+          // Keep moveProgress across repaths: resetting it here made
+          // long-distance movement impossible (max progress inside
+          // one 0.35s repath window is moveSpeed*0.35 <= 0.77 < 1
+          // hex, so a unit out of range never stepped a cell).
         }
         if (u.path.length > 0) {
           u.moveProgress += dt * u.moveSpeed * slowMult;

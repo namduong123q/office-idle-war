@@ -25,6 +25,13 @@ import { RichText } from './RichText';
 import { ArenaChat, ArenaChatMessage } from './ArenaChat';
 import { ArenaTeamBuilder, mainsOf, normalizePreset } from './ArenaTeamBuilder';
 import { ArenaBattleCanvas, ArenaBattleHandle } from '../canvas/ArenaBattleCanvas';
+import { Arena3D } from '../canvas/arena3d/Arena3D';
+import { USE_PIXI } from '../canvas/pixi/PixiApp';
+
+// Phần 1B (Chu 4/12 split): Arena renders in 3D (Three.js) by
+// default; legacy Canvas2D stays as the fallback behind USE_PIXI.
+// Both take identical props + handle contract; arenaSim untouched.
+const ArenaView = (USE_PIXI ? Arena3D : ArenaBattleCanvas) as typeof ArenaBattleCanvas;
 import { Bot, FastForward, Flag, Heart, Search, Shield, Swords, Trophy } from 'lucide-react';
 
 export interface ArenaResultInput {
@@ -565,7 +572,7 @@ export const ArenaScreen: React.FC<Props> = ({
         <div className="grid grid-cols-[52px_1fr_52px] gap-1.5 items-start">
           {benchStrip('player')}
           <div className="relative h-[218px] border-2 border-[#09040F] bg-[#241533] overflow-hidden">
-            <ArenaBattleCanvas
+            <ArenaView
               lang={lang}
               board={battleSetups.board}
               player={battleSetups.player}
