@@ -6,37 +6,40 @@ import { heroAvatarPath, heroSpritePath } from '../canvas/artManifest';
 import { sfx } from '../utils/sound';
 
 /* ============================================================
-   Core icon set — adult satire formula: silhouette reads at 24px,
-   solid mass, rough ink outline #12070F (2.4), flat dull colour,
-   one cel-shade layer bottom-right, small highlight top-left,
-   angular corners, almost no rounding.
+   Core icon set — CLEAN BOLD LINE standard (Chu, 3 Dec 2026),
+   verified against reference/dungeon-inc-real/Gameplay.png and
+   style-samples/CHUAN-PHONG-CACH.png: thick smooth black
+   outline (2.4, round joins/caps), rounded smooth silhouettes,
+   flat saturated colour, ONE soft cel-shade layer bottom-right,
+   small soft highlight top-left. Reads at 24–32px.
+   No wobbly ink, no spiky corners.
    ============================================================ */
 const INK = '#12070F';
-const GOLD = '#E8B03E';
-const GOLD_D = '#96681E';
-const GOLD_L = '#F5CE6B';
+const GOLD = '#F6B93B';
+const GOLD_D = '#C07F1D';
+const GOLD_L = '#FFD873';
 const CREAM = '#FFF4D6';
-const STEEL = '#7E93A8';
-const STEEL_D = '#4E6175';
-const STEEL_L = '#B9C9D6';
-const GREEN = '#6FA05A';
-const GREEN_D = '#4E7A3E';
-const RED = '#B3402E';
-const RED_D = '#7E2A1E';
-const PLUM = '#5A3A5E';
-const PLUM_D = '#422845';
-const BROWN = '#8A5A33';
-const BROWN_D = '#5E3B1E';
-const BLUE = '#5B8DB8';
-const BLUE_D = '#3A6488';
-const BLUE_L = '#A9CBE4';
-const PAPER = '#E9DCC0';
-const PAPER_D = '#C9B88F';
-const PURPLE = '#7A5A8C';
-const PURPLE_D = '#543D66';
+const STEEL = '#A8BDD1';
+const STEEL_D = '#66798E';
+const STEEL_L = '#DCE9F5';
+const GREEN = '#57B25E';
+const GREEN_D = '#33793F';
+const RED = '#E5483F';
+const RED_D = '#A82C24';
+const PLUM = '#7A5296';
+const PLUM_D = '#4E3268';
+const BROWN = '#A8743A';
+const BROWN_D = '#6E451F';
+const BLUE = '#3FA9E0';
+const BLUE_D = '#22709F';
+const BLUE_L = '#B3E3FA';
+const PAPER = '#F5E8C8';
+const PAPER_D = '#DCC79C';
+const PURPLE = '#A06BD8';
+const PURPLE_D = '#6E449E';
 
 const I: React.FC<{ className?: string; children: React.ReactNode }> = ({ className = 'w-6 h-6', children }) => (
-  <svg viewBox="0 0 24 24" className={`${className} shrink-0`} strokeLinejoin="miter" strokeLinecap="square" aria-hidden="true">
+  <svg viewBox="0 0 24 24" className={`${className} shrink-0`} strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
     {children}
   </svg>
 );
@@ -53,516 +56,536 @@ export type GameIconName =
 const ICONS: Record<GameIconName, React.ReactNode> = {
   coin: (
     <>
-      <polygon points="12,1.5 17.5,3.5 21.5,8 22.5,13.5 19,19.5 13.5,22.5 7,21.5 2.5,17 1.5,11 4.5,5" fill={GOLD} stroke={INK} strokeWidth="2.4" />
-      <polygon points="22.5,13.5 19,19.5 13.5,22.5 15,17 19,12" fill={GOLD_D} opacity="0.55" />
-      <circle cx="12" cy="12" r="6.4" fill="none" stroke={GOLD_D} strokeWidth="1.6" />
-      <text x="12" y="16.4" textAnchor="middle" fontSize="10.5" fontWeight="900" fill={INK}>$</text>
-      <polyline points="16.5,4.5 15,8 17,10" fill="none" stroke={INK} strokeWidth="1.3" />
-      <polygon points="5,5.5 8.5,3.8 7,6.5" fill={CREAM} opacity="0.7" />
+      <circle cx="12" cy="12" r="9.8" fill={GOLD} stroke={INK} strokeWidth="2.4" />
+      <path d="M12 2.2 A9.8 9.8 0 0 1 12 21.8 A8 9.8 0 0 0 12 2.2 Z" fill={GOLD_D} opacity="0.5" />
+      <circle cx="12" cy="12" r="6.6" fill="none" stroke={GOLD_D} strokeWidth="1.6" />
+      <text x="12" y="16.2" textAnchor="middle" fontSize="10.5" fontWeight="900" fill={INK}>$</text>
+      <ellipse cx="7.6" cy="6.4" rx="2.4" ry="1.3" transform="rotate(-28 7.6 6.4)" fill={CREAM} opacity="0.8" />
     </>
   ),
   banknote: (
     <>
-      <polygon points="2,7 22,5.5 22.5,16.5 2.5,18" fill={GREEN} stroke={INK} strokeWidth="2.4" />
-      <polygon points="17,6 22,5.5 22.5,16.5 17.5,16.8" fill={GREEN_D} opacity="0.6" />
-      <polygon points="4.5,9 19.5,8 19.8,14.2 4.8,15.2" fill="none" stroke={PAPER} strokeWidth="1.3" />
-      <circle cx="12.2" cy="11.6" r="3.2" fill={GOLD} stroke={INK} strokeWidth="1.6" />
-      <text x="12.2" y="14.4" textAnchor="middle" fontSize="6.5" fontWeight="900" fill={INK}>$</text>
-      <polygon points="3.5,8 7,7.6 5,9.6" fill={CREAM} opacity="0.6" />
+      <rect x="2" y="6" width="20" height="12" rx="2.6" fill={GREEN} stroke={INK} strokeWidth="2.4" />
+      <path d="M16 6.4 L19.4 6.4 Q21.6 6.4 21.6 8.6 L21.6 15.4 Q21.6 17.6 19.4 17.6 L16 17.6 Q17.8 12 16 6.4 Z" fill={GREEN_D} opacity="0.55" />
+      <rect x="4.6" y="8.6" width="14.8" height="6.8" rx="1.6" fill="none" stroke={PAPER} strokeWidth="1.3" />
+      <circle cx="12" cy="12" r="3.1" fill={GOLD} stroke={INK} strokeWidth="1.6" />
+      <text x="12" y="14.2" textAnchor="middle" fontSize="6.5" fontWeight="900" fill={INK}>$</text>
+      <circle cx="5.8" cy="9.8" r="0.9" fill={PAPER} />
+      <circle cx="18.2" cy="14.2" r="0.9" fill={PAPER} />
+      <ellipse cx="6.5" cy="8.3" rx="2" ry="0.9" transform="rotate(-20 6.5 8.3)" fill={CREAM} opacity="0.55" />
     </>
   ),
   gem: (
     <>
-      <polygon points="7,3.5 17,3.5 21.5,9.5 12,21.5 2.5,9.5" fill={BLUE} stroke={INK} strokeWidth="2.4" />
-      <polygon points="2.5,9.5 21.5,9.5 17,3.5 7,3.5" fill={BLUE_L} stroke={INK} strokeWidth="1.5" />
-      <polygon points="12,21.5 15.5,9.5 21.5,9.5" fill={BLUE_D} opacity="0.75" />
-      <line x1="7" y1="3.5" x2="8.5" y2="9.5" stroke={INK} strokeWidth="1.3" />
-      <line x1="17" y1="3.5" x2="15.5" y2="9.5" stroke={INK} strokeWidth="1.3" />
-      <line x1="8.5" y1="9.5" x2="12" y2="21.5" stroke={INK} strokeWidth="1.3" />
-      <polygon points="8,5.5 11,5.5 9.5,8" fill={CREAM} opacity="0.85" />
+      <path d="M7.2 3.6 L16.8 3.6 Q17.6 3.6 18.1 4.3 L21.3 9 Q21.7 9.7 21.2 10.4 L12.8 20.6 Q12 21.5 11.2 20.6 L2.8 10.4 Q2.3 9.7 2.7 9 L5.9 4.3 Q6.4 3.6 7.2 3.6 Z" fill={BLUE} stroke={INK} strokeWidth="2.4" />
+      <path d="M3.4 9.4 L20.6 9.4 L17.4 4.8 Q17 4.2 16.3 4.2 L7.7 4.2 Q7 4.2 6.6 4.8 Z" fill={BLUE_L} stroke={INK} strokeWidth="1.4" />
+      <path d="M12 20.2 L15.6 9.4 L20.4 9.4 L12.6 19.6 Q12.3 20 12 20.2 Z" fill={BLUE_D} opacity="0.8" />
+      <path d="M8.4 9.4 L12 19.8 M7.7 4.4 L8.4 9.4 M16.3 4.4 L15.6 9.4" fill="none" stroke={INK} strokeWidth="1.3" />
+      <path d="M7.8 5.4 L8.4 6.8 L9.8 7.4 L8.4 8 L7.8 9.4 L7.2 8 L5.8 7.4 L7.2 6.8 Z" fill={CREAM} opacity="0.9" />
     </>
   ),
   trophy: (
     <>
-      <polygon points="6,3 18,3 17.5,10 15,13.5 9,13.5 6.5,10" fill={GOLD} stroke={INK} strokeWidth="2.4" />
-      <polygon points="13.5,3 18,3 17.5,10 15,13.5 13,13.5" fill={GOLD_D} opacity="0.55" />
-      <polygon points="6,5 3,5.5 4,10 6.6,11" fill="none" stroke={INK} strokeWidth="2" />
-      <polygon points="18,5 21,5.5 20,10 17.4,11" fill="none" stroke={INK} strokeWidth="2" />
-      <rect x="10.8" y="13.5" width="2.4" height="3" fill={GOLD_D} stroke={INK} strokeWidth="1.6" />
-      <polygon points="7,20.5 17,20.5 16,16.5 8,16.5" fill={PLUM_D} stroke={INK} strokeWidth="2.2" />
-      <polygon points="12,6 12.9,8 15,8.2 13.4,9.4 14,11.4 12,10.2 10,11.4 10.6,9.4 9,8.2 11.1,8" fill={INK} />
-      <polygon points="7.5,4.5 10,4.5 8.5,7" fill={CREAM} opacity="0.65" />
+      <path d="M6.2 5.2 C3.4 5.6 3.2 9.4 6.4 10.6 M17.8 5.2 C20.6 5.6 20.8 9.4 17.6 10.6" fill="none" stroke={INK} strokeWidth="2" />
+      <path d="M5.6 3.4 L18.4 3.4 C18.4 8.2 17 12.4 12 12.4 C7 12.4 5.6 8.2 5.6 3.4 Z" fill={GOLD} stroke={INK} strokeWidth="2.4" />
+      <path d="M14.5 3.8 L18 3.8 C18 8 16.8 11.6 13.4 12.2 C15 9.6 15.2 6.6 14.5 3.8 Z" fill={GOLD_D} opacity="0.5" />
+      <rect x="10.7" y="12.4" width="2.6" height="3" rx="1" fill={GOLD_D} stroke={INK} strokeWidth="1.6" />
+      <rect x="6.8" y="15.8" width="10.4" height="4.6" rx="1.8" fill={PLUM_D} stroke={INK} strokeWidth="2.2" />
+      <path d="M12 5.2 L12.8 6.9 L14.7 7.1 L13.3 8.3 L13.7 10.1 L12 9.2 L10.3 10.1 L10.7 8.3 L9.3 7.1 L11.2 6.9 Z" fill={INK} />
+      <ellipse cx="8.4" cy="5.6" rx="1.8" ry="1" transform="rotate(-25 8.4 5.6)" fill={CREAM} opacity="0.7" />
     </>
   ),
   shard: (
     <>
-      <polygon points="12,2 17,7 15.5,14 18,20 11,22 6,17 7.5,9 5.5,5" fill="#6FA8A0" stroke={INK} strokeWidth="2.4" />
-      <polygon points="15.5,14 18,20 11,22 12.5,15" fill="#41766E" opacity="0.7" />
-      <polyline points="12,2 11,9 13.5,12 11,22" fill="none" stroke={INK} strokeWidth="1.5" />
-      <polygon points="7.5,6 10,4.5 8.8,8" fill={CREAM} opacity="0.7" />
+      <path d="M12 1.8 C13.6 5.4 16.8 9.6 17.6 14.4 C18.2 18.6 15.6 21.8 12 21.8 C8.4 21.8 5.8 18.6 6.4 14.4 C7.2 9.6 10.4 5.4 12 1.8 Z" fill="#4FB8A8" stroke={INK} strokeWidth="2.4" />
+      <path d="M12 2.2 C13.6 5.6 16.6 9.8 17.4 14.4 C18 18.4 15.6 21.4 12.2 21.6 C14.2 16 14 8.6 12 2.2 Z" fill="#2E7D72" opacity="0.55" />
+      <path d="M12 4.6 L15.8 12.4 L12 20.4 L8.2 12.4 Z" fill="#7FD8C8" opacity="0.55" />
+      <path d="M12 4.6 L12 20.4 M8.2 12.4 L15.8 12.4" fill="none" stroke={INK} strokeWidth="1.2" opacity="0.55" />
+      <ellipse cx="9" cy="7" rx="1.6" ry="2.4" transform="rotate(-18 9 7)" fill={CREAM} opacity="0.75" />
     </>
   ),
   lock: (
     <>
-      <path d="M7,11 L7,7.5 L9.5,4 L14.5,4 L17,7.5 L17,11" fill="none" stroke={STEEL_D} strokeWidth="2.8" />
-      <polygon points="4.5,10.5 19.5,10.5 19,21 5,21" fill={PLUM} stroke={INK} strokeWidth="2.4" />
-      <polygon points="15,10.5 19.5,10.5 19,21 15.5,21" fill={PLUM_D} opacity="0.8" />
-      <circle cx="12" cy="15" r="2.2" fill={INK} />
-      <rect x="11.1" y="16" width="1.8" height="3" fill={INK} />
-      <circle cx="7" cy="13" r="1" fill={GOLD_D} />
-      <circle cx="17" cy="19" r="1" fill={GOLD_D} />
-      <polygon points="6,12 9,12 7,14.5" fill={CREAM} opacity="0.5" />
+      <path d="M7.5 11.5 L7.5 8 C7.5 5 9.4 3.2 12 3.2 C14.6 3.2 16.5 5 16.5 8 L16.5 11.5" fill="none" stroke={STEEL_D} strokeWidth="2.8" />
+      <rect x="4.2" y="10.8" width="15.6" height="10.4" rx="2.8" fill={PLUM} stroke={INK} strokeWidth="2.4" />
+      <path d="M4.6 17.4 Q12 19.4 19.4 17.4 L19.4 18.4 Q19.4 20.8 17 20.8 L7 20.8 Q4.6 20.8 4.6 18.4 Z" fill={PLUM_D} opacity="0.7" />
+      <circle cx="12" cy="15.2" r="2" fill={INK} />
+      <rect x="11.1" y="15.8" width="1.8" height="3" rx="0.9" fill={INK} />
+      <circle cx="6.8" cy="13.4" r="1" fill={GOLD} stroke={INK} strokeWidth="0.9" />
+      <circle cx="17.2" cy="13.4" r="1" fill={GOLD} stroke={INK} strokeWidth="0.9" />
+      <ellipse cx="7.6" cy="12.8" rx="1.8" ry="1" transform="rotate(-25 7.6 12.8)" fill={CREAM} opacity="0.6" />
     </>
   ),
   chest: (
     <>
-      <polygon points="3,10 5.5,5 18.5,5 21,10" fill={BROWN} stroke={INK} strokeWidth="2.4" />
-      <polygon points="3,10 21,10 20.5,20.5 3.5,20.5" fill={BROWN_D} stroke={INK} strokeWidth="2.4" />
-      <polygon points="15.5,5 18.5,5 21,10 15.5,10" fill={INK} opacity="0.22" />
-      <rect x="10.3" y="5" width="3.4" height="15.5" fill={GOLD} stroke={INK} strokeWidth="1.7" />
-      <rect x="9.8" y="10.5" width="4.4" height="4.6" fill={GOLD_L} stroke={INK} strokeWidth="1.7" />
-      <circle cx="12" cy="13" r="1.1" fill={INK} />
-      <polygon points="4.5,11.5 8,11.5 6,14" fill={CREAM} opacity="0.45" />
+      <path d="M3.4 10.4 C3.4 6.4 7.2 4.2 12 4.2 C16.8 4.2 20.6 6.4 20.6 10.4 Z" fill={BROWN} stroke={INK} strokeWidth="2.4" />
+      <path d="M3.4 10.4 L20.6 10.4 L20.6 18.4 Q20.6 20.6 18.4 20.6 L5.6 20.6 Q3.4 20.6 3.4 18.4 Z" fill={BROWN_D} stroke={INK} strokeWidth="2.4" />
+      <path d="M16.4 5.2 C18.6 6.2 20.2 8 20.2 10.4 L16.4 10.4 Q17.4 7.8 16.4 5.2 Z" fill={INK} opacity="0.2" />
+      <rect x="10.4" y="4.6" width="3.2" height="16" rx="1.2" fill={GOLD} stroke={INK} strokeWidth="1.7" />
+      <rect x="9.9" y="10.2" width="4.2" height="4.4" rx="1.2" fill={GOLD_L} stroke={INK} strokeWidth="1.7" />
+      <circle cx="12" cy="12.4" r="1" fill={INK} />
+      <ellipse cx="6.6" cy="7" rx="1.8" ry="1" transform="rotate(-25 6.6 7)" fill={CREAM} opacity="0.55" />
     </>
   ),
   star: (
     <>
-      <polygon points="12,2.5 14.8,8.5 21.5,9.2 16.6,13.6 18,20.5 12,17 6,20.5 7.4,13.6 2.5,9.2 9.2,8.5" fill={GOLD} stroke={INK} strokeWidth="2.4" />
-      <polygon points="12,2.5 14.8,8.5 21.5,9.2 16.6,13.6 18,20.5 12,17" fill={GOLD_D} opacity="0.5" />
-      <polygon points="10,6 11.8,5 10.8,8.4" fill={CREAM} opacity="0.75" />
+      <path d="M12 2.4 C12.5 2.4 12.9 2.7 13.1 3.2 L14.9 7.6 C15.1 8 15.5 8.3 16 8.4 L20.7 8.9 C21.9 9 22.3 10.5 21.4 11.3 L17.9 14.3 C17.5 14.6 17.3 15.1 17.4 15.6 L18.5 20.2 C18.7 21.3 17.5 22 16.5 21.4 L12.6 18.9 C12.2 18.6 11.8 18.6 11.4 18.9 L7.5 21.4 C6.5 22 5.3 21.3 5.5 20.2 L6.6 15.6 C6.7 15.1 6.5 14.6 6.1 14.3 L2.6 11.3 C1.7 10.5 2.1 9 3.3 8.9 L8 8.4 C8.5 8.3 8.9 8 9.1 7.6 L10.9 3.2 C11.1 2.7 11.5 2.4 12 2.4 Z" fill={GOLD} stroke={INK} strokeWidth="2.4" />
+      <path d="M12 3 L14.9 7.6 C15.1 8 15.5 8.3 16 8.4 L20.7 8.9 C21.9 9 22.3 10.5 21.4 11.3 L17.9 14.3 C17.5 14.6 17.3 15.1 17.4 15.6 L18.5 20.2 C18.7 21.3 17.5 22 16.5 21.4 L12.6 18.9 C12.4 18.8 12.2 18.7 12 18.7 Z" fill={GOLD_D} opacity="0.5" />
+      <ellipse cx="9.4" cy="6.6" rx="1.6" ry="1" transform="rotate(-30 9.4 6.6)" fill={CREAM} opacity="0.8" />
     </>
   ),
   heart: (
     <>
-      <polygon points="12,21 4,13.5 3,7.5 6,4 10,4.5 12,7.5 14,4.5 18,4 21,7.5 20,13.5" fill={RED} stroke={INK} strokeWidth="2.4" />
-      <polygon points="12,21 14,4.5 18,4 21,7.5 20,13.5" fill={RED_D} opacity="0.6" />
-      <polygon points="5.5,7 8.5,5.8 7.5,9" fill={CREAM} opacity="0.65" />
+      <path d="M12 20.8 C7 16.6 3.4 13.2 3.4 9.3 C3.4 6.2 5.7 4 8.5 4 C10.1 4 11.4 4.9 12 6.2 C12.6 4.9 13.9 4 15.5 4 C18.3 4 20.6 6.2 20.6 9.3 C20.6 13.2 17 16.6 12 20.8 Z" fill={RED} stroke={INK} strokeWidth="2.4" />
+      <path d="M12 20.4 C16.4 16.4 20.2 13.2 20.2 9.4 C20.2 6.4 18.1 4.4 15.6 4.4 C14.2 4.4 13 5.2 12.4 6.4 C14.6 9.4 14.2 15 12 20.4 Z" fill={RED_D} opacity="0.5" />
+      <ellipse cx="7.4" cy="7.4" rx="2" ry="1.2" transform="rotate(-30 7.4 7.4)" fill={CREAM} opacity="0.75" />
     </>
   ),
   shield: (
     <>
-      <polygon points="12,2.5 20,5 19.5,12 16.5,18 12,21.5 7.5,18 4.5,12 4,5" fill={STEEL} stroke={INK} strokeWidth="2.4" />
-      <polygon points="12,2.5 20,5 19.5,12 16.5,18 12,21.5" fill={STEEL_D} opacity="0.65" />
-      <polygon points="12,5.5 17,7.2 16.7,12 14.5,16.2 12,18.2 9.5,16.2 7.3,12 7,7.2" fill="none" stroke={INK} strokeWidth="1.5" />
-      <line x1="12" y1="5.5" x2="12" y2="18.2" stroke={INK} strokeWidth="1.5" />
-      <polygon points="6,6.5 9,5.8 7.8,9" fill={CREAM} opacity="0.7" />
+      <path d="M12 2.4 C14.8 3.8 17.6 4.6 20.2 4.8 C20.4 9.8 19.4 14.6 16.8 18.2 C15.3 20.2 13.7 21.3 12 21.8 C10.3 21.3 8.7 20.2 7.2 18.2 C4.6 14.6 3.6 9.8 3.8 4.8 C6.4 4.6 9.2 3.8 12 2.4 Z" fill={STEEL} stroke={INK} strokeWidth="2.4" />
+      <path d="M12 2.8 C14.8 4.1 17.4 4.9 19.8 5.1 C20 9.8 19.1 14.3 16.6 17.8 C15.2 19.7 13.7 20.8 12.2 21.3 C14.4 15.4 14.2 8.6 12 2.8 Z" fill={STEEL_D} opacity="0.55" />
+      <path d="M12 5.4 C14 6.4 15.9 7 17.6 7.1 C17.7 10.8 16.9 14.2 15.1 16.7 C14.1 18.1 13.1 18.9 12 19.3 C10.9 18.9 9.9 18.1 8.9 16.7 C7.1 14.2 6.3 10.8 6.4 7.1 C8.1 7 10 6.4 12 5.4 Z" fill="none" stroke={INK} strokeWidth="1.4" opacity="0.75" />
+      <path d="M12 5.4 L12 19.3" stroke={INK} strokeWidth="1.3" opacity="0.6" />
+      <ellipse cx="7.6" cy="6.8" rx="1.7" ry="1" transform="rotate(-28 7.6 6.8)" fill={CREAM} opacity="0.7" />
     </>
   ),
   sword: (
     <>
-      <polygon points="19.5,2.5 21.5,4.5 11,15 8.5,12.5" fill={STEEL_L} stroke={INK} strokeWidth="2.2" />
-      <polygon points="19.5,2.5 21.5,4.5 11,15 13,11" fill={STEEL_D} opacity="0.55" />
-      <line x1="19" y1="5" x2="11.5" y2="12.5" stroke={INK} strokeWidth="1.2" />
-      <polygon points="6.5,11 13,17.5 11.3,19.2 4.8,12.7" fill={GOLD} stroke={INK} strokeWidth="2" />
-      <polygon points="5.8,14.5 9.5,18.2 7,20.7 3.3,17" fill={BROWN_D} stroke={INK} strokeWidth="2" />
-      <circle cx="4.2" cy="19.8" r="1.9" fill={GOLD} stroke={INK} strokeWidth="1.8" />
-      <polygon points="17.5,4 19,3.2 17.8,5.8" fill={CREAM} opacity="0.8" />
+      <path d="M20.6 2.6 C21.2 3.2 21.2 4 20.8 4.6 L11.4 14 L8.8 11.4 L18.2 2 C19 1.6 20 1.9 20.6 2.6 Z" fill={STEEL_L} stroke={INK} strokeWidth="2.2" />
+      <path d="M20.6 2.6 C21.2 3.2 21.2 4 20.8 4.6 L11.4 14 L10.4 13 L19.8 3.6 Z" fill={STEEL_D} opacity="0.5" />
+      <path d="M19.4 4.8 L11.8 12.4" stroke={STEEL_D} strokeWidth="1.4" />
+      <rect x="5.2" y="11.6" width="8.4" height="2.6" rx="1.3" transform="rotate(45 9.4 12.9)" fill={GOLD} stroke={INK} strokeWidth="1.9" />
+      <rect x="3.8" y="14.7" width="6.4" height="2.6" rx="1.3" transform="rotate(-45 7 16)" fill={BROWN_D} stroke={INK} strokeWidth="1.8" />
+      <circle cx="3.9" cy="19.1" r="1.9" fill={GOLD} stroke={INK} strokeWidth="1.8" />
+      <ellipse cx="17.8" cy="5" rx="1.4" ry="0.7" transform="rotate(-45 17.8 5)" fill={CREAM} opacity="0.8" />
     </>
   ),
   mana: (
     <>
-      <rect x="9.5" y="2" width="5" height="3.5" fill={BROWN} stroke={INK} strokeWidth="2" />
-      <polygon points="9,5.5 15,5.5 16,9 20,15.5 18,21.5 6,21.5 4,15.5 8,9" fill={PURPLE} stroke={INK} strokeWidth="2.4" />
-      <polygon points="5.8,15 18.2,15 17,20 7,20" fill={PURPLE_D} opacity="0.85" />
-      <polygon points="14,9 16,9 20,15.5 18,21.5 14.5,21.5" fill={INK} opacity="0.2" />
-      <circle cx="10" cy="17.5" r="1.3" fill={CREAM} opacity="0.75" />
-      <circle cx="14" cy="18.8" r="0.9" fill={CREAM} opacity="0.6" />
-      <polygon points="8.5,10 11,9.5 9.5,12.5" fill={CREAM} opacity="0.65" />
+      <rect x="9.6" y="2" width="4.8" height="3.4" rx="1.2" fill={BROWN} stroke={INK} strokeWidth="1.9" />
+      <path d="M9.8 5.4 L14.2 5.4 C14.2 7.6 15 8.8 16.6 10.6 C18.8 13 19.8 15 19.8 17 C19.8 20 16.4 21.8 12 21.8 C7.6 21.8 4.2 20 4.2 17 C4.2 15 5.2 13 7.4 10.6 C9 8.8 9.8 7.6 9.8 5.4 Z" fill={PURPLE} stroke={INK} strokeWidth="2.4" />
+      <path d="M5.6 15.2 C8 13.8 10 15.4 12 15.2 C14 15 16 13.8 18.4 15.2 C18.9 16 19.2 16.6 19.2 17.2 C19.2 19.6 16 21.2 12 21.2 C8 21.2 4.8 19.6 4.8 17.2 C4.8 16.6 5.1 16 5.6 15.2 Z" fill={PURPLE_D} opacity="0.85" />
+      <circle cx="9.8" cy="18" r="1.2" fill={CREAM} opacity="0.8" />
+      <circle cx="13.8" cy="19" r="0.8" fill={CREAM} opacity="0.6" />
+      <ellipse cx="8.6" cy="11.4" rx="1.5" ry="2.2" transform="rotate(-20 8.6 11.4)" fill={CREAM} opacity="0.7" />
     </>
   ),
   gear: (
     <>
-      <polygon points="10,2.5 14,2.5 14.8,5.5 18.5,4.5 20,8 17.5,10 20.5,12.5 19.5,16.5 16.2,16.8 16,20.5 12.8,21.5 10.8,18.8 7.5,20.5 5,18 6.5,14.8 3.5,12.5 4.5,8.8 7.8,8.3 8.2,5" fill={STEEL} stroke={INK} strokeWidth="2.4" />
-      <polygon points="14.8,5.5 18.5,4.5 20,8 17.5,10 20.5,12.5 19.5,16.5 16.2,16.8 15.5,12" fill={STEEL_D} opacity="0.6" />
+      <path d="M12 2.6 C12.7 2.6 13.3 3.1 13.4 3.8 L13.7 5.4 C15 5.8 16.1 6.5 17 7.4 L18.5 6.9 C19.2 6.6 20.1 7 20.4 7.7 C20.7 8.4 20.4 9.2 19.8 9.6 L18.4 10.3 C18.7 11.6 18.7 12.9 18.4 14.2 L19.8 14.9 C20.4 15.3 20.7 16.1 20.4 16.8 C20.1 17.5 19.2 17.9 18.5 17.6 L17 17.1 C16.1 18 15 18.7 13.7 19.1 L13.4 20.7 C13.3 21.4 12.7 21.9 12 21.9 C11.3 21.9 10.7 21.4 10.6 20.7 L10.3 19.1 C9 18.7 7.9 18 7 17.1 L5.5 17.6 C4.8 17.9 3.9 17.5 3.6 16.8 C3.3 16.1 3.6 15.3 4.2 14.9 L5.6 14.2 C5.3 12.9 5.3 11.6 5.6 10.3 L4.2 9.6 C3.6 9.2 3.3 8.4 3.6 7.7 C3.9 7 4.8 6.6 5.5 6.9 L7 7.4 C7.9 6.5 9 5.8 10.3 5.4 L10.6 3.8 C10.7 3.1 11.3 2.6 12 2.6 Z" fill={STEEL} stroke={INK} strokeWidth="2.4" />
+      <path d="M13.4 3.8 L13.7 5.4 C15 5.8 16.1 6.5 17 7.4 L18.5 6.9 C19.2 6.6 20.1 7 20.4 7.7 C20.7 8.4 20.4 9.2 19.8 9.6 L18.4 10.3 C18.7 11.6 18.7 12.9 18.4 14.2 L19.8 14.9 C20.4 15.3 20.7 16.1 20.4 16.8 C20.1 17.5 19.2 17.9 18.5 17.6 L17 17.1 C16.1 18 15 18.7 13.7 19.1 L13.4 20.7 C13.3 21.3 12.8 21.8 12.2 21.9 C15.5 17 15.5 7.5 13.4 3.8 Z" fill={STEEL_D} opacity="0.5" />
       <circle cx="12" cy="12" r="3.4" fill={PLUM_D} stroke={INK} strokeWidth="2" />
       <circle cx="12" cy="12" r="1.3" fill={GOLD} />
-      <polygon points="8.5,5.5 11,4.8 9.8,7.5" fill={CREAM} opacity="0.6" />
+      <ellipse cx="8.2" cy="6" rx="1.5" ry="0.9" transform="rotate(-28 8.2 6)" fill={CREAM} opacity="0.65" />
     </>
   ),
   mail: (
     <>
-      <polygon points="3,6 21,5 21.5,18 3.5,19" fill={PAPER} stroke={INK} strokeWidth="2.4" />
-      <polygon points="15,5.4 21,5 21.5,18 15.5,18.3" fill={PAPER_D} opacity="0.7" />
-      <polyline points="3.5,6.5 12,13 20.5,5.8" fill="none" stroke={INK} strokeWidth="2" />
-      <rect x="16.8" y="7" width="3" height="3.4" fill={RED} stroke={INK} strokeWidth="1.3" />
-      <polygon points="4.5,8 7.5,7.8 5.8,10" fill={CREAM} opacity="0.8" />
+      <rect x="2.6" y="5.4" width="18.8" height="13.2" rx="2.6" fill={PAPER} stroke={INK} strokeWidth="2.4" />
+      <path d="M16.4 5.8 L18.8 5.8 Q21 5.8 21 8 L21 16 Q21 18.2 18.8 18.2 L16.4 18.2 Q18.2 12 16.4 5.8 Z" fill={PAPER_D} opacity="0.6" />
+      <path d="M3.6 7.2 L12 13.4 L20.4 7.2" fill="none" stroke={INK} strokeWidth="2" />
+      <rect x="16.6" y="7.4" width="3.2" height="3.6" rx="0.9" fill={RED} stroke={INK} strokeWidth="1.3" />
+      <ellipse cx="6.4" cy="8.2" rx="1.7" ry="0.9" transform="rotate(-24 6.4 8.2)" fill={CREAM} opacity="0.8" />
     </>
   ),
   cart: (
     <>
-      <polygon points="2.5,4 5.5,4.5 6.5,8 21,8 19.5,15.5 7.5,15.5 6,18 19,18" fill="none" stroke={INK} strokeWidth="2.4" />
-      <polygon points="6.5,8 21,8 19.5,15.5 7.5,15.5" fill={STEEL} stroke={INK} strokeWidth="2" />
-      <polygon points="15,8 21,8 19.5,15.5 15.5,15.5" fill={STEEL_D} opacity="0.65" />
-      <line x1="10.5" y1="8.2" x2="11" y2="15.3" stroke={INK} strokeWidth="1.4" />
-      <line x1="14.5" y1="8.2" x2="14.8" y2="15.3" stroke={INK} strokeWidth="1.4" />
-      <line x1="7" y1="11.5" x2="20.2" y2="11.5" stroke={INK} strokeWidth="1.4" />
-      <rect x="8" y="19" width="3" height="3" fill={INK} />
-      <rect x="16" y="19" width="3" height="3" fill={INK} />
-      <polygon points="7.5,9.5 10,9.5 8.6,11.5" fill={CREAM} opacity="0.6" />
+      <path d="M7.6 8.2 L20.8 8.2 C21.6 8.2 22.1 8.9 21.9 9.6 L20.5 15.4 C20.3 16.2 19.6 16.7 18.8 16.7 L10 16.7 C9.2 16.7 8.5 16.2 8.3 15.4 Z" fill={STEEL} stroke={INK} strokeWidth="2.3" />
+      <path d="M16.6 8.6 L20.4 8.6 L19.2 16.3 L16.8 16.3 Q17.8 12.4 16.6 8.6 Z" fill={STEEL_D} opacity="0.55" />
+      <path d="M2.4 4.2 L5.2 4.2 C6 4.2 6.6 4.7 6.8 5.5 L8.2 12" fill="none" stroke={INK} strokeWidth="2.4" />
+      <path d="M11.6 8.6 L12.2 16.3 M15.8 8.6 L16 16.3 M8.6 12.4 L20.6 12.4" fill="none" stroke={INK} strokeWidth="1.3" opacity="0.7" />
+      <circle cx="10.4" cy="20.2" r="1.9" fill={INK} />
+      <circle cx="17.6" cy="20.2" r="1.9" fill={INK} />
+      <circle cx="10.4" cy="20.2" r="0.6" fill={PAPER} />
+      <circle cx="17.6" cy="20.2" r="0.6" fill={PAPER} />
+      <ellipse cx="10" cy="10" rx="1.5" ry="0.8" transform="rotate(-24 10 10)" fill={CREAM} opacity="0.6" />
     </>
   ),
   key: (
     <>
-      <polygon points="8,4 13,4.5 15,8 13.5,12.5 9,14 5,12 3.8,7.5" fill={GOLD} stroke={INK} strokeWidth="2.4" />
-      <polygon points="9.5,7.5 11.5,7.8 12,10 9.8,11" fill={PLUM_D} stroke={INK} strokeWidth="1.4" />
-      <polygon points="12.5,11 20.5,18.5 18.5,20.5 11,13" fill={GOLD} stroke={INK} strokeWidth="2.2" />
-      <polygon points="16.5,15.5 19.5,14.8 20.3,17.5 17.5,18.2" fill={GOLD_D} stroke={INK} strokeWidth="1.8" />
-      <polygon points="14,13.5 16.5,12.8 17,15 14.8,15.5" fill={GOLD_D} stroke={INK} strokeWidth="1.8" />
-      <polygon points="6,6 8.5,5.5 7.3,8" fill={CREAM} opacity="0.7" />
+      <path d="M12.2 12.2 L20 20" stroke={INK} strokeWidth="5.2" />
+      <path d="M16.8 16.8 L19.6 14.6 M19.4 19.4 L21.4 17.2" stroke={INK} strokeWidth="4.4" />
+      <path d="M12.2 12.2 L20 20" stroke={GOLD} strokeWidth="3.2" />
+      <path d="M16.8 16.8 L19.6 14.6 M19.4 19.4 L21.4 17.2" stroke={GOLD} strokeWidth="2.6" />
+      <circle cx="8.6" cy="8.6" r="5" fill={GOLD} stroke={INK} strokeWidth="2.4" />
+      <path d="M8.6 3.8 A4.8 4.8 0 0 1 8.6 13.4 A3.8 4.8 0 0 0 8.6 3.8 Z" fill={GOLD_D} opacity="0.5" />
+      <circle cx="8.6" cy="8.6" r="2" fill={PLUM_D} stroke={INK} strokeWidth="1.4" />
+      <ellipse cx="6.6" cy="6.2" rx="1.5" ry="0.9" transform="rotate(-28 6.6 6.2)" fill={CREAM} opacity="0.75" />
     </>
   ),
   coffee: (
     <>
-      <polygon points="5,9 17,9 16,20.5 6,20.5" fill={PAPER} stroke={INK} strokeWidth="2.4" />
-      <polygon points="13,9 17,9 16,20.5 13.5,20.5" fill={PAPER_D} opacity="0.75" />
-      <polygon points="17,11 20.5,11.5 20,16 16.5,16" fill="none" stroke={INK} strokeWidth="2.2" />
-      <polygon points="5.4,9.8 16.6,9.8 16.3,12.5 5.7,12.5" fill={BROWN_D} />
-      <polyline points="8.5,6.5 10,4.5 8.8,2.5" fill="none" stroke={STEEL_L} strokeWidth="1.8" />
-      <polyline points="12.5,6.5 14,4.5 12.8,2.5" fill="none" stroke={STEEL_L} strokeWidth="1.8" />
-      <polygon points="6.5,14 9,14 7.8,16.5" fill={CREAM} opacity="0.8" />
+      <path d="M8.8 6.2 C8.2 5 9.4 4.2 8.8 2.8 M12.8 6.2 C12.2 5 13.4 4.2 12.8 2.8" fill="none" stroke={STEEL_L} strokeWidth="1.9" />
+      <path d="M16.8 11 C19.4 11 20.8 12.6 20.6 14.4 C20.4 16.2 18.9 17.2 16.6 17.2" fill="none" stroke={INK} strokeWidth="2.3" />
+      <path d="M5.2 8.6 L16.8 8.6 L16.2 18.6 Q16.1 20.6 14.1 20.6 L7.9 20.6 Q5.9 20.6 5.8 18.6 Z" fill={PAPER} stroke={INK} strokeWidth="2.4" />
+      <path d="M13.6 9 L16.4 9 L15.9 18.6 Q15.8 20.2 14.3 20.2 L13.4 20.2 Q14.4 14.6 13.6 9 Z" fill={PAPER_D} opacity="0.65" />
+      <path d="M5.6 10.4 Q11 8.8 16.4 10.4 L16.3 12.6 Q11 11.2 5.7 12.6 Z" fill={BROWN_D} />
+      <ellipse cx="7.8" cy="14.6" rx="1.4" ry="2" transform="rotate(-16 7.8 14.6)" fill={CREAM} opacity="0.7" />
     </>
   ),
   stamp: (
     <>
-      <polygon points="10,2.5 14,2.5 13.5,7 15.5,9.5 8.5,9.5 10.5,7" fill={BROWN} stroke={INK} strokeWidth="2.2" />
-      <polygon points="5,10.5 19,10.5 19.5,14.5 4.5,14.5" fill={STEEL_D} stroke={INK} strokeWidth="2.2" />
-      <polygon points="4.5,15.5 19.5,15.5 19,19 5,19" fill={RED} stroke={INK} strokeWidth="2.2" />
-      <text x="12" y="18.6" textAnchor="middle" fontSize="5" fontWeight="900" fill={CREAM}>OK</text>
-      <rect x="3" y="20.5" width="18" height="1.8" fill={INK} />
-      <polygon points="6.5,11.5 9,11.5 7.8,13.5" fill={CREAM} opacity="0.6" />
+      <circle cx="12" cy="4.6" r="2.4" fill={BROWN} stroke={INK} strokeWidth="2" />
+      <path d="M10.8 6.4 L13.2 6.4 C13.6 7.8 14.2 8.8 15 9.6 L9 9.6 C9.8 8.8 10.4 7.8 10.8 6.4 Z" fill={BROWN} stroke={INK} strokeWidth="2" />
+      <rect x="4.6" y="10.2" width="14.8" height="3.8" rx="1.6" fill={STEEL_D} stroke={INK} strokeWidth="2.2" />
+      <rect x="4.6" y="14.6" width="14.8" height="4.2" rx="1.6" fill={RED} stroke={INK} strokeWidth="2.2" />
+      <text x="12" y="17.9" textAnchor="middle" fontSize="4.6" fontWeight="900" fill={CREAM}>OK</text>
+      <rect x="3.4" y="20.2" width="17.2" height="1.8" rx="0.9" fill={INK} />
+      <ellipse cx="7.2" cy="12" rx="1.5" ry="0.7" transform="rotate(-20 7.2 12)" fill={CREAM} opacity="0.6" />
     </>
   ),
   briefcase: (
     <>
-      <polygon points="9,7 9,4.5 15,4.5 15,7" fill="none" stroke={INK} strokeWidth="2.4" />
-      <polygon points="3,7.5 21,7 21.5,19.5 3.5,20" fill={BROWN} stroke={INK} strokeWidth="2.4" />
-      <polygon points="16,7.2 21,7 21.5,19.5 16.5,19.7" fill={BROWN_D} opacity="0.75" />
-      <line x1="3.2" y1="12.5" x2="21.2" y2="12.2" stroke={INK} strokeWidth="1.8" />
-      <rect x="10" y="11" width="4" height="3.4" fill={GOLD} stroke={INK} strokeWidth="1.8" />
-      <polygon points="5,9 8,8.8 6.5,11" fill={CREAM} opacity="0.5" />
+      <path d="M9 7.4 L9 5.6 C9 4.4 9.9 3.6 11 3.6 L13 3.6 C14.1 3.6 15 4.4 15 5.6 L15 7.4" fill="none" stroke={INK} strokeWidth="2.4" />
+      <rect x="3" y="7.4" width="18" height="12.8" rx="2.8" fill={BROWN} stroke={INK} strokeWidth="2.4" />
+      <path d="M16.2 7.8 L18.4 7.8 Q20.6 7.8 20.6 10 L20.6 17.6 Q20.6 19.8 18.4 19.8 L16.2 19.8 Q18 13.8 16.2 7.8 Z" fill={BROWN_D} opacity="0.6" />
+      <path d="M3.4 12.6 L20.6 12.6" stroke={INK} strokeWidth="1.7" opacity="0.8" />
+      <rect x="10.1" y="11.2" width="3.8" height="3.4" rx="1.1" fill={GOLD} stroke={INK} strokeWidth="1.8" />
+      <ellipse cx="6.4" cy="9.8" rx="1.8" ry="0.9" transform="rotate(-24 6.4 9.8)" fill={CREAM} opacity="0.55" />
     </>
   ),
   megaphone: (
     <>
-      <polygon points="4,10 17,4.5 17.5,18 4.5,14.5" fill={RED} stroke={INK} strokeWidth="2.4" />
-      <polygon points="12,6.8 17,4.5 17.5,18 12.5,16.5" fill={RED_D} opacity="0.65" />
-      <polygon points="17,4.5 20.5,6 20.8,16.5 17.5,18" fill={PAPER} stroke={INK} strokeWidth="2.2" />
-      <polygon points="6,14.5 9.5,15.3 9,20.5 5.8,20" fill={STEEL_D} stroke={INK} strokeWidth="2" />
-      <polyline points="19,2.5 21.5,4.5 19.5,6.5" fill="none" stroke={GOLD} strokeWidth="1.8" />
-      <polygon points="6,10.5 9,9.3 7.8,12" fill={CREAM} opacity="0.6" />
+      <ellipse cx="19.4" cy="11.8" rx="1.6" ry="5.4" fill={PAPER} stroke={INK} strokeWidth="2" />
+      <path d="M4.6 10.2 L16.8 4.8 C17.6 4.4 18.4 5 18.4 5.9 L18.4 17.7 C18.4 18.6 17.6 19.2 16.8 18.8 L4.6 13.4 C4 13.1 3.6 12.6 3.6 11.8 C3.6 11 4 10.5 4.6 10.2 Z" fill={RED} stroke={INK} strokeWidth="2.4" />
+      <path d="M13.6 6.4 L16.8 4.9 C17.6 4.5 18.4 5.1 18.4 6 L18.4 17.6 C18.4 18.5 17.6 19.1 16.8 18.7 L13.6 17.2 C15 13.6 15 10 13.6 6.4 Z" fill={RED_D} opacity="0.55" />
+      <path d="M6.4 13.8 L9.6 14.6 L9.2 20 Q9.1 21 8.1 21 L6.8 21 Q5.9 21 6 20 Z" fill={STEEL_D} stroke={INK} strokeWidth="2" />
+      <path d="M21.2 7.4 C22 8.8 22.4 10.2 22.4 11.8 C22.4 13.4 22 14.8 21.2 16.2" fill="none" stroke={GOLD} strokeWidth="2" />
+      <ellipse cx="7.6" cy="10.4" rx="1.6" ry="0.9" transform="rotate(-28 7.6 10.4)" fill={CREAM} opacity="0.65" />
     </>
   ),
   calculator: (
     <>
-      <polygon points="5.5,3 18.5,3 19,21 5,21" fill={PLUM} stroke={INK} strokeWidth="2.4" />
-      <polygon points="15,3 18.5,3 19,21 15.5,21" fill={PLUM_D} opacity="0.8" />
-      <rect x="7.5" y="5.5" width="9" height="4" fill="#A8C69A" stroke={INK} strokeWidth="1.6" />
-      <rect x="7.5" y="11.5" width="2.6" height="2.6" fill={PAPER} stroke={INK} strokeWidth="1.2" />
-      <rect x="11" y="11.5" width="2.6" height="2.6" fill={PAPER} stroke={INK} strokeWidth="1.2" />
-      <rect x="14.5" y="11.5" width="2.6" height="2.6" fill={GOLD} stroke={INK} strokeWidth="1.2" />
-      <rect x="7.5" y="15.5" width="2.6" height="2.6" fill={PAPER} stroke={INK} strokeWidth="1.2" />
-      <rect x="11" y="15.5" width="2.6" height="2.6" fill={PAPER} stroke={INK} strokeWidth="1.2" />
-      <rect x="14.5" y="15.5" width="2.6" height="2.6" fill={RED} stroke={INK} strokeWidth="1.2" />
-      <polygon points="7,4.2 9.5,4.2 8.2,6" fill={CREAM} opacity="0.5" />
+      <rect x="5.2" y="2.8" width="13.6" height="18.4" rx="3" fill={PLUM} stroke={INK} strokeWidth="2.4" />
+      <path d="M15.4 3.2 L16 3.2 Q18.4 3.2 18.4 5.6 L18.4 18.4 Q18.4 20.8 16 20.8 L15.4 20.8 Q16.8 12 15.4 3.2 Z" fill={PLUM_D} opacity="0.65" />
+      <rect x="7.6" y="5.4" width="8.8" height="3.8" rx="1.4" fill="#B7DFA8" stroke={INK} strokeWidth="1.6" />
+      <rect x="7.6" y="11.2" width="2.5" height="2.5" rx="1.1" fill={PAPER} stroke={INK} strokeWidth="1.2" />
+      <rect x="10.75" y="11.2" width="2.5" height="2.5" rx="1.1" fill={PAPER} stroke={INK} strokeWidth="1.2" />
+      <rect x="13.9" y="11.2" width="2.5" height="2.5" rx="1.1" fill={GOLD} stroke={INK} strokeWidth="1.2" />
+      <rect x="7.6" y="15.2" width="2.5" height="2.5" rx="1.1" fill={PAPER} stroke={INK} strokeWidth="1.2" />
+      <rect x="10.75" y="15.2" width="2.5" height="2.5" rx="1.1" fill={PAPER} stroke={INK} strokeWidth="1.2" />
+      <rect x="13.9" y="15.2" width="2.5" height="2.5" rx="1.1" fill={RED} stroke={INK} strokeWidth="1.2" />
+      <ellipse cx="7.8" cy="4.6" rx="1.5" ry="0.8" transform="rotate(-24 7.8 4.6)" fill={CREAM} opacity="0.55" />
     </>
   ),
   chart: (
     <>
-      <polygon points="4,3.5 6,3.5 6,19 20,19 20,21.5 3.5,21.5" fill={INK} />
-      <polygon points="8,13 10.5,13 10.5,18.5 8,18.5" fill={STEEL} stroke={INK} strokeWidth="1.6" />
-      <polygon points="11.5,10 14,10 14,18.5 11.5,18.5" fill={GREEN} stroke={INK} strokeWidth="1.6" />
-      <polygon points="15,6.5 17.5,6.5 17.5,18.5 15,18.5" fill={GOLD} stroke={INK} strokeWidth="1.6" />
-      <polyline points="7.5,11 12,8.5 16.5,4.5" fill="none" stroke={RED} strokeWidth="2" />
-      <polygon points="19.5,3 17,7.5 14.8,4.8" fill={RED} stroke={INK} strokeWidth="1.4" />
-      <polygon points="8.5,14 10,14 9.2,15.8" fill={CREAM} opacity="0.6" />
+      <path d="M4.4 3.4 L4.4 19.6 Q4.4 20.6 5.4 20.6 L20.6 20.6" fill="none" stroke={INK} strokeWidth="2.6" />
+      <rect x="7.4" y="13.4" width="3" height="6.4" rx="1.2" fill={STEEL} stroke={INK} strokeWidth="1.7" />
+      <rect x="11.6" y="10.4" width="3" height="9.4" rx="1.2" fill={GREEN} stroke={INK} strokeWidth="1.7" />
+      <rect x="15.8" y="6.8" width="3" height="13" rx="1.2" fill={GOLD} stroke={INK} strokeWidth="1.7" />
+      <path d="M7.2 11.4 L12.2 8.6 L16.8 4.6" fill="none" stroke={RED} strokeWidth="2.2" />
+      <path d="M19.6 3 L19.2 7.6 C19.1 8.4 18.2 8.7 17.7 8.1 L15.4 5.4 C14.9 4.8 15.3 3.9 16 3.8 Z" fill={RED} stroke={INK} strokeWidth="1.4" />
+      <ellipse cx="9" cy="14.6" rx="1" ry="1.6" fill={CREAM} opacity="0.5" />
     </>
   ),
   idCard: (
     <>
-      <polygon points="3,5.5 21,4.5 21.5,18.5 3.5,19.5" fill={PAPER} stroke={INK} strokeWidth="2.4" />
-      <polygon points="16,4.8 21,4.5 21.5,18.5 16.5,18.7" fill={PAPER_D} opacity="0.7" />
-      <rect x="5.5" y="8" width="5.5" height="6.5" fill={BLUE} stroke={INK} strokeWidth="1.6" />
-      <circle cx="8.2" cy="10.4" r="1.5" fill={PAPER} />
-      <polygon points="6.2,14.5 8.2,12.6 10.2,14.5" fill={PAPER} />
-      <rect x="12.8" y="8.4" width="6" height="1.7" fill={INK} />
-      <rect x="12.8" y="11.4" width="4.6" height="1.5" fill={STEEL_D} />
-      <rect x="12.8" y="14" width="5.4" height="1.5" fill={STEEL_D} />
-      <rect x="9.5" y="2.5" width="5" height="2.6" fill={GOLD} stroke={INK} strokeWidth="1.6" />
-      <polygon points="4.5,7 7,6.8 5.6,8.8" fill={CREAM} opacity="0.7" />
+      <rect x="9.6" y="2.4" width="4.8" height="2.8" rx="1.2" fill={GOLD} stroke={INK} strokeWidth="1.6" />
+      <rect x="3" y="5.2" width="18" height="13.6" rx="2.8" fill={PAPER} stroke={INK} strokeWidth="2.4" />
+      <path d="M16.2 5.6 L18.2 5.6 Q20.6 5.6 20.6 8 L20.6 16 Q20.6 18.4 18.2 18.4 L16.2 18.4 Q18 12 16.2 5.6 Z" fill={PAPER_D} opacity="0.6" />
+      <rect x="5.4" y="8" width="5.4" height="6.6" rx="1.4" fill={BLUE} stroke={INK} strokeWidth="1.6" />
+      <circle cx="8.1" cy="10.6" r="1.5" fill={PAPER} />
+      <path d="M6 14.2 C6.6 12.8 9.6 12.8 10.2 14.2 Z" fill={PAPER} />
+      <rect x="12.6" y="8.4" width="5.8" height="1.7" rx="0.85" fill={INK} />
+      <rect x="12.6" y="11.3" width="4.4" height="1.5" rx="0.75" fill={STEEL_D} />
+      <rect x="12.6" y="14" width="5.2" height="1.5" rx="0.75" fill={STEEL_D} />
+      <ellipse cx="5.8" cy="7" rx="1.6" ry="0.8" transform="rotate(-24 5.8 7)" fill={CREAM} opacity="0.8" />
     </>
   ),
   robot: (
     <>
-      <line x1="12" y1="2.5" x2="12" y2="6" stroke={INK} strokeWidth="2" />
-      <circle cx="12" cy="2.2" r="1.6" fill={RED} stroke={INK} strokeWidth="1.5" />
-      <polygon points="5,6.5 19,6 19.5,17 5.5,17.5" fill={STEEL} stroke={INK} strokeWidth="2.4" />
-      <polygon points="15,6.2 19,6 19.5,17 15.5,17.2" fill={STEEL_D} opacity="0.65" />
-      <rect x="3" y="10" width="2.2" height="4.5" fill={GOLD_D} stroke={INK} strokeWidth="1.6" />
-      <rect x="19" y="10" width="2.2" height="4.5" fill={GOLD_D} stroke={INK} strokeWidth="1.6" />
-      <rect x="7.5" y="9.5" width="3" height="2" fill={INK} />
-      <rect x="13.5" y="9.5" width="3" height="2" fill={INK} />
-      <rect x="8" y="14" width="8" height="1.8" fill={INK} />
-      <line x1="10" y1="14" x2="10" y2="15.8" stroke={STEEL_L} strokeWidth="1" />
-      <line x1="12" y1="14" x2="12" y2="15.8" stroke={STEEL_L} strokeWidth="1" />
-      <line x1="14" y1="14" x2="14" y2="15.8" stroke={STEEL_L} strokeWidth="1" />
-      <polygon points="7.5,18.5 16.5,18.5 15.5,21.5 8.5,21.5" fill={PLUM_D} stroke={INK} strokeWidth="2" />
-      <polygon points="6.5,8 9,7.8 7.8,9.8" fill={CREAM} opacity="0.6" />
+      <path d="M12 6 L12 3.4" stroke={INK} strokeWidth="2" />
+      <circle cx="12" cy="2.4" r="1.6" fill={RED} stroke={INK} strokeWidth="1.5" />
+      <rect x="2.8" y="10" width="2.4" height="4.6" rx="1.1" fill={GOLD_D} stroke={INK} strokeWidth="1.6" />
+      <rect x="18.8" y="10" width="2.4" height="4.6" rx="1.1" fill={GOLD_D} stroke={INK} strokeWidth="1.6" />
+      <rect x="5" y="6" width="14" height="11.6" rx="3.4" fill={STEEL} stroke={INK} strokeWidth="2.4" />
+      <path d="M15.8 6.4 L16.2 6.4 Q18.6 6.4 18.6 8.8 L18.6 14.8 Q18.6 17.2 16.2 17.2 L15.8 17.2 Q17 11.8 15.8 6.4 Z" fill={STEEL_D} opacity="0.55" />
+      <rect x="7.6" y="9.6" width="2.8" height="2.2" rx="1.1" fill={INK} />
+      <rect x="13.6" y="9.6" width="2.8" height="2.2" rx="1.1" fill={INK} />
+      <circle cx="9" cy="10.7" r="0.55" fill="#7DF9FF" />
+      <circle cx="15" cy="10.7" r="0.55" fill="#7DF9FF" />
+      <rect x="8.4" y="13.8" width="7.2" height="2" rx="1" fill={INK} />
+      <path d="M10.2 13.9 L10.2 15.7 M12 13.9 L12 15.7 M13.8 13.9 L13.8 15.7" stroke={STEEL_L} strokeWidth="1" />
+      <path d="M8.2 18.6 L15.8 18.6 L17 21.4 Q17.2 22.2 16.3 22.2 L7.7 22.2 Q6.8 22.2 7 21.4 Z" fill={PLUM_D} stroke={INK} strokeWidth="2" />
+      <ellipse cx="7.8" cy="8.2" rx="1.6" ry="0.9" transform="rotate(-24 7.8 8.2)" fill={CREAM} opacity="0.65" />
     </>
   ),
   paw: (
     <>
-      <polygon points="12,11 16.5,12.5 18,17 15.5,20.5 8.5,20.5 6,17 7.5,12.5" fill={BROWN} stroke={INK} strokeWidth="2.4" />
-      <polygon points="12,11 16.5,12.5 18,17 15.5,20.5 12.5,20.5" fill={BROWN_D} opacity="0.65" />
-      <polygon points="4.5,6 7,5.5 7.8,9.5 5,10.5 3.8,8" fill={BROWN} stroke={INK} strokeWidth="2" />
-      <polygon points="9,3.5 11.8,3.2 12.2,7.5 9.4,7.8 8.6,5.5" fill={BROWN} stroke={INK} strokeWidth="2" />
-      <polygon points="14.5,3.5 17.2,4 16.8,8 14.2,7.5 13.8,5" fill={BROWN} stroke={INK} strokeWidth="2" />
-      <polygon points="19,6.5 21.2,7.5 20,11 17.8,10 18,8" fill={BROWN} stroke={INK} strokeWidth="2" />
-      <polygon points="8.5,13.5 11,13.2 9.8,15.5" fill={CREAM} opacity="0.5" />
+      <ellipse cx="5.2" cy="8.2" rx="1.9" ry="2.5" transform="rotate(-18 5.2 8.2)" fill={BROWN} stroke={INK} strokeWidth="2" />
+      <ellipse cx="9.4" cy="5.6" rx="2" ry="2.7" transform="rotate(-6 9.4 5.6)" fill={BROWN} stroke={INK} strokeWidth="2" />
+      <ellipse cx="14.6" cy="5.6" rx="2" ry="2.7" transform="rotate(6 14.6 5.6)" fill={BROWN} stroke={INK} strokeWidth="2" />
+      <ellipse cx="18.8" cy="8.2" rx="1.9" ry="2.5" transform="rotate(18 18.8 8.2)" fill={BROWN} stroke={INK} strokeWidth="2" />
+      <path d="M12 10.8 C15.4 10.8 18.2 13.6 18.2 16.8 C18.2 19.6 15.6 21.4 12 21.4 C8.4 21.4 5.8 19.6 5.8 16.8 C5.8 13.6 8.6 10.8 12 10.8 Z" fill={BROWN} stroke={INK} strokeWidth="2.4" />
+      <path d="M14.8 11.4 C16.8 12.6 17.9 14.4 17.9 16.8 C17.9 19.3 15.6 21 12.4 21.1 C15 18.2 15.6 14.6 14.8 11.4 Z" fill={BROWN_D} opacity="0.55" />
+      <ellipse cx="9.6" cy="14" rx="1.6" ry="1" transform="rotate(-24 9.6 14)" fill={CREAM} opacity="0.6" />
     </>
   ),
   phone: (
     <>
-      <polygon points="7,2.5 17,2.5 17.5,21.5 6.5,21.5" fill={INK} stroke={INK} strokeWidth="2" />
-      <polygon points="8.3,4.5 15.7,4.5 16,18.5 8,18.5" fill={BLUE} stroke={INK} strokeWidth="1.4" />
-      <polygon points="13,4.5 15.7,4.5 16,18.5 13.5,18.5" fill={BLUE_D} opacity="0.7" />
-      <rect x="10.8" y="5.4" width="2.4" height="1.2" fill={INK} />
-      <polygon points="9.5,9 12.5,8.8 11,11.5" fill={CREAM} opacity="0.75" />
-      <rect x="10.2" y="19.6" width="3.6" height="1.3" fill={STEEL_L} />
+      <rect x="6.8" y="2.2" width="10.4" height="19.6" rx="3.2" fill={INK} stroke={INK} strokeWidth="2" />
+      <rect x="8.4" y="4.2" width="7.2" height="14.6" rx="1.8" fill={BLUE} stroke={INK} strokeWidth="1.3" />
+      <path d="M13.4 4.6 L14.2 4.6 Q15.2 4.6 15.2 5.6 L15.2 17.4 Q15.2 18.4 14.2 18.4 L13.4 18.4 Q14.4 11.5 13.4 4.6 Z" fill={BLUE_D} opacity="0.6" />
+      <rect x="10.6" y="5.2" width="2.8" height="1.2" rx="0.6" fill={INK} />
+      <ellipse cx="10.4" cy="9.6" rx="1.4" ry="2" transform="rotate(-24 10.4 9.6)" fill={CREAM} opacity="0.75" />
+      <rect x="10.2" y="20" width="3.6" height="1.2" rx="0.6" fill={STEEL_L} />
     </>
   ),
   bell: (
     <>
-      <circle cx="12" cy="3.4" r="1.8" fill={GOLD_D} stroke={INK} strokeWidth="1.7" />
-      <polygon points="12,5 16.5,7 17.5,13 19.5,17.5 4.5,17.5 6.5,13 7.5,7" fill={GOLD} stroke={INK} strokeWidth="2.4" />
-      <polygon points="12,5 16.5,7 17.5,13 19.5,17.5 12.5,17.5" fill={GOLD_D} opacity="0.55" />
-      <rect x="4.5" y="17.5" width="15" height="2" fill={GOLD_D} stroke={INK} strokeWidth="1.8" />
-      <circle cx="12" cy="21.3" r="1.7" fill={INK} />
-      <polygon points="8.5,8 11,7 9.8,10" fill={CREAM} opacity="0.7" />
+      <circle cx="12" cy="3.2" r="1.7" fill={GOLD_D} stroke={INK} strokeWidth="1.7" />
+      <path d="M12 4.8 C15.4 4.8 17.2 7.6 17.4 11.2 C17.5 13.4 18.2 15.4 19.4 16.8 C19.9 17.4 19.5 18.4 18.7 18.4 L5.3 18.4 C4.5 18.4 4.1 17.4 4.6 16.8 C5.8 15.4 6.5 13.4 6.6 11.2 C6.8 7.6 8.6 4.8 12 4.8 Z" fill={GOLD} stroke={INK} strokeWidth="2.4" />
+      <path d="M14.6 5.6 C16.2 6.8 17.2 8.8 17.3 11.2 C17.4 13.4 18.1 15.3 19.2 16.7 C19.6 17.3 19.3 18 18.6 18 L13.8 18 C15.4 14 15.6 9.6 14.6 5.6 Z" fill={GOLD_D} opacity="0.5" />
+      <circle cx="12" cy="20.4" r="1.8" fill={INK} />
+      <ellipse cx="9.2" cy="8.4" rx="1.6" ry="2.2" transform="rotate(-18 9.2 8.4)" fill={CREAM} opacity="0.7" />
     </>
   ),
   crown: (
     <>
-      <polygon points="3.5,18.5 4.5,7 9,11.5 12,5 15,11.5 19.5,7 20.5,18.5" fill={GOLD} stroke={INK} strokeWidth="2.4" />
-      <polygon points="12,5 15,11.5 19.5,7 20.5,18.5 12.5,18.5" fill={GOLD_D} opacity="0.55" />
-      <rect x="3.5" y="18.5" width="17" height="2.6" fill={GOLD_D} stroke={INK} strokeWidth="1.9" />
-      <circle cx="12" cy="14.5" r="1.7" fill={RED} stroke={INK} strokeWidth="1.3" />
-      <circle cx="7" cy="15.5" r="1.2" fill={BLUE} stroke={INK} strokeWidth="1.1" />
-      <circle cx="17" cy="15.5" r="1.2" fill={GREEN} stroke={INK} strokeWidth="1.1" />
-      <polygon points="6,9.5 8,8.5 7.2,11" fill={CREAM} opacity="0.7" />
+      <path d="M4 18.6 L4.8 8.2 C4.9 7.2 6 6.7 6.8 7.3 L9.6 9.6 L11.2 5.2 C11.5 4.3 12.5 4.3 12.8 5.2 L14.4 9.6 L17.2 7.3 C18 6.7 19.1 7.2 19.2 8.2 L20 18.6 Z" fill={GOLD} stroke={INK} strokeWidth="2.4" />
+      <path d="M12.8 5.4 L14.4 9.6 L17.2 7.3 C18 6.7 19.1 7.2 19.2 8.2 L19.9 18.2 L12.6 18.2 C13.6 13.8 13.6 9.4 12.8 5.4 Z" fill={GOLD_D} opacity="0.5" />
+      <rect x="3.8" y="18.2" width="16.4" height="2.8" rx="1.3" fill={GOLD_D} stroke={INK} strokeWidth="1.9" />
+      <circle cx="12" cy="14.4" r="1.7" fill={RED} stroke={INK} strokeWidth="1.3" />
+      <circle cx="7.2" cy="15.4" r="1.2" fill={BLUE} stroke={INK} strokeWidth="1.1" />
+      <circle cx="16.8" cy="15.4" r="1.2" fill={GREEN} stroke={INK} strokeWidth="1.1" />
+      <circle cx="5.4" cy="7.4" r="1.1" fill={GOLD_L} stroke={INK} strokeWidth="1.1" />
+      <circle cx="12" cy="4.4" r="1.1" fill={GOLD_L} stroke={INK} strokeWidth="1.1" />
+      <circle cx="18.6" cy="7.4" r="1.1" fill={GOLD_L} stroke={INK} strokeWidth="1.1" />
+      <ellipse cx="7.4" cy="11" rx="1.4" ry="1.8" transform="rotate(-20 7.4 11)" fill={CREAM} opacity="0.65" />
     </>
   ),
   wheel: (
     <>
-      <circle cx="12" cy="13" r="8.6" fill={PLUM_D} stroke={INK} strokeWidth="2.4" />
-      <path d="M12,13 L12,4.6 A8.4,8.4 0 0,1 19.3,8.8 Z" fill={RED} stroke={INK} strokeWidth="1.3" />
-      <path d="M12,13 L19.3,8.8 A8.4,8.4 0 0,1 19.3,17.2 Z" fill={GOLD} stroke={INK} strokeWidth="1.3" />
-      <path d="M12,13 L19.3,17.2 A8.4,8.4 0 0,1 12,21.4 Z" fill={GREEN} stroke={INK} strokeWidth="1.3" />
-      <path d="M12,13 L12,21.4 A8.4,8.4 0 0,1 4.7,17.2 Z" fill={BLUE} stroke={INK} strokeWidth="1.3" />
-      <path d="M12,13 L4.7,17.2 A8.4,8.4 0 0,1 4.7,8.8 Z" fill={PURPLE} stroke={INK} strokeWidth="1.3" />
-      <path d="M12,13 L4.7,8.8 A8.4,8.4 0 0,1 12,4.6 Z" fill={PAPER} stroke={INK} strokeWidth="1.3" />
-      <circle cx="12" cy="13" r="2.6" fill={GOLD} stroke={INK} strokeWidth="1.8" />
-      <polygon points="12,1.5 9.8,5 14.2,5" fill={GOLD} stroke={INK} strokeWidth="1.7" />
+      <circle cx="12" cy="13" r="8.8" fill={PLUM_D} stroke={INK} strokeWidth="2.4" />
+      <path d="M12 13 L12 4.6 A8.4 8.4 0 0 1 19.3 8.8 Z" fill={RED} stroke={INK} strokeWidth="1.3" />
+      <path d="M12 13 L19.3 8.8 A8.4 8.4 0 0 1 19.3 17.2 Z" fill={GOLD} stroke={INK} strokeWidth="1.3" />
+      <path d="M12 13 L19.3 17.2 A8.4 8.4 0 0 1 12 21.4 Z" fill={GREEN} stroke={INK} strokeWidth="1.3" />
+      <path d="M12 13 L12 21.4 A8.4 8.4 0 0 1 4.7 17.2 Z" fill={BLUE} stroke={INK} strokeWidth="1.3" />
+      <path d="M12 13 L4.7 17.2 A8.4 8.4 0 0 1 4.7 8.8 Z" fill={PURPLE} stroke={INK} strokeWidth="1.3" />
+      <path d="M12 13 L4.7 8.8 A8.4 8.4 0 0 1 12 4.6 Z" fill={PAPER} stroke={INK} strokeWidth="1.3" />
+      <circle cx="12" cy="13" r="2.7" fill={GOLD} stroke={INK} strokeWidth="1.8" />
+      <circle cx="12" cy="13" r="1" fill={INK} />
+      <path d="M12 1.4 C12.5 1.4 12.9 1.7 13.1 2.2 L14.2 4.6 C14.5 5.3 14 6 13.2 6 L10.8 6 C10 6 9.5 5.3 9.8 4.6 L10.9 2.2 C11.1 1.7 11.5 1.4 12 1.4 Z" fill={GOLD} stroke={INK} strokeWidth="1.7" />
+      <ellipse cx="8.8" cy="8.6" rx="1.6" ry="1" transform="rotate(-28 8.8 8.6)" fill={CREAM} opacity="0.5" />
     </>
   ),
   globe: (
     <>
-      <circle cx="12" cy="12" r="9.6" fill={BLUE} stroke={INK} strokeWidth="2.4" />
-      <path d="M12,2.4 A9.6,9.6 0 0,1 12,21.6 A7.5,9.6 0 0,0 12,2.4 Z" fill={BLUE_D} opacity="0.6" />
-      <polygon points="5,8 9,6.5 10.5,9.5 8,11.5 9.5,15 6.5,16.5 4.5,12" fill={GREEN} stroke={INK} strokeWidth="1.5" />
-      <polygon points="13,5.5 18,6.5 19.5,10 15.5,12 13,9.5" fill={GREEN} stroke={INK} strokeWidth="1.5" />
-      <polygon points="14,13.5 18.5,14 19,17.5 15,19 13.5,16" fill={GREEN_D} stroke={INK} strokeWidth="1.5" />
-      <ellipse cx="12" cy="12" rx="4.6" ry="9.6" fill="none" stroke={INK} strokeWidth="1.1" opacity="0.55" />
-      <line x1="2.4" y1="12" x2="21.6" y2="12" stroke={INK} strokeWidth="1.1" opacity="0.55" />
-      <polygon points="6.5,5.5 9.5,4.5 8,7.5" fill={CREAM} opacity="0.7" />
+      <circle cx="12" cy="12" r="9.7" fill={BLUE} stroke={INK} strokeWidth="2.4" />
+      <path d="M12 2.3 A9.7 9.7 0 0 1 12 21.7 A7.8 9.7 0 0 0 12 2.3 Z" fill={BLUE_D} opacity="0.5" />
+      <path d="M5.2 8.2 C6.4 6.6 9 6.2 10.2 7.4 C11.2 8.4 10.8 10 9.8 11 C10.6 12.2 10.6 14 9.6 15.4 C8.6 16.8 6.8 16.6 5.8 15.2 C4.8 13.8 5 11.8 5.4 10.2 C4.8 9.4 4.8 8.8 5.2 8.2 Z" fill={GREEN} stroke={INK} strokeWidth="1.5" />
+      <path d="M13.2 5.6 C15.4 5 18 5.8 19 7.6 C19.8 9.2 18.8 10.8 17.2 11.2 C15.8 11.6 14 11 13.4 9.6 C12.8 8.2 12.6 6.4 13.2 5.6 Z" fill={GREEN} stroke={INK} strokeWidth="1.5" />
+      <path d="M14.2 13.8 C16 13.2 18.2 13.8 18.8 15.4 C19.4 17 18.2 18.8 16.4 19.2 C14.8 19.6 13.4 18.4 13.2 16.8 C13 15.4 13.4 14.2 14.2 13.8 Z" fill={GREEN_D} stroke={INK} strokeWidth="1.5" />
+      <ellipse cx="12" cy="12" rx="4.6" ry="9.7" fill="none" stroke={INK} strokeWidth="1.1" opacity="0.5" />
+      <path d="M2.6 12 L21.4 12" stroke={INK} strokeWidth="1.1" opacity="0.5" />
+      <ellipse cx="7.8" cy="6.4" rx="2" ry="1.1" transform="rotate(-28 7.8 6.4)" fill={CREAM} opacity="0.7" />
     </>
   ),
   arena: (
     <>
-      <polygon points="12,2.5 20,5 19.5,12.5 16,18.5 12,21.5 8,18.5 4.5,12.5 4,5" fill={PLUM_D} stroke={INK} strokeWidth="2.4" />
-      <polygon points="12,2.5 20,5 19.5,12.5 16,18.5 12,21.5" fill={INK} opacity="0.3" />
-      <line x1="7" y1="17" x2="17" y2="7" stroke={GOLD} strokeWidth="2.6" />
-      <line x1="17" y1="17" x2="7" y2="7" stroke={STEEL_L} strokeWidth="2.6" />
-      <polygon points="17.5,5.5 19,7 17,8" fill={GOLD} stroke={INK} strokeWidth="1.2" />
-      <polygon points="6.5,5.5 5,7 7,8" fill={STEEL_L} stroke={INK} strokeWidth="1.2" />
+      <path d="M12 2.4 C14.8 3.8 17.6 4.6 20.2 4.8 C20.4 9.8 19.4 14.6 16.8 18.2 C15.3 20.2 13.7 21.3 12 21.8 C10.3 21.3 8.7 20.2 7.2 18.2 C4.6 14.6 3.6 9.8 3.8 4.8 C6.4 4.6 9.2 3.8 12 2.4 Z" fill={PLUM_D} stroke={INK} strokeWidth="2.4" />
+      <path d="M12 2.8 C14.8 4.1 17.4 4.9 19.8 5.1 C20 9.8 19.1 14.3 16.6 17.8 C15.2 19.7 13.7 20.8 12.2 21.3 C14.4 15.4 14.2 8.6 12 2.8 Z" fill={INK} opacity="0.3" />
+      <path d="M7.4 16.6 L16.6 7.4" stroke={GOLD} strokeWidth="2.7" />
+      <path d="M16.6 16.6 L7.4 7.4" stroke={STEEL_L} strokeWidth="2.7" />
+      <path d="M17.8 5.4 L19.2 6.8 L17.4 7.6 C16.9 7.8 16.4 7.3 16.6 6.8 Z" fill={GOLD} stroke={INK} strokeWidth="1.2" />
+      <path d="M6.2 5.4 L4.8 6.8 L6.6 7.6 C7.1 7.8 7.6 7.3 7.4 6.8 Z" fill={STEEL_L} stroke={INK} strokeWidth="1.2" />
       <circle cx="12" cy="12" r="2.1" fill={RED} stroke={INK} strokeWidth="1.5" />
     </>
   ),
   chat: (
     <>
-      <polygon points="3.5,4.5 20.5,4 21,15 12,15.5 7,20 7.3,15.2 3.8,15.2" fill={PAPER} stroke={INK} strokeWidth="2.4" />
-      <polygon points="15,4.2 20.5,4 21,15 15.5,15.3" fill={PAPER_D} opacity="0.7" />
+      <path d="M6.4 3.8 L17.6 3.8 Q20.8 3.8 20.8 7 L20.8 12.6 Q20.8 15.8 17.6 15.8 L11.6 15.8 L7.4 19.8 C6.8 20.4 5.8 20 5.8 19.2 L5.8 15.8 L6.4 15.8 Q3.2 15.8 3.2 12.6 L3.2 7 Q3.2 3.8 6.4 3.8 Z" fill={PAPER} stroke={INK} strokeWidth="2.4" />
+      <path d="M16.2 4.2 L17.6 4.2 Q20.4 4.2 20.4 7 L20.4 12.6 Q20.4 15.4 17.6 15.4 L16.2 15.4 Q17.6 9.8 16.2 4.2 Z" fill={PAPER_D} opacity="0.6" />
       <circle cx="8" cy="9.8" r="1.5" fill={INK} />
-      <circle cx="12.2" cy="9.8" r="1.5" fill={INK} />
-      <circle cx="16.4" cy="9.8" r="1.5" fill={INK} />
-      <polygon points="5,6 8,5.8 6.5,8" fill={CREAM} opacity="0.8" />
+      <circle cx="12" cy="9.8" r="1.5" fill={INK} />
+      <circle cx="16" cy="9.8" r="1.5" fill={INK} />
+      <ellipse cx="6.6" cy="6.4" rx="1.7" ry="0.9" transform="rotate(-24 6.6 6.4)" fill={CREAM} opacity="0.85" />
     </>
   ),
   power: (
     <>
-      <polygon points="12,3 20,5.5 19.5,12 16,19 12,21.5 8,19 4.5,12 4,5.5" fill={STEEL_D} stroke={INK} strokeWidth="2.4" />
-      <polygon points="12,3 20,5.5 19.5,12 16,19 12,21.5 12,3" fill={STEEL} opacity="0.65" />
-      <line x1="6.5" y1="6.5" x2="17" y2="17" stroke={GOLD_L} strokeWidth="2.6" />
-      <line x1="17.5" y1="6.5" x2="7" y2="17" stroke={STEEL_L} strokeWidth="2.6" />
-      <polygon points="17,5 19.5,5.5 18,8" fill={GOLD_L} stroke={INK} strokeWidth="1.2" />
-      <polygon points="7,5 4.5,5.5 6,8" fill={STEEL_L} stroke={INK} strokeWidth="1.2" />
+      <path d="M12 2.4 C14.8 3.8 17.6 4.6 20.2 4.8 C20.4 9.8 19.4 14.6 16.8 18.2 C15.3 20.2 13.7 21.3 12 21.8 C10.3 21.3 8.7 20.2 7.2 18.2 C4.6 14.6 3.6 9.8 3.8 4.8 C6.4 4.6 9.2 3.8 12 2.4 Z" fill={STEEL_D} stroke={INK} strokeWidth="2.4" />
+      <path d="M12 2.8 C14.8 4.1 17.4 4.9 19.8 5.1 C20 9.8 19.1 14.3 16.6 17.8 C15.2 19.7 13.7 20.8 12.2 21.3 C14.4 15.4 14.2 8.6 12 2.8 Z" fill={STEEL} opacity="0.45" />
+      <path d="M6.8 17.2 L17.2 6.8" stroke={GOLD_L} strokeWidth="2.7" />
+      <path d="M17.2 17.2 L6.8 6.8" stroke={STEEL_L} strokeWidth="2.7" />
+      <path d="M18.2 4.8 L19.6 6.2 L17.8 7 C17.3 7.2 16.8 6.7 17 6.2 Z" fill={GOLD_L} stroke={INK} strokeWidth="1.2" />
+      <path d="M5.8 4.8 L4.4 6.2 L6.2 7 C6.7 7.2 7.2 6.7 7 6.2 Z" fill={STEEL_L} stroke={INK} strokeWidth="1.2" />
       <circle cx="12" cy="12" r="2" fill={RED} stroke={INK} strokeWidth="1.5" />
     </>
   ),
   matk: (
     <>
-      <line x1="5" y1="19" x2="14" y2="10" stroke={BROWN} strokeWidth="3" />
-      <polygon points="16.5,2 18.3,6.2 22.5,6.8 19.2,9.6 20.2,13.8 16.5,11.4 12.8,13.8 13.8,9.6 10.5,6.8 14.7,6.2" fill={PURPLE} stroke={INK} strokeWidth="2" />
-      <polygon points="16.5,2 18.3,6.2 22.5,6.8 19.2,9.6 20.2,13.8 16.5,11.4" fill={PURPLE_D} opacity="0.7" />
-      <polygon points="14.5,5 16,4.2 15.5,6.5" fill={CREAM} opacity="0.8" />
-      <circle cx="6" cy="6" r="1.3" fill={GOLD_L} />
-      <circle cx="3.5" cy="10" r="1" fill={GOLD_L} />
+      <path d="M5.4 18.6 L13.4 10.6" stroke={INK} strokeWidth="4.6" />
+      <path d="M5.4 18.6 L13.4 10.6" stroke={BROWN} strokeWidth="2.8" />
+      <path d="M16.4 2.2 C16.9 2.2 17.3 2.5 17.5 3 L18.4 5.8 L21.2 6.7 C21.7 6.9 22 7.3 22 7.8 C22 8.3 21.7 8.7 21.2 8.9 L18.4 9.8 L17.5 12.6 C17.3 13.1 16.9 13.4 16.4 13.4 C15.9 13.4 15.5 13.1 15.3 12.6 L14.4 9.8 L11.6 8.9 C11.1 8.7 10.8 8.3 10.8 7.8 C10.8 7.3 11.1 6.9 11.6 6.7 L14.4 5.8 L15.3 3 C15.5 2.5 15.9 2.2 16.4 2.2 Z" fill={PURPLE} stroke={INK} strokeWidth="2" />
+      <path d="M16.4 2.6 L17.5 3 L18.4 5.8 L21.2 6.7 C21.7 6.9 22 7.3 22 7.8 C22 8.3 21.7 8.7 21.2 8.9 L18.4 9.8 L17.5 12.6 C17.3 13.1 16.9 13.4 16.4 13.4 Z" fill={PURPLE_D} opacity="0.6" />
+      <circle cx="6.4" cy="6.2" r="1.3" fill={GOLD_L} />
+      <circle cx="3.6" cy="10.4" r="1" fill={GOLD_L} />
+      <circle cx="9.6" cy="3.4" r="0.9" fill={GOLD_L} />
+      <ellipse cx="15.2" cy="5.2" rx="1.2" ry="0.7" transform="rotate(-28 15.2 5.2)" fill={CREAM} opacity="0.8" />
     </>
   ),
   armor: (
     <>
-      <polygon points="8,3 16,3 20,6.5 18.5,12 19.5,20 12,21.5 4.5,20 5.5,12 4,6.5" fill={STEEL} stroke={INK} strokeWidth="2.4" />
-      <polygon points="12,3 16,3 20,6.5 18.5,12 19.5,20 12,21.5" fill={STEEL_D} opacity="0.7" />
-      <polygon points="8.5,8 15.5,8 14.8,13 9.2,13" fill={STEEL_L} opacity="0.75" />
-      <line x1="6" y1="16.5" x2="18" y2="16.5" stroke={INK} strokeWidth="1.6" />
-      <polygon points="6.5,5 9,4.5 7.5,7" fill={CREAM} opacity="0.7" />
+      <path d="M8.2 3.2 L15.8 3.2 C17.6 3.2 19 4.4 19.4 6.2 L18.6 11.4 C19.2 14.4 19.4 17.4 19.2 20.2 C19.2 21 18.6 21.6 17.8 21.6 L6.2 21.6 C5.4 21.6 4.8 21 4.8 20.2 C4.6 17.4 4.8 14.4 5.4 11.4 L4.6 6.2 C5 4.4 6.4 3.2 8.2 3.2 Z" fill={STEEL} stroke={INK} strokeWidth="2.4" />
+      <path d="M12 3.6 L15.8 3.6 C17.4 3.6 18.6 4.6 19 6.2 L18.2 11.4 C18.8 14.4 19 17.2 18.8 20 L12 20.4 C14.2 14.8 14.2 8.8 12 3.6 Z" fill={STEEL_D} opacity="0.55" />
+      <path d="M8.8 7.6 L15.2 7.6 C15.8 7.6 16.2 8.2 16 8.8 L15.4 12.2 C15.2 12.8 14.6 13.2 14 13.2 L10 13.2 C9.4 13.2 8.8 12.8 8.6 12.2 L8 8.8 C7.8 8.2 8.2 7.6 8.8 7.6 Z" fill={STEEL_L} opacity="0.8" />
+      <path d="M5.4 16.6 L18.6 16.6" stroke={INK} strokeWidth="1.6" opacity="0.8" />
+      <path d="M12 13.6 L12 20.8" stroke={INK} strokeWidth="1.3" opacity="0.45" />
+      <path d="M9.4 3.4 C10.4 5 13.6 5 14.6 3.4" fill="none" stroke={INK} strokeWidth="1.5" opacity="0.7" />
+      <ellipse cx="7.4" cy="5.6" rx="1.4" ry="0.8" transform="rotate(-24 7.4 5.6)" fill={CREAM} opacity="0.7" />
     </>
   ),
   mr: (
     <>
-      <polygon points="12,2.5 19.5,5 19,12 15.5,19 12,21.5 8.5,19 5,12 4.5,5" fill={PURPLE} stroke={INK} strokeWidth="2.4" />
-      <polygon points="12,2.5 19.5,5 19,12 15.5,19 12,21.5" fill={PURPLE_D} opacity="0.75" />
-      <polygon points="12,6.5 13.2,9.3 16.2,9.6 13.9,11.5 14.6,14.4 12,12.8 9.4,14.4 10.1,11.5 7.8,9.6 10.8,9.3" fill={GOLD_L} stroke={INK} strokeWidth="1.4" />
-      <polygon points="7,5 9.5,4.6 8,7" fill={CREAM} opacity="0.7" />
+      <path d="M12 2.4 C14.8 3.8 17.6 4.6 20.2 4.8 C20.4 9.8 19.4 14.6 16.8 18.2 C15.3 20.2 13.7 21.3 12 21.8 C10.3 21.3 8.7 20.2 7.2 18.2 C4.6 14.6 3.6 9.8 3.8 4.8 C6.4 4.6 9.2 3.8 12 2.4 Z" fill={PURPLE} stroke={INK} strokeWidth="2.4" />
+      <path d="M12 2.8 C14.8 4.1 17.4 4.9 19.8 5.1 C20 9.8 19.1 14.3 16.6 17.8 C15.2 19.7 13.7 20.8 12.2 21.3 C14.4 15.4 14.2 8.6 12 2.8 Z" fill={PURPLE_D} opacity="0.6" />
+      <path d="M12 6.2 L13 8.7 L15.7 9 L13.7 10.7 L14.3 13.3 L12 11.9 L9.7 13.3 L10.3 10.7 L8.3 9 L11 8.7 Z" fill={GOLD_L} stroke={INK} strokeWidth="1.4" />
+      <ellipse cx="7.6" cy="6.8" rx="1.6" ry="0.9" transform="rotate(-28 7.6 6.8)" fill={CREAM} opacity="0.7" />
     </>
   ),
   crit: (
     <>
-      <polygon points="12,1.5 14.5,7 20.5,4.5 17,9.5 22.5,12 17,14.5 20.5,19.5 14.5,17 12,22.5 9.5,17 3.5,19.5 7,14.5 1.5,12 7,9.5 3.5,4.5 9.5,7" fill="#E07B2E" stroke={INK} strokeWidth="2.2" />
-      <polygon points="12,1.5 14.5,7 20.5,4.5 17,9.5 22.5,12 12,12" fill="#B85A1E" opacity="0.65" />
+      <path d="M12 1.8 C12.6 1.8 13.1 2.2 13.3 2.8 L14.6 6.4 L18 4.6 C18.6 4.3 19.3 4.6 19.6 5.2 C19.9 5.8 19.6 6.5 19.1 6.9 L16.2 9.4 L19.9 10.6 C20.5 10.8 20.9 11.4 20.9 12 C20.9 12.6 20.5 13.2 19.9 13.4 L16.2 14.6 L19.1 17.1 C19.6 17.5 19.9 18.2 19.6 18.8 C19.3 19.4 18.6 19.7 18 19.4 L14.6 17.6 L13.3 21.2 C13.1 21.8 12.6 22.2 12 22.2 C11.4 22.2 10.9 21.8 10.7 21.2 L9.4 17.6 L6 19.4 C5.4 19.7 4.7 19.4 4.4 18.8 C4.1 18.2 4.4 17.5 4.9 17.1 L7.8 14.6 L4.1 13.4 C3.5 13.2 3.1 12.6 3.1 12 C3.1 11.4 3.5 10.8 4.1 10.6 L7.8 9.4 L4.9 6.9 C4.4 6.5 4.1 5.8 4.4 5.2 C4.7 4.6 5.4 4.3 6 4.6 L9.4 6.4 L10.7 2.8 C10.9 2.2 11.4 1.8 12 1.8 Z" fill="#F08A2E" stroke={INK} strokeWidth="2.3" />
+      <path d="M12 2.2 L13.3 2.8 L14.6 6.4 L18 4.6 C18.6 4.3 19.3 4.6 19.6 5.2 C19.9 5.8 19.6 6.5 19.1 6.9 L16.2 9.4 L19.9 10.6 C20.5 10.8 20.9 11.4 20.9 12 L12 12 Z" fill="#C05E1A" opacity="0.55" />
       <circle cx="12" cy="12" r="2.6" fill={GOLD_L} stroke={INK} strokeWidth="1.5" />
     </>
   ),
   speed: (
     <>
-      <polygon points="4,14 10,13 14,8 20,7 17,11.5 21,12 14,15 8,17.5 3.5,19" fill={STEEL_L} stroke={INK} strokeWidth="2.2" />
-      <polygon points="14,8 20,7 17,11.5 21,12 14,15" fill={STEEL_D} opacity="0.6" />
-      <line x1="3" y1="8" x2="9" y2="8" stroke={GOLD} strokeWidth="2.4" />
-      <line x1="2" y1="11.5" x2="7" y2="11.5" stroke={GOLD} strokeWidth="2.4" />
+      <path d="M2.2 8.2 L7.4 8.2 M1.6 12 L5.8 12" stroke={GOLD} strokeWidth="2.4" />
+      <path d="M5.2 17.6 C9.6 16.8 13.8 13.6 16.8 9.2 C18.2 7.2 19.8 5.8 21.6 5.4 C22.2 5.3 22.6 6 22.2 6.6 C20.8 8.8 18.8 10.4 16.4 11.2 C18.2 11.2 19.8 11.8 21 12.8 C21.6 13.3 21.4 14.2 20.6 14.4 C16.4 15.4 12.4 17.4 8.6 19.2 C7.2 19.9 5.8 19.8 4.8 19.2 C4.2 18.8 4.4 18 5.2 17.6 Z" fill={STEEL_L} stroke={INK} strokeWidth="2.3" />
+      <path d="M16.8 9.2 C18.2 7.2 19.8 5.8 21.6 5.4 C22.2 5.3 22.6 6 22.2 6.6 C20.8 8.8 18.8 10.4 16.4 11.2 C18.2 11.2 19.8 11.8 21 12.8 C21.6 13.3 21.4 14.2 20.6 14.4 C18 15 15.4 16 12.8 17.2 C14.8 14.2 16.2 11.4 16.8 9.2 Z" fill={STEEL_D} opacity="0.45" />
+      <path d="M8.6 16.8 C11.8 15 14.6 12.4 16.8 9.6 M11.8 17.4 C14.2 15.8 16.4 13.8 18 11.6" fill="none" stroke={STEEL_D} strokeWidth="1.4" opacity="0.8" />
+      <ellipse cx="11" cy="12.4" rx="1.8" ry="0.9" transform="rotate(-32 11 12.4)" fill={CREAM} opacity="0.7" />
     </>
   ),
   cdr: (
     <>
-      <polygon points="12,2 19,4.5 21.5,11 19,19 12,22 5,19 2.5,11 5,4.5" fill={PAPER} stroke={INK} strokeWidth="2.4" />
-      <polygon points="12,2 19,4.5 21.5,11 19,19 12,22" fill={PAPER_D} opacity="0.65" />
-      <line x1="12" y1="12" x2="12" y2="6.5" stroke={INK} strokeWidth="2.4" />
-      <line x1="12" y1="12" x2="16" y2="14" stroke={RED} strokeWidth="2.4" />
+      <circle cx="12" cy="12" r="9.7" fill={PAPER} stroke={INK} strokeWidth="2.4" />
+      <path d="M12 2.3 A9.7 9.7 0 0 1 12 21.7 A7.8 9.7 0 0 0 12 2.3 Z" fill={PAPER_D} opacity="0.55" />
+      <circle cx="12" cy="5.2" r="0.9" fill={INK} />
+      <circle cx="18.8" cy="12" r="0.9" fill={INK} />
+      <circle cx="12" cy="18.8" r="0.9" fill={INK} />
+      <circle cx="5.2" cy="12" r="0.9" fill={INK} />
+      <path d="M12 12 L12 6.8" stroke={INK} strokeWidth="2.5" />
+      <path d="M12 12 L15.8 14.2" stroke={RED} strokeWidth="2.5" />
       <circle cx="12" cy="12" r="1.6" fill={INK} />
+      <ellipse cx="7.8" cy="6.6" rx="1.9" ry="1" transform="rotate(-28 7.8 6.6)" fill={CREAM} opacity="0.8" />
     </>
   ),
   levelUp: (
     <>
-      <polygon points="12,2.5 21,7.5 21,16.5 12,21.5 3,16.5 3,7.5" fill={GOLD} stroke={INK} strokeWidth="2.4" />
-      <polygon points="12,2.5 21,7.5 21,16.5 12,21.5" fill={GOLD_D} opacity="0.6" />
-      <polyline points="7,14.5 12,9 17,14.5" fill="none" stroke={INK} strokeWidth="2.8" />
-      <polyline points="7,18.5 12,13 17,18.5" fill="none" stroke={INK} strokeWidth="2.8" opacity="0.55" />
+      <path d="M12 2.4 C12.7 2.4 13.3 2.7 13.8 3.2 L19.6 6.4 C20.2 6.7 20.6 7.3 20.6 8 L20.6 16 C20.6 16.7 20.2 17.3 19.6 17.6 L13.8 20.8 C13.3 21.3 12.7 21.6 12 21.6 C11.3 21.6 10.7 21.3 10.2 20.8 L4.4 17.6 C3.8 17.3 3.4 16.7 3.4 16 L3.4 8 C3.4 7.3 3.8 6.7 4.4 6.4 L10.2 3.2 C10.7 2.7 11.3 2.4 12 2.4 Z" fill={GOLD} stroke={INK} strokeWidth="2.4" />
+      <path d="M12 2.8 L13.8 3.6 L19.6 6.8 C20.2 7.1 20.6 7.7 20.6 8.4 L20.6 15.6 C20.6 16.3 20.2 16.9 19.6 17.2 L13.8 20.4 C13.3 20.9 12.7 21.2 12 21.2 C14.2 15.4 14.2 8.6 12 2.8 Z" fill={GOLD_D} opacity="0.5" />
+      <path d="M7.2 13.8 L12 9.2 L16.8 13.8" fill="none" stroke={INK} strokeWidth="2.8" />
+      <path d="M7.2 17.6 L12 13 L16.8 17.6" fill="none" stroke={INK} strokeWidth="2.8" opacity="0.5" />
+      <ellipse cx="8" cy="6.4" rx="1.6" ry="0.9" transform="rotate(-28 8 6.4)" fill={CREAM} opacity="0.7" />
     </>
   ),
   income: (
     <>
-      <polygon points="9,2 14,4 16.5,9 15,15 10,17.5 4.5,15 3,9 5.5,4" fill={GOLD} stroke={INK} strokeWidth="2.2" />
-      <text x="9.6" y="13.2" textAnchor="middle" fontSize="8" fontWeight="900" fill={INK}>$</text>
-      <polyline points="12,21 17,16 21,18" fill="none" stroke={GREEN} strokeWidth="2.8" />
-      <polygon points="21,13.5 21.5,18.5 16.8,18" fill={GREEN} stroke={INK} strokeWidth="1.4" />
+      <circle cx="9.4" cy="9.4" r="6.8" fill={GOLD} stroke={INK} strokeWidth="2.3" />
+      <path d="M9.4 2.6 A6.8 6.8 0 0 1 9.4 16.2 A5.4 6.8 0 0 0 9.4 2.6 Z" fill={GOLD_D} opacity="0.5" />
+      <text x="9.4" y="12.6" textAnchor="middle" fontSize="7.5" fontWeight="900" fill={INK}>$</text>
+      <path d="M11.4 20.8 C14 18.4 16.6 16.8 19.6 15.8" fill="none" stroke={GREEN} strokeWidth="2.8" />
+      <path d="M20.8 12.4 C21.4 12.4 21.8 12.9 21.7 13.5 L21.2 17.6 C21.1 18.3 20.3 18.7 19.7 18.3 L16.4 16.2 C15.8 15.8 16 14.9 16.7 14.7 Z" fill={GREEN} stroke={INK} strokeWidth="1.4" />
+      <ellipse cx="6.8" cy="5.8" rx="1.5" ry="0.8" transform="rotate(-28 6.8 5.8)" fill={CREAM} opacity="0.75" />
     </>
   ),
   stun: (
     <>
-      <polygon points="5,4 6.3,7 9.5,7.2 7,9.2 7.8,12.3 5,10.6 2.2,12.3 3,9.2 0.8,7.2 3.8,7" fill={GOLD_L} stroke={INK} strokeWidth="1.5" />
-      <polygon points="18.5,3 19.6,5.8 22.5,6 20.2,7.8 20.9,10.6 18.5,9.1 16.1,10.6 16.8,7.8 14.6,6 17.4,5.8" fill={GOLD} stroke={INK} strokeWidth="1.5" />
-      <polygon points="11.5,9 12.8,12 16,12.2 13.5,14.2 14.3,17.3 11.5,15.6 8.7,17.3 9.5,14.2 7,12.2 10.2,12" fill={GOLD_L} stroke={INK} strokeWidth="1.5" />
-      <path d="M6,20 Q9,17.5 12,20 Q15,22.5 18,20" fill="none" stroke={STEEL_D} strokeWidth="2" />
+      <path d="M6 3.2 L7 6.1 L10.1 6.3 L7.7 8.3 L8.5 11.3 L6 9.6 L3.5 11.3 L4.3 8.3 L1.9 6.3 L5 6.1 Z" fill={GOLD_L} stroke={INK} strokeWidth="1.6" />
+      <path d="M17.8 2.2 L18.6 4.7 L21.2 4.9 L19.2 6.5 L19.8 9 L17.8 7.6 L15.8 9 L16.4 6.5 L14.4 4.9 L17 4.7 Z" fill={GOLD} stroke={INK} strokeWidth="1.6" />
+      <path d="M11.8 9.6 L12.8 12.4 L15.7 12.6 L13.4 14.4 L14.2 17.2 L11.8 15.6 L9.4 17.2 L10.2 14.4 L7.9 12.6 L10.8 12.4 Z" fill={GOLD_L} stroke={INK} strokeWidth="1.6" />
+      <path d="M4.8 20.6 C7.6 18.4 10.4 21.2 13.2 20 C15.4 19 17.4 19.8 19.4 18.8" fill="none" stroke={STEEL_L} strokeWidth="2.4" />
     </>
   ),
   slow: (
     <>
-      <g stroke={BLUE_L} strokeWidth="2.6">
-        <line x1="12" y1="2" x2="12" y2="22" />
-        <line x1="3.5" y1="7" x2="20.5" y2="17" />
-        <line x1="20.5" y1="7" x2="3.5" y2="17" />
+      <g stroke={INK} strokeWidth="4.4">
+        <path d="M12 2.4 L12 21.6 M3.7 7.2 L20.3 16.8 M20.3 7.2 L3.7 16.8" fill="none" />
       </g>
-      <g stroke={INK} strokeWidth="1.1" fill="none">
-        <polyline points="9,4.5 12,7.5 15,4.5" />
-        <polyline points="9,19.5 12,16.5 15,19.5" />
+      <g stroke={BLUE_L} strokeWidth="2.4">
+        <path d="M12 2.4 L12 21.6 M3.7 7.2 L20.3 16.8 M20.3 7.2 L3.7 16.8" fill="none" />
+        <path d="M9.2 4.8 L12 7.6 L14.8 4.8 M9.2 19.2 L12 16.4 L14.8 19.2" fill="none" strokeWidth="2.2" />
       </g>
-      <circle cx="12" cy="12" r="2" fill={BLUE} stroke={INK} strokeWidth="1.4" />
+      <circle cx="12" cy="12" r="2.1" fill={BLUE} stroke={INK} strokeWidth="1.4" />
     </>
   ),
   poison: (
     <>
-      <polygon points="12,2 17,9 18.5,15 15.5,20.5 8.5,20.5 5.5,15 7,9" fill="#7FA653" stroke={INK} strokeWidth="2.4" />
-      <polygon points="12,2 17,9 18.5,15 15.5,20.5 12,20.5" fill="#55702F" opacity="0.7" />
-      <circle cx="9.5" cy="14.5" r="1.6" fill={INK} />
-      <circle cx="14.5" cy="14.5" r="1.6" fill={INK} />
-      <line x1="9.5" y1="18" x2="14.5" y2="18" stroke={INK} strokeWidth="1.6" />
-      <polygon points="8.5,7 10.5,5.5 9.5,9" fill={CREAM} opacity="0.75" />
+      <path d="M12 1.9 C12.5 1.9 13 2.2 13.3 2.7 C15.6 6.6 18.8 10.8 18.8 14.6 C18.8 18.6 15.8 21.7 12 21.7 C8.2 21.7 5.2 18.6 5.2 14.6 C5.2 10.8 8.4 6.6 10.7 2.7 C11 2.2 11.5 1.9 12 1.9 Z" fill="#7FB069" stroke={INK} strokeWidth="2.4" />
+      <path d="M12.4 2.4 C14.6 6.2 18.4 10.6 18.4 14.6 C18.4 18.4 15.6 21.3 12.2 21.3 C14.8 15.4 14.6 8.6 12.4 2.4 Z" fill="#4E7A3E" opacity="0.6" />
+      <circle cx="9.6" cy="14.8" r="1.5" fill={INK} />
+      <circle cx="14.4" cy="14.8" r="1.5" fill={INK} />
+      <path d="M9.8 18.2 L14.2 18.2 M11 18.2 L11 19.4 M13 18.2 L13 19.4" stroke={INK} strokeWidth="1.4" />
+      <ellipse cx="9" cy="9.6" rx="1.5" ry="2.4" transform="rotate(-16 9 9.6)" fill={CREAM} opacity="0.75" />
     </>
   ),
   burn: (
     <>
-      <polygon points="12,1.5 15.5,7 19,5 18.5,11 21,13 18,19 12,22.5 6,19 3.5,13 6,10 5,5.5 9,8" fill="#D96B2B" stroke={INK} strokeWidth="2.4" />
-      <polygon points="12,1.5 15.5,7 19,5 18.5,11 21,13 18,19 12,22.5" fill="#A64A1A" opacity="0.6" />
-      <polygon points="12,10 14.5,13.5 13.5,18 12,19.5 10,17.5 9.5,13.5" fill={GOLD_L} />
+      <path d="M12 1.7 C12.7 1.7 13.3 2.2 13.5 2.9 C14.2 5.4 16 7.4 17.6 9.2 C19.2 11 20.2 12.8 20.2 14.8 C20.2 18.6 16.6 21.7 12 21.7 C7.4 21.7 3.8 18.6 3.8 14.8 C3.8 12.6 5 10.6 6.6 8.8 C7.2 10 8 10.8 9 11.4 C8.8 8.2 10 4.4 11.4 2.4 C11.6 2 11.8 1.7 12 1.7 Z" fill="#F07B2E" stroke={INK} strokeWidth="2.4" />
+      <path d="M13.5 3 C14.2 5.4 16 7.4 17.6 9.2 C19.2 11 20.2 12.8 20.2 14.8 C20.2 18.6 16.6 21.7 12.2 21.7 C15.4 16.4 15.8 9.4 13.5 3 Z" fill="#B84E14" opacity="0.55" />
+      <path d="M12 10.4 C13.4 12.2 14.8 13.8 14.8 15.8 C14.8 18.2 13.6 19.8 12 19.8 C10.4 19.8 9.2 18.2 9.2 15.8 C9.2 13.8 10.6 12.2 12 10.4 Z" fill={GOLD_L} />
+      <ellipse cx="8.2" cy="12.6" rx="1.3" ry="2" transform="rotate(-16 8.2 12.6)" fill={CREAM} opacity="0.6" />
     </>
   ),
   main: (
     <>
-      <rect x="5" y="3" width="2.6" height="18" fill={BROWN_D} stroke={INK} strokeWidth="1.6" />
-      <polygon points="7.6,3.5 20,5.5 16.5,9 20,12.5 7.6,11" fill={RED} stroke={INK} strokeWidth="2.2" />
-      <polygon points="13,4.5 20,5.5 16.5,9 20,12.5 13,11.5" fill={RED_D} opacity="0.65" />
-      <polygon points="11,6 11.8,7.6 13.5,7.8 12.2,8.9 12.6,10.5 11,9.6 9.5,10.5 9.9,8.9 8.6,7.8 10.3,7.6" fill={GOLD_L} />
+      <rect x="4.6" y="2.6" width="2.6" height="18.8" rx="1.3" fill={BROWN_D} stroke={INK} strokeWidth="1.6" />
+      <path d="M7.2 3.4 L19.4 4.6 C20.2 4.7 20.5 5.7 19.9 6.3 L16.8 9.2 L19.9 12.1 C20.5 12.7 20.2 13.7 19.4 13.8 L7.2 12.6 Z" fill={RED} stroke={INK} strokeWidth="2.2" />
+      <path d="M13.4 4 L19.4 4.6 C20.2 4.7 20.5 5.7 19.9 6.3 L16.8 9.2 L19.9 12.1 C20.5 12.7 20.2 13.7 19.4 13.8 L13.4 13.2 C14.6 10.2 14.6 7 13.4 4 Z" fill={RED_D} opacity="0.55" />
+      <path d="M11 6.2 L11.7 7.8 L13.4 8 L12.1 9.1 L12.5 10.7 L11 9.8 L9.5 10.7 L9.9 9.1 L8.6 8 L10.3 7.8 Z" fill={GOLD_L} />
+      <ellipse cx="8.8" cy="5.6" rx="1.3" ry="0.7" transform="rotate(-24 8.8 5.6)" fill={CREAM} opacity="0.65" />
     </>
   ),
   reserve: (
     <>
-      <polygon points="3,8 14,5.5 15.5,9.5 5,12" fill={STEEL} stroke={INK} strokeWidth="2.2" />
-      <polygon points="21,16 10,18.5 8.5,14.5 19,12" fill={GOLD} stroke={INK} strokeWidth="2.2" />
-      <polygon points="14,2.5 19,6 13.5,8.5" fill={STEEL_L} stroke={INK} strokeWidth="1.6" />
-      <polygon points="10,21.5 5,18 10.5,15.5" fill={GOLD_L} stroke={INK} strokeWidth="1.6" />
+      <path d="M4.6 8.6 C7.4 5.6 11.4 4.2 15.6 4.6" fill="none" stroke={INK} strokeWidth="5.2" />
+      <path d="M4.6 8.6 C7.4 5.6 11.4 4.2 15.6 4.6" fill="none" stroke={STEEL} strokeWidth="3.2" />
+      <path d="M19.4 2.6 C20 2.6 20.4 3.1 20.3 3.7 L19.6 7.4 C19.5 8.1 18.7 8.4 18.1 8 L15.2 5.8 C14.6 5.4 14.8 4.5 15.5 4.4 Z" fill={STEEL_L} stroke={INK} strokeWidth="1.5" />
+      <path d="M19.4 15.4 C16.6 18.4 12.6 19.8 8.4 19.4" fill="none" stroke={INK} strokeWidth="5.2" />
+      <path d="M19.4 15.4 C16.6 18.4 12.6 19.8 8.4 19.4" fill="none" stroke={GOLD} strokeWidth="3.2" />
+      <path d="M4.6 21.4 C4 21.4 3.6 20.9 3.7 20.3 L4.4 16.6 C4.5 15.9 5.3 15.6 5.9 16 L8.8 18.2 C9.4 18.6 9.2 19.5 8.5 19.6 Z" fill={GOLD_L} stroke={INK} strokeWidth="1.5" />
     </>
   ),
   ticket: (
     <>
-      <polygon points="2.5,7 21.5,5.5 21.5,10 19.5,12 21.5,14 21.5,18.5 2.5,20 2.5,15.5 4.5,13.5 2.5,11.5" fill={PAPER} stroke={INK} strokeWidth="2.4" />
-      <polygon points="15,6 21.5,5.5 21.5,10 19.5,12 21.5,14 21.5,18.5 15,19" fill={PAPER_D} opacity="0.7" />
-      <line x1="15" y1="6" x2="15" y2="19" stroke={INK} strokeWidth="1.5" strokeDasharray="2.4 2" />
-      <polygon points="8.5,9 9.5,11 11.7,11.2 10,12.6 10.5,14.7 8.5,13.5 6.5,14.7 7,12.6 5.3,11.2 7.5,11" fill={GOLD} stroke={INK} strokeWidth="1.3" />
+      <path d="M5.4 6.4 L18.6 6.4 Q21 6.4 21 8.8 L21 10.2 Q19.6 10.6 19.6 12 Q19.6 13.4 21 13.8 L21 15.2 Q21 17.6 18.6 17.6 L5.4 17.6 Q3 17.6 3 15.2 L3 13.8 Q4.4 13.4 4.4 12 Q4.4 10.6 3 10.2 L3 8.8 Q3 6.4 5.4 6.4 Z" fill={PAPER} stroke={INK} strokeWidth="2.4" />
+      <path d="M15.6 6.8 L18.6 6.8 Q20.6 6.8 20.6 8.8 L20.6 10.2 Q19.2 10.6 19.2 12 Q19.2 13.4 20.6 13.8 L20.6 15.2 Q20.6 17.2 18.6 17.2 L15.6 17.2 Q16.8 12 15.6 6.8 Z" fill={PAPER_D} opacity="0.6" />
+      <path d="M15.6 7.6 L15.6 16.4" stroke={INK} strokeWidth="1.5" strokeDasharray="2.2 2" />
+      <path d="M9.2 9 L10 11 L12.1 11.2 L10.5 12.5 L11 14.6 L9.2 13.5 L7.4 14.6 L7.9 12.5 L6.3 11.2 L8.4 11 Z" fill={GOLD} stroke={INK} strokeWidth="1.3" />
+      <ellipse cx="6.4" cy="8.6" rx="1.6" ry="0.8" transform="rotate(-24 6.4 8.6)" fill={CREAM} opacity="0.8" />
     </>
   ),
   xp: (
     <>
-      <polygon points="9.5,3 14.5,3 14.5,7 18,11 17.5,19 12,21.5 6.5,19 6,11 9.5,7" fill={BLUE} stroke={INK} strokeWidth="2.4" />
-      <polygon points="12,7 18,11 17.5,19 12,21.5" fill={BLUE_D} opacity="0.7" />
-      <rect x="8.5" y="1.8" width="7" height="2.6" fill={BROWN} stroke={INK} strokeWidth="1.5" />
-      <polygon points="12,11 13,13.2 15.3,13.5 13.6,15 14.1,17.3 12,16 9.9,17.3 10.4,15 8.7,13.5 11,13.2" fill={GOLD_L} stroke={INK} strokeWidth="1.3" />
+      <rect x="9.4" y="1.8" width="5.2" height="2.8" rx="1.2" fill={BROWN} stroke={INK} strokeWidth="1.6" />
+      <path d="M9.8 4.6 L14.2 4.6 L14.2 7.2 C16.8 9 18.4 11.6 18.4 14.8 C18.4 18.6 15.6 21.4 12 21.4 C8.4 21.4 5.6 18.6 5.6 14.8 C5.6 11.6 7.2 9 9.8 7.2 Z" fill={BLUE} stroke={INK} strokeWidth="2.4" />
+      <path d="M12.2 7.6 C14.8 9.4 18 11.8 18 14.8 C18 18.4 15.4 21 12.2 21 C14.8 16.6 14.8 11.8 12.2 7.6 Z" fill={BLUE_D} opacity="0.55" />
+      <path d="M12 11 L13 13.2 L15.3 13.5 L13.6 15 L14.1 17.3 L12 16 L9.9 17.3 L10.4 15 L8.7 13.5 L11 13.2 Z" fill={GOLD_L} stroke={INK} strokeWidth="1.3" />
+      <ellipse cx="8.8" cy="11.6" rx="1.4" ry="2" transform="rotate(-18 8.8 11.6)" fill={CREAM} opacity="0.7" />
     </>
   ),
   range: (
     <>
-      <polygon points="12,2.5 20,5.5 21.5,12 18,20 12,21.5 6,20 2.5,12 4,5.5" fill="none" stroke={RED} strokeWidth="2.4" />
-      <line x1="12" y1="1.5" x2="12" y2="7" stroke={RED} strokeWidth="2.4" />
-      <line x1="12" y1="17" x2="12" y2="22.5" stroke={RED} strokeWidth="2.4" />
-      <line x1="1.5" y1="12" x2="7" y2="12" stroke={RED} strokeWidth="2.4" />
-      <line x1="17" y1="12" x2="22.5" y2="12" stroke={RED} strokeWidth="2.4" />
+      <circle cx="12" cy="12" r="7.6" fill="none" stroke={INK} strokeWidth="4.4" />
+      <path d="M12 1.8 L12 6.4 M12 17.6 L12 22.2 M1.8 12 L6.4 12 M17.6 12 L22.2 12" stroke={INK} strokeWidth="4.4" />
+      <circle cx="12" cy="12" r="7.6" fill="none" stroke={RED} strokeWidth="2.6" />
+      <path d="M12 1.8 L12 6.4 M12 17.6 L12 22.2 M1.8 12 L6.4 12 M17.6 12 L22.2 12" stroke={RED} strokeWidth="2.6" />
       <circle cx="12" cy="12" r="2.2" fill={GOLD_L} stroke={INK} strokeWidth="1.5" />
     </>
   ),
   move: (
     <>
-      <polygon points="7,3 12,3 12.5,12 20,15.5 20.5,19.5 4,19.5 5,15 7.5,12" fill={BROWN} stroke={INK} strokeWidth="2.4" />
-      <polygon points="12.5,12 20,15.5 20.5,19.5 13,19.5" fill={BROWN_D} opacity="0.7" />
-      <polygon points="3.5,19.5 20.5,19.5 20.5,22 3.5,22" fill={INK} />
-      <line x1="8" y1="7" x2="11.5" y2="7" stroke={CREAM} strokeWidth="1.8" />
-      <line x1="8" y1="10" x2="11.8" y2="10" stroke={CREAM} strokeWidth="1.8" />
+      <path d="M7.2 2.8 L12.4 2.8 Q13.4 2.8 13.4 3.8 L13.4 11.4 C13.4 13 14.2 14.2 15.8 15 L19.4 16.8 Q20.6 17.4 20.6 18.8 L20.6 19.6 Q20.6 20.6 19.6 20.6 L6.2 20.6 Q5.2 20.6 5.2 19.6 L5.2 15.4 Q5.2 14.4 6.2 13.6 L6.8 13.1 Q7.2 12.8 7.2 12.2 Z" fill={BROWN} stroke={INK} strokeWidth="2.4" />
+      <path d="M13.4 11.4 C13.4 13 14.2 14.2 15.8 15 L19.4 16.8 Q20.6 17.4 20.6 18.8 L20.6 19.6 Q20.6 20.6 19.6 20.6 L14.6 20.6 Q15.6 16 13.4 11.4 Z" fill={BROWN_D} opacity="0.6" />
+      <rect x="4.4" y="20.4" width="17.2" height="1.9" rx="0.95" fill={INK} />
+      <path d="M8.6 6.4 L11.8 6.4 M8.6 9.4 L11.8 9.4" stroke={CREAM} strokeWidth="1.8" />
+      <ellipse cx="8.4" cy="15.6" rx="1.3" ry="1.8" transform="rotate(-14 8.4 15.6)" fill={CREAM} opacity="0.55" />
     </>
   ),
 };
@@ -632,9 +655,9 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode; 
     if (this.state.hasError) {
       return this.props.fallback ?? (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#07030D]/80 p-4">
-          <div className="bg-[#241338] border-[3px] border-[#09040F] px-5 py-4 text-center max-w-xs">
+          <div className="bg-[#241338] border-[3px] border-[#09040F] rounded-[14px] px-5 py-4 text-center max-w-xs">
             <div className="font-display font-extrabold text-[#FFD23F] text-xl">⚠</div>
-            <button onClick={() => this.setState({ hasError: false })} className="mt-2 px-4 py-1.5 bg-[#FFB703] text-[#09040F] font-display font-extrabold text-[28px] border-2 border-[#09040F] cursor-pointer">OK</button>
+            <button onClick={() => this.setState({ hasError: false })} className="mt-2 px-4 py-1.5 bg-[#FFB703] text-[#09040F] font-display font-extrabold text-[28px] border-2 border-[#09040F] rounded-[10px] cursor-pointer">OK</button>
           </div>
         </div>
       );
@@ -656,7 +679,7 @@ export const SegmentedBar: React.FC<{
 }) => {
   const clamped = Math.max(0, Math.min(100, percent));
   return (
-    <div className={`flex items-center gap-0.5 w-full ${heightClass} bg-[#0C0514] border border-[#09040F] p-0.5`}>
+    <div className={`flex items-center gap-[3px] w-full ${heightClass} bg-[#0C0514] border-2 border-[#09040F] rounded-full p-[3px] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]`}>
       {Array.from({ length: segments }).map((_, idx) => {
         const segMin = (idx / segments) * 100;
         const segMax = ((idx + 1) / segments) * 100;
@@ -667,8 +690,8 @@ export const SegmentedBar: React.FC<{
             ? 0
             : ((clamped - segMin) / (segMax - segMin)) * 100;
         return (
-          <div key={idx} className="flex-1 h-full bg-[#241338] overflow-hidden">
-            <div style={{ width: `${segFill}%` }} className={`h-full ${fillClass}`} />
+          <div key={idx} className="flex-1 h-full bg-[#241338] rounded-full overflow-hidden">
+            <div style={{ width: `${segFill}%` }} className={`h-full rounded-full ${fillClass}`} />
           </div>
         );
       })}
@@ -692,6 +715,11 @@ export const WoodModal: React.FC<{
         className={`relative w-full ${maxWidth} max-h-[94dvh] flex flex-col panel-angular overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Clean gold rivets (smooth dots, Chu 3 Dec 2026) */}
+        <span className="pointer-events-none absolute top-2 left-2 w-2.5 h-2.5 rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFE89E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
+        <span className="pointer-events-none absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFE89E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
+        <span className="pointer-events-none absolute bottom-2 left-2 w-2.5 h-2.5 rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFE89E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
+        <span className="pointer-events-none absolute bottom-2 right-2 w-2.5 h-2.5 rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFE89E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
         <div className="flex items-center justify-between gap-2 px-3 py-2 sm:px-4 bg-gradient-to-r from-[#3A1E5B] via-[#4C2673] to-[#32194F] border-b-[3px] border-[#09040F]">
           <h2 className="font-display font-extrabold text-xl sm:text-2xl text-[#FFD23F] text-stroke-dark break-words leading-tight min-w-0">
             {title}
@@ -701,7 +729,7 @@ export const WoodModal: React.FC<{
               sfx.click();
               onClose();
             }}
-            className="w-11 h-11 bg-[#D92B2B] border-[2.5px] border-[#09040F] shadow-[0_3px_0_#09040F] flex items-center justify-center text-white hover:brightness-115 btn-3d cursor-pointer shrink-0"
+            className="w-11 h-11 bg-[#D92B2B] border-[2.5px] border-[#09040F] shadow-[0_3px_0_#09040F] rounded-[10px] flex items-center justify-center text-white hover:brightness-115 btn-3d cursor-pointer shrink-0"
             aria-label={t(lang, 'closeBtn')}
           >
             <X className="w-5 h-5 stroke-[3.5]" />
@@ -723,11 +751,11 @@ export const TactileButton: React.FC<{
   children: React.ReactNode;
 }> = ({ onClick, disabled, variant = 'green', className = '', children }) => {
   const styles: Record<string, string> = {
-    green: 'bg-gradient-to-b from-[#34C759] to-[#1E8E3E] border-[#09040F] shadow-[0_4px_0_#09040F,inset_0_1px_0_#7BF1A8] text-white text-stroke-sm',
-    gold: 'bg-gradient-to-b from-[#FFB703] to-[#D97706] border-[#09040F] shadow-[0_4px_0_#09040F,inset_0_1px_0_#FFE680] text-white text-stroke-sm',
-    red: 'bg-gradient-to-b from-[#E53935] to-[#A61B1B] border-[#09040F] shadow-[0_4px_0_#09040F,inset_0_1px_0_#FF8A80] text-white text-stroke-sm',
-    blue: 'bg-gradient-to-b from-[#5E3A8E] to-[#3B2161] border-[#09040F] shadow-[0_4px_0_#09040F,inset_0_1px_0_#9B72CF] text-[#FFE89E] text-stroke-sm',
-    gray: 'bg-gradient-to-b from-[#4B5368] to-[#313646] border-[#09040F] shadow-[0_4px_0_#09040F] text-[#CBD5E1]',
+    green: 'bg-[#2FA84F] border-[#09040F] shadow-[0_4px_0_#09040F,inset_0_2px_0_rgba(255,255,255,0.35),inset_0_-7px_0_rgba(0,0,0,0.22)] text-white text-stroke-sm',
+    gold: 'bg-[#F6B93B] border-[#09040F] shadow-[0_4px_0_#09040F,inset_0_2px_0_rgba(255,255,255,0.4),inset_0_-7px_0_rgba(120,60,0,0.25)] text-white text-stroke-sm',
+    red: 'bg-[#E5483F] border-[#09040F] shadow-[0_4px_0_#09040F,inset_0_2px_0_rgba(255,255,255,0.35),inset_0_-7px_0_rgba(0,0,0,0.22)] text-white text-stroke-sm',
+    blue: 'bg-[#5E3A8E] border-[#09040F] shadow-[0_4px_0_#09040F,inset_0_2px_0_rgba(255,255,255,0.3),inset_0_-7px_0_rgba(0,0,0,0.25)] text-[#FFE89E] text-stroke-sm',
+    gray: 'bg-[#454E63] border-[#09040F] shadow-[0_4px_0_#09040F,inset_0_2px_0_rgba(255,255,255,0.22),inset_0_-7px_0_rgba(0,0,0,0.22)] text-[#CBD5E1]',
   };
   const activeStyle = disabled ? styles.gray : styles[variant];
 
@@ -740,7 +768,7 @@ export const TactileButton: React.FC<{
         }
       }}
       disabled={disabled}
-      className={`inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-11 border-[2.5px] font-display font-extrabold leading-tight text-center whitespace-normal break-words max-w-full btn-3d cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed ${activeStyle} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-11 border-[2.5px] rounded-[10px] font-display font-extrabold leading-tight text-center whitespace-normal break-words max-w-full btn-3d cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed ${activeStyle} ${className}`}
     >
       {children}
     </button>
@@ -768,21 +796,29 @@ export const RARITY_SHIELD_LETTER: Record<string, string> = {
   heroic: 'H',
 };
 
-/** Rarity shield badge (R/E/L/H on a shield — never "Hạng H" text). */
+/** Rarity shield badge (R/E/L/H on a smooth curved shield — never "Hạng H" text). */
 export const RarityShield: React.FC<{ rarity: string; size?: number }> = ({ rarity, size = 22 }) => {
   const rar = RARITY_LABELS[rarity] ?? RARITY_LABELS.rare;
+  const gid = React.useId().replace(/:/g, '');
   return (
     <span
-      style={{
-        width: size,
-        height: size,
-        background: `linear-gradient(180deg, ${rar.border} 0%, ${rar.bg} 100%)`,
-        clipPath: 'polygon(50% 0%, 100% 12%, 100% 55%, 50% 100%, 0% 55%, 0% 12%)',
-      }}
-      className="inline-flex items-center justify-center font-display font-extrabold text-white text-stroke-sm shrink-0"
+      style={{ width: size, height: size }}
+      className="relative inline-flex items-center justify-center shrink-0"
       aria-label={rar.en}
     >
-      <span style={{ fontSize: size * 0.58, lineHeight: 1 }}>{RARITY_SHIELD_LETTER[rarity] ?? 'R'}</span>
+      <svg viewBox="0 0 24 24" className="absolute inset-0 w-full h-full" aria-hidden="true">
+        <defs>
+          <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={rar.border} />
+            <stop offset="100%" stopColor={rar.bg} />
+          </linearGradient>
+        </defs>
+        <path d="M12 1.6 C14.9 3.1 17.8 3.9 20.6 4.1 C20.8 9.6 19.7 14.9 17 18.6 C15.4 20.7 13.8 21.9 12 22.4 C10.2 21.9 8.6 20.7 7 18.6 C4.3 14.9 3.2 9.6 3.4 4.1 C6.2 3.9 9.1 3.1 12 1.6 Z" fill={`url(#${gid})`} stroke="#09040F" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="M12 4.6 C13.9 5.6 15.8 6.1 17.4 6.2 C17.5 10.2 16.7 13.8 14.9 16.4 C14 17.7 13.1 18.5 12 18.9 C10.9 18.5 10 17.7 9.1 16.4 C7.3 13.8 6.5 10.2 6.6 6.2 C8.2 6.1 10.1 5.6 12 4.6 Z" fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth="1.1" />
+      </svg>
+      <span style={{ fontSize: size * 0.52, lineHeight: 1 }} className="relative font-display font-extrabold text-white text-stroke-sm">
+        {RARITY_SHIELD_LETTER[rarity] ?? 'R'}
+      </span>
     </span>
   );
 };
@@ -817,7 +853,7 @@ export const HeroPixelPortrait: React.FC<{
           : `linear-gradient(180deg, ${rar.border}55 0%, #190C2B 100%)`,
         boxShadow: locked ? undefined : RARITY_PORTRAIT_GLOW[hero.rarity],
       }}
-      className={`relative border-[2.5px] flex items-center justify-center overflow-visible shrink-0 ${!locked && hero.rarity === 'heroic' ? 'rarity-portrait-heroic' : ''}`}
+      className={`relative border-[2.5px] rounded-[12px] flex items-center justify-center overflow-visible shrink-0 ${!locked && hero.rarity === 'heroic' ? 'rarity-portrait-heroic' : ''}`}
     >
       {sprite ? (
         <img
@@ -825,53 +861,53 @@ export const HeroPixelPortrait: React.FC<{
           alt=""
           draggable={false}
           onError={() => setImgStage((s) => (s === 0 ? 1 : 2))}
-          className={`w-full h-full object-cover ${imgStage === 1 ? 'object-top' : ''} ${locked ? 'brightness-[0.15] contrast-200' : ''}`}
+          className={`w-full h-full object-cover rounded-[9px] ${imgStage === 1 ? 'object-top' : ''} ${locked ? 'brightness-[0.15] contrast-200' : ''}`}
         />
       ) : (
       <svg
-        viewBox="0 0 24 24"
-        className={`w-full h-full pixelated ${locked ? 'brightness-[0.15] contrast-200' : ''}`}
+        viewBox="0 0 24 24" strokeLinejoin="round" strokeLinecap="round"
+        className={`w-full h-full pixelated rounded-[9px] ${locked ? 'brightness-[0.15] contrast-200' : ''}`}
       >
-        <polygon
-          points="4,24 6,15 18,15 20,24"
+        <path
+          d="M4 24 L5.6 16.4 Q5.8 15 7.2 15 L16.8 15 Q18.2 15 18.4 16.4 L20 24 Z"
           fill={a.shirt}
           stroke="#09040F"
           strokeWidth="1.4"
         />
-        <polygon
-          points="6,6 18,6 17,16 7,16"
+        <path
+          d="M6 7 Q6 5.6 7.4 5.6 L16.6 5.6 Q18 5.6 18 7 L17.4 14.6 Q17.2 16.2 15.6 16.2 L8.4 16.2 Q6.8 16.2 6.6 14.6 Z"
           fill={a.skin}
           stroke="#09040F"
           strokeWidth="1.4"
         />
-        <polygon points="5,8 6,3 12,2 18,3 19,8 17,6 7,6" fill={a.hair} stroke="#09040F" strokeWidth="1.1" />
+        <path d="M5 8.4 C5.4 4.6 8 2.4 12 2.4 C16 2.4 18.6 4.6 19 8.4 L17.2 6.4 Q12 5.2 6.8 6.4 Z" fill={a.hair} stroke="#09040F" strokeWidth="1.1" />
         {a.hairStyle === 'spiky' && (
-          <polygon points="7,3 9,0 12,3 15,0 17,3" fill={a.hair} stroke="#09040F" strokeWidth="1" />
+          <path d="M6.8 3.6 C7.4 1.6 8.4 0.4 9.4 0.2 C10 1.4 11 2.4 12 2.8 C13 2.4 14 1.4 14.6 0.2 C15.6 0.4 16.6 1.6 17.2 3.6 Q12 2.6 6.8 3.6 Z" fill={a.hair} stroke="#09040F" strokeWidth="1" />
         )}
         {a.hairStyle === 'ponytail' && (
-          <polygon points="17,6 22,8 20,15 17,12" fill={a.hair} stroke="#09040F" strokeWidth="1" />
+          <path d="M17 5.6 C19.6 6.4 21.4 8.6 21.2 11.4 C21 13.6 19.8 15 17.6 15.2 C16.8 12 16.8 8.8 17 5.6 Z" fill={a.hair} stroke="#09040F" strokeWidth="1" />
         )}
         {a.hairStyle === 'bun' && (
-          <rect x="9" y="0.5" width="6" height="3.5" fill={a.hair} stroke="#09040F" strokeWidth="1" />
+          <rect x="9" y="0.5" width="6" height="3.5" rx="1.7" fill={a.hair} stroke="#09040F" strokeWidth="1" />
         )}
-        <rect x="8" y="9" width="3" height="3" fill="#FFFDF7" stroke="#09040F" strokeWidth="0.8" />
-        <rect x="13" y="9" width="3" height="3" fill="#FFFDF7" stroke="#09040F" strokeWidth="0.8" />
-        <rect x="9.5" y="10" width="1.5" height="1.8" fill="#09040F" />
-        <rect x="13.5" y="10" width="1.5" height="1.8" fill="#09040F" />
+        <rect x="8" y="9" width="3" height="3" rx="0.8" fill="#FFFDF7" stroke="#09040F" strokeWidth="0.8" />
+        <rect x="13" y="9" width="3" height="3" rx="0.8" fill="#FFFDF7" stroke="#09040F" strokeWidth="0.8" />
+        <rect x="9.5" y="10" width="1.5" height="1.8" rx="0.5" fill="#09040F" />
+        <rect x="13.5" y="10" width="1.5" height="1.8" rx="0.5" fill="#09040F" />
         <line x1="7.5" y1="8" x2="11" y2="9" stroke="#09040F" strokeWidth="1.2" />
         <line x1="16.5" y1="8" x2="13" y2="9" stroke="#09040F" strokeWidth="1.2" />
-        <polygon points="9,13.5 15,13 13,14.8 10,14.8" fill="#FFFFFF" stroke="#09040F" strokeWidth="0.6" />
+        <rect x="9.4" y="13.2" width="5.2" height="1.8" rx="0.9" fill="#FFFFFF" stroke="#09040F" strokeWidth="0.6" />
         {a.glasses && (
-          <rect x="7.5" y="8.8" width="9" height="3.4" fill="rgba(57, 194, 215, 0.35)" stroke="#09040F" strokeWidth="0.8" />
+          <rect x="7.5" y="8.8" width="9" height="3.4" rx="1.2" fill="rgba(57, 194, 215, 0.35)" stroke="#09040F" strokeWidth="0.8" />
         )}
         {a.headphones && (
           <>
-            <rect x="4" y="7" width="2.5" height="6" fill="#FF9F1C" stroke="#09040F" strokeWidth="0.8" />
-            <rect x="17.5" y="7" width="2.5" height="6" fill="#FF9F1C" stroke="#09040F" strokeWidth="0.8" />
+            <rect x="4" y="7" width="2.5" height="6" rx="1.1" fill="#FF9F1C" stroke="#09040F" strokeWidth="0.8" />
+            <rect x="17.5" y="7" width="2.5" height="6" rx="1.1" fill="#FF9F1C" stroke="#09040F" strokeWidth="0.8" />
           </>
         )}
         {a.hat === 'crown' && (
-          <polygon points="7,3 9,0 12,2.5 15,0 17,3" fill="#FFD23F" stroke="#09040F" strokeWidth="0.9" />
+          <path d="M7 3.2 L8.2 0.8 C8.4 0.3 9 0.2 9.4 0.6 L12 2.6 L14.6 0.6 C15 0.2 15.6 0.3 15.8 0.8 L17 3.2 Q12 2.4 7 3.2 Z" fill="#FFD23F" stroke="#09040F" strokeWidth="0.9" />
         )}
       </svg>
       )}
@@ -906,7 +942,7 @@ export const RoomRoleTag: React.FC<{ roomRole: string; lang: Language }> = ({ ro
   return (
     <span
       style={{ borderColor: info.color, color: info.color }}
-      className="inline-flex items-center justify-center px-2 py-1 text-[20px] leading-tight text-center break-words border bg-[#12081F] font-display font-extrabold uppercase tracking-normal"
+      className="inline-flex items-center justify-center px-2.5 py-1 text-[20px] leading-tight text-center break-words border rounded-full bg-[#12081F] font-display font-extrabold uppercase tracking-normal"
     >
       {getRoomRoleName(lang, safeRoomRole)}
     </span>
