@@ -30,6 +30,8 @@ import {
 
   renderHorizontalRooms,
 } from '../canvas/roomsRenderer';
+import { PixiRooms } from '../canvas/pixi/PixiRooms';
+import { USE_PIXI } from '../canvas/pixi/PixiApp';
 import { BanknoteIcon, GameIcon, HeroPixelPortrait, SegmentedBar, StatChip, TactileButton } from './ChunkyUI';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { sfx } from '../utils/sound';
@@ -118,6 +120,9 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
   propsRef.current = { state };
 
   useEffect(() => {
+    // PixiJS stage renders itself (PixiRooms); the Canvas2D loop below
+    // is the fallback kept behind the USE_PIXI flag (?pixi0).
+    if (USE_PIXI) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -293,13 +298,34 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
     <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden bg-[#0D0617]">
       {/* HORIZONTAL ROOM CHAIN CANVAS */}
       <div className="relative flex-1 min-h-0 overflow-hidden">
-        <canvas
-          ref={canvasRef}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          className="w-full h-full block pixelated cursor-grab active:cursor-grabbing touch-pan-y"
-        />
+        {USE_PIXI ? (
+          <PixiRooms
+            state={state}
+            canvasRef={canvasRef}
+            staffSimsRef={staffSimsRef}
+            enemySimsRef={enemySimsRef}
+            trapSimsRef={trapSimsRef}
+            floatsRef={floatsRef}
+            ringsRef={ringsRef}
+            projectilesRef={projectilesRef}
+            cameraXRef={cameraXRef}
+            targetCamXRef={targetCamXRef}
+            dragRef={dragRef}
+            hitboxesRef={hitboxesRef}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            className="w-full h-full block cursor-grab active:cursor-grabbing touch-pan-y"
+          />
+        ) : (
+          <canvas
+            ref={canvasRef}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            className="w-full h-full block pixelated cursor-grab active:cursor-grabbing touch-pan-y"
+          />
+        )}
 
         {/* Campaign/Arena entry lives ONLY in the App bottom bar below the
             main frame — no duplicate set on the gate scene. */}
