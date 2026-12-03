@@ -3479,7 +3479,7 @@ if (breachedCompany || winWave) {
               sfx.click();
               setActiveModal('settings');
             }}
-            className="flex items-center gap-2.5 px-2.5 py-1 bg-[#12081F] border-[2px] border-[#09040F] shadow-[0_2px_0_#09040F] cursor-pointer hover:brightness-120 transition shrink-0 overflow-visible"
+            className="flex items-center gap-2.5 px-2.5 py-1 bg-[#12081F] border-[2px] border-[#09040F] rounded-[10px] shadow-[0_2px_0_#09040F] cursor-pointer hover:brightness-120 transition shrink-0 overflow-visible"
             title={t(lang, 'settings')}
             aria-label={t(lang, 'settings')}
           >
@@ -3513,7 +3513,7 @@ if (breachedCompany || winWave) {
               </span>
             </button>
             {showCashBreakdown && (
-              <div className="absolute left-0 top-full mt-1 z-[70] w-[320px] max-w-[86vw] bg-[#1B1030] border-2 border-[#09040F] shadow-[0_4px_0_#09040F] p-2 space-y-1">
+              <div className="absolute left-0 top-full mt-1 z-[70] w-[320px] max-w-[86vw] bg-[#1B1030] border-2 border-[#09040F] rounded-[12px] shadow-[0_4px_0_#09040F] p-2 space-y-1">
                 <div className="text-[20px] font-display font-extrabold text-[#FFD23F]">{t(lang, 'incomeBreakdown')}</div>
                 {state.rooms.filter((r) => r.unlocked && r.id !== 'gate').map((r) => {
                   const def = ROOM_BY_ID[r.id];
@@ -3592,7 +3592,7 @@ if (breachedCompany || winWave) {
                 sfx.click();
                 setActiveModal(b.modal);
               }}
-              className={`relative w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg border-2 border-[#09040F] shadow-[0_2px_0_#09040F] cursor-pointer active:translate-y-0.5 ${activeModal === b.modal ? 'bg-[#FFD23F]' : 'bg-[#2A1B4A] hover:brightness-125'}`}
+              className={`relative w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg border-2 border-[#09040F] rounded-[10px] shadow-[0_2px_0_#09040F] cursor-pointer btn-3d ${activeModal === b.modal ? 'bg-[#FFD23F]' : 'bg-[#2A1B4A] hover:brightness-125'}`}
               title={t(lang, b.labelKey)}
               aria-label={t(lang, b.labelKey)}
             >
@@ -3604,7 +3604,7 @@ if (breachedCompany || winWave) {
               sfx.click();
               setActiveModal('company');
             }}
-            className={`relative w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg border-2 border-[#09040F] shadow-[0_2px_0_#09040F] cursor-pointer active:translate-y-0.5 ${activeModal === 'company' ? 'bg-[#FFD23F]' : 'bg-[#2A1B4A] hover:brightness-125'}`}
+            className={`relative w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg border-2 border-[#09040F] rounded-[10px] shadow-[0_2px_0_#09040F] cursor-pointer btn-3d ${activeModal === 'company' ? 'bg-[#FFD23F]' : 'bg-[#2A1B4A] hover:brightness-125'}`}
             title={t(lang, 'navCompany')}
             aria-label={t(lang, 'navCompany')}
           >
@@ -3680,7 +3680,7 @@ if (breachedCompany || winWave) {
               sfx.click();
               setActiveModal('settings');
             }}
-            className={`w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg border-2 border-[#09040F] shadow-[0_2px_0_#09040F] cursor-pointer active:translate-y-0.5 ${activeModal === 'settings' ? 'bg-[#FFD23F]' : 'bg-[#2A1B4A] hover:brightness-125'}`}
+            className={`w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg border-2 border-[#09040F] rounded-[10px] shadow-[0_2px_0_#09040F] cursor-pointer btn-3d ${activeModal === 'settings' ? 'bg-[#FFD23F]' : 'bg-[#2A1B4A] hover:brightness-125'}`}
             title={t(lang, 'navSettings')}
             aria-label={t(lang, 'navSettings')}
           >
@@ -3744,7 +3744,7 @@ if (breachedCompany || winWave) {
       <div className="shrink-0 px-2 py-1.5 bg-[#1B1030] border-t-2 border-[#3B2A5A] flex flex-wrap items-center justify-center gap-2">
         <button
           onClick={() => { sfx.click(); setActiveModal('campaign'); }}
-          className={`px-5 py-2.5 rounded-lg border-2 border-[#09040F] shadow-[0_3px_0_#09040F] font-display font-extrabold text-[24px] sm:text-[28px] leading-tight text-center break-words cursor-pointer active:translate-y-0.5 ${activeModal === 'campaign' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-gradient-to-b from-[#2E7D32] to-[#1B5E20] text-white'}`}
+          className={`px-5 py-2.5 rounded-[10px] border-2 border-[#09040F] shadow-[0_3px_0_#09040F] font-display font-extrabold text-[24px] sm:text-[28px] leading-tight text-center break-words cursor-pointer btn-3d ${activeModal === 'campaign' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2E7D32] text-white'}`}
         >
           <span className="inline-flex items-center gap-1.5"><GameIcon name="globe" className="w-6 h-6" />{t(lang, 'navCampaign')}</span>
         </button>
@@ -3753,7 +3753,7 @@ if (breachedCompany || winWave) {
         </span>
         <button
           onClick={() => { sfx.click(); setActiveModal('arena'); }}
-          className={`px-5 py-2.5 rounded-lg border-2 border-[#09040F] shadow-[0_3px_0_#09040F] font-display font-extrabold text-[24px] sm:text-[28px] leading-tight text-center break-words cursor-pointer active:translate-y-0.5 ${activeModal === 'arena' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-gradient-to-b from-[#B71C1C] to-[#7F1010] text-white'}`}
+          className={`px-5 py-2.5 rounded-[10px] border-2 border-[#09040F] shadow-[0_3px_0_#09040F] font-display font-extrabold text-[24px] sm:text-[28px] leading-tight text-center break-words cursor-pointer btn-3d ${activeModal === 'arena' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#B71C1C] text-white'}`}
         >
           <span className="inline-flex items-center gap-1.5"><GameIcon name="arena" className="w-6 h-6" />{t(lang, 'navArena')}</span>
         </button>
@@ -3762,13 +3762,13 @@ if (breachedCompany || winWave) {
       {/* Wave banner + shredder rebuy (over the rooms scene) */}
       {waveActive && !activeBattle && (
         <div className="fixed top-16 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 pointer-events-none">
-          <div className="bg-[#DC2626] border-2 border-[#09040F] shadow-[0_3px_0_#09040F] px-3 py-1 text-white font-display font-extrabold text-[20px] animate-pulse">
+          <div className="bg-[#DC2626] border-2 border-[#09040F] rounded-[8px] shadow-[0_3px_0_#09040F] px-3 py-1 text-white font-display font-extrabold text-[20px] animate-pulse">
             🧾 {t(lang, 'auditWaveLive')}
           </div>
           {shredderUsed && (
             <button
               onClick={handleRebuyShredder}
-              className="pointer-events-auto bg-[#FFD23F] border-2 border-[#09040F] shadow-[0_3px_0_#09040F] px-3 py-1 text-[#1B1030] font-display font-extrabold text-[20px] cursor-pointer"
+              className="pointer-events-auto bg-[#FFD23F] border-2 border-[#09040F] rounded-[10px] shadow-[0_3px_0_#09040F] px-3 py-1 text-[#1B1030] font-display font-extrabold text-[20px] cursor-pointer btn-3d"
             >
               🗑️ {t(lang, 'shredderRebuy')} {formatMoney(shredderRebuyCost(activeAuditWaveRef.current?.waveGoldEstimate ?? 90))}
             </button>

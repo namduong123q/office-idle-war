@@ -1401,14 +1401,26 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
           const rangedFoe = u.rangePx > 1.6 * TILE_PX;
           const canStrike = slot ? slot.front || rangedFoe : true;
           const reach = u.rangePx + 52;
+          // If the paired target is out of reach but another defender is
+          // closer, fight that one — nobody stands at a slot swinging
+          // at air while a foe is in range.
+          if (dist > reach + 30) {
+            const nearer = st.units
+              .filter((x) => x.side === 'player' && alive(x) && x.roomIdx === u.roomIdx)
+              .sort((a, b) => Math.abs(a.x - u.x) - Math.abs(b.x - u.x))[0];
+            if (nearer && Math.abs(nearer.x - u.x) < dist - 20) target = nearer;
+          }
+          const dist2 = Math.abs(target.x - u.x);
           // Move to the assigned slot (x + depth lane); slots keep the
           // front layer spread across the staff line instead of piling
-          // onto one defender. Without a slot (taunt/aggro override),
-          // close straight to striking distance.
-          const wantX = slot ? slot.x : target.x - CONTACT_GAP;
+          // onto one defender. At the slot but still out of reach: step
+          // out toward the target. Without a slot (taunt/aggro
+          // override), close straight to striking distance.
+          let wantX = slot ? slot.x : target.x - CONTACT_GAP;
+          if (slot && Math.abs(wantX - u.x) <= 14 && dist2 > reach) wantX = target.x - CONTACT_GAP;
           const wantDepth = slot ? slot.depth : clampDepth(target.depth * 0.5 + ENEMY_LANES[u.lane] * 0.5);
           const slotGap = Math.abs(wantX - u.x);
-          if (dist > reach || slotGap > 14) {
+          if (dist2 > reach || slotGap > 14) {
             const step = u.speed * slowMult * auraSpeed * burstMult * (stalled ? 1.35 : 1) * dt;
             u.x += Math.sign(wantX - u.x) * Math.min(slotGap, step);
             u.depth = approachDepth(u.depth, wantDepth, 0.85, dt);

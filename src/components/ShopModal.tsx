@@ -81,10 +81,10 @@ type ShopTab = 'packs' | 'gems' | 'offers' | 'deals' | 'pass';
 // Pack reveal: cards flip one by one, rarity escalating (rarest last).
 const RARITY_RANK: Record<Rarity, number> = { rare: 0, epic: 1, legendary: 2, heroic: 3 };
 const REVEAL_FRAME: Record<Rarity, { frame: string; inner: string; color: string; particles: number }> = {
-  rare: { frame: 'rarity-frame-rare p-[7px]', inner: 'rarity-frame-rare-inner', color: '#38BDF8', particles: 5 },
-  epic: { frame: 'rarity-frame-epic p-[5px]', inner: 'bg-[#1D0F2E]', color: '#F97316', particles: 9 },
-  legendary: { frame: 'rarity-frame-legendary p-[5px]', inner: 'bg-[#241326]', color: '#FFD23F', particles: 15 },
-  heroic: { frame: 'rarity-frame-heroic p-[6px]', inner: 'bg-[#2A0A12]', color: '#EF4444', particles: 24 },
+  rare: { frame: 'rarity-frame-rare p-[7px]', inner: 'rarity-frame-rare-inner overflow-hidden', color: '#38BDF8', particles: 5 },
+  epic: { frame: 'rarity-frame-epic p-[5px]', inner: 'bg-[#1D0F2E] rounded-[7px] overflow-hidden', color: '#F97316', particles: 9 },
+  legendary: { frame: 'rarity-frame-legendary p-[5px]', inner: 'bg-[#241326] rounded-[7px] overflow-hidden', color: '#FFD23F', particles: 15 },
+  heroic: { frame: 'rarity-frame-heroic p-[6px]', inner: 'bg-[#2A0A12] rounded-[7px] overflow-hidden', color: '#EF4444', particles: 24 },
 };
 const sortForReveal = (cards: PackCardResult[]): PackCardResult[] =>
   cards
@@ -323,7 +323,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                       sfx.click();
                       onSelectVipFrame(p.level);
                     }}
-                    className={`p-2 border-2 border-[#09040F] flex flex-col items-center gap-1 ${equipped ? 'bg-[#FFD23F] text-[#241533]' : unlocked ? 'bg-[#2A1B4A] text-[#F4ECFF] cursor-pointer hover:brightness-125' : 'bg-[#170D28] text-[#6B5B8F] opacity-70'}`}
+                    className={`p-2 border-2 border-[#09040F] rounded-[10px] flex flex-col items-center gap-1 btn-3d ${equipped ? 'bg-[#FFD23F] text-[#241533]' : unlocked ? 'bg-[#2A1B4A] text-[#F4ECFF] cursor-pointer hover:brightness-125' : 'bg-[#170D28] text-[#6B5B8F] opacity-70'}`}
                     title={unlocked ? t(lang, `vipFrame${p.level}`) : `${p.minGems.toLocaleString()} 💎`}
                   >
                     <span className={unlocked ? '' : 'grayscale opacity-60'}>
@@ -388,7 +388,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
               <div ref={revealPanelRef} className="card-gold-glow p-3 text-center text-white space-y-2">
                 {packAnim === 'shaking' ? (
                   <div className="py-8 flex flex-col items-center gap-3">
-                    <div className="w-24 h-32 bg-gradient-to-b from-[#FFB703] to-[#C26D00] border-[3px] border-[#09040F] flex items-center justify-center shadow-2xl animate-pack-shake">
+                    <div className="w-24 h-32 bg-gradient-to-b from-[#FFB703] to-[#C26D00] border-[3px] border-[#09040F] rounded-[12px] flex items-center justify-center shadow-2xl animate-pack-shake">
                       <Sparkles className="w-10 h-10 text-white" />
                     </div>
                     <div className="font-display font-extrabold text-2xl text-[#FFD23F] text-stroke-dark">

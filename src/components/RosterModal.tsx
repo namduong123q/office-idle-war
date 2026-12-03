@@ -78,7 +78,8 @@ export const ShardChip: React.FC<{ heroId: string; count: number; size?: number 
       <span
         style={{
           background: `linear-gradient(160deg, ${SHARD_COLORS[hero.rarity]} 0%, #190C2B 130%)`,
-          clipPath: 'polygon(50% 0%, 100% 30%, 82% 100%, 18% 100%, 0% 30%)',
+          border: `2.5px solid ${SHARD_COLORS[hero.rarity]}`,
+          borderRadius: 12,
           padding: 3,
         }}
         className="inline-flex"
