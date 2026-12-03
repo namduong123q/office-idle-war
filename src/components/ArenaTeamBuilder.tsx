@@ -202,10 +202,10 @@ export const ArenaTeamBuilder: React.FC<Props> = ({ lang, state, rankIndex, pres
           <div className="font-display font-extrabold text-[20px] text-[#FFD23F]">
             {t(lang, 'arenaPickHeroes')} ({preset.heroIds.length}/{maxHeroes})
           </div>
-          <div className="text-[16px] text-[#B8A6D9]">
+          <div className="text-[14px] text-[#B8A6D9]">
             <span className="inline-flex items-center gap-3">
-              <StatChip icon="main" value={mainTarget} label={t(lang, 'arenaMainWord')} color="#FBBF24" iconClass="w-5 h-5" textClass="text-[18px]" />
-              <StatChip icon="reserve" value={benchTarget} label={t(lang, 'arenaBenchWord')} color="#94A3B8" iconClass="w-5 h-5" textClass="text-[18px]" />
+              <StatChip icon="main" value={mainTarget} label={t(lang, 'arenaMainWord')} color="#FBBF24" iconClass="w-5 h-5" textClass="text-[16px]" />
+              <StatChip icon="reserve" value={benchTarget} label={t(lang, 'arenaBenchWord')} color="#94A3B8" iconClass="w-5 h-5" textClass="text-[16px]" />
             </span>
           </div>
           <div className="grid grid-cols-5 lg:grid-cols-3 gap-1.5 mt-1.5 max-h-[240px] overflow-y-auto parchment-scroll pr-1">
@@ -222,7 +222,7 @@ export const ArenaTeamBuilder: React.FC<Props> = ({ lang, state, rankIndex, pres
                   title={`${getHeroLocalized(lang, h).name} · ${getRoleName(lang, h.role)}`}
                 >
                   <HeroPixelPortrait hero={h} size={44} />
-                  <span className="text-[12px] font-bold text-[#E9D5FF] leading-tight text-center break-words w-full">
+                  <span className="text-[11px] font-bold text-[#E9D5FF] leading-tight text-center break-words w-full">
                     {getHeroLocalized(lang, h).name}
                   </span>
                   {picked && (
@@ -234,7 +234,7 @@ export const ArenaTeamBuilder: React.FC<Props> = ({ lang, state, rankIndex, pres
               );
             })}
           </div>
-          {unlocked.length === 0 && <div className="text-[17px] text-[#FCA5A5] mt-2">{t(lang, 'arenaNoHeroes')}</div>}
+          {unlocked.length === 0 && <div className="text-[15px] text-[#FCA5A5] mt-2">{t(lang, 'arenaNoHeroes')}</div>}
         </div>
       )}
 
@@ -244,10 +244,10 @@ export const ArenaTeamBuilder: React.FC<Props> = ({ lang, state, rankIndex, pres
           <div className="font-display font-extrabold text-[20px] text-[#FFD23F]">
             <span className="inline-flex items-center gap-2">
               {t(lang, 'arenaFormation')}
-              <StatChip icon="power" value={teamPower} label={t(lang, 'powerWord')} color="#C084FC" iconClass="w-6 h-6" textClass="text-[20px]" />
+              <StatChip icon="power" value={teamPower} label={t(lang, 'powerWord')} color="#C084FC" iconClass="w-6 h-6" textClass="text-[18px]" />
             </span>
           </div>
-          <div className="text-[16px] text-[#B8A6D9]">{t(lang, 'arenaTapHeroThenHex')}</div>
+          <div className="text-[14px] text-[#B8A6D9]">{t(lang, 'arenaTapHeroThenHex')}</div>
         </div>
         <div ref={boardWrapRef} className="relative w-full mt-1" style={{ height: 228 }}>
           {Array.from({ length: board.rows }, (_, row) =>
@@ -290,7 +290,7 @@ export const ArenaTeamBuilder: React.FC<Props> = ({ lang, state, rankIndex, pres
                 key={id}
                 onClick={() => (isBench ? toggleMainBench(id) : setSelected(id))}
                 onDoubleClick={() => toggleMainBench(id)}
-                className={`flex items-center gap-1 px-1.5 py-0.5 border-2 text-[14px] font-bold cursor-pointer btn-3d ${
+                className={`flex items-center gap-1 px-1.5 py-0.5 border-2 text-[12px] font-bold cursor-pointer btn-3d ${
                   selected === id ? 'border-[#FFD23F] bg-[#3A2A10] text-white' : 'border-[#09040F] bg-[#1E1233] text-[#E9D5FF]'
                 }`}
                 title={t(lang, 'arenaToggleMainBenchHint')}
@@ -305,13 +305,13 @@ export const ArenaTeamBuilder: React.FC<Props> = ({ lang, state, rankIndex, pres
         {/* Bench order */}
         {preset.benchOrder.length > 0 && (
           <div className="mt-1.5">
-            <div className="text-[16px] font-bold text-[#B8A6D9]">{t(lang, 'arenaBenchOrder')}</div>
+            <div className="text-[14px] font-bold text-[#B8A6D9]">{t(lang, 'arenaBenchOrder')}</div>
             <div className="flex flex-wrap gap-1 mt-0.5">
               {preset.benchOrder.map((id, i) => {
                 const h = HERO_BY_ID[id];
                 if (!h) return null;
                 return (
-                  <span key={id} className="flex items-center gap-1 px-1.5 py-0.5 bg-[#12081F] border-2 border-[#09040F] text-[14px] font-bold text-[#E9D5FF]">
+                  <span key={id} className="flex items-center gap-1 px-1.5 py-0.5 bg-[#12081F] border-2 border-[#09040F] text-[12px] font-bold text-[#E9D5FF]">
                     {i + 1}. {getHeroLocalized(lang, h).name}
                     <button onClick={() => moveBench(i, -1)} className="px-1 cursor-pointer" aria-label="up">▲</button>
                     <button onClick={() => moveBench(i, 1)} className="px-1 cursor-pointer" aria-label="down">▼</button>
@@ -327,9 +327,9 @@ export const ArenaTeamBuilder: React.FC<Props> = ({ lang, state, rankIndex, pres
       <div className="card-plum p-2 order-3 col-span-2 lg:col-span-1">
         <div className="font-display font-extrabold text-[20px] text-[#FFD23F]">{t(lang, 'arenaSynergies')}</div>
         <div className="space-y-1 mt-1 max-h-[120px] overflow-y-auto parchment-scroll pr-1">
-          {synergies.lines.length === 0 && <div className="text-[16px] text-[#8B7BB5]">{t(lang, 'arenaSynergyNone')}</div>}
+          {synergies.lines.length === 0 && <div className="text-[14px] text-[#8B7BB5]">{t(lang, 'arenaSynergyNone')}</div>}
           {synergies.lines.map((l) => (
-            <div key={`${l.kind}-${l.id}`} className={`text-[15px] leading-tight ${l.tier > 0 ? 'text-[#A7F3D0]' : 'text-[#8B7BB5]'}`}>
+            <div key={`${l.kind}-${l.id}`} className={`text-[13px] leading-tight ${l.tier > 0 ? 'text-[#A7F3D0]' : 'text-[#8B7BB5]'}`}>
               <span className="font-extrabold">{t(lang, l.nameKey)}</span> {l.count}
               {l.nextAt ? `/${l.nextAt}` : ' ★'} — <RichText text={t(lang, l.descKey)} />
             </div>
@@ -338,7 +338,7 @@ export const ArenaTeamBuilder: React.FC<Props> = ({ lang, state, rankIndex, pres
         <div className="font-display font-extrabold text-[20px] text-[#FFD23F] mt-2">
           {t(lang, 'arenaPrepPacks')} ({preset.packs.length}/2)
         </div>
-        <div className="text-[15px] text-[#B8A6D9]">{t(lang, 'arenaPrepPacksHidden')}</div>
+        <div className="text-[13px] text-[#B8A6D9]">{t(lang, 'arenaPrepPacksHidden')}</div>
         <div className="grid grid-cols-2 gap-1.5 mt-1">
           {PREP_PACKS.map((p) => {
             const active = preset.packs.includes(p.id);
@@ -348,10 +348,10 @@ export const ArenaTeamBuilder: React.FC<Props> = ({ lang, state, rankIndex, pres
                 onClick={() => togglePack(p.id)}
                 className={`text-left p-1.5 border-2 cursor-pointer btn-3d ${active ? 'border-[#FFD23F] bg-[#3A2A10]' : 'border-[#09040F] bg-[#1E1233]'}`}
               >
-                <div className="text-[16px] font-extrabold text-white leading-tight">
+                <div className="text-[14px] font-extrabold text-white leading-tight">
                   {p.icon} {t(lang, p.nameKey)}
                 </div>
-                <div className="text-[13px] text-[#B8A6D9] leading-tight">
+                <div className="text-[11px] text-[#B8A6D9] leading-tight">
                   <RichText text={t(lang, p.descKey)} />
                 </div>
               </button>
@@ -360,11 +360,11 @@ export const ArenaTeamBuilder: React.FC<Props> = ({ lang, state, rankIndex, pres
         </div>
         {preset.packs.includes('gear_up') && mains.length > 0 && (
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            <span className="text-[15px] font-bold text-[#B8A6D9]">{t(lang, 'arenaGearTarget')}:</span>
+            <span className="text-[13px] font-bold text-[#B8A6D9]">{t(lang, 'arenaGearTarget')}:</span>
             <select
               value={preset.gearHeroId ?? mains[0]}
               onChange={(e) => emit({ ...preset, gearHeroId: e.target.value })}
-              className="bg-[#12081F] border-2 border-[#09040F] text-[15px] text-white px-1 py-0.5"
+              className="bg-[#12081F] border-2 border-[#09040F] text-[13px] text-white px-1 py-0.5"
             >
               {mains.map((id) => (
                 <option key={id} value={id}>
@@ -375,13 +375,13 @@ export const ArenaTeamBuilder: React.FC<Props> = ({ lang, state, rankIndex, pres
             <TactileButton
               variant={preset.gearKind === 'atk' ? 'gold' : 'blue'}
               onClick={() => emit({ ...preset, gearKind: preset.gearKind === 'atk' ? 'hp' : 'atk' })}
-              className="!px-2 !py-0.5 text-[15px]"
+              className="!px-2 !py-0.5 text-[13px]"
             >
               {preset.gearKind === 'atk' ? t(lang, 'arenaGearAtk') : t(lang, 'arenaGearHp')}
             </TactileButton>
           </div>
         )}
-        <div className="mt-2 flex items-center gap-2 text-[15px] text-[#8B7BB5]">
+        <div className="mt-2 flex items-center gap-2 text-[13px] text-[#8B7BB5]">
           <RarityShield rarity="legendary" size={18} />
           {t(lang, 'arenaAccountCapNote')}
         </div>

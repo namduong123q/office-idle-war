@@ -136,7 +136,7 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
               {t(lang, 'loadingRooms')} {Math.min(100, splashPct)}%
             </div>
           </div>
-          <div className="card-plum p-3 text-[24px] text-[#FFE89E] font-semibold">
+          <div className="card-plum p-3 text-[21px] text-[#FFE89E] font-semibold">
             {t(lang, 'tipLabel')}: {splashTips[tipIdx]}
           </div>
         </div>
@@ -149,7 +149,7 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
       <div className="fixed inset-0 z-50 flex flex-col justify-between bg-gradient-to-b from-[#090410] via-[#2A1546] to-[#0F081A] p-4 sm:p-5 overflow-y-auto">
         {/* Top Account & Settings Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="card-plum px-3 py-2 flex flex-wrap items-center gap-2 text-[24px] leading-tight">
+          <div className="card-plum px-3 py-2 flex flex-wrap items-center gap-2 text-[21px] leading-tight">
             {state.account.avatarImage ? (
               <img src={state.account.avatarImage} alt="" className="w-8 h-8 rounded-full object-cover border-2 border-[#09040F]" />
             ) : (
@@ -189,7 +189,7 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
                 {t(lang, 'gameTitle')}
               </h1>
             </div>
-            <p className="text-[28px] text-[#E9D5FF] font-semibold">
+            <p className="text-[25px] text-[#E9D5FF] font-semibold">
               {t(lang, 'heroSummaryLine')}
             </p>
             <div className="pt-2">
@@ -206,7 +206,7 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
           </div>
         </div>
 
-        <div className="text-center text-[22px] text-[#94A3B8] font-bold leading-tight break-words">
+        <div className="text-center text-[19px] text-[#94A3B8] font-bold leading-tight break-words">
           {t(lang, 'footerMotto')}
         </div>
       </div>
@@ -239,7 +239,7 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
                   setSelectedProvider(p.id);
                   setStep('setup');
                 }}
-                className="w-full py-2.5 text-[32px]"
+                className="w-full py-2.5 text-[28px]"
               >
                 {p.label}
               </TactileButton>
@@ -248,7 +248,7 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
             <TactileButton
               variant="gold"
               onClick={() => setGuestWarnOpen(true)}
-              className="w-full py-2.5 text-[32px]"
+              className="w-full py-2.5 text-[28px]"
             >
               {t(lang, 'guestBtn')}
             </TactileButton>
@@ -264,7 +264,7 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
                 <TactileButton
                   variant="gray"
                   onClick={() => setGuestWarnOpen(false)}
-                  className="flex-1 text-[24px]"
+                  className="flex-1 text-[21px]"
                 >
                   {t(lang, 'backBtn')}
                 </TactileButton>
@@ -274,7 +274,7 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
                     setSelectedProvider('guest');
                     setStep('setup');
                   }}
-                  className="flex-1 text-[24px]"
+                  className="flex-1 text-[21px]"
                 >
                   {t(lang, 'continueGuestBtn')}
                 </TactileButton>
@@ -323,7 +323,7 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
               onPickImage={(dataUrl) => setAvatarImage(dataUrl)}
               onError={(msg) => setAvatarError(msg)}
             />
-            {avatarError && <div className="text-[20px] text-[#FB7185] font-bold">{avatarError}</div>}
+            {avatarError && <div className="text-[18px] text-[#FB7185] font-bold">{avatarError}</div>}
           </div>
 
           <TactileButton
@@ -369,7 +369,7 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
         <h2 className="font-display font-extrabold text-2xl text-[#FFD23F] text-stroke-dark">
           {slide.title}
         </h2>
-        <p className="text-[28px] text-[#E9D5FF] leading-relaxed">{slide.body}</p>
+        <p className="text-[25px] text-[#E9D5FF] leading-relaxed">{slide.body}</p>
         <div className="flex flex-wrap gap-2 pt-2">
           <TactileButton
             variant="gray"
@@ -377,7 +377,7 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
               onFinishIntro();
               onReadyToPlay();
             }}
-            className="px-4 text-[24px]"
+            className="px-4 text-[21px]"
           >
             {t(lang, 'skipBtn')}
           </TactileButton>
@@ -391,7 +391,7 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
                 onReadyToPlay();
               }
             }}
-            className="flex-1 text-[32px]"
+            className="flex-1 text-[28px]"
           >
             {introSlide < SLIDES.length - 1 ? t(lang, 'nextBtn') : t(lang, 'startCareerBtn')}
           </TactileButton>

@@ -49,11 +49,11 @@ export const SecretaryGuide: React.FC<SecretaryGuideProps> = ({ lang, scriptId, 
         </div>
         {/* Speech */}
         <div className="flex-1 min-w-0 p-2.5 flex flex-col">
-          <p className="text-[20px] font-semibold text-[#F4ECFF] leading-[1.35] break-words flex-1">
+          <p className="text-[18px] font-semibold text-[#F4ECFF] leading-[1.35] break-words flex-1">
             {t(lang, line.key)}
           </p>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[20px] font-bold text-[#B8A6D9] tabular-nums">
+            <span className="text-[18px] font-bold text-[#B8A6D9] tabular-nums">
               {idx + 1}/{lines.length}
             </span>
             <div className="flex flex-wrap items-center justify-end gap-1.5">
@@ -73,7 +73,7 @@ export const SecretaryGuide: React.FC<SecretaryGuideProps> = ({ lang, scriptId, 
                   if (isLast) onDone(scriptId);
                   else setIdx(idx + 1);
                 }}
-                className="!px-3 !py-2 text-[22px]"
+                className="!px-3 !py-2 text-[19px]"
               >
                 {isLast ? t(lang, 'sec_got_it') : t(lang, 'secretaryNext')}
               </TactileButton>

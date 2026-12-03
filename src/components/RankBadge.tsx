@@ -71,7 +71,7 @@ export const RankBadge: React.FC<RankBadgeProps> = ({ cups, lang, size = 40, sho
           {lang === 'vi' ? rank.nameVi : rank.nameEn}
         </span>
         {showCups && (
-          <span className="block font-bold text-[#E9D5FF] tabular-nums" style={{ fontSize: Math.max(13, size * 0.42) }}>
+          <span className="block font-bold text-[#E9D5FF] tabular-nums" style={{ fontSize: Math.max(12, size * 0.37) }}>
             <span className="inline-flex items-center gap-1">
               <GameIcon name="trophy" className="w-4 h-4" />
               {cups.toLocaleString()}

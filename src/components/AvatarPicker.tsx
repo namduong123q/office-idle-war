@@ -78,7 +78,7 @@ export const AvatarPicker: React.FC<AvatarPickerProps> = ({
                 sfx.click();
                 onPickPreset(a);
               }}
-              className={`w-11 h-11 rounded-full border-[2.5px] flex items-center justify-center text-[22px] cursor-pointer btn-3d ${
+              className={`w-11 h-11 rounded-full border-[2.5px] flex items-center justify-center text-[19px] cursor-pointer btn-3d ${
                 active ? 'card-gold-glow border-[#FFD23F]' : 'card-plum border-[#09040F]'
               }`}
               aria-label={a}
@@ -107,7 +107,7 @@ export const AvatarPicker: React.FC<AvatarPickerProps> = ({
           }}
         />
       </div>
-      {localError && <div className="text-[20px] text-[#FB7185] font-bold">{localError}</div>}
+      {localError && <div className="text-[18px] text-[#FB7185] font-bold">{localError}</div>}
       {cropSrc && (
         <AvatarCropModal
           lang={lang}
@@ -248,7 +248,7 @@ const AvatarCropModal: React.FC<AvatarCropModalProps> = ({ lang, src, onCancel, 
             }}
           />
         </div>
-        <div className="text-center text-[18px] text-[#B8A6D9]">{t(lang, 'dragToMove')}</div>
+        <div className="text-center text-[16px] text-[#B8A6D9]">{t(lang, 'dragToMove')}</div>
         <label className="flex items-center gap-2 text-[20px] font-display font-extrabold text-[#E9D5FF]">
           {t(lang, 'zoomLabel')}
           <input
@@ -261,7 +261,7 @@ const AvatarCropModal: React.FC<AvatarCropModalProps> = ({ lang, src, onCancel, 
             className="flex-1 accent-[#FFB703]"
           />
         </label>
-        <TactileButton variant="green" onClick={handleConfirm} className="w-full !py-2 text-[24px]">
+        <TactileButton variant="green" onClick={handleConfirm} className="w-full !py-2 text-[21px]">
           {t(lang, 'confirmLabel')}
         </TactileButton>
       </div>

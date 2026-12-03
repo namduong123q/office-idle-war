@@ -54,7 +54,7 @@
 @layer base {
   body {
     font-family: var(--font-body);
-    font-size: 2rem;
+    font-size: 1.75rem; /* chữ phụ thu 12% so với mốc gấp đôi (Chu: bé lại một tẹo) */
     /* Retron2000 has a tall ascender (Vietnamese stacked tones) — 1.4 keeps
        diacritics and descenders unclipped in single-line/truncated text. */
     line-height: 1.4;

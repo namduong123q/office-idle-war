@@ -2,7 +2,7 @@ class SoundManager {
   private ctx: AudioContext | null = null;
   public enabled = true;
   public sfxVolume = 0.8;
-  public musicVolume = 0.5;
+  public musicVolume = 0; // tắt mặc định; App đặt lại theo state.musicVolume
 
   // --- Background music: soft looping chord pad (C – Am – F – G) ---
   private musicGain: GainNode | null = null;

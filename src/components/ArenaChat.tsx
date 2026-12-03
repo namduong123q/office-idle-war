@@ -53,13 +53,13 @@ export const ArenaChat: React.FC<{
           sfx.click();
           setOpen(true);
         }}
-        className="relative w-11 h-11 rounded-full bg-gradient-to-b from-[#4C2673] to-[#32194F] border-2 border-[#09040F] shadow-[0_3px_0_#09040F] text-[22px] cursor-pointer btn-3d shrink-0"
+        className="relative w-11 h-11 rounded-full bg-gradient-to-b from-[#4C2673] to-[#32194F] border-2 border-[#09040F] shadow-[0_3px_0_#09040F] text-[19px] cursor-pointer btn-3d shrink-0"
         aria-label={t(lang, 'arenaChatBtn')}
         title={t(lang, 'arenaChatBtn')}
       >
         💬
         {unread > 0 && (
-          <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-[#D92B2B] border-2 border-[#09040F] text-white text-[13px] font-extrabold flex items-center justify-center">
+          <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-[#D92B2B] border-2 border-[#09040F] text-white text-[11px] font-extrabold flex items-center justify-center">
             {unread}
           </span>
         )}
@@ -74,7 +74,7 @@ export const ArenaChat: React.FC<{
         <span className="flex items-center gap-1.5">
           <button
             onClick={() => onToggleEnabled(!chatEnabled)}
-            className="text-[15px] font-bold text-[#B8A6D9] underline cursor-pointer"
+            className="text-[13px] font-bold text-[#B8A6D9] underline cursor-pointer"
           >
             {chatEnabled ? t(lang, 'arenaChatMute') : t(lang, 'arenaChatUnmute')}
           </button>
@@ -88,11 +88,11 @@ export const ArenaChat: React.FC<{
         </span>
       </div>
       <div ref={listRef} className="h-[110px] overflow-y-auto parchment-scroll p-2 space-y-1.5 bg-[#160C26]">
-        {messages.length === 0 && <div className="text-[17px] text-[#8B7BB5]">{t(lang, 'arenaChatEmpty')}</div>}
+        {messages.length === 0 && <div className="text-[15px] text-[#8B7BB5]">{t(lang, 'arenaChatEmpty')}</div>}
         {messages.slice(-30).map((m, i) => (
           <div key={i} className={`flex ${m.from === 'me' ? 'justify-end' : 'justify-start'}`}>
             <span
-              className={`max-w-[85%] px-2 py-1 text-[17px] font-bold break-words border-2 border-[#09040F] ${
+              className={`max-w-[85%] px-2 py-1 text-[15px] font-bold break-words border-2 border-[#09040F] ${
                 m.from === 'me' ? 'bg-[#B45309] text-white' : 'bg-[#2E1B4E] text-[#E9D5FF]'
               }`}
             >
@@ -107,7 +107,7 @@ export const ArenaChat: React.FC<{
             <button
               key={e}
               onClick={() => send(e)}
-              className="flex-1 h-8 bg-[#2E1B4E] border-2 border-[#09040F] text-[18px] cursor-pointer btn-3d"
+              className="flex-1 h-8 bg-[#2E1B4E] border-2 border-[#09040F] text-[16px] cursor-pointer btn-3d"
             >
               {e}
             </button>
@@ -118,7 +118,7 @@ export const ArenaChat: React.FC<{
             <button
               key={k}
               onClick={() => send(t(lang, k))}
-              className="px-2 py-1 bg-[#2E1B4E] border-2 border-[#09040F] text-[15px] font-bold text-[#E9D5FF] cursor-pointer btn-3d"
+              className="px-2 py-1 bg-[#2E1B4E] border-2 border-[#09040F] text-[13px] font-bold text-[#E9D5FF] cursor-pointer btn-3d"
             >
               {t(lang, k)}
             </button>
@@ -132,7 +132,7 @@ export const ArenaChat: React.FC<{
               if (e.key === 'Enter') send(input);
             }}
             placeholder={t(lang, 'arenaChatPlaceholder')}
-            className="flex-1 min-w-0 bg-[#12081F] border-2 border-[#09040F] px-2 py-1 text-[17px] text-white outline-none"
+            className="flex-1 min-w-0 bg-[#12081F] border-2 border-[#09040F] px-2 py-1 text-[15px] text-white outline-none"
             maxLength={80}
           />
           <button

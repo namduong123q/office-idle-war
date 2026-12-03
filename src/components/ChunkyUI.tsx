@@ -604,7 +604,7 @@ export const StatChip: React.FC<{
   iconClass?: string;
   textClass?: string;
   className?: string;
-}> = ({ icon, value, label, color = '#FFF4D6', iconClass = 'w-6 h-6', textClass = 'text-[18px]', className = '' }) => (
+}> = ({ icon, value, label, color = '#FFF4D6', iconClass = 'w-6 h-6', textClass = 'text-[16px]', className = '' }) => (
   <span
     className={`inline-flex items-center gap-1 tabular-nums font-extrabold ${className}`}
     style={{ color }}
@@ -630,7 +630,7 @@ export const ResourceChip: React.FC<{
     aria-label={label}
   >
     <GameIcon name={icon} className="w-7 h-7 sm:w-8 sm:h-8" />
-    <span className="text-[24px] sm:text-[28px] leading-none">{value}</span>
+    <span className="text-[21px] sm:text-[25px] leading-none">{value}</span>
   </span>
 );
 

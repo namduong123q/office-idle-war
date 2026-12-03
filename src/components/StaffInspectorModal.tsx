@@ -161,11 +161,11 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
               {t(lang, 'defenseTrap')} (LV.{roomState.trapLevel})
             </button>
           </div>
-          <span className="text-[24px] text-[#B8A6D9] font-bold">
+          <span className="text-[21px] text-[#B8A6D9] font-bold">
             {t(lang, 'signature')}: {HERO_BY_ID[roomDef.signatureHeroId] ? getHeroLocalized(lang, HERO_BY_ID[roomDef.signatureHeroId]).name : ''} (+25% {t(lang, 'income')})
           </span>
           {(state.branches[state.activeCountry]?.inheritedSpeedPerRoom ?? 0) > 0 && (
-            <span className="text-[24px] text-[#34D399] font-bold">
+            <span className="text-[21px] text-[#34D399] font-bold">
               {t(lang, 'inheritedSpeed')}: +{formatMoney(state.branches[state.activeCountry].inheritedSpeedPerRoom)}/s
             </span>
           )}
@@ -179,7 +179,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                 <div className="font-display font-extrabold text-xl text-[#FFD23F] text-stroke-dark">
                   {lang === 'vi' ? roomDef.trap.nameVi : roomDef.trap.name} · LV.{roomState.trapLevel}
                 </div>
-                <p className="text-[24px] text-[#E9D5FF] mt-1">
+                <p className="text-[21px] text-[#E9D5FF] mt-1">
                   {lang === 'vi' ? roomDef.trap.descVi : roomDef.trap.desc}
                 </p>
               </div>
@@ -193,13 +193,13 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
 
             <div className="grid grid-cols-2 gap-3 text-center">
               <div className="card-plum p-3">
-                <div className="text-[22px] text-[#B8A6D9] uppercase font-bold">{t(lang, 'currentDamage')}</div>
+                <div className="text-[19px] text-[#B8A6D9] uppercase font-bold">{t(lang, 'currentDamage')}</div>
                 <div className="font-display font-extrabold text-2xl text-[#FB7185] text-stroke-sm">
                   {tDmg} DMG
                 </div>
               </div>
               <div className="card-plum p-3">
-                <div className="text-[22px] text-[#B8A6D9] uppercase font-bold">{t(lang, 'nextLevel')}</div>
+                <div className="text-[19px] text-[#B8A6D9] uppercase font-bold">{t(lang, 'nextLevel')}</div>
                 <div className="font-display font-extrabold text-2xl text-[#34D399] text-stroke-sm">
                   {tNextDmg} DMG
                 </div>
@@ -210,7 +210,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
               variant={state.cash >= tCost ? 'green' : 'gray'}
               disabled={state.cash < tCost}
               onClick={() => onUpgradeTrap(roomId)}
-              className="w-full py-2.5 text-[32px]"
+              className="w-full py-2.5 text-[28px]"
             >
               <span className="flex items-center justify-center gap-2">
                 <SkullCoinIcon className="w-5 h-5" />
@@ -249,15 +249,15 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                         {getHeroLocalized(lang, h).name}
                       </span>
                       {isInThisRoom ? (
-                        <span className="text-[18px] font-extrabold text-[#34D399] leading-tight text-center">{t(lang, 'currentRoom')}</span>
+                        <span className="text-[16px] font-extrabold text-[#34D399] leading-tight text-center">{t(lang, 'currentRoom')}</span>
                       ) : isSpec ? (
-                        <span className="text-[18px] font-extrabold text-[#FFD23F] leading-tight text-center">★ +25%</span>
+                        <span className="text-[16px] font-extrabold text-[#FFD23F] leading-tight text-center">★ +25%</span>
                       ) : !o ? (
-                        <span className="text-[18px] font-extrabold text-[#1CCAD8] leading-tight text-center">
+                        <span className="text-[16px] font-extrabold text-[#1CCAD8] leading-tight text-center">
                           <span className="inline-flex items-center gap-0.5 tabular-nums">{state.heroShards[h.id] ?? 0}/{UNLOCK_SHARDS[h.rarity]}<GameIcon name="shard" className="w-5 h-5" /></span>
                         </span>
                       ) : (
-                        <span className="text-[18px] text-[#94A3B8] leading-tight text-center">
+                        <span className="text-[16px] text-[#94A3B8] leading-tight text-center">
                           {o.assignedRoomId ? ROOM_BY_ID[o.assignedRoomId]?.order + 1 : t(lang, 'available')}
                         </span>
                       )}
@@ -289,7 +289,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                         {RARITY_LABELS[selectedHero.rarity][lang === 'vi' ? 'vi' : 'en']}
                       </span>
                     </div>
-                    <div className="text-[24px] text-[#B8A6D9] leading-tight break-words">
+                    <div className="text-[21px] text-[#B8A6D9] leading-tight break-words">
                       {/* Staff are identified only by their characteristic name
                           + room + role — no person names anywhere. */}
                       {getRoomName(lang, selectedHero.specialtyRoom, ROOM_BY_ID[selectedHero.specialtyRoom]?.defaultName ?? '')} ·{' '}
@@ -297,7 +297,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                       <RoomRoleTag roomRole={selectedHero.roomRole} lang={lang} />
                     </div>
                     {sheetTagline(selectedHero.id, lang) && (
-                      <div className="text-[24px] italic text-[#E9D5FF] leading-tight break-words">
+                      <div className="text-[21px] italic text-[#E9D5FF] leading-tight break-words">
                         “{sheetTagline(selectedHero.id, lang)}”
                       </div>
                     )}
@@ -306,7 +306,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                         <span className="text-[24px] font-display font-extrabold text-[#E9D5FF]">
                           <span className="inline-flex items-center gap-1"><GameIcon name="levelUp" className="w-6 h-6" />{selectedOwned.level}/20</span>
                         </span>
-                        <span className="text-[24px] text-[#FFD23F]">
+                        <span className="text-[21px] text-[#FFD23F]">
                           {'★'.repeat(selectedOwned.stars)}
                         </span>
                         <div className="w-32">
@@ -328,7 +328,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                         <TactileButton
                           variant="red"
                           disabled={selectedHero.id === roomDef.signatureHeroId} onClick={() => onAssignToRoom(selectedHero.id, null)}
-                          className="!px-3 !py-1.5 text-[24px]"
+                          className="!px-3 !py-1.5 text-[21px]"
                         >
                           {selectedHero.id === roomDef.signatureHeroId ? '★ ' + t(lang, 'heroes') : t(lang, 'unassign')}
                         </TactileButton>
@@ -337,7 +337,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                           variant={assigned.length < staffCap || selectedHero.id === roomDef.signatureHeroId ? 'green' : 'gray'}
                           disabled={assigned.length >= staffCap && selectedHero.id !== roomDef.signatureHeroId}
                           onClick={() => onAssignToRoom(selectedHero.id, roomId)}
-                          className="!px-3 !py-1.5 text-[24px]"
+                          className="!px-3 !py-1.5 text-[21px]"
                         >
                           {t(lang, 'moveRoom')}
                         </TactileButton>
@@ -348,7 +348,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                             variant={canLevelUp && state.cash >= levelCashCost ? 'gold' : 'gray'}
                             disabled={!canLevelUp || state.cash < levelCashCost}
                             onClick={() => onLevelUpHero(selectedHero.id, 'cash')}
-                            className="!px-2.5 !py-1.5 text-[24px]"
+                            className="!px-2.5 !py-1.5 text-[21px]"
                           >
                             <span className="inline-flex items-center gap-1.5 tabular-nums"><GameIcon name="levelUp" className="w-6 h-6" />{levelShardsNeeded}<GameIcon name="shard" className="w-5 h-5" /><GameIcon name="banknote" className="w-6 h-6" />{formatMoney(levelCashCost)}</span>
                           </TactileButton>
@@ -356,7 +356,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                             variant={canLevelUp && state.gems >= levelGemCost ? 'blue' : 'gray'}
                             disabled={!canLevelUp || state.gems < levelGemCost}
                             onClick={() => onLevelUpHero(selectedHero.id, 'gems')}
-                            className="!px-2.5 !py-1.5 text-[24px]"
+                            className="!px-2.5 !py-1.5 text-[21px]"
                           >
                             <span className="inline-flex items-center gap-1 tabular-nums"><GameIcon name="gem" className="w-6 h-6" />{levelGemCost}</span>
                           </TactileButton>
@@ -370,7 +370,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                             variant={canStarUp && state.cash >= starCashCost ? 'gold' : 'gray'}
                             disabled={!canStarUp || state.cash < starCashCost}
                             onClick={() => onStarUpHero(selectedHero.id, 'cash')}
-                            className="!px-2.5 !py-1.5 text-[24px]"
+                            className="!px-2.5 !py-1.5 text-[21px]"
                           >
                             <span className="inline-flex items-center gap-1.5 tabular-nums"><GameIcon name="star" className="w-6 h-6" />{starShardsNeeded}<GameIcon name="shard" className="w-5 h-5" /><GameIcon name="banknote" className="w-6 h-6" />{formatMoney(starCashCost)}</span>
                           </TactileButton>
@@ -378,7 +378,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                             variant={canStarUp && state.gems >= starGemCost ? 'blue' : 'gray'}
                             disabled={!canStarUp || state.gems < starGemCost}
                             onClick={() => onStarUpHero(selectedHero.id, 'gems')}
-                            className="!px-2.5 !py-1.5 text-[24px]"
+                            className="!px-2.5 !py-1.5 text-[21px]"
                           >
                             <span className="inline-flex items-center gap-1 tabular-nums"><GameIcon name="gem" className="w-6 h-6" />{starGemCost}</span>
                           </TactileButton>
@@ -392,7 +392,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                       <div className="text-[24px] font-display font-extrabold text-[#1CCAD8]">
                         <span className="inline-flex items-center gap-1 tabular-nums"><GameIcon name="shard" className="w-6 h-6" />{shardsAvail}/{unlockShardsNeeded}</span>
                       </div>
-                      <div className="text-[20px] text-[#8B7BB8] font-semibold">
+                      <div className="text-[18px] text-[#8B7BB8] font-semibold">
                         {t(lang, 'universal_shard_name')} — <RichText text={t(lang, 'universal_shard_desc')} />
                       </div>
                       <div className="w-40">
@@ -407,7 +407,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                           variant={canUnlock && state.cash >= unlockCashCost ? 'green' : 'gray'}
                           disabled={!canUnlock || state.cash < unlockCashCost}
                           onClick={() => onUnlockAndAssign(selectedHero.id, 'cash', roomId)}
-                          className="!px-3 !py-1.5 text-[24px]"
+                          className="!px-3 !py-1.5 text-[21px]"
                         >
                           {t(lang, 'unlockBtn')} {formatMoney(unlockCashCost)}
                         </TactileButton>
@@ -415,7 +415,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                           variant={canUnlock && state.gems >= unlockGemCost ? 'blue' : 'gray'}
                           disabled={!canUnlock || state.gems < unlockGemCost}
                           onClick={() => onUnlockAndAssign(selectedHero.id, 'gems', roomId)}
-                          className="!px-3 !py-1.5 text-[24px]"
+                          className="!px-3 !py-1.5 text-[21px]"
                         >
                           <span className="inline-flex items-center gap-1 tabular-nums"><GameIcon name="gem" className="w-6 h-6" />{unlockGemCost}</span>
                         </TactileButton>
@@ -470,7 +470,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
               </div>
 
               {/* Skill & Dual Passives */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[24px]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[21px]">
                 <div className="bg-[#12081F] border border-[#09040F] rounded-[8px] p-2.5 space-y-1">
                   <div className="font-display font-extrabold text-[#FFD23F] flex items-center gap-1">
                     <Swords className="w-3.5 h-3.5" />
@@ -491,7 +491,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                       <RichText text={sheetBasicText(selectedHero.id, lang)!} />
                     </p>
                   )}
-                  <p className="text-[22px] text-[#38BDF8]">{t(lang, 'manaAutoCastNote')}</p>
+                  <p className="text-[19px] text-[#38BDF8]">{t(lang, 'manaAutoCastNote')}</p>
                 </div>
 
                 <div className="bg-[#12081F] border border-[#09040F] rounded-[8px] p-2.5 space-y-1">
@@ -527,14 +527,14 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                           <div className="text-[20px] font-display font-extrabold text-[#B8A6D9] uppercase">
                             {slotLabel}
                           </div>
-                          <div className="text-[24px] font-bold text-[#FFD23F] break-words leading-tight">
+                          <div className="text-[21px] font-bold text-[#FFD23F] break-words leading-tight">
                             {equippedItem ? equippedItem.name : t(lang, 'emptySlot')}
                           </div>
                           <div className="flex flex-wrap gap-1 pt-0.5">
                             {equippedItem && (
                               <button
                                 onClick={() => onEquipItem(selectedHero.id, slot, undefined)}
-                                className="px-2 py-1 min-h-10 bg-[#D92B2B] text-white text-[20px] leading-tight font-bold cursor-pointer"
+                                className="px-2 py-1 min-h-10 bg-[#D92B2B] text-white text-[18px] leading-tight font-bold cursor-pointer"
                               >
                                 {t(lang, 'removeBtn')}
                               </button>
@@ -543,7 +543,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                               <button
                                 key={opt.id}
                                 onClick={() => onEquipItem(selectedHero.id, slot, opt.id)}
-                                className={`px-2 py-1 min-h-10 text-[20px] leading-tight text-center break-words font-bold border border-[#09040F] cursor-pointer ${
+                                className={`px-2 py-1 min-h-10 text-[18px] leading-tight text-center break-words font-bold border border-[#09040F] cursor-pointer ${
                                   equippedId === opt.id
                                     ? 'bg-[#34C759] text-[#09040F]'
                                     : 'bg-[#28173F] text-[#E9D5FF]'
@@ -553,7 +553,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                               </button>
                             ))}
                             {options.length === 0 && (
-                              <span className="text-[20px] text-[#64748B]">{t(lang, 'winAuditsForGear')}</span>
+                              <span className="text-[18px] text-[#64748B]">{t(lang, 'winAuditsForGear')}</span>
                             )}
                           </div>
                         </div>

@@ -100,13 +100,13 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
             <h3 className="font-display font-extrabold text-2xl text-[#FFD23F] text-stroke-dark">
               {getCountryName(lang, countryDef)}
             </h3>
-            <p className="text-[24px] text-[#E9D5FF]">
+            <p className="text-[21px] text-[#E9D5FF]">
               {t(lang, 'incomeMultiplier')}: <strong>×{countryDef.incomeMultiplier}</strong> · {t(lang, 'scenery')}: {countryDef.sceneryLabel}
             </p>
-            <p className="text-[24px] text-[#FFD23F]">{t(lang, 'campaignRequirement')} {prevCountryDef ? getCountryName(lang, prevCountryDef) : ''}</p>
-            <p className="text-[28px] font-bold text-[#FFD23F]">{unlockProgress.clearedStage}/30</p>
+            <p className="text-[21px] text-[#FFD23F]">{t(lang, 'campaignRequirement')} {prevCountryDef ? getCountryName(lang, prevCountryDef) : ''}</p>
+            <p className="text-[25px] font-bold text-[#FFD23F]">{unlockProgress.clearedStage}/30</p>
             <div className="h-2 rounded-full bg-black/40 overflow-hidden"><div className="h-full bg-[#FFD23F]" style={{ width: Math.min(100, (unlockProgress.clearedStage / 30) * 100) + '%' }} /></div>
-            <p className="text-[24px] font-bold text-[#E9D5FF]">
+            <p className="text-[21px] font-bold text-[#E9D5FF]">
               {t(lang, 'branchOpenCost')}: {formatMoney(branchOpenCost(selectedCountry))}
               {cash < branchOpenCost(selectedCountry) && unlockProgress.canUnlock ? ` · ${t(lang, 'notEnoughCash')}` : ''}
             </p>
@@ -130,7 +130,7 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
               </span>
               <span className="text-[#FB7185]">{t(lang, 'eliteBossNote')}</span>
             </div>
-            <p className="text-[20px] text-[#8B7BB8] font-semibold mb-2">{t(lang, 'campaign_locked').replace('{done}', String(cleared))}</p>
+            <p className="text-[18px] text-[#8B7BB8] font-semibold mb-2">{t(lang, 'campaign_locked').replace('{done}', String(cleared))}</p>
 
             <div className="space-y-2.5 relative">
               {rows.map((rowStages, rIdx) => {
@@ -255,11 +255,11 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
                   {previewStage.difficultyLabel}
                 </span>
                 {previewStage.isElite && !previewStage.isBoss && (
-                  <span className="text-[20px] text-[#FB7185] font-semibold">{t(lang, 'campaign_stage_elite')}</span>
+                  <span className="text-[18px] text-[#FB7185] font-semibold">{t(lang, 'campaign_stage_elite')}</span>
                 )}
               </div>
 
-              <div className="text-[20px] leading-snug text-[#E9D5FF] flex items-center flex-wrap gap-x-3 gap-y-1 font-semibold">
+              <div className="text-[18px] leading-snug text-[#E9D5FF] flex items-center flex-wrap gap-x-3 gap-y-1 font-semibold">
                 <span>
                   {t(lang, 'wavesWord')}: {previewStage.waves.length}
                 </span>
@@ -267,7 +267,7 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
                   · {t(lang, 'slotsWord')}: {previewStage.slotsAvailable}
                 </span>
                 <span>
-                  <StatChip icon="power" value={Object.values(ownedHeroes).map((o) => { const h = HERO_BY_ID[o.heroId]; return h ? getHeroCombatStats(h, o).power : 0; }).sort((a, b) => b - a).slice(0, 8).reduce((s, v) => s + v, 0)} label={t(lang, 'powerWord')} color="#34D399" iconClass="w-5 h-5" textClass="text-[20px]" className="ml-2 align-middle" />
+                  <StatChip icon="power" value={Object.values(ownedHeroes).map((o) => { const h = HERO_BY_ID[o.heroId]; return h ? getHeroCombatStats(h, o).power : 0; }).sort((a, b) => b - a).slice(0, 8).reduce((s, v) => s + v, 0)} label={t(lang, 'powerWord')} color="#34D399" iconClass="w-5 h-5" textClass="text-[18px]" className="ml-2 align-middle" />
                   {' vs '}
                   <span className="text-[#FB7185]">{stageEnemyPower(previewStage)}</span>
                 </span>
@@ -277,7 +277,7 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
                 </span>
               </div>
 
-              <div className="text-[20px] leading-snug text-[#FB7185] font-bold">
+              <div className="text-[18px] leading-snug text-[#FB7185] font-bold">
                 {t(lang, 'enemiesTipsWord')}:{' '}
                 {stageEnemyCounts(previewStage)
                   .map((e) => {
@@ -288,7 +288,7 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
               </div>
 
               {previewStage.unlockHeroId && HERO_BY_ID[previewStage.unlockHeroId] && (
-                <div className="flex items-center gap-2 text-[20px] leading-snug font-extrabold text-[#FFD23F] pt-1">
+                <div className="flex items-center gap-2 text-[18px] leading-snug font-extrabold text-[#FFD23F] pt-1">
                   <HeroPixelPortrait
                     hero={HERO_BY_ID[previewStage.unlockHeroId]}
                     size={44}
@@ -304,7 +304,7 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
             <TactileButton
               variant="green"
               onClick={() => onLaunchStage(previewStage)}
-              className="text-[32px] px-6 py-3 w-full sm:w-auto"
+              className="text-[28px] px-6 py-3 w-full sm:w-auto"
             >
               {t(lang, 'prepareBattle')} →
             </TactileButton>

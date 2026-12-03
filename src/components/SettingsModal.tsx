@@ -66,12 +66,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   {state.account.managerName} · {state.account.provider === 'guest' ? t(lang, 'guestLabel') : state.account.provider.toUpperCase()}
                   {state.vipLevel > 0 && <span className="text-[#C4B5FD]"> · VIP {state.vipLevel}</span>}
                 </div>
-                <div className="text-[22px] text-[#34D399] font-bold">
+                <div className="text-[19px] text-[#34D399] font-bold">
                   {t(lang, 'cloudSyncWord')}: {state.account.cloudStatus === 'saved' ? t(lang, 'savedStatus') : t(lang, 'syncingStatus')} ({formatLocaleDate(state.account.lastSyncAt, lang)})
                 </div>
               </div>
             </div>
-            <TactileButton variant="gray" onClick={onLogout} className="!px-2.5 !py-1 text-[20px]">
+            <TactileButton variant="gray" onClick={onLogout} className="!px-2.5 !py-1 text-[18px]">
               {t(lang, 'switchBtn')}
             </TactileButton>
           </div>
@@ -86,14 +86,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           />
           {state.account.provider === 'guest' && (
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#3B2161]">
-              <span className="text-[22px] text-[#FB7185] font-bold flex items-center gap-1">
+              <span className="text-[19px] text-[#FB7185] font-bold flex items-center gap-1">
                 <Link2 className="w-3.5 h-3.5" /> {t(lang, 'settings_link_account')}:
               </span>
               <div className="flex gap-1.5">
-                <TactileButton variant="blue" onClick={() => onLinkAccount('google')} className="!px-2 !py-0.5 text-[20px]">
+                <TactileButton variant="blue" onClick={() => onLinkAccount('google')} className="!px-2 !py-0.5 text-[18px]">
                   GOOGLE
                 </TactileButton>
-                <TactileButton variant="gray" onClick={() => onLinkAccount('apple')} className="!px-2 !py-0.5 text-[20px]">
+                <TactileButton variant="gray" onClick={() => onLinkAccount('apple')} className="!px-2 !py-0.5 text-[18px]">
                   APPLE
                 </TactileButton>
               </div>
@@ -132,12 +132,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <TactileButton
               variant={state.soundEnabled ? 'green' : 'gray'}
               onClick={() => onSetVolumes(state.sfxVolume, state.musicVolume, !state.soundEnabled)}
-              className="!px-3 !py-0.5 text-[24px]"
+              className="!px-3 !py-0.5 text-[21px]"
             >
               {state.soundEnabled ? t(lang, 'enabledLabel') : t(lang, 'mutedLabel')}
             </TactileButton>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[24px]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[21px]">
             <label className="space-y-1">
               <span className="text-[#B8A6D9] font-bold flex flex-wrap justify-between gap-1 leading-tight">
                 <span>{t(lang, 'soundLabel')}</span>
@@ -168,13 +168,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </label>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#3B2161]">
-            <span className="text-[24px] font-bold text-[#E9D5FF] flex items-center gap-1.5">
+            <span className="text-[21px] font-bold text-[#E9D5FF] flex items-center gap-1.5">
               <Bell className="w-3.5 h-3.5 text-[#FFB703]" /> {t(lang, 'notificationsLabel')}
             </span>
             <TactileButton
               variant={state.notificationsEnabled ? 'green' : 'gray'}
               onClick={onToggleNotifications}
-              className="!px-3 !py-0.5 text-[24px]"
+              className="!px-3 !py-0.5 text-[21px]"
             >
               {state.notificationsEnabled ? t(lang, 'onLabel') : t(lang, 'offLabel')}
             </TactileButton>
@@ -184,33 +184,33 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         {/* Career vs Optional Test Mode (OFF by default) */}
         <div className="card-plum p-3 space-y-2">
           <div className="font-display font-extrabold text-[28px] text-[#FFD23F]">{t(lang, 'modeLabel')}</div>
-          <p className="text-[24px] text-[#B8A6D9]">
+          <p className="text-[21px] text-[#B8A6D9]">
             {state.testMode ? t(lang, 'testModeDesc') : t(lang, 'careerModeDesc')}
           </p>
           <div className="flex gap-2">
             <TactileButton
               variant={!state.testMode ? 'green' : 'gray'}
               onClick={() => setConfirmAction('mode-career')}
-              className="flex-1 text-[24px]"
+              className="flex-1 text-[21px]"
             >
               {t(lang, 'freshCareerBtn')}
             </TactileButton>
             <TactileButton
               variant={state.testMode ? 'gold' : 'gray'}
               onClick={() => setConfirmAction('mode-test')}
-              className="flex-1 text-[24px]"
+              className="flex-1 text-[21px]"
             >
               {t(lang, 'sandboxTestBtn')}
             </TactileButton>
           </div>
           {confirmAction && confirmAction !== 'reset' && (
             <div className="bg-[#12081F] border-2 border-[#D92B2B] p-2 space-y-2">
-              <p className="text-[22px] font-bold text-[#FB7185]">{t(lang, 'confirmModeSwitch')}</p>
+              <p className="text-[19px] font-bold text-[#FB7185]">{t(lang, 'confirmModeSwitch')}</p>
               <div className="flex gap-2">
-                <TactileButton variant="gray" onClick={() => setConfirmAction(null)} className="flex-1 text-[22px]">
+                <TactileButton variant="gray" onClick={() => setConfirmAction(null)} className="flex-1 text-[19px]">
                   {t(lang, 'cancelLabel')}
                 </TactileButton>
-                <TactileButton variant="red" onClick={runConfirmed} className="flex-1 text-[22px]">
+                <TactileButton variant="red" onClick={runConfirmed} className="flex-1 text-[19px]">
                   {t(lang, 'confirmLabel')}
                 </TactileButton>
               </div>
@@ -220,28 +220,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* Billing Restore, Legal, & Save Utilities */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <TactileButton variant="blue" onClick={onRestorePurchases} className="text-[24px]">
+          <TactileButton variant="blue" onClick={onRestorePurchases} className="text-[21px]">
             <span className="flex items-center justify-center gap-1">
               <ShieldCheck className="w-3.5 h-3.5" /> {t(lang, 'settings_restore')}
             </span>
           </TactileButton>
-          <TactileButton variant="gray" onClick={() => setShowLegal((v) => !v)} className="text-[24px]">
+          <TactileButton variant="gray" onClick={() => setShowLegal((v) => !v)} className="text-[21px]">
             <span className="flex items-center justify-center gap-1">
               <FileText className="w-3.5 h-3.5" /> {t(lang, 'settings_privacy')}
             </span>
           </TactileButton>
-          <TactileButton variant="gray" onClick={() => setShowLegal((v) => !v)} className="text-[24px]">
+          <TactileButton variant="gray" onClick={() => setShowLegal((v) => !v)} className="text-[21px]">
             <span className="flex items-center justify-center gap-1">
               <FileText className="w-3.5 h-3.5" /> {t(lang, 'settings_terms')}
             </span>
           </TactileButton>
-          <TactileButton variant="blue" onClick={onSimulateOffline8h} className="text-[24px]">
+          <TactileButton variant="blue" onClick={onSimulateOffline8h} className="text-[21px]">
             {t(lang, 'simulateOffline')}
           </TactileButton>
-          <TactileButton variant="gold" onClick={onReplayTutorial} className="text-[24px]">
+          <TactileButton variant="gold" onClick={onReplayTutorial} className="text-[21px]">
             👩‍💼 {t(lang, 'settings_tutorial')}
           </TactileButton>
-          <TactileButton variant="red" onClick={() => setConfirmAction('reset')} className="text-[24px]">
+          <TactileButton variant="red" onClick={() => setConfirmAction('reset')} className="text-[21px]">
             <span className="flex items-center justify-center gap-1">
               <RotateCcw className="w-3.5 h-3.5" /> {t(lang, 'resetSave')}
             </span>
@@ -250,12 +250,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {confirmAction === 'reset' && (
           <div className="bg-[#12081F] border-2 border-[#D92B2B] p-2 space-y-2">
-            <p className="text-[22px] font-bold text-[#FB7185]">{t(lang, 'confirmResetSave')}</p>
+            <p className="text-[19px] font-bold text-[#FB7185]">{t(lang, 'confirmResetSave')}</p>
             <div className="flex gap-2">
-              <TactileButton variant="gray" onClick={() => setConfirmAction(null)} className="flex-1 text-[22px]">
+              <TactileButton variant="gray" onClick={() => setConfirmAction(null)} className="flex-1 text-[19px]">
                 {t(lang, 'cancelLabel')}
               </TactileButton>
-              <TactileButton variant="red" onClick={runConfirmed} className="flex-1 text-[22px]">
+              <TactileButton variant="red" onClick={runConfirmed} className="flex-1 text-[19px]">
                 {t(lang, 'confirmLabel')}
               </TactileButton>
             </div>
@@ -263,7 +263,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         )}
 
         {showLegal && (
-          <div className="bg-[#12081F] border border-[#09040F] p-3 text-[22px] text-[#B8A6D9] space-y-1">
+          <div className="bg-[#12081F] border border-[#09040F] p-3 text-[19px] text-[#B8A6D9] space-y-1">
             <div className="font-display font-extrabold text-[#FFD23F]">{t(lang, 'privacyTitle')}</div>
             <p>{t(lang, 'privacyBody')}</p>
           </div>

@@ -448,7 +448,8 @@ export interface GameState {
   tutorialStep: 0 | 1 | 2 | 3; // 0: hire guard, 1: collect money, 2: upgrade room, 3: done
   soundEnabled: boolean;
   sfxVolume: number; // 0..100
-  musicVolume: number; // 0..100
+  musicVolume: number; // 0..100 — mặc định 0 (nhạc nền tắt, người chơi tự bật trong Cài đặt)
+  musicOffDefaultApplied?: boolean; // chuyển đổi một lần: bản lưu cũ bị đặt nhạc về 0
   notificationsEnabled: boolean;
   testMode: boolean;
 

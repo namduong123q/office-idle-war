@@ -274,7 +274,8 @@ export function createInitialState(testMode: boolean, lang: Language = detectDev
     tutorialStep: testMode ? 3 : 0,
     soundEnabled: true,
     sfxVolume: 80,
-    musicVolume: 50,
+    musicVolume: 0, // nhạc nền tắt mặc định (Chu: đau đầu) — tự bật trong Cài đặt
+    musicOffDefaultApplied: true,
     notificationsEnabled: true,
     testMode,
 
@@ -857,6 +858,10 @@ const migratedState: GameState = {
   ...freshState,
   ...parsed,
   saveVersion: SAVE_VERSION,
+  // Nhạc nền tắt mặc định: bản lưu cũ chưa qua chuyển đổi này bị đặt về 0 một lần;
+  // người chơi tự kéo thanh nhạc trong Cài đặt nếu muốn nghe.
+  musicVolume: parsed.musicOffDefaultApplied ? parsed.musicVolume ?? 0 : 0,
+  musicOffDefaultApplied: true,
   // Deep-merged nested records (shallow spread would drop new sub-fields).
   account: { ...freshState.account, ...(parsed.account ?? {}) },
   keys: { ...freshState.keys, ...(parsed.keys ?? {}) },
@@ -3509,7 +3514,7 @@ if (breachedCompany || winWave) {
               <BanknoteIcon className="w-7 h-7 sm:w-8 sm:h-8" />
               <span className="flex flex-col items-start leading-none">
                 <span>{formatMoney(state.cash)}</span>
-                <span className="text-[16px] text-[#34D399]">{formatMoney(incomePerSec)}/s</span>
+                <span className="text-[14px] text-[#34D399]">{formatMoney(incomePerSec)}/s</span>
               </span>
             </button>
             {showCashBreakdown && (
@@ -3519,14 +3524,14 @@ if (breachedCompany || winWave) {
                   const def = ROOM_BY_ID[r.id];
                   const rate = roomEffectiveIncomePerSec(def, r, state, computePassiveIncomeMult(state));
                   return (
-                    <div key={r.id} className="flex items-center justify-between gap-2 text-[18px] font-bold text-[#E9D5FF]">
+                    <div key={r.id} className="flex items-center justify-between gap-2 text-[16px] font-bold text-[#E9D5FF]">
                       <span className="truncate">{getRoomName(lang, def.id, def.defaultName)} Lv.{r.level}</span>
                       <span className="tabular-nums text-[#34D399]">{formatMoney(rate)}/s</span>
                       <span className="tabular-nums text-[#FFD23F]">{formatMoney(Math.floor(r.storedCash ?? 0))}</span>
                     </div>
                   );
                 })}
-                <div className="flex items-center justify-between gap-2 text-[18px] font-bold text-[#E9D5FF] border-t border-[#3B2A5A] pt-1">
+                <div className="flex items-center justify-between gap-2 text-[16px] font-bold text-[#E9D5FF] border-t border-[#3B2A5A] pt-1">
                   <span>{t(lang, 'bossBaseline')}</span>
                   <span className="tabular-nums text-[#34D399]">{formatMoney(bossIncomePerSec(state.activeCountry))}/s</span>
                   <span />
@@ -3540,7 +3545,7 @@ if (breachedCompany || winWave) {
             <TactileButton
               variant="green"
               onClick={handleCollectAllCash}
-              className={`!px-3 !py-1.5 text-[20px] ${state.tutorialStep === 1 ? 'ring-2 ring-[#FFD23F] animate-pulse' : ''}`}
+              className={`!px-3 !py-1.5 text-[18px] ${state.tutorialStep === 1 ? 'ring-2 ring-[#FFD23F] animate-pulse' : ''}`}
             >
               <span className="flex items-center gap-1 tabular-nums">
                 <GameIcon name="coin" className="w-5 h-5" />
@@ -3610,7 +3615,7 @@ if (breachedCompany || winWave) {
           >
             <GameIcon name="briefcase" className="w-7 h-7" />
             {state.mail.some((m) => !m.claimed) && (
-              <span className="absolute -top-2 -right-2 min-w-[36px] h-[36px] px-1 rounded-full bg-[#E53935] border-2 border-[#09040F] text-white text-[20px] leading-none font-extrabold flex items-center justify-center">
+              <span className="absolute -top-2 -right-2 min-w-[36px] h-[36px] px-1 rounded-full bg-[#E53935] border-2 border-[#09040F] text-white text-[18px] leading-none font-extrabold flex items-center justify-center">
                 {state.mail.filter((m) => !m.claimed).length}
               </span>
             )}
@@ -3627,7 +3632,7 @@ if (breachedCompany || winWave) {
           >
             <SpinWheelIcon className="w-10 h-10 sm:w-11 sm:h-11" />
             {state.wheelSpinsToday < (state.vipLevel >= 1 ? 6 : 5) && (
-              <span className="absolute -top-2 -right-2 min-w-[32px] h-[32px] px-1 rounded-full bg-[#34C759] border-2 border-[#09040F] text-white text-[18px] leading-none font-extrabold flex items-center justify-center">
+              <span className="absolute -top-2 -right-2 min-w-[32px] h-[32px] px-1 rounded-full bg-[#34C759] border-2 border-[#09040F] text-white text-[16px] leading-none font-extrabold flex items-center justify-center">
                 {(state.vipLevel >= 1 ? 6 : 5) - state.wheelSpinsToday}
               </span>
             )}
@@ -3652,7 +3657,7 @@ if (breachedCompany || winWave) {
                 setActiveModal('audit_schedule');
               }
             }}
-            className={`!px-3 !py-1.5 text-[22px] ${waveActive || activeBattle ? 'animate-pulse ring-2 ring-[#FB7185]' : ''}`}
+            className={`!px-3 !py-1.5 text-[19px] ${waveActive || activeBattle ? 'animate-pulse ring-2 ring-[#FB7185]' : ''}`}
           >
             <span className="flex items-center gap-1 tabular-nums">
               <span className={`w-3 h-3 rounded-full shrink-0 ${waveActive || activeBattle ? 'bg-[#FB7185] animate-ping' : 'bg-[#34D399]'}`} />
@@ -3666,7 +3671,7 @@ if (breachedCompany || winWave) {
               setChestResult(null);
               setActiveModal('chest_open');
             }}
-            className="!px-3 !py-1.5 text-[22px]"
+            className="!px-3 !py-1.5 text-[19px]"
           >
             <span className="flex items-center gap-1">
               <KeyRound className="w-5 h-5" />
@@ -3691,7 +3696,7 @@ if (breachedCompany || winWave) {
 
       {/* GUIDED FIRST-MINUTE CHECKLIST BANNER */}
       {enteredGame && state.tutorialStep < 3 && !secretaryScript && (
-        <div className="shrink-0 bg-gradient-to-r from-[#3D2514] via-[#2B173D] to-[#3D2514] border-b-2 border-[#FFB703] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[22px]">
+        <div className="shrink-0 bg-gradient-to-r from-[#3D2514] via-[#2B173D] to-[#3D2514] border-b-2 border-[#FFB703] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[19px]">
           <span className="font-display font-extrabold text-[#FFD23F] break-words leading-tight min-w-0 flex-1">
             {state.tutorialStep === 0 ? (
               <RichText text={t(lang, 'tutStep0')} />
@@ -3710,7 +3715,7 @@ if (breachedCompany || winWave) {
                   setActiveModal('roster');
                 }
               }}
-              className="!px-3 !py-1.5 text-[20px]"
+              className="!px-3 !py-1.5 text-[18px]"
             >
               {state.cash >= 50 ? t(lang, 'hireIronGateBtn') : t(lang, 'viewRosterBtn')}
             </TactileButton>
@@ -4131,9 +4136,9 @@ if (breachedCompany || winWave) {
           lang={lang}
         >
           <div className="text-center space-y-4 py-2">
-            <p className="text-[28px] text-[#B8A6D9] font-semibold">{t(lang, 'offlineDesc')}</p>
+            <p className="text-[25px] text-[#B8A6D9] font-semibold">{t(lang, 'offlineDesc')}</p>
             <div className="card-gold-glow p-4 flex flex-col items-center gap-1">
-              <div className="text-[24px] font-bold text-[#FFD23F] uppercase">
+              <div className="text-[21px] font-bold text-[#FFD23F] uppercase">
                 {offlinePopup.hours}h · {offlinePopup.ratePct}% {t(lang, 'offlineVaultNote')}
               </div>
               <div className="flex items-center gap-2 font-display font-extrabold text-3xl text-[#34D399] text-stroke-dark mt-1 tabular-nums">
@@ -4147,12 +4152,12 @@ if (breachedCompany || winWave) {
                 sfx.coin();
                 setOfflinePopup(null);
               }}
-              className="w-full text-[32px]"
+              className="w-full text-[28px]"
             >
               {t(lang, 'claim')}
             </TactileButton>
-            <div className="text-[20px] font-bold text-[#8F7CC9]">{t(lang, 'offlineGrantedNote')}</div>
-            <div className="text-[20px] font-bold text-[#8F7CC9]">{t(lang, 'offline_cap_note')}</div>
+            <div className="text-[18px] font-bold text-[#8F7CC9]">{t(lang, 'offlineGrantedNote')}</div>
+            <div className="text-[18px] font-bold text-[#8F7CC9]">{t(lang, 'offline_cap_note')}</div>
           </div>
         </WoodModal>
       )}
@@ -4216,7 +4221,7 @@ if (breachedCompany || winWave) {
             <div className="font-display font-extrabold text-[36px] text-[#FFD23F] text-stroke-dark">
               VIP {vipUpLevel} · {t(lang, `vipFrame${vipUpLevel}`)}
             </div>
-            <p className="text-[24px] text-[#E9D5FF] font-bold">{t(lang, 'vipUpBody')}</p>
+            <p className="text-[21px] text-[#E9D5FF] font-bold">{t(lang, 'vipUpBody')}</p>
             <TactileButton variant="gold" onClick={() => setVipUpLevel(null)} className="w-full">
               {t(lang, 'vipUpOk')}
             </TactileButton>

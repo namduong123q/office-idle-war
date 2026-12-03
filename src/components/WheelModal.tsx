@@ -116,7 +116,7 @@ export const WheelModal: React.FC<WheelModalProps> = ({ state, onClose, onSpinSt
         </div>
 
         <div className="flex-1 w-full space-y-3 text-center sm:text-left">
-          <p className="text-[24px] text-[#E9D5FF] leading-tight break-words">
+          <p className="text-[21px] text-[#E9D5FF] leading-tight break-words">
             {t(lang, 'wheelDesc')} ({spinsLeft}/{maxSpins} {t(lang, 'spinsReady')})
           </p>
 

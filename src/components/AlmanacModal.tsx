@@ -46,7 +46,7 @@ const EnemyPortrait: React.FC<{ enemy: EnemyDef; seen: boolean; size?: number }>
       {path && ok ? (
         <img src={path} alt="" draggable={false} onError={() => setOk(false)} className={`w-full h-full object-cover ${seen ? '' : 'brightness-[0.12] contrast-200'}`} />
       ) : (
-        <span className={`text-[30px] ${seen ? '' : 'brightness-[0.15] contrast-200'}`}>{enemy.isBoss ? '👑' : '🧾'}</span>
+        <span className={`text-[26px] ${seen ? '' : 'brightness-[0.15] contrast-200'}`}>{enemy.isBoss ? '👑' : '🧾'}</span>
       )}
       {!seen && <span className="absolute font-display font-extrabold text-[24px] text-[#E9D5FF]">?</span>}
     </div>
@@ -156,7 +156,7 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
                   return (
                     <div className="flex items-center gap-3">
                       <HeroPixelPortrait hero={selectedHero} size={58} locked={!ownedHeroes[selectedHero.id]} goldGlow />
-                      <div className="space-y-0.5 text-[24px]">
+                      <div className="space-y-0.5 text-[21px]">
                         <div className="font-display font-extrabold text-lg text-[#FFD23F]">
                           {hLoc.name}
                         </div>
@@ -189,7 +189,7 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
                     </div>
                   );
                 })()}
-                <TactileButton variant="gray" onClick={() => setSelectedHero(null)} className="!px-3 !py-1 text-[24px]">
+                <TactileButton variant="gray" onClick={() => setSelectedHero(null)} className="!px-3 !py-1 text-[21px]">
                   {t(lang, 'closeBtn')}
                 </TactileButton>
               </div>
@@ -219,8 +219,8 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
                         {getRarityName(lang, h.rarity)}
                         {!isOwned && (
                           <span className="inline-flex items-center gap-1.5 ml-1 align-middle">
-                            <StatChip icon="levelUp" value={h.unlockLevel} label={t(lang, 'level')} color="#B8A6D9" iconClass="w-4 h-4" textClass="text-[16px]" />
-                            <StatChip icon="shard" value={heroShards[h.id] ?? 0} color="#1CCAD8" iconClass="w-4 h-4" textClass="text-[16px]" />
+                            <StatChip icon="levelUp" value={h.unlockLevel} label={t(lang, 'level')} color="#B8A6D9" iconClass="w-4 h-4" textClass="text-[14px]" />
+                            <StatChip icon="shard" value={heroShards[h.id] ?? 0} color="#1CCAD8" iconClass="w-4 h-4" textClass="text-[14px]" />
                           </span>
                         )}
                       </div>
@@ -256,23 +256,23 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
                         <span>· {t(lang, 'toughnessUpper')}: {eLoc.toughness.toUpperCase()}</span>
                       </div>
                       {enemyDescText(e.id, lang) ? (
-                        <p className="text-[24px] text-[#E9D5FF]">
+                        <p className="text-[21px] text-[#E9D5FF]">
                           <RichText text={enemyDescText(e.id, lang)!} />
                         </p>
                       ) : (
-                        <p className="text-[24px] text-[#E9D5FF]">{eLoc.mechanic}</p>
+                        <p className="text-[21px] text-[#E9D5FF]">{eLoc.mechanic}</p>
                       )}
                       {enemySkillText(e.id, lang) && (
-                        <p className="text-[24px] text-[#FCA5A5]">
+                        <p className="text-[21px] text-[#FCA5A5]">
                           <RichText text={enemySkillText(e.id, lang)!} />
                         </p>
                       )}
-                      <div className="text-[24px] font-bold text-[#34D399]">
+                      <div className="text-[21px] font-bold text-[#34D399]">
                         {t(lang, 'counterUpper')}: {eLoc.counterTip}
                       </div>
                     </>
                   ) : (
-                    <p className="text-[24px] text-[#64748B]">{t(lang, 'notSeenDesc')}</p>
+                    <p className="text-[21px] text-[#64748B]">{t(lang, 'notSeenDesc')}</p>
                   )}
                 </div>
               );

@@ -86,7 +86,7 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
     >
       {label}
       {badge ? (
-        <span className="absolute -top-2 -right-2 min-w-[36px] h-[36px] px-1 rounded-full bg-[#E53935] border-2 border-[#09040F] text-white text-[20px] leading-none font-extrabold flex items-center justify-center">
+        <span className="absolute -top-2 -right-2 min-w-[36px] h-[36px] px-1 rounded-full bg-[#E53935] border-2 border-[#09040F] text-white text-[18px] leading-none font-extrabold flex items-center justify-center">
           {badge}
         </span>
       ) : null}
@@ -131,17 +131,17 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-2 flex-wrap">
                     <div className="font-display font-extrabold text-[28px] sm:text-[32px] text-[#FFD23F] leading-tight break-words min-w-0">
                       {c.flag} {getCountryName(lang, c)}
-                      {isActive && <span className="ml-2 text-[20px] bg-[#34C759] text-[#09040F] px-2 py-1 rounded leading-tight">{t(lang, 'activeCompany')}</span>}
-                      {b.sold && <span className="ml-2 text-[20px] bg-[#E53935] text-white px-2 py-1 rounded leading-tight">{t(lang, 'soldCompany')}</span>}
+                      {isActive && <span className="ml-2 text-[18px] bg-[#34C759] text-[#09040F] px-2 py-1 rounded leading-tight">{t(lang, 'activeCompany')}</span>}
+                      {b.sold && <span className="ml-2 text-[18px] bg-[#E53935] text-white px-2 py-1 rounded leading-tight">{t(lang, 'soldCompany')}</span>}
                       {!b.unlocked && (
                         <span className="ml-2 inline-flex items-center gap-1 bg-[#3B2A5A] px-2 py-1 rounded leading-tight">
                           <GameIcon name="lock" className="w-5 h-5" />
-                          <span className="text-[20px] text-[#B8A6D9] tabular-nums">{getCountryUnlockProgressForBranches(state.branches, c.id).clearedStage}/30</span>
+                          <span className="text-[18px] text-[#B8A6D9] tabular-nums">{getCountryUnlockProgressForBranches(state.branches, c.id).clearedStage}/30</span>
                         </span>
                       )}
                     </div>
                     {b.unlocked && !b.sold && (
-                      <div className="text-[22px] font-bold text-[#B8A6D9] tabular-nums">
+                      <div className="text-[19px] font-bold text-[#B8A6D9] tabular-nums">
                         {formatMoney(cashHere)} · {formatMoney(rate)}/s · {t(lang, 'campaignCleared')} {b.highestStageCleared}/30
                         {(b.inheritedSpeedPerRoom ?? 0) > 0 && (
                           <span className="text-[#34D399]"> · {t(lang, 'sell_speed_split').replace('{amount}', formatMoney(b.inheritedSpeedPerRoom))}</span>
@@ -152,7 +152,7 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
                   {b.unlocked && !b.sold && (
                     <div className="flex flex-wrap gap-1.5">
                       {!isActive && (
-                        <TactileButton variant="blue" onClick={() => onSwitchCompany(c.id)} className="!px-2.5 !py-1 text-[22px]">
+                        <TactileButton variant="blue" onClick={() => onSwitchCompany(c.id)} className="!px-2.5 !py-1 text-[19px]">
                           {t(lang, 'switchCompany')}
                         </TactileButton>
                       )}
@@ -161,7 +161,7 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
                           <>
                             <div className="w-full rounded-lg bg-[#2A0A0A] border border-red-900 p-2">
                               <div className="font-display font-extrabold text-[24px] text-red-300">{t(lang, 'sell_confirm_title')}</div>
-                              <p className="text-[22px] text-[#F4ECFF] font-semibold">
+                              <p className="text-[19px] text-[#F4ECFF] font-semibold">
                                 {t(lang, 'sell_confirm_body')
                                   .replace('{stars}', preview.prestige.toLocaleString())
                                   .replace('{insurance}', preview.insurance.toLocaleString())}
@@ -173,16 +173,16 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
                                 setConfirmSell(null);
                                 onSellCompany(c.id);
                               }}
-                              className="!px-2.5 !py-1 text-[22px]"
+                              className="!px-2.5 !py-1 text-[19px]"
                             >
                               {t(lang, 'confirmSell')}
                             </TactileButton>
-                            <TactileButton variant="gray" onClick={() => setConfirmSell(null)} className="!px-2.5 !py-1 text-[22px]">
+                            <TactileButton variant="gray" onClick={() => setConfirmSell(null)} className="!px-2.5 !py-1 text-[19px]">
                               {t(lang, 'cancelLabel')}
                             </TactileButton>
                           </>
                         ) : (
-                          <TactileButton variant="gold" onClick={() => setConfirmSell(c.id)} className="!px-2.5 !py-1 text-[22px]">
+                          <TactileButton variant="gold" onClick={() => setConfirmSell(c.id)} className="!px-2.5 !py-1 text-[19px]">
                             {t(lang, 'sellCompany')}
                           </TactileButton>
                         )
@@ -190,17 +190,17 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
                     </div>
                   )}
                   {b.unlocked && !b.sold && preview.sellable && (
-                    <div className="text-[22px] text-[#B8A6D9] font-semibold">
+                    <div className="text-[19px] text-[#B8A6D9] font-semibold">
                       <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-0.5">
                         <span>{t(lang, 'sellPreview')}:</span>
-                        <StatChip icon="star" value={`+${preview.prestige.toLocaleString()}`} label={t(lang, 'prestigeStars')} color="#FFD23F" iconClass="w-5 h-5" textClass="text-[22px]" />
-                        <StatChip icon="shield" value={`+${preview.insurance.toLocaleString()}`} label={t(lang, 'insuranceCashLabel')} color="#7DD3FC" iconClass="w-5 h-5" textClass="text-[22px]" />
-                        <StatChip icon="income" value={`+${formatMoney(preview.speedPerRoomEach)}/s`} label={t(lang, 'speedSplitLabel')} color="#34D399" iconClass="w-5 h-5" textClass="text-[22px]" />
+                        <StatChip icon="star" value={`+${preview.prestige.toLocaleString()}`} label={t(lang, 'prestigeStars')} color="#FFD23F" iconClass="w-5 h-5" textClass="text-[19px]" />
+                        <StatChip icon="shield" value={`+${preview.insurance.toLocaleString()}`} label={t(lang, 'insuranceCashLabel')} color="#7DD3FC" iconClass="w-5 h-5" textClass="text-[19px]" />
+                        <StatChip icon="income" value={`+${formatMoney(preview.speedPerRoomEach)}/s`} label={t(lang, 'speedSplitLabel')} color="#34D399" iconClass="w-5 h-5" textClass="text-[19px]" />
                       </span>
                     </div>
                   )}
                   {b.unlocked && !b.sold && !preview.sellable && (
-                    <div className="text-[22px] text-[#8B7BB8] font-semibold">{t(lang, 'sellLockedHint')}</div>
+                    <div className="text-[19px] text-[#8B7BB8] font-semibold">{t(lang, 'sellLockedHint')}</div>
                   )}
                 </div>
               );
@@ -224,18 +224,18 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
                 {t(lang, 'allTimeBoard')}
               </button>
             </div>
-            <div className="text-[24px] font-bold text-[#FFD23F] flex flex-wrap items-center gap-2">
+            <div className="text-[21px] font-bold text-[#FFD23F] flex flex-wrap items-center gap-2">
               <VipAvatar avatar={state.account.avatarId} image={state.account.avatarImage} frameLevel={state.vipFrameId} size={36} />
               <span className="inline-flex items-center gap-2">
                 {t(lang, 'yourRank')}: #{rank}
-                <StatChip icon="star" value={playerScore.toLocaleString()} label={t(lang, 'prestigeStars')} color="#FFD23F" iconClass="w-5 h-5" textClass="text-[22px]" />
+                <StatChip icon="star" value={playerScore.toLocaleString()} label={t(lang, 'prestigeStars')} color="#FFD23F" iconClass="w-5 h-5" textClass="text-[19px]" />
               </span>
             </div>
             <div className="space-y-1">
               {boardRows.map((row, i) => (
                 <div
                   key={row.name + i}
-                  className={`flex items-center justify-between gap-2 px-2.5 py-1.5 border-2 border-[#09040F] text-[24px] font-bold ${
+                  className={`flex items-center justify-between gap-2 px-2.5 py-1.5 border-2 border-[#09040F] text-[21px] font-bold ${
                     row.isPlayer ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#1B1030] text-[#F4ECFF]'
                   }`}
                 >
@@ -247,18 +247,18 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
                       {row.isPlayer && state.profileFrame === 'gold' ? ' 🥇' : row.isPlayer && state.profileFrame === 'silver' ? ' 🥈' : ''}
                     </span>
                   </span>
-                  <StatChip icon="star" value={row.prestige.toLocaleString()} label="Prestige" color="#FFD23F" iconClass="w-5 h-5" textClass="text-[20px]" className="shrink-0" />
+                  <StatChip icon="star" value={row.prestige.toLocaleString()} label="Prestige" color="#FFD23F" iconClass="w-5 h-5" textClass="text-[18px]" className="shrink-0" />
                 </div>
               ))}
             </div>
-            <p className="text-[22px] text-[#B8A6D9] font-semibold">{t(lang, 'weeklyRewardHint')}</p>
-            <p className="text-[22px] text-[#8B7BB8] font-semibold">{t(lang, 'prestige_desc')}</p>
+            <p className="text-[19px] text-[#B8A6D9] font-semibold">{t(lang, 'weeklyRewardHint')}</p>
+            <p className="text-[19px] text-[#8B7BB8] font-semibold">{t(lang, 'prestige_desc')}</p>
           </div>
         )}
 
         {tab === 'relics' && (
           <div className="space-y-2">
-            <p className="text-[22px] text-[#B8A6D9] font-semibold">{t(lang, 'relicShopHint')}</p>
+            <p className="text-[19px] text-[#B8A6D9] font-semibold">{t(lang, 'relicShopHint')}</p>
             {RELICS.map((r) => {
               const lv = state.relics[r.id] ?? 0;
               const maxed = lv >= r.maxLevel;
@@ -270,9 +270,9 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
                   <div className="min-w-0">
                     <div className="font-display font-extrabold text-[28px] text-[#FFD23F]">
                       {packKey ? t(lang, `relic_${packKey}_name`) : vi ? r.nameVi ?? r.name : r.name}
-                      <span className="ml-2 text-[20px] text-[#B8A6D9]">{t(lang, r.tier === 'common' ? 'tierCommon' : r.tier === 'rare' ? 'tierRare' : 'tierLegendary')} · {t(lang, 'level')} {lv}/{r.maxLevel}</span>
+                      <span className="ml-2 text-[18px] text-[#B8A6D9]">{t(lang, r.tier === 'common' ? 'tierCommon' : r.tier === 'rare' ? 'tierRare' : 'tierLegendary')} · {t(lang, 'level')} {lv}/{r.maxLevel}</span>
                     </div>
-                    <div className="text-[22px] text-[#B8A6D9] font-semibold">
+                    <div className="text-[19px] text-[#B8A6D9] font-semibold">
                       {packKey ? <RichText text={t(lang, `relic_${packKey}_desc`)} /> : vi ? r.descVi ?? r.desc : r.desc}
                     </div>
                   </div>
@@ -280,7 +280,7 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
                     variant={maxed ? 'gray' : afford ? 'green' : 'gray'}
                     disabled={maxed || !afford}
                     onClick={() => onBuyRelic(r.id)}
-                    className="!px-3 !py-1.5 text-[22px] shrink-0"
+                    className="!px-3 !py-1.5 text-[19px] shrink-0"
                   >
                     {maxed ? t(lang, 'maxedLabel') : (
                       <span className="inline-flex items-center gap-1 tabular-nums"><GameIcon name="shield" className="w-5 h-5" />{cost.toLocaleString()}</span>
@@ -296,22 +296,22 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
           <div className="space-y-2">
             <div className="font-display font-extrabold text-[26px] text-[#FFD23F]">{t(lang, 'mail_title')}</div>
             {state.mail.length === 0 && (
-              <p className="text-[28px] text-[#B8A6D9] font-semibold">{t(lang, 'mail_empty')}</p>
+              <p className="text-[25px] text-[#B8A6D9] font-semibold">{t(lang, 'mail_empty')}</p>
             )}
             {[...state.mail].reverse().map((m) => (
               <div key={m.id} className="card-plum p-3 space-y-1">
                 <div className="font-display font-extrabold text-[28px] text-[#FFD23F]">{vi ? m.titleVi : m.titleEn}</div>
-                <p className="text-[24px] text-[#F4ECFF] font-semibold">{vi ? m.bodyVi : m.bodyEn}</p>
+                <p className="text-[21px] text-[#F4ECFF] font-semibold">{vi ? m.bodyVi : m.bodyEn}</p>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[22px] font-bold text-[#7DD3FC] tabular-nums">
+                  <span className="text-[19px] font-bold text-[#7DD3FC] tabular-nums">
                     <span className="inline-flex items-center gap-1 tabular-nums"><GameIcon name="gem" className="w-5 h-5" />+{m.gems.toLocaleString()}</span>
                     {m.frame === 'gold' ? ' · 🥇' : m.frame === 'silver' ? ' · 🥈' : ''}
                     {m.titleId === 'weekly_tycoon' ? ` · 👑 ${t(lang, 'weeklyTycoonTitle')}` : ''}
                   </span>
                   {m.claimed ? (
-                    <span className="text-[22px] font-extrabold text-[#34D399]">{t(lang, 'claimedLabel')}</span>
+                    <span className="text-[19px] font-extrabold text-[#34D399]">{t(lang, 'claimedLabel')}</span>
                   ) : (
-                    <TactileButton variant="green" onClick={() => onClaimMail(m.id)} className="!px-3 !py-1 text-[22px]">
+                    <TactileButton variant="green" onClick={() => onClaimMail(m.id)} className="!px-3 !py-1 text-[19px]">
                       {t(lang, 'mail_claim')}
                     </TactileButton>
                   )}
@@ -359,40 +359,40 @@ export const BranchChoiceModal: React.FC<BranchChoiceModalProps> = ({
   return (
     <WoodModal title={t(lang, 'branch_open')} onClose={onCancel} maxWidth="max-w-lg" lang={lang}>
       <div className="space-y-3">
-        <p className="text-[28px] font-semibold text-[#F4ECFF]">
+        <p className="text-[25px] font-semibold text-[#F4ECFF]">
           {t(lang, 'branchChoiceDesc')} {newDef?.flag} {newDef ? getCountryName(lang, newDef) : newCountry}
         </p>
-        <div className="card-plum p-3 space-y-1 text-[24px] font-semibold text-[#B8A6D9]">
+        <div className="card-plum p-3 space-y-1 text-[21px] font-semibold text-[#B8A6D9]">
           <div className="font-display font-extrabold text-[#FFD23F] text-[28px]">
             {oldDef?.flag} {oldDef ? getCountryName(lang, oldDef) : oldCountry} · {t(lang, 'companyScale')}: {preview.scale}
           </div>
-          <div><StatChip icon="star" value={`+${preview.prestige.toLocaleString()}`} label={t(lang, 'prestigeStars')} color="#FFD23F" iconClass="w-6 h-6" textClass="text-[24px]" /></div>
-          <div><StatChip icon="shield" value={`+${preview.insurance.toLocaleString()}`} label={t(lang, 'insuranceCashLabel')} color="#7DD3FC" iconClass="w-6 h-6" textClass="text-[24px]" /></div>
+          <div><StatChip icon="star" value={`+${preview.prestige.toLocaleString()}`} label={t(lang, 'prestigeStars')} color="#FFD23F" iconClass="w-6 h-6" textClass="text-[21px]" /></div>
+          <div><StatChip icon="shield" value={`+${preview.insurance.toLocaleString()}`} label={t(lang, 'insuranceCashLabel')} color="#7DD3FC" iconClass="w-6 h-6" textClass="text-[21px]" /></div>
           <div>
             {t(lang, 'sell_speed_split').replace('{amount}', formatExactMoney(preview.speedPerRoomEach, lang))}
           </div>
           <div>{t(lang, 'shardRefundNote')}</div>
-          <p className="text-[20px] text-[#8B7BB8]">{t(lang, 'prestige_desc')}</p>
+          <p className="text-[18px] text-[#8B7BB8]">{t(lang, 'prestige_desc')}</p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div className="space-y-1">
-            <TactileButton variant="gold" onClick={onSellAndOpen} className="w-full !py-2.5 text-[28px]">
+            <TactileButton variant="gold" onClick={onSellAndOpen} className="w-full !py-2.5 text-[25px]">
               {t(lang, 'sellAndOpen')}
             </TactileButton>
-            <p className="text-[20px] text-[#B8A6D9] font-semibold">{t(lang, 'branch_sell_desc')}</p>
-            <p className="text-[20px] text-[#FB7185] font-semibold">👩‍💼 {t(lang, 'sec_branch_warn')}</p>
+            <p className="text-[18px] text-[#B8A6D9] font-semibold">{t(lang, 'branch_sell_desc')}</p>
+            <p className="text-[18px] text-[#FB7185] font-semibold">👩‍💼 {t(lang, 'sec_branch_warn')}</p>
           </div>
           <div className="space-y-1">
-            <TactileButton variant="blue" onClick={onKeepAndOpen} className="w-full !py-2.5 text-[28px]">
+            <TactileButton variant="blue" onClick={onKeepAndOpen} className="w-full !py-2.5 text-[25px]">
               {t(lang, 'keepAndOpen')}
             </TactileButton>
-            <p className="text-[20px] text-[#B8A6D9] font-semibold">{t(lang, 'branch_keep_desc')}</p>
+            <p className="text-[18px] text-[#B8A6D9] font-semibold">{t(lang, 'branch_keep_desc')}</p>
           </div>
         </div>
-        <TactileButton variant="gray" onClick={onCancel} className="w-full !py-2 text-[24px]">
+        <TactileButton variant="gray" onClick={onCancel} className="w-full !py-2 text-[21px]">
           {t(lang, 'branch_sell_later')}
         </TactileButton>
-        <p className="text-[22px] text-[#8B7BB8] font-semibold">{t(lang, 'keepNote')}</p>
+        <p className="text-[19px] text-[#8B7BB8] font-semibold">{t(lang, 'keepNote')}</p>
       </div>
     </WoodModal>
   );

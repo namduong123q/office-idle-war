@@ -260,21 +260,21 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
           <div className="font-display font-extrabold text-xl sm:text-2xl text-[#FFD23F] text-stroke-dark break-words leading-tight">
             {config.title}
           </div>
-          <div className="text-[24px] text-[#E9D5FF] font-semibold break-words leading-tight">
+          <div className="text-[21px] text-[#E9D5FF] font-semibold break-words leading-tight">
             {phase === 'prepare'
               ? `${t(lang, 'enemyPreview')}: ${enemySummary || config.arenaOpponentName || ''}`
               : `${t(lang, 'waveWord')} ${waveProgress.cur}/${waveProgress.total}`}
           </div>
           <div className="flex items-center gap-2 leading-tight">
-            <StatChip icon="power" value={teamPower} label={t(lang, 'powerWord')} color="#34D399" iconClass="w-5 h-5" textClass="text-[20px]" />
-            <span className="text-[18px] font-bold text-[#B8A6D9]">vs</span>
-            <StatChip icon="power" value={enemyPower} label={t(lang, 'powerWord')} color="#FB7185" iconClass="w-5 h-5" textClass="text-[20px]" />
+            <StatChip icon="power" value={teamPower} label={t(lang, 'powerWord')} color="#34D399" iconClass="w-5 h-5" textClass="text-[18px]" />
+            <span className="text-[16px] font-bold text-[#B8A6D9]">vs</span>
+            <StatChip icon="power" value={enemyPower} label={t(lang, 'powerWord')} color="#FB7185" iconClass="w-5 h-5" textClass="text-[18px]" />
           </div>
           {config.mode !== 'campaign' && (
             <div className="flex flex-wrap items-center gap-2 mt-1">
               <VipAvatar avatar={avatarId} image={avatarImage} frameLevel={vipFrameId} size={38} />
               <span className="font-display font-extrabold text-[#FB7185] text-[22px]">VS</span>
-              <span className="text-[20px] font-bold text-[#E9D5FF] leading-tight">{config.arenaOpponentName}</span>
+              <span className="text-[18px] font-bold text-[#E9D5FF] leading-tight">{config.arenaOpponentName}</span>
             </div>
           )}
         </div>
@@ -285,7 +285,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
               <TactileButton
                 variant="gold"
                 onClick={() => setSpeedMult((s) => (s === 1 ? 2 : 1))}
-                className="!px-3 !py-2 text-[24px]"
+                className="!px-3 !py-2 text-[21px]"
               >
                 <span className="flex items-center gap-1">
                   <FastForward className="w-5 h-5" />
@@ -300,7 +300,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                     onSpendGems?.(rebuyCost);
                     setShredderSignal((n) => n + 1);
                   }}
-                  className="!px-3 !py-2 text-[24px]"
+                  className="!px-3 !py-2 text-[21px]"
                 >
                   <span className="flex items-center gap-1">
                     <Scissors className="w-5 h-5" />
@@ -326,7 +326,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                 onCancel();
               }
             }}
-            className="!px-3 !py-2 text-[24px]"
+            className="!px-3 !py-2 text-[21px]"
           >
             <span className="flex items-center gap-1">
               <Flag className="w-5 h-5" />
@@ -391,7 +391,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
             <div className="font-display font-extrabold text-[24px] text-white text-stroke-dark leading-tight">
               {getEnemyLocalized(lang, ENEMY_BY_ID[newEnemyType]).name}
             </div>
-            <div className="text-[20px] text-[#E9D5FF] leading-tight">
+            <div className="text-[18px] text-[#E9D5FF] leading-tight">
               {enemyDescText(newEnemyType, lang) ? (
                 <RichText text={enemyDescText(newEnemyType, lang)!} />
               ) : (
@@ -399,14 +399,14 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
               )}
             </div>
             {enemySkillText(newEnemyType, lang) && (
-              <div className="text-[20px] text-[#FCA5A5] leading-tight">
+              <div className="text-[18px] text-[#FCA5A5] leading-tight">
                 <RichText text={enemySkillText(newEnemyType, lang)!} />
               </div>
             )}
-            <div className="text-[20px] text-[#34D399] leading-tight">
+            <div className="text-[18px] text-[#34D399] leading-tight">
               💡 {getEnemyLocalized(lang, ENEMY_BY_ID[newEnemyType]).counterTip}
             </div>
-            <TactileButton variant="blue" onClick={() => setIntroDismissed(true)} className="!px-3 !py-1 text-[20px]">
+            <TactileButton variant="blue" onClick={() => setIntroDismissed(true)} className="!px-3 !py-1 text-[18px]">
               {t(lang, 'gotIt')}
             </TactileButton>
           </div>
@@ -426,12 +426,12 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                   : battleResult.won ? t(lang, 'victory') : t(lang, 'defeat')}
               </h3>
               {config.mode === 'campaign' && (
-                <p className="text-[24px] text-[#E9D5FF] font-semibold -mt-2">
+                <p className="text-[21px] text-[#E9D5FF] font-semibold -mt-2">
                   {t(lang, battleResult.won ? 'campaign_victory_body' : 'campaign_defeat_body')}
                 </p>
               )}
 
-              <div className="card-plum p-3 space-y-1.5 text-[28px] text-[#F4ECFF]">
+              <div className="card-plum p-3 space-y-1.5 text-[25px] text-[#F4ECFF]">
                 <div className="flex flex-wrap items-center justify-center gap-1.5 text-center">
                   <span className="text-[#B8A6D9]">{t(lang, 'bountyGold')}</span>
                   <SkullCoinIcon className="w-4 h-4" />
@@ -440,21 +440,21 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                   </strong>
                 </div>
                 <div className="flex items-center gap-2">
-                  <StatChip icon="crit" value={battleResult.kills} label={t(lang, 'killsWord')} color="#E9D5FF" iconClass="w-6 h-6" textClass="text-[22px]" />
+                  <StatChip icon="crit" value={battleResult.kills} label={t(lang, 'killsWord')} color="#E9D5FF" iconClass="w-6 h-6" textClass="text-[19px]" />
                 </div>
                 {config.mode === 'campaign' && deepestRoomId && ROOM_BY_ID[deepestRoomId as RoomId] && (
-                  <div className="text-[#FCA5A5] text-[22px] font-bold">
+                  <div className="text-[#FCA5A5] text-[19px] font-bold">
                     {t(lang, 'deepestRoom')}: {t(lang, ROOM_BY_ID[deepestRoomId as RoomId].nameKey)}
                   </div>
                 )}
                 {battleResult.won && config.mode === 'arena' && config.arenaStealAmount ? (
                   <div className="flex items-center gap-3">
-                    <StatChip icon="banknote" value={`+${formatMoney(config.arenaStealAmount)}`} label={t(lang, 'heistLoot')} color="#FFD23F" iconClass="w-6 h-6" textClass="text-[22px]" />
-                    <StatChip icon="trophy" value="+30" label={t(lang, 'cupsWord')} color="#FFD23F" iconClass="w-6 h-6" textClass="text-[22px]" />
+                    <StatChip icon="banknote" value={`+${formatMoney(config.arenaStealAmount)}`} label={t(lang, 'heistLoot')} color="#FFD23F" iconClass="w-6 h-6" textClass="text-[19px]" />
+                    <StatChip icon="trophy" value="+30" label={t(lang, 'cupsWord')} color="#FFD23F" iconClass="w-6 h-6" textClass="text-[19px]" />
                   </div>
                 ) : null}
                 {!battleResult.won && config.mode === 'arena' ? (
-                  <StatChip icon="trophy" value="−20" label={t(lang, 'cupsWord')} color="#FB7185" iconClass="w-6 h-6" textClass="text-[22px]" />
+                  <StatChip icon="trophy" value="−20" label={t(lang, 'cupsWord')} color="#FB7185" iconClass="w-6 h-6" textClass="text-[19px]" />
                 ) : null}
               </div>
 
@@ -509,13 +509,13 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                   ? `${campaignStaffTotal} ${t(lang, 'deployedWord')}`
                   : `${t(lang, 'slotsUsed')}: ${placements.length}/${config.slotsAvailable}`}
               </span>
-              <StatChip icon="power" value={teamPower} label={t(lang, 'powerWord')} color="#1CCAD8" iconClass="w-5 h-5" textClass="text-[20px]" className="ml-2 align-middle" />
+              <StatChip icon="power" value={teamPower} label={t(lang, 'powerWord')} color="#1CCAD8" iconClass="w-5 h-5" textClass="text-[18px]" className="ml-2 align-middle" />
             </div>
             <TactileButton
               variant="green"
               disabled={isCampaign ? campaignStaffTotal === 0 : placements.length === 0}
               onClick={() => setPhase('fighting')}
-              className="px-6 py-3 text-[32px]"
+              className="px-6 py-3 text-[28px]"
             >
               <span className="flex items-center gap-2">
                 <Swords className="w-5 h-5" />
@@ -544,7 +544,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                       <span className="font-display font-extrabold text-[20px] text-[#F4ECFF] leading-tight">
                         {roomIdx + 1}. {def ? t(lang, def.nameKey) : room.roomId}
                       </span>
-                      <span className="text-[#FFD23F] font-bold text-[18px]">{roomPower}P</span>
+                      <span className="text-[#FFD23F] font-bold text-[16px]">{roomPower}P</span>
                     </div>
                     <div className="flex items-center gap-1.5 mt-1.5">
                       {[0, 1, 2].map((slotIdx) => {
@@ -566,7 +566,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                       })}
                     </div>
                     {room.heroIds.length === 0 && (
-                      <div className="text-[#FCA5A5] text-[16px] font-bold leading-tight mt-1">{t(lang, 'emptyRoomWarn')}</div>
+                      <div className="text-[#FCA5A5] text-[14px] font-bold leading-tight mt-1">{t(lang, 'emptyRoomWarn')}</div>
                     )}
                   </div>
                 );
@@ -631,7 +631,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                     <div className="font-display font-extrabold text-[24px] text-[#F4ECFF] text-stroke-sm break-words leading-tight max-w-[180px]">
                       {heroDisplayName}
                     </div>
-                    <div className="text-[20px] text-[#B8A6D9] flex flex-wrap items-center gap-1 leading-tight">
+                    <div className="text-[18px] text-[#B8A6D9] flex flex-wrap items-center gap-1 leading-tight">
                       <RoleTag role={hero.role} lang={lang} />
                       <span className="text-[#FFD23F] font-bold">· {stats.power}P</span>
                     </div>

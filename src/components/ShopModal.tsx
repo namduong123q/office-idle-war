@@ -278,10 +278,10 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                 <div className="font-display font-extrabold text-[28px] text-[#FFD23F] leading-tight">
                   {t(lang, 'vipLevelLabel')} {state.vipLevel}/10
                 </div>
-                <div className="text-[22px] text-[#E9D5FF] font-bold tabular-nums">
+                <div className="text-[19px] text-[#E9D5FF] font-bold tabular-nums">
                   <span className="inline-flex items-center gap-1.5"><GameIcon name="gem" className="w-6 h-6" />{state.purchasedGemsTotal.toLocaleString()}</span>
                 </div>
-                <div className="text-[22px] text-[#E9D5FF]">
+                <div className="text-[19px] text-[#E9D5FF]">
                   {currentVip ? (
                     <>
                       {t(lang, 'activePerk')}: <RichText text={t(lang, `vip_perk_${currentVip.level}`)} />
@@ -294,7 +294,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             </div>
             {nextVip ? (
               <div className="w-full sm:w-56 space-y-0.5 shrink-0">
-                <div className="text-[20px] text-[#B8A6D9] font-bold flex flex-wrap justify-between gap-1 leading-tight tabular-nums">
+                <div className="text-[18px] text-[#B8A6D9] font-bold flex flex-wrap justify-between gap-1 leading-tight tabular-nums">
                   <span>{t(lang, 'nextVipLabel')} {nextVip.level}</span>
                   <span className="inline-flex items-center gap-1"><GameIcon name="gem" className="w-5 h-5" />{state.purchasedGemsTotal.toLocaleString()}/{nextVip.minGems.toLocaleString()}</span>
                 </div>
@@ -309,7 +309,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             <div className="font-display font-extrabold text-[24px] text-[#FFD23F] flex items-center gap-1.5">
               <Crown className="w-5 h-5 shrink-0" /> {t(lang, 'vipFrameTitle')}
             </div>
-            <p className="text-[20px] text-[#B8A6D9] font-semibold">{t(lang, 'vipFrameHint')}</p>
+            <p className="text-[18px] text-[#B8A6D9] font-semibold">{t(lang, 'vipFrameHint')}</p>
             <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 mt-2">
               {VIP_PERKS.map((p) => {
                 const unlocked = state.vipLevel >= p.level;
@@ -332,7 +332,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     <span className="text-[18px] font-display font-extrabold leading-tight text-center">
                       VIP {p.level} · {t(lang, `vipFrame${p.level}`)}
                     </span>
-                    <span className="text-[16px] font-bold tabular-nums leading-none">
+                    <span className="text-[14px] font-bold tabular-nums leading-none">
                       {equipped ? `✓ ${t(lang, 'vipFrameEquipped')}` : unlocked ? `${p.minGems.toLocaleString()}` : `${p.minGems.toLocaleString()}`}
                     </span>
                   </button>
@@ -343,7 +343,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
               {VIP_PERKS.map((p) => (
                 <div
                   key={p.level}
-                  className={`flex flex-wrap gap-x-2 text-[20px] font-semibold leading-tight ${state.vipLevel >= p.level ? 'text-[#F4ECFF]' : 'text-[#8B7BB8]'}`}
+                  className={`flex flex-wrap gap-x-2 text-[18px] font-semibold leading-tight ${state.vipLevel >= p.level ? 'text-[#F4ECFF]' : 'text-[#8B7BB8]'}`}
                 >
                   <span className="font-display font-extrabold text-[#FFD23F] shrink-0">VIP {p.level}</span>
                   <RichText text={t(lang, `vip_perk_${p.level}`)} />
@@ -460,7 +460,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                                   heightClass="h-1.5"
                                 />
                               </div>
-                              <div className="text-[20px] text-[#B8A6D9] font-bold leading-tight text-center">
+                              <div className="text-[18px] text-[#B8A6D9] font-bold leading-tight text-center">
                                 <span className="inline-flex items-center gap-1 tabular-nums">
                                   <GameIcon name="shard" className="w-5 h-5" />
                                   {currentCard.owned
@@ -474,7 +474,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                       )}
 
                       <div className="flex-1 w-full space-y-3">
-                        <p className="text-[22px] text-[#E9D5FF] font-semibold leading-tight text-center sm:text-left">
+                        <p className="text-[19px] text-[#E9D5FF] font-semibold leading-tight text-center sm:text-left">
                           {allRevealed ? t(lang, 'allRevealed') : t(lang, 'pack_open_hint')}
                         </p>
                         <div className="flex flex-wrap items-start justify-center sm:justify-start gap-2">
@@ -511,18 +511,18 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                           {!allRevealed && (
                             <>
-                              <TactileButton variant="gold" onClick={revealNextCard} className="text-[24px]">
+                              <TactileButton variant="gold" onClick={revealNextCard} className="text-[21px]">
                                 {t(lang, 'revealNext')}
                               </TactileButton>
                               {revealCount >= 1 && (
-                                <TactileButton variant="blue" onClick={revealAllCards} className="text-[24px]">
+                                <TactileButton variant="blue" onClick={revealAllCards} className="text-[21px]">
                                   {t(lang, 'revealAll')}
                                 </TactileButton>
                               )}
                             </>
                           )}
                           {allRevealed && (
-                            <TactileButton variant="gold" onClick={finishReveal} className="text-[24px]">
+                            <TactileButton variant="gold" onClick={finishReveal} className="text-[21px]">
                               {t(lang, 'collectAll')}
                             </TactileButton>
                           )}
@@ -535,18 +535,18 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             )}
 
             {/* Pity + Rates */}
-            <div className="card-plum p-3 space-y-2 text-[24px] text-[#E9D5FF]">
+            <div className="card-plum p-3 space-y-2 text-[21px] text-[#E9D5FF]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-bold">{t(lang, 'gachaOddsHeader')}</span>
                 <span className="font-display font-extrabold text-[#1CCAD8]">
                   {t(lang, 'legendaryGuaranteedIn')} {Math.max(0, 50 - state.pityLegendary)} {t(lang, 'cardsLabel')}
                 </span>
-                <TactileButton variant="blue" onClick={() => setShowRates((v) => !v)} className="!px-3 !py-1 text-[20px]">
+                <TactileButton variant="blue" onClick={() => setShowRates((v) => !v)} className="!px-3 !py-1 text-[18px]">
                   {t(lang, 'ratesBtn')}
                 </TactileButton>
               </div>
               {showRates && (
-                <div className="bg-[#12081F] border border-[#09040F] p-3 space-y-1 text-[20px]">
+                <div className="bg-[#12081F] border border-[#09040F] p-3 space-y-1 text-[18px]">
                   <div>{t(lang, 'ratesStandard')}</div>
                   <div>{t(lang, 'ratesPremium')}</div>
                   <div>{t(lang, 'ratesCountry')}</div>
@@ -563,7 +563,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             <div className="card-plum p-4 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h4 className="font-display font-extrabold text-lg text-[#34D399] text-stroke-sm">{t(lang, 'freeDailyTitle')}</h4>
-                <p className="text-[24px] text-[#B8A6D9]">{FREE_DAILY_CARDS} {t(lang, 'cardsLabel')} · {t(lang, 'freeDailyDesc')}</p>
+                <p className="text-[21px] text-[#B8A6D9]">{FREE_DAILY_CARDS} {t(lang, 'cardsLabel')} · {t(lang, 'freeDailyDesc')}</p>
               </div>
               <TactileButton
                 variant={freeDailyAvailable ? 'green' : 'gray'}
@@ -584,10 +584,10 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   {limitedHero && <HeroPixelPortrait hero={limitedHero} size={64} goldGlow />}
                   <div>
                     <h4 className="font-display font-extrabold text-lg text-[#FFD23F] text-stroke-sm">{t(lang, 'eventPackTitle')}</h4>
-                    <p className="text-[24px] text-[#E9D5FF]">
+                    <p className="text-[21px] text-[#E9D5FF]">
                       {t(lang, 'limitedHeroicLabel')}: {limitedHero ? getHeroLocalized(lang, limitedHero).name : ''} · {EVENT_PACK_CARDS} {t(lang, 'cardsLabel')}
                     </p>
-                    <p className="text-[22px] text-[#B8A6D9]">{t(lang, 'eventRatesLabel')}</p>
+                    <p className="text-[19px] text-[#B8A6D9]">{t(lang, 'eventRatesLabel')}</p>
                   </div>
                 </div>
                 <TactileButton
@@ -605,7 +605,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   )}
                 </TactileButton>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[24px]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[21px]">
                 <div className="bg-[#12081F] border border-[#09040F] p-2">
                   <div className="font-display font-extrabold text-[#FF8EC4]">
                     {t(lang, 'eventPityLabel')}: {Math.max(0, 80 - state.eventPity)} {t(lang, 'cardsLabel')}
@@ -617,7 +617,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     {t(lang, 'eventMilestoneLabel')}: {state.eventPacksOpened}
                     {nextMilestone ? ` / ${nextMilestone}` : ' ✓'}
                   </div>
-                  <div className="text-[22px] text-[#B8A6D9]">
+                  <div className="text-[19px] text-[#B8A6D9]">
                     <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-0.5 tabular-nums">
                       <span className="inline-flex items-center gap-1">20 → 2 <GameIcon name="chest" className="w-5 h-5" /></span>
                       <span className="inline-flex items-center gap-1">50 → +50 <GameIcon name="shard" className="w-5 h-5" /></span>
@@ -627,10 +627,10 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                 </div>
               </div>
               {limitedHero && (
-                <div className="text-[22px] text-[#E9D5FF]">
+                <div className="text-[19px] text-[#E9D5FF]">
                   <span className="inline-flex items-center gap-2">
                     {getHeroLocalized(lang, limitedHero).name}:
-                    <StatChip icon="shard" value={`${state.heroShards[limitedHero.id] ?? 0}/${UNLOCK_SHARDS[limitedHero.rarity]}`} label={t(lang, 'shardsLabel')} color="#1CCAD8" iconClass="w-5 h-5" textClass="text-[22px]" />
+                    <StatChip icon="shard" value={`${state.heroShards[limitedHero.id] ?? 0}/${UNLOCK_SHARDS[limitedHero.rarity]}`} label={t(lang, 'shardsLabel')} color="#1CCAD8" iconClass="w-5 h-5" textClass="text-[19px]" />
                   </span>
                 </div>
               )}
@@ -641,7 +641,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
               <div className="card-plum p-4 flex items-center justify-between gap-3">
                 <div>
                   <h4 className="font-display font-extrabold text-lg text-[#F4ECFF] text-stroke-sm">{t(lang, 'standardPackTitle')}</h4>
-                  <p className="text-[24px] text-[#B8A6D9]">{STANDARD_PACK_CARDS} {t(lang, 'cardsLabel')} · {t(lang, 'standardPackDesc')}</p>
+                  <p className="text-[21px] text-[#B8A6D9]">{STANDARD_PACK_CARDS} {t(lang, 'cardsLabel')} · {t(lang, 'standardPackDesc')}</p>
                 </div>
                 {packButton('standard', STANDARD_PACK_GEMS, state.freePacks.standard, t(lang, 'standardPackTitle'))}
               </div>
@@ -649,21 +649,21 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                 <span className="absolute -top-3 left-3 px-2 py-1 text-[20px] leading-tight font-display font-extrabold tag-new">-10%</span>
                 <div>
                   <h4 className="font-display font-extrabold text-lg text-[#FFD23F] text-stroke-sm">{t(lang, 'tenPackTitle')}</h4>
-                  <p className="text-[24px] text-[#E9D5FF]">{STANDARD_PACK_CARDS * 10} {t(lang, 'cardsLabel')} · {t(lang, 'tenPackDesc')}</p>
+                  <p className="text-[21px] text-[#E9D5FF]">{STANDARD_PACK_CARDS * 10} {t(lang, 'cardsLabel')} · {t(lang, 'tenPackDesc')}</p>
                 </div>
                 {packButton('standard10', STANDARD_X10_GEMS, 0, t(lang, 'tenPackTitle'))}
               </div>
               <div className="card-plum p-4 flex items-center justify-between gap-3">
                 <div>
                   <h4 className="font-display font-extrabold text-lg text-[#F4ECFF] text-stroke-sm">{t(lang, 'premiumPackTitle')}</h4>
-                  <p className="text-[24px] text-[#B8A6D9]">{PREMIUM_PACK_CARDS} {t(lang, 'cardsLabel')} · {t(lang, 'premiumPackDesc')}</p>
+                  <p className="text-[21px] text-[#B8A6D9]">{PREMIUM_PACK_CARDS} {t(lang, 'cardsLabel')} · {t(lang, 'premiumPackDesc')}</p>
                 </div>
                 {packButton('premium', PREMIUM_PACK_GEMS, state.freePacks.premium, t(lang, 'premiumPackTitle'))}
               </div>
               <div className="card-plum p-4 flex items-center justify-between gap-3">
                 <div>
                   <h4 className="font-display font-extrabold text-lg text-[#F4ECFF] text-stroke-sm">{t(lang, 'countryPackTitle')}</h4>
-                  <p className="text-[24px] text-[#B8A6D9]">{COUNTRY_PACK_CARDS} {t(lang, 'cardsLabel')} · {t(lang, 'countryPackDesc')}</p>
+                  <p className="text-[21px] text-[#B8A6D9]">{COUNTRY_PACK_CARDS} {t(lang, 'cardsLabel')} · {t(lang, 'countryPackDesc')}</p>
                 </div>
                 {packButton('country', COUNTRY_PACK_GEMS, state.freePacks.country, t(lang, 'countryPackTitle'))}
               </div>
@@ -674,8 +674,8 @@ export const ShopModal: React.FC<ShopModalProps> = ({
               <div className="font-display font-extrabold text-[24px] text-[#FFD23F]">
                 <span className="inline-flex items-center gap-2">
                   {t(lang, 'shardShopTitle')}
-                  <StatChip icon="shard" value={SHARD_SHOP_PER_BUY} label={t(lang, 'shardsLabel')} color="#1CCAD8" iconClass="w-5 h-5" textClass="text-[22px]" />
-                  <StatChip icon="cdr" value={SHARD_SHOP_WEEKLY_LIMIT} label={t(lang, 'maxPerWeek')} color="#B8A6D9" iconClass="w-5 h-5" textClass="text-[22px]" />
+                  <StatChip icon="shard" value={SHARD_SHOP_PER_BUY} label={t(lang, 'shardsLabel')} color="#1CCAD8" iconClass="w-5 h-5" textClass="text-[19px]" />
+                  <StatChip icon="cdr" value={SHARD_SHOP_WEEKLY_LIMIT} label={t(lang, 'maxPerWeek')} color="#B8A6D9" iconClass="w-5 h-5" textClass="text-[19px]" />
                 </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -687,14 +687,14 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     <div key={hero.id} className="bg-[#12081F] border border-[#09040F] p-2 flex items-center justify-between gap-2">
                       <ShardChip heroId={hero.id} count={have} size={30} />
                       <div className="flex-1 min-w-0">
-                        <div className="text-[20px] font-bold text-[#E9D5FF] truncate">{getHeroLocalized(lang, hero).name}</div>
-                        <div className="text-[18px] text-[#B8A6D9]">{buys}/{SHARD_SHOP_WEEKLY_LIMIT}</div>
+                        <div className="text-[18px] font-bold text-[#E9D5FF] truncate">{getHeroLocalized(lang, hero).name}</div>
+                        <div className="text-[16px] text-[#B8A6D9]">{buys}/{SHARD_SHOP_WEEKLY_LIMIT}</div>
                       </div>
                       <TactileButton
                         variant={!soldOut && state.gems >= price ? 'gold' : 'gray'}
                         disabled={soldOut || state.gems < price}
                         onClick={() => onBuyShards(hero.id)}
-                        className="!px-2.5 !py-1 text-[20px] shrink-0"
+                        className="!px-2.5 !py-1 text-[18px] shrink-0"
                       >
                         <span className="inline-flex items-center gap-1 tabular-nums"><GameIcon name="gem" className="w-5 h-5" />{price}</span>
                       </TactileButton>
@@ -723,10 +723,10 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                         <PinkGemIcon className="w-4 h-4" />
                         {((pk.gems ?? 0) * (firstBonus ? 2 : 1)).toLocaleString()} {t(lang, 'gemsWord')}
                       </div>
-                      <div className="text-[24px] text-[#E9D5FF] font-bold mt-0.5">{pk.title}</div>
-                      <div className="text-[22px] text-[#B8A6D9]">{pk.desc}</div>
+                      <div className="text-[21px] text-[#E9D5FF] font-bold mt-0.5">{pk.title}</div>
+                      <div className="text-[19px] text-[#B8A6D9]">{pk.desc}</div>
                     </div>
-                    <TactileButton variant="blue" onClick={() => setCheckoutProduct(pk)} className="w-full text-[28px]">
+                    <TactileButton variant="blue" onClick={() => setCheckoutProduct(pk)} className="w-full text-[25px]">
                       ${pk.priceUsd.toFixed(2)}
                     </TactileButton>
                   </div>
@@ -737,7 +737,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             {/* Cash exchange: 1 Gem = 5 seconds of income */}
             <div className="card-plum p-3 space-y-2">
               <div className="font-display font-extrabold text-[24px] text-[#FFD23F]">{t(lang, 'cashExchangeTitle')}</div>
-              <div className="text-[20px] text-[#B8A6D9]">{t(lang, 'cashExchangeDesc')} · {formatMoney(incomePerSec)}/s</div>
+              <div className="text-[18px] text-[#B8A6D9]">{t(lang, 'cashExchangeDesc')} · {formatMoney(incomePerSec)}/s</div>
               <div className="flex flex-wrap gap-2">
                 {[10, 50, 100].map((g) => (
                   <TactileButton
@@ -745,7 +745,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     variant={state.gems >= g ? 'green' : 'gray'}
                     disabled={state.gems < g}
                     onClick={() => onExchangeCash(g)}
-                    className="!px-3 !py-1.5 text-[22px]"
+                    className="!px-3 !py-1.5 text-[19px]"
                   >
                     <span className="inline-flex items-center gap-1.5 tabular-nums"><GameIcon name="gem" className="w-5 h-5" />{g} → <GameIcon name="banknote" className="w-5 h-5" />{formatMoney(Math.round(g * 5 * incomePerSec))}</span>
                   </TactileButton>
@@ -757,12 +757,12 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             <div className="card-plum p-3 space-y-2">
               <div className="font-display font-extrabold text-[24px] text-[#FFD23F]">{t(lang, 'boostsTitle')}</div>
               {state.motivationBoostUntil > Date.now() && (
-                <div className="text-[20px] font-bold text-[#34D399]">
+                <div className="text-[18px] font-bold text-[#34D399]">
                   {t(lang, 'boostActiveUntil')} {new Date(state.motivationBoostUntil).toLocaleTimeString()}
                 </div>
               )}
               {state.offlineDoubleArmed && (
-                <div className="text-[20px] font-bold text-[#34D399]">{t(lang, 'offlineDoubleArmed')}</div>
+                <div className="text-[18px] font-bold text-[#34D399]">{t(lang, 'offlineDoubleArmed')}</div>
               )}
               <div className="flex flex-wrap gap-2">
                 {BOOSTS.map((b) => (
@@ -771,7 +771,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     variant={state.gems >= b.gems ? 'gold' : 'gray'}
                     disabled={state.gems < b.gems}
                     onClick={() => onBuyBoost(b.id)}
-                    className="!px-3 !py-1.5 text-[22px]"
+                    className="!px-3 !py-1.5 text-[19px]"
                   >
                     <span className="inline-flex items-center gap-1.5 tabular-nums">{lang === 'vi' ? b.labelVi : b.label}<GameIcon name="gem" className="w-5 h-5" />{b.gems}</span>
                   </TactileButton>
@@ -803,7 +803,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   const prog = state.dailyMissions.counts[m.counter] ?? 0;
                   const done = state.dailyMissions.claimed.includes(m.id);
                   return (
-                    <div key={m.id} className="bg-[#12081F] border border-[#09040F] px-2 py-1 flex items-center justify-between text-[20px]">
+                    <div key={m.id} className="bg-[#12081F] border border-[#09040F] px-2 py-1 flex items-center justify-between text-[18px]">
                       <span className="text-[#E9D5FF]">{lang === 'vi' ? m.labelVi : m.label}</span>
                       <span className={done ? 'text-[#34D399] font-extrabold' : 'text-[#B8A6D9] font-bold'}>
                         <span className="inline-flex items-center gap-1.5 tabular-nums">{done ? '✓' : `${Math.min(prog, m.target)}/${m.target}`}<GameIcon name="gem" className="w-5 h-5" />{m.gems}</span>
@@ -823,7 +823,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   <div key={offer.id} className="relative card-gold-glow p-4 flex flex-col justify-between gap-3">
                     <div>
                       <div className="font-display font-extrabold text-xl text-[#FFD23F] text-stroke-dark">{offer.title}</div>
-                      <p className="text-[24px] text-[#E9D5FF] mt-1">
+                      <p className="text-[21px] text-[#E9D5FF] mt-1">
                       {offer.kind === 'starter' ? (
                         <RichText text={t(lang, 'shop_starter_desc')} />
                       ) : offer.kind === 'monthly' ? (
@@ -832,14 +832,14 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                         offer.desc
                       )}
                     </p>
-                      <p className="text-[22px] text-[#34D399] font-bold mt-1">
+                      <p className="text-[19px] text-[#34D399] font-bold mt-1">
                         <span className="inline-flex items-center gap-1.5 tabular-nums">+{vipGemsForProduct(offer).toLocaleString()}<GameIcon name="crown" className="w-5 h-5" /><GameIcon name="gem" className="w-5 h-5" /></span>
                       </p>
                       {isStarter && starterVisible && (
-                        <p className="text-[22px] text-[#FB7185] font-bold"><span className="inline-flex items-center gap-1.5 tabular-nums"><GameIcon name="cdr" className="w-5 h-5" />{starterHoursLeft}h</span></p>
+                        <p className="text-[19px] text-[#FB7185] font-bold"><span className="inline-flex items-center gap-1.5 tabular-nums"><GameIcon name="cdr" className="w-5 h-5" />{starterHoursLeft}h</span></p>
                       )}
                       {!isStarter && hasMonthly && (
-                        <p className="text-[22px] text-[#34D399] font-bold"><span className="inline-flex items-center gap-1.5 tabular-nums"><GameIcon name="cdr" className="w-5 h-5" />{monthlyDaysLeft} · +60<GameIcon name="gem" className="w-5 h-5" />/{t(lang, 'dayWord')}</span></p>
+                        <p className="text-[19px] text-[#34D399] font-bold"><span className="inline-flex items-center gap-1.5 tabular-nums"><GameIcon name="cdr" className="w-5 h-5" />{monthlyDaysLeft} · +60<GameIcon name="gem" className="w-5 h-5" />/{t(lang, 'dayWord')}</span></p>
                       )}
                     </div>
                     <TactileButton
@@ -871,13 +871,13 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                       <Tag className="w-4 h-4 text-[#FB7185]" />
                       {d.label}
                     </div>
-                    <p className="text-[22px] text-[#B8A6D9] mt-1">{t(lang, 'dailyDealDesc')}</p>
+                    <p className="text-[19px] text-[#B8A6D9] mt-1">{t(lang, 'dailyDealDesc')}</p>
                   </div>
                   <TactileButton
                     variant={bought ? 'gray' : state.gems >= d.gems ? 'gold' : 'gray'}
                     disabled={bought || state.gems < d.gems}
                     onClick={() => onBuyDailyDeal(d.id, d.gems, d.kind)}
-                    className="w-full text-[24px]"
+                    className="w-full text-[21px]"
                   >
                     {bought ? (
                       t(lang, 'soldOutToday')
@@ -903,9 +903,9 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   <div className="font-display font-extrabold text-lg text-[#FFD23F] text-stroke-sm">
                     {t(lang, 'battlePassTitle')} ({state.battlePass.points} {t(lang, 'pointsWord')})
                   </div>
-                  <div className="text-[24px] text-[#E9D5FF]">{t(lang, 'battlePassDesc')}</div>
-                  <p className="text-[22px] text-[#B8A6D9] font-semibold mt-1"><RichText text={t(lang, 'shop_pass_desc')} /></p>
-                  <p className="text-[22px] text-[#B8A6D9] font-semibold"><RichText text={t(lang, 'shop_passplus_desc')} /></p>
+                  <div className="text-[21px] text-[#E9D5FF]">{t(lang, 'battlePassDesc')}</div>
+                  <p className="text-[19px] text-[#B8A6D9] font-semibold mt-1"><RichText text={t(lang, 'shop_pass_desc')} /></p>
+                  <p className="text-[19px] text-[#B8A6D9] font-semibold"><RichText text={t(lang, 'shop_passplus_desc')} /></p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {BATTLE_PASS_OFFERS.map((bp) => (
@@ -913,7 +913,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                       key={bp.id}
                       variant={bp.kind === 'pass_premium_plus' ? 'gold' : 'green'}
                       onClick={() => setCheckoutProduct(bp)}
-                      className="!px-3 !py-1.5 text-[24px]"
+                      className="!px-3 !py-1.5 text-[21px]"
                     >
                       {bp.title} (${bp.priceUsd.toFixed(2)})
                     </TactileButton>
@@ -936,8 +936,8 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   return (
                     <div key={m.id} className="bg-[#12081F] border border-[#09040F] p-2 flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <div className="text-[24px] font-bold text-[#F4ECFF]">{lang === 'vi' ? m.labelVi : m.label}</div>
-                        <div className="text-[20px] text-[#34D399]">
+                        <div className="text-[21px] font-bold text-[#F4ECFF]">{lang === 'vi' ? m.labelVi : m.label}</div>
+                        <div className="text-[18px] text-[#34D399]">
                           {Math.min(prog, m.target)}/{m.target} · +{m.points} {t(lang, 'pointsWord')}
                         </div>
                       </div>
@@ -948,7 +948,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   );
                 })}
               </div>
-              <div className="text-[20px] text-[#B8A6D9]">
+              <div className="text-[18px] text-[#B8A6D9]">
                 {t(lang, 'bpWeeklyNote')}: +{BATTLE_PASS_WEEKLY_POINTS} {t(lang, 'pointsWord')}
               </div>
             </div>
@@ -962,7 +962,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                 return (
                   <div
                     key={tier.level}
-                    className={`p-2 flex flex-wrap items-center justify-between gap-2 text-[24px] ${unlocked ? 'card-plum' : 'bg-[#12081F] border border-[#09040F] opacity-65'}`}
+                    className={`p-2 flex flex-wrap items-center justify-between gap-2 text-[21px] ${unlocked ? 'card-plum' : 'bg-[#12081F] border border-[#09040F] opacity-65'}`}
                   >
                     <span className="font-display font-extrabold text-[#FFD23F] w-20 shrink-0">LV.{tier.level}</span>
                     <div className="flex-1 min-w-[220px] flex flex-wrap items-center justify-between gap-2">
@@ -971,7 +971,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                         variant={unlocked && !freeClaimed ? 'green' : 'gray'}
                         disabled={!unlocked || freeClaimed}
                         onClick={() => onClaimBattlePassTier(tier.level, 'free')}
-                        className="!px-2 !py-0.5 text-[20px]"
+                        className="!px-2 !py-0.5 text-[18px]"
                       >
                         {freeClaimed ? t(lang, 'claimedWord') : t(lang, 'claim')}
                       </TactileButton>
@@ -982,7 +982,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                         variant={unlocked && state.battlePass.premiumUnlocked && !premClaimed ? 'gold' : 'gray'}
                         disabled={!unlocked || !state.battlePass.premiumUnlocked || premClaimed}
                         onClick={() => onClaimBattlePassTier(tier.level, 'premium')}
-                        className="!px-2 !py-0.5 text-[20px]"
+                        className="!px-2 !py-0.5 text-[18px]"
                       >
                         {premClaimed ? t(lang, 'claimedWord') : t(lang, 'claim')}
                       </TactileButton>
@@ -994,7 +994,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
           </div>
         )}
 
-        <div className="text-[22px] text-[#B8A6D9] text-center font-semibold">{t(lang, 'shopFooterNote')}</div>
+        <div className="text-[19px] text-[#B8A6D9] text-center font-semibold">{t(lang, 'shopFooterNote')}</div>
       </div>
 
       {/* Simulated in-app billing sheet (Google Play Billing replaces this on Android) */}
@@ -1013,8 +1013,8 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             </div>
             <div className="card-gold-glow p-3 space-y-1">
               <div className="font-display font-extrabold text-lg text-[#FFD23F]">{checkoutProduct.title}</div>
-              <div className="text-[24px] text-[#E9D5FF]">{checkoutProduct.desc}</div>
-              <div className="text-[24px] font-bold text-[#34D399]">
+              <div className="text-[21px] text-[#E9D5FF]">{checkoutProduct.desc}</div>
+              <div className="text-[21px] font-bold text-[#34D399]">
                 <span className="inline-flex items-center gap-1.5 tabular-nums">+{vipGemsForProduct(checkoutProduct).toLocaleString()}<GameIcon name="gem" className="w-5 h-5" /><GameIcon name="crown" className="w-5 h-5" />{state.vipLevel}</span>
               </div>
             </div>
@@ -1023,7 +1023,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
               <span className="text-[#FFD23F]">${checkoutProduct.priceUsd.toFixed(2)} USD</span>
             </div>
             <div className="flex flex-wrap gap-2">
-              <TactileButton variant="gray" onClick={() => setCheckoutProduct(null)} className="flex-1 text-[24px]">
+              <TactileButton variant="gray" onClick={() => setCheckoutProduct(null)} className="flex-1 text-[21px]">
                 {t(lang, 'cancelPlacement')}
               </TactileButton>
               <TactileButton
@@ -1033,7 +1033,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   onCompleteBillingPurchase(checkoutProduct);
                   setCheckoutProduct(null);
                 }}
-                className="flex-1 text-[28px]"
+                className="flex-1 text-[25px]"
               >
                 {t(lang, 'oneTapBuy')}
               </TactileButton>

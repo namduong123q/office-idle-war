@@ -155,7 +155,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
               <div className="font-display font-extrabold text-[32px] text-[#FFD23F] text-stroke-sm">
                 {t(lang, 'firstHireTitle')}
               </div>
-              <div className="text-[24px] text-[#E9D5FF]"><RichText text={t(lang, 'firstHireDesc')} /></div>
+              <div className="text-[21px] text-[#E9D5FF]"><RichText text={t(lang, 'firstHireDesc')} /></div>
             </div>
             <TactileButton
               variant={cash >= 50 ? 'green' : 'gray'}
@@ -171,7 +171,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
         <div className="card-plum p-3 flex flex-wrap items-center gap-3">
           <span className="font-display font-extrabold text-[24px] text-[#FFD23F]">{t(lang, 'universalShards')}</span>
           {RARITY_ORDER.map((r) => (
-            <span key={r} className="flex items-center gap-1 text-[22px] font-bold text-[#E9D5FF]">
+            <span key={r} className="flex items-center gap-1 text-[19px] font-bold text-[#E9D5FF]">
               <RarityShield rarity={r} size={20} /> ×{universalShards[r] ?? 0}
             </span>
           ))}
@@ -195,11 +195,11 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                       <span className="font-display font-extrabold text-[26px] text-[#F4ECFF] text-stroke-sm">{p.name}</span>
                       <RarityShield rarity={p.rarity} size={18} />
                     </div>
-                    <div className="text-[20px] text-[#B8A6D9] leading-tight">
+                    <div className="text-[18px] text-[#B8A6D9] leading-tight">
                       {lang === 'vi' ? p.bonusDescVi : p.bonusDesc}
                     </div>
                     {!unlocked && (
-                      <div className="text-[20px] font-bold text-[#FFD23F]">
+                      <div className="text-[18px] font-bold text-[#FFD23F]">
                         {levelOk ? formatMoney(price) : `${t(lang, 'level')} ${p.unlockLevel}`}
                       </div>
                     )}
@@ -208,7 +208,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                     <TactileButton
                       variant={equipped ? 'red' : 'green'}
                       onClick={() => onTogglePet(p.id)}
-                      className="!px-2.5 !py-1 text-[22px] shrink-0"
+                      className="!px-2.5 !py-1 text-[19px] shrink-0"
                     >
                       {equipped ? t(lang, 'removeBtn') : t(lang, 'equipBtn')}
                     </TactileButton>
@@ -217,7 +217,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                       variant={levelOk && cash >= price ? 'gold' : 'gray'}
                       disabled={!levelOk || cash < price}
                       onClick={() => onBuyPet(p.id)}
-                      className="!px-2.5 !py-1 text-[22px] shrink-0"
+                      className="!px-2.5 !py-1 text-[19px] shrink-0"
                     >
                       {t(lang, 'buyBtn')}
                     </TactileButton>
@@ -317,14 +317,14 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                       <RoleTag role={hero.role} lang={lang} />
                       {isSignature && <span className="text-[18px] font-display font-extrabold text-[#FFD23F]">★ {t(lang, 'signatureWord')}</span>}
                     </div>
-                    <div className="text-[20px] text-[#B8A6D9] leading-tight">
+                    <div className="text-[18px] text-[#B8A6D9] leading-tight">
                       {getRoomName(lang, hero.specialtyRoom, ROOM_BY_ID[hero.specialtyRoom]?.defaultName ?? '')}
                       {stats && (
-                        <StatChip icon="power" value={stats.power} label={t(lang, 'powerWord')} color="#C084FC" iconClass="w-6 h-6" textClass="text-[20px]" className="ml-2 align-middle" />
+                        <StatChip icon="power" value={stats.power} label={t(lang, 'powerWord')} color="#C084FC" iconClass="w-6 h-6" textClass="text-[18px]" className="ml-2 align-middle" />
                       )}
                       {owned && (
                         <span className="ml-2 inline-flex items-center gap-1 align-middle">
-                          <StatChip icon="levelUp" value={owned.level} label={lang === 'vi' ? 'Cấp' : 'Level'} color="#E9D5FF" iconClass="w-6 h-6" textClass="text-[20px]" />
+                          <StatChip icon="levelUp" value={owned.level} label={lang === 'vi' ? 'Cấp' : 'Level'} color="#E9D5FF" iconClass="w-6 h-6" textClass="text-[18px]" />
                           <span className="inline-flex items-center" aria-label={`${owned.stars}★`}>
                             {Array.from({ length: owned.stars }).map((_, i) => (
                               <GameIcon key={i} name="star" className="w-4 h-4" />
@@ -336,7 +336,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                     <div className="flex items-center gap-2 mt-0.5">
                       <ShardChip heroId={hero.id} count={shardsOwned} size={26} />
                       {!owned && (
-                        <span className="text-[20px] font-bold text-[#B8A6D9]">
+                        <span className="text-[18px] font-bold text-[#B8A6D9]">
                           {shardsAvail}/{unlockShardsNeeded}
                         </span>
                       )}
@@ -355,7 +355,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                     <div className="font-display font-extrabold text-[22px] text-[#FFD23F]">
                       ⚡ {lang === 'vi' ? hero.skillNameVi : hero.skillName}
                     </div>
-                    <div className="text-[20px] text-[#E9D5FF] leading-tight">
+                    <div className="text-[18px] text-[#E9D5FF] leading-tight">
                       {skillSegments.map((seg, i) =>
                         seg.color ? (
                           <span key={i} style={{ color: seg.color }} className="font-extrabold">{seg.text}</span>
@@ -365,23 +365,23 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                       )}
                     </div>
                     {sheetTagline(hero.id, lang) && (
-                      <div className="text-[20px] italic text-[#E9D5FF] leading-tight">“{sheetTagline(hero.id, lang)}”</div>
+                      <div className="text-[18px] italic text-[#E9D5FF] leading-tight">“{sheetTagline(hero.id, lang)}”</div>
                     )}
                     {sheetBasicText(hero.id, lang) && (
-                      <div className="text-[20px] text-[#B8A6D9] leading-tight">
+                      <div className="text-[18px] text-[#B8A6D9] leading-tight">
                         <span className="font-display font-extrabold text-[#E9D5FF]">{t(lang, 'basicLabel')}: </span>
                         <RichText text={sheetBasicText(hero.id, lang)!} />
                       </div>
                     )}
-                    <div className="text-[20px] text-[#B8A6D9] leading-tight">
+                    <div className="text-[18px] text-[#B8A6D9] leading-tight">
                       {renderPassiveDesc(hero.id, lang)}
                     </div>
                     {stats && (
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-                        <StatChip icon="heart" value={stats.hp} label="HP" color="#FF6B5E" iconClass="w-6 h-6" textClass="text-[20px]" />
-                        <StatChip icon="sword" value={stats.atk} label="ATK" color="#FB7185" iconClass="w-6 h-6" textClass="text-[20px]" />
-                        <StatChip icon="income" value={`${formatMoney(stats.income)}/s`} label={t(lang, 'incomeWord')} color="#FFD23F" iconClass="w-6 h-6" textClass="text-[20px]" />
-                        <StatChip icon="crit" value={`${Math.round(stats.crit * 100)}%`} label={t(lang, 'critWord')} color="#FF7A00" iconClass="w-6 h-6" textClass="text-[20px]" />
+                        <StatChip icon="heart" value={stats.hp} label="HP" color="#FF6B5E" iconClass="w-6 h-6" textClass="text-[18px]" />
+                        <StatChip icon="sword" value={stats.atk} label="ATK" color="#FB7185" iconClass="w-6 h-6" textClass="text-[18px]" />
+                        <StatChip icon="income" value={`${formatMoney(stats.income)}/s`} label={t(lang, 'incomeWord')} color="#FFD23F" iconClass="w-6 h-6" textClass="text-[18px]" />
+                        <StatChip icon="crit" value={`${Math.round(stats.crit * 100)}%`} label={t(lang, 'critWord')} color="#FF7A00" iconClass="w-6 h-6" textClass="text-[18px]" />
                       </div>
                     )}
                   </div>
@@ -394,7 +394,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                         variant={canUnlock && cash >= unlockCashCost ? 'green' : 'gray'}
                         disabled={!canUnlock || cash < unlockCashCost}
                         onClick={() => onUnlockHero(hero.id, 'cash', activeRoomId)}
-                        className="!px-2.5 !py-1 text-[20px]"
+                        className="!px-2.5 !py-1 text-[18px]"
                       >
                         {t(lang, 'unlockBtn')} {formatMoney(unlockCashCost)}
                       </TactileButton>
@@ -402,7 +402,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                         variant={canUnlock && gems >= unlockGemCost ? 'gold' : 'gray'}
                         disabled={!canUnlock || gems < unlockGemCost}
                         onClick={() => onUnlockHero(hero.id, 'gems', activeRoomId)}
-                        className="!px-2.5 !py-1 text-[20px]"
+                        className="!px-2.5 !py-1 text-[18px]"
                       >
                         <span className="inline-flex items-center gap-1.5 tabular-nums"><GameIcon name="lock" className="w-5 h-5" /><GameIcon name="gem" className="w-5 h-5" />{unlockGemCost}</span>
                       </TactileButton>
@@ -411,7 +411,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                           variant={cash >= recruitCost ? 'blue' : 'gray'}
                           disabled={cash < recruitCost}
                           onClick={() => onRecruitHero(hero.id, recruitCost, activeRoomId)}
-                          className="!px-2.5 !py-1 text-[20px]"
+                          className="!px-2.5 !py-1 text-[18px]"
                         >
                           {t(lang, 'hireBtn')} {formatMoney(recruitCost)}
                         </TactileButton>
@@ -424,7 +424,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                         variant={inActiveRoom ? 'red' : 'green'}
                         disabled={!inActiveRoom && activeAssigned.length >= activeCap && activeCap > 0}
                         onClick={() => onAssignRoom(hero.id, inActiveRoom ? null : activeRoomId)}
-                        className="!px-2.5 !py-1 text-[20px]"
+                        className="!px-2.5 !py-1 text-[18px]"
                       >
                         {inActiveRoom ? t(lang, 'removeBtn') : `${t(lang, 'assignBtn')} ${getRoomName(lang, activeRoomId, activeRoomDef.defaultName)}`}
                       </TactileButton>
@@ -432,7 +432,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                         variant={canLevelUp && cash >= levelCashCost ? 'blue' : 'gray'}
                         disabled={!canLevelUp || cash < levelCashCost}
                         onClick={() => onLevelUpHero(hero.id, 'cash')}
-                        className="!px-2.5 !py-1 text-[20px]"
+                        className="!px-2.5 !py-1 text-[18px]"
                       >
                         <span className="inline-flex items-center gap-1.5 tabular-nums"><GameIcon name="levelUp" className="w-5 h-5" /><GameIcon name="banknote" className="w-5 h-5" />{formatMoney(levelCashCost)}<GameIcon name="shard" className="w-5 h-5" />{levelShardsNeeded}</span>
                       </TactileButton>
@@ -440,7 +440,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                         variant={canLevelUp && gems >= levelGemCost ? 'gold' : 'gray'}
                         disabled={!canLevelUp || gems < levelGemCost}
                         onClick={() => onLevelUpHero(hero.id, 'gems')}
-                        className="!px-2.5 !py-1 text-[20px]"
+                        className="!px-2.5 !py-1 text-[18px]"
                       >
                         <span className="inline-flex items-center gap-1.5 tabular-nums"><GameIcon name="levelUp" className="w-5 h-5" /><GameIcon name="gem" className="w-5 h-5" />{levelGemCost}</span>
                       </TactileButton>
@@ -448,7 +448,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                         variant={canStarUp && cash >= starCashCost ? 'gold' : 'gray'}
                         disabled={!canStarUp || cash < starCashCost}
                         onClick={() => onStarUpHero(hero.id, 'cash')}
-                        className="!px-2.5 !py-1 text-[20px]"
+                        className="!px-2.5 !py-1 text-[18px]"
                       >
                         <span className="inline-flex items-center gap-1.5 tabular-nums"><GameIcon name="star" className="w-5 h-5" /><GameIcon name="banknote" className="w-5 h-5" />{formatMoney(starCashCost)}<GameIcon name="shard" className="w-5 h-5" />{starShardsNeeded}</span>
                       </TactileButton>
