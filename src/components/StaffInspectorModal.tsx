@@ -25,6 +25,8 @@ import {
 } from '../utils/balance';
 import { getHeroLocalized, getRoomName, RARITY_LABELS, t } from '../utils/i18n';
 import { getHeroSkill, renderPassiveDesc, renderSkillDescSegments } from '../utils/passives';
+import { sheetBasicText, sheetTagline } from '../data/descriptions';
+import { RichText } from './RichText';
 import {
   HeroPixelPortrait, rarityCardClass,
   RoleTag,
@@ -291,6 +293,11 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                       <RoleTag role={selectedHero.role} lang={lang} /> ·{' '}
                       <RoomRoleTag roomRole={selectedHero.roomRole} lang={lang} />
                     </div>
+                    {sheetTagline(selectedHero.id, lang) && (
+                      <div className="text-[24px] italic text-[#E9D5FF] leading-tight break-words">
+                        “{sheetTagline(selectedHero.id, lang)}”
+                      </div>
+                    )}
                     {selectedOwned && (
                       <div className="flex flex-wrap items-center gap-2 mt-1">
                         <span className="text-[24px] font-display font-extrabold text-[#E9D5FF]">
@@ -382,6 +389,9 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                       <div className="text-[24px] font-display font-extrabold text-[#1CCAD8]">
                         {shardsAvail}/{unlockShardsNeeded} {t(lang, 'shardsLabel')}
                       </div>
+                      <div className="text-[20px] text-[#8B7BB8] font-semibold">
+                        {t(lang, 'universal_shard_name')} — <RichText text={t(lang, 'universal_shard_desc')} />
+                      </div>
                       <div className="w-40">
                         <SegmentedBar
                           percent={Math.min(100, Math.round((shardsAvail / Math.max(1, unlockShardsNeeded)) * 100))}
@@ -454,6 +464,12 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                       )
                     )}
                   </p>
+                  {sheetBasicText(selectedHero.id, lang) && (
+                    <p className="text-[#B8A6D9]">
+                      <span className="font-display font-extrabold text-[#E9D5FF]">{t(lang, 'basicLabel')}: </span>
+                      <RichText text={sheetBasicText(selectedHero.id, lang)!} />
+                    </p>
+                  )}
                   <p className="text-[22px] text-[#38BDF8]">{t(lang, 'manaAutoCastNote')}</p>
                 </div>
 

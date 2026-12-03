@@ -46,3 +46,8 @@ export const RichText: React.FC<{ text: string; className?: string }> = ({ text,
   if (last < text.length) parts.push(<span key={i++}>{text.slice(last)}</span>);
   return <span className={className}>{parts}</span>;
 };
+
+/** Plain-text version for toasts/canvas where markup cannot render. */
+export function stripRichText(text: string): string {
+  return text.replace(/\{(heal|dmg|magic|shield|buff|debuff|hp|mana|armor|mr|crit):([^}]+)\}/g, '$2');
+}

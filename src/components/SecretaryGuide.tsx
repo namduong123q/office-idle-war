@@ -24,7 +24,6 @@ export const SecretaryGuide: React.FC<SecretaryGuideProps> = ({ lang, scriptId, 
   if (lines.length === 0) return null;
   const line = lines[Math.min(idx, lines.length - 1)];
   const isLast = idx >= lines.length - 1;
-  const vi = lang === 'vi';
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-[70] flex justify-start pointer-events-none px-2 pb-2">
@@ -51,7 +50,7 @@ export const SecretaryGuide: React.FC<SecretaryGuideProps> = ({ lang, scriptId, 
         {/* Speech */}
         <div className="flex-1 min-w-0 p-2.5 flex flex-col">
           <p className="text-[22px] font-semibold text-[#F4ECFF] leading-tight break-words flex-1">
-            {vi ? line.vi : line.en}
+            {t(lang, line.key)}
           </p>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <span className="text-[20px] font-bold text-[#B8A6D9] tabular-nums">
@@ -65,7 +64,7 @@ export const SecretaryGuide: React.FC<SecretaryGuideProps> = ({ lang, scriptId, 
                 }}
                 className="px-3 py-2 min-h-11 text-[20px] leading-tight font-display font-extrabold text-[#B8A6D9] border-2 border-[#3B2A5A] bg-[#12081F] cursor-pointer active:translate-y-0.5"
               >
-                {t(lang, 'skipTutorial')}
+                {t(lang, 'sec_skip')}
               </button>
               <TactileButton
                 variant="green"
@@ -76,7 +75,7 @@ export const SecretaryGuide: React.FC<SecretaryGuideProps> = ({ lang, scriptId, 
                 }}
                 className="!px-3 !py-2 text-[22px]"
               >
-                {isLast ? t(lang, 'secretaryDone') : t(lang, 'secretaryNext')}
+                {isLast ? t(lang, 'sec_got_it') : t(lang, 'secretaryNext')}
               </TactileButton>
             </div>
           </div>

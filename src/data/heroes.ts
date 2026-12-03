@@ -10,6 +10,42 @@ import {
   RoomRole,
 } from '../types/game';
 import { EXTRA_HEROES } from './heroesExtra';
+import { HERO_PASSIVES, HERO_SKILLS, HeroSkillDef, ROLE_SKILLS } from './skills';
+
+// Skill description with numbers substituted from skills.ts (the numeric
+// source of truth) and wrapped in RichText markup so every screen that
+// shows skillDesc renders the same colored numbers as the inspector.
+function skillDescMarkup(skill: HeroSkillDef, lang: 'en' | 'vi'): string {
+  const raw = lang === 'vi' ? skill.descVi : skill.descEn;
+  const val = (token: string): string => {
+    switch (token) {
+      case 'dmg': return `${skill.dmgPct ?? 0}`;
+      case 'hits': return `${skill.hits ?? 1}`;
+      case 'radius': return `${skill.radius ?? 0}`;
+      case 'heal': return `${skill.healPct ?? 0}`;
+      case 'shield': return `${skill.shieldPct ?? 0}`;
+      case 'shieldSec': return `${skill.shieldSec ?? 0}`;
+      case 'slow': return `${skill.slowPct ?? 0}`;
+      case 'slowSec': return `${skill.slowSec ?? 0}`;
+      case 'stun': return `${skill.stunSec ?? 0}`;
+      case 'taunt': return `${skill.tauntSec ?? 0}`;
+      case 'buff': return `${skill.buffAspdPct ?? 0}`;
+      case 'dot': return `${skill.dotPct ?? 0}`;
+      case 'dotSec': return `${skill.dotSec ?? 0}`;
+      default: return '';
+    }
+  };
+  const kind = (token: string): string => {
+    if (token === 'dmg') return skill.dmgType === 'magic' ? 'magic' : 'dmg';
+    if (token === 'heal') return 'heal';
+    if (token === 'shield' || token === 'shieldSec') return 'shield';
+    if (token === 'buff') return 'buff';
+    if (token === 'dot' || token === 'dotSec') return skill.dmgType === 'magic' ? 'magic' : 'dmg';
+    if (token === 'hits') return 'dmg';
+    return 'debuff';
+  };
+  return raw.replace(/\{([a-zA-Z]+)\}/g, (_m, token) => `{${kind(token)}:${val(token)}}`);
+}
 import { HERO_STATS } from './heroStats';
 
 interface RawHeroSpec {
@@ -544,12 +580,12 @@ export const HEROES: HeroDef[] = [...RAW_HEROES, ...EXTRA_HEROES].map((spec, idx
     baseIncome: table?.income ?? base.income,
     skillName: spec.skillName,
     skillNameVi: spec.skillNameVi,
-    skillDesc: skills.en,
-    skillDescVi: skills.vi,
+    skillDesc: skillDescMarkup(HERO_SKILLS[spec.id] ?? ROLE_SKILLS[spec.role], 'en'),
+    skillDescVi: skillDescMarkup(HERO_SKILLS[spec.id] ?? ROLE_SKILLS[spec.role], 'vi'),
     econPassive: spec.econPassive ?? skills.econ,
     econPassiveVi: spec.econPassiveVi ?? skills.econVi,
-    combatPassive: spec.combatPassive ?? skills.combat,
-    combatPassiveVi: spec.combatPassiveVi ?? skills.combatVi,
+    combatPassive: HERO_PASSIVES[spec.id]?.descEn ?? spec.combatPassive ?? skills.combat,
+    combatPassiveVi: HERO_PASSIVES[spec.id]?.descVi ?? spec.combatPassiveVi ?? skills.combatVi,
     appearance: fullAppearance,
   };
 });

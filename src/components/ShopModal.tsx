@@ -55,6 +55,7 @@ import {
 import { ShardChip } from './RosterModal';
 import { sfx } from '../utils/sound';
 import { VipAvatar } from './VipFrames';
+import { RichText } from './RichText';
 import { Crown, ShieldCheck, Sparkles, Tag } from 'lucide-react';
 
 type PackKind = 'standard' | 'standard10' | 'premium' | 'country' | 'freeDaily' | 'event';
@@ -279,7 +280,13 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   💎 {state.purchasedGemsTotal.toLocaleString()} {t(lang, 'vipPurchasedGems')}
                 </div>
                 <div className="text-[22px] text-[#E9D5FF]">
-                  {currentVip ? `${t(lang, 'activePerk')}: ${lang === 'vi' ? currentVip.labelVi : currentVip.label}` : t(lang, 'reachVipOne')}
+                  {currentVip ? (
+                    <>
+                      {t(lang, 'activePerk')}: <RichText text={t(lang, `vip_perk_${currentVip.level}`)} />
+                    </>
+                  ) : (
+                    t(lang, 'reachVipOne')
+                  )}
                 </div>
               </div>
             </div>
@@ -329,6 +336,18 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   </button>
                 );
               })}
+            </div>
+            <div className="mt-2 space-y-0.5">
+              {VIP_PERKS.map((p) => (
+                <div
+                  key={p.level}
+                  className={`flex flex-wrap gap-x-2 text-[20px] font-semibold leading-tight ${state.vipLevel >= p.level ? 'text-[#F4ECFF]' : 'text-[#8B7BB8]'}`}
+                >
+                  <span className="font-display font-extrabold text-[#FFD23F] shrink-0">VIP {p.level}</span>
+                  <RichText text={t(lang, `vip_perk_${p.level}`)} />
+                  <span className="tabular-nums">· {p.minGems.toLocaleString()} 💎</span>
+                </div>
+              ))}
             </div>
           </div>
         </div>
@@ -451,7 +470,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
 
                       <div className="flex-1 w-full space-y-3">
                         <p className="text-[22px] text-[#E9D5FF] font-semibold leading-tight text-center sm:text-left">
-                          {allRevealed ? t(lang, 'allRevealed') : t(lang, 'tapRevealHint')}
+                          {allRevealed ? t(lang, 'allRevealed') : t(lang, 'pack_open_hint')}
                         </p>
                         <div className="flex flex-wrap items-start justify-center sm:justify-start gap-2">
                           {pulledCards.map((card, i) => {
@@ -788,7 +807,15 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   <div key={offer.id} className="relative card-gold-glow p-4 flex flex-col justify-between gap-3">
                     <div>
                       <div className="font-display font-extrabold text-xl text-[#FFD23F] text-stroke-dark">{offer.title}</div>
-                      <p className="text-[24px] text-[#E9D5FF] mt-1">{offer.desc}</p>
+                      <p className="text-[24px] text-[#E9D5FF] mt-1">
+                      {offer.kind === 'starter' ? (
+                        <RichText text={t(lang, 'shop_starter_desc')} />
+                      ) : offer.kind === 'monthly' ? (
+                        <RichText text={t(lang, 'shop_monthly_desc')} />
+                      ) : (
+                        offer.desc
+                      )}
+                    </p>
                       <p className="text-[22px] text-[#34D399] font-bold mt-1">
                         +{vipGemsForProduct(offer).toLocaleString()} VIP 💎
                       </p>
@@ -861,6 +888,8 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     {t(lang, 'battlePassTitle')} ({state.battlePass.points} {t(lang, 'pointsWord')})
                   </div>
                   <div className="text-[24px] text-[#E9D5FF]">{t(lang, 'battlePassDesc')}</div>
+                  <p className="text-[22px] text-[#B8A6D9] font-semibold mt-1"><RichText text={t(lang, 'shop_pass_desc')} /></p>
+                  <p className="text-[22px] text-[#B8A6D9] font-semibold"><RichText text={t(lang, 'shop_passplus_desc')} /></p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {BATTLE_PASS_OFFERS.map((bp) => (

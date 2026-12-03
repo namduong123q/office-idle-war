@@ -185,6 +185,7 @@ import { AlmanacModal } from './components/AlmanacModal';
 import { SettingsModal } from './components/SettingsModal';
 import { BranchChoiceModal, CompanyModal } from './components/CompanyModal';
 import { SecretaryGuide } from './components/SecretaryGuide';
+import { RichText } from './components/RichText';
 import { KeyRound, ShieldAlert } from 'lucide-react';
 
 const SAVE_KEY = 'office_idle_war_rooms_v3';
@@ -903,6 +904,7 @@ export default function App() {
     tab: 'staff' | 'trap';
   } | null>(null);
   const [activeBattle, setActiveBattle] = useState<BattleLaunchConfig | null>(null);
+  const [battleSeenBefore, setBattleSeenBefore] = useState<EnemyType[]>([]);
   const activeBattleRef = useRef<BattleLaunchConfig | null>(null);
   activeBattleRef.current = activeBattle;
   const [offlinePopup, setOfflinePopup] = useState<{
@@ -1100,7 +1102,7 @@ export default function App() {
         })
       );
     } catch {
-      showToast(t(stateRef.current.language, 'saveStorageFull'));
+      showToast(t(stateRef.current.language, 'err_save_failed'));
     }
   };
   useEffect(() => {
@@ -1243,7 +1245,7 @@ export default function App() {
   const handleCallAuditNow = () => {
     if (activeAuditWaveRef.current.active) return;
     if (state.gems < 10) {
-      showToast(t(lang, 'notEnoughGems'));
+      showToast(t(lang, 'err_insufficient_gems'));
       return;
     }
     setState((p) => ({ ...p, gems: p.gems - 10 }));
@@ -1255,7 +1257,7 @@ export default function App() {
     if (!waveCtrl.active || waveCtrl.shredderCharges > 0) return;
     const cost = shredderRebuyCost(waveCtrl.waveGoldEstimate);
     if (state.cash < cost) {
-      showToast(t(lang, 'notEnoughCash'));
+      showToast(t(lang, 'err_insufficient_cash'));
       return;
     }
     setState((p) => ({ ...p, cash: p.cash - cost }));
@@ -2251,7 +2253,7 @@ if (breachedCompany || winWave) {
     }
     const cost = roomUnlockCost(nextDef, state);
     if (state.cash < cost) {
-      showToast(t(lang, 'notEnoughCash'));
+      showToast(t(lang, 'err_insufficient_cash'));
       return;
     }
     sfx.victory();
@@ -2272,7 +2274,7 @@ if (breachedCompany || winWave) {
     ).length;
     const cost = heroRecruitCost(hero, ownedInCompany);
     if (state.cash < cost) {
-      showToast(t(lang, 'notEnoughCash'));
+      showToast(t(lang, 'err_insufficient_cash'));
       return;
     }
     sfx.victory();
@@ -2341,7 +2343,7 @@ if (breachedCompany || winWave) {
     const hero = HERO_BY_ID[heroId];
     if (!hero || state.ownedHeroes[heroId]) return;
     const shardsNeeded = UNLOCK_SHARDS[hero.rarity];
-    if (shardsAvailable(hero) < shardsNeeded) return;
+    if (shardsAvailable(hero) < shardsNeeded) { showToast(t(lang, 'err_insufficient_shards')); return; }
     const cashCost = heroUnlockCash(hero.rarity, hero.country);
     const gemCost = UNLOCK_GEMS[hero.rarity];
     if (payWith === 'cash' ? state.cash < cashCost : state.gems < gemCost) return;
@@ -2376,7 +2378,7 @@ if (breachedCompany || winWave) {
     const owned = state.ownedHeroes[heroId];
     if (!hero || !owned || owned.level >= 20) return;
     const shardsNeeded = heroLevelUpShards(owned.level, hero.rarity);
-    if (shardsAvailable(hero) < shardsNeeded) return;
+    if (shardsAvailable(hero) < shardsNeeded) { showToast(t(lang, 'err_insufficient_shards')); return; }
     const cashCost = heroUpgradeCost(hero, owned.level);
     const gemCost = gemsForCash(cashCost, hero.country);
     if (payWith === 'cash' ? state.cash < cashCost : state.gems < gemCost) return;
@@ -2409,7 +2411,7 @@ if (breachedCompany || winWave) {
     const owned = state.ownedHeroes[heroId];
     if (!hero || !owned || owned.stars >= 5) return;
     const shardsNeeded = heroStarUpShards(owned.stars);
-    if (shardsAvailable(hero) < shardsNeeded) return;
+    if (shardsAvailable(hero) < shardsNeeded) { showToast(t(lang, 'err_insufficient_shards')); return; }
     const cashCost = heroStarUpCash(hero.rarity, owned.stars, hero.country);
     const gemCost = gemsForCash(cashCost, hero.country);
     if (payWith === 'cash' ? state.cash < cashCost : state.gems < gemCost) return;
@@ -2793,6 +2795,9 @@ if (breachedCompany || winWave) {
 
   const handleLaunchStage = (stage: StageDef) => {
     setActiveModal(null);
+    // Snapshot seen enemies BEFORE this stage teaches them, so the battle
+    // prep can still introduce genuinely new enemy types.
+    setBattleSeenBefore(state.seenEnemies);
     // Almanac learns every enemy type in the stage.
     const stageTypes = stageEnemyCounts(stage).map((e) => e.type);
     setState((p) => ({
@@ -2902,6 +2907,10 @@ if (breachedCompany || winWave) {
       return next;
     });
     setActiveBattle(null);
+    if (config.mode === 'campaign' && !state.secretary.skipped && !state.testMode) {
+      const scriptId = won ? 'victory' : 'defeat';
+      if (!state.secretary.seen[scriptId]) setSecretaryScript(scriptId);
+    }
   };
 
   // ---- Companies: switch / open branch (Sell or Keep) / sell ----
@@ -3020,7 +3029,7 @@ if (breachedCompany || winWave) {
     if (state.playerLevel < pet.unlockLevel) return;
     const cost = Math.round(pet.priceCash * (COUNTRY_BY_ID[state.activeCountry]?.costMultiplier ?? 1));
     if (state.cash < cost) {
-      showToast(t(lang, 'notEnoughCash'));
+      showToast(t(lang, 'err_insufficient_cash'));
       return;
     }
     sfx.victory();
@@ -3127,13 +3136,18 @@ if (breachedCompany || winWave) {
     };
     if (!seen.greeting) return show('greeting');
     if (branchChoice) return show('branch');
-    if (activeModal === 'campaign') return show('campaign');
+    if (activeModal === 'campaign') {
+      const clearedStages = state.branches[state.activeCountry]?.highestStageCleared ?? 0;
+      if (clearedStages >= 9 && !seen.warning_boss) return show('warning_boss');
+      if (seen.defeat && !seen.low_hp) return show('low_hp');
+      return show('campaign');
+    }
     if (activeModal === 'shop') return show('pack');
     if (activeModal === 'arena') return show('arena');
     if (state.tutorialStep === 0) return show('hire');
     if (state.tutorialStep === 1) return show('collect');
     if (state.tutorialStep === 2) return show('upgrade');
-  }, [enteredGame, secretaryScript, state.secretary, state.tutorialStep, activeModal, branchChoice, state.testMode]);
+  }, [enteredGame, secretaryScript, state.secretary, state.tutorialStep, activeModal, branchChoice, state.testMode, state.branches, state.activeCountry]);
 
   const handleSecretaryDone = (scriptId: string) => {
     setSecretaryScript(null);
@@ -3381,8 +3395,9 @@ if (breachedCompany || winWave) {
       {enteredGame && state.tutorialStep < 3 && !secretaryScript && (
         <div className="shrink-0 bg-gradient-to-r from-[#3D2514] via-[#2B173D] to-[#3D2514] border-b-2 border-[#FFB703] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[22px]">
           <span className="font-display font-extrabold text-[#FFD23F] break-words leading-tight min-w-0 flex-1">
-            {state.tutorialStep === 0
-              ? t(lang, 'tutStep0')
+            {state.tutorialStep === 0 ? (
+              <RichText text={t(lang, 'tutStep0')} />
+            )
               : state.tutorialStep === 1
               ? t(lang, 'tutStep1')
               : t(lang, 'tutStep2')}
@@ -3531,7 +3546,7 @@ if (breachedCompany || winWave) {
           onRevenge={(log) => {
             const cost = state.vipLevel >= 7 ? 0 : 10;
             if (state.gems < cost) {
-              showToast(t(lang, 'notEnoughGems'));
+              showToast(t(lang, 'err_insufficient_gems'));
               return;
             }
             setState((p) => ({ ...p, gems: p.gems - cost }));
@@ -3859,6 +3874,7 @@ if (breachedCompany || winWave) {
               {t(lang, 'claim')}
             </TactileButton>
             <div className="text-[20px] font-bold text-[#8F7CC9]">{t(lang, 'offlineGrantedNote')}</div>
+            <div className="text-[20px] font-bold text-[#8F7CC9]">{t(lang, 'offline_cap_note')}</div>
           </div>
         </WoodModal>
       )}
@@ -3891,7 +3907,7 @@ if (breachedCompany || winWave) {
           relics={state.relics as unknown as Record<string, number>}
           equippedPets={branch?.equippedPets ?? []}
           activeCountry={state.activeCountry}
-          seenEnemies={state.seenEnemies}
+          seenEnemies={battleSeenBefore}
           gems={state.gems}
           onSpendGems={(n) => setState((p) => ({ ...p, gems: Math.max(0, p.gems - n) }))}
           vipFrameId={state.vipFrameId}

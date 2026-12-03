@@ -12,6 +12,9 @@ import {
 import { HEROES, HERO_BY_ID } from '../data/heroes';
 import { ENEMY_BY_ID } from '../data/enemies';
 import { BattleCanvas } from '../canvas/BattleCanvas';
+import { RichText } from './RichText';
+import { WarningBoardModal } from './WarningBoardModal';
+import { enemyDescText, enemySkillText } from '../data/descriptions';
 import { formatMoney, getEnemyGold, getHeroCombatStats } from '../utils/balance';
 import { shredderRebuyCost } from '../utils/combat';
 import { stageEnemyCounts, stageEnemyPower } from '../data/stages';
@@ -313,8 +316,13 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
           </div>
         )}
 
+        {/* Formidable enemies get the full warning board on first sight */}
+        {phase === 'prepare' && newEnemyType && !introDismissed && ['undercover_auditor', 'audit_robot', 'chief_inspector', 'copycat_auditor'].includes(newEnemyType) && (
+          <WarningBoardModal lang={lang} enemyType={newEnemyType} onClose={() => setIntroDismissed(true)} />
+        )}
+
         {/* New-enemy introduction */}
-        {phase === 'prepare' && newEnemyType && !introDismissed && (
+        {phase === 'prepare' && newEnemyType && !introDismissed && !['undercover_auditor', 'audit_robot', 'chief_inspector', 'copycat_auditor'].includes(newEnemyType) && (
           <div className="absolute top-3 right-3 max-w-[340px] card-plum p-3 space-y-1 z-10">
             <div className="text-[20px] font-display font-extrabold text-[#FB7185] uppercase">
               {t(lang, 'newEnemyTitle')}
@@ -323,8 +331,17 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
               {getEnemyLocalized(lang, ENEMY_BY_ID[newEnemyType]).name}
             </div>
             <div className="text-[20px] text-[#E9D5FF] leading-tight">
-              {getEnemyLocalized(lang, ENEMY_BY_ID[newEnemyType]).mechanic}
+              {enemyDescText(newEnemyType, lang) ? (
+                <RichText text={enemyDescText(newEnemyType, lang)!} />
+              ) : (
+                getEnemyLocalized(lang, ENEMY_BY_ID[newEnemyType]).mechanic
+              )}
             </div>
+            {enemySkillText(newEnemyType, lang) && (
+              <div className="text-[20px] text-[#FCA5A5] leading-tight">
+                <RichText text={enemySkillText(newEnemyType, lang)!} />
+              </div>
+            )}
             <div className="text-[20px] text-[#34D399] leading-tight">
               💡 {getEnemyLocalized(lang, ENEMY_BY_ID[newEnemyType]).counterTip}
             </div>
@@ -343,8 +360,15 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                   battleResult.won ? 'text-[#34D399]' : 'text-[#FB7185]'
                 }`}
               >
-                {battleResult.won ? t(lang, 'victory') : t(lang, 'defeat')}
+                {config.mode === 'campaign'
+                  ? t(lang, battleResult.won ? 'campaign_victory_title' : 'campaign_defeat_title')
+                  : battleResult.won ? t(lang, 'victory') : t(lang, 'defeat')}
               </h3>
+              {config.mode === 'campaign' && (
+                <p className="text-[24px] text-[#E9D5FF] font-semibold -mt-2">
+                  {t(lang, battleResult.won ? 'campaign_victory_body' : 'campaign_defeat_body')}
+                </p>
+              )}
 
               <div className="card-plum p-3 space-y-1.5 text-[28px] text-[#F4ECFF]">
                 <div className="flex flex-wrap items-center justify-center gap-1.5 text-center">

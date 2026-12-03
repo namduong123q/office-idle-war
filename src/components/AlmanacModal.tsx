@@ -5,6 +5,8 @@ import { ENEMIES } from '../data/enemies';
 import { COUNTRIES } from '../data/countries';
 import { ROOM_BY_ID } from '../data/rooms';
 import { getEnemyStats } from '../utils/balance';
+import { enemyDescText, enemySkillText, sheetTagline } from '../data/descriptions';
+import { RichText } from './RichText';
 import { getHeroSkill, renderPassiveDesc, renderSkillDescSegments } from '../utils/passives';
 import { enemySpritePath } from '../canvas/artManifest';
 import {
@@ -158,6 +160,9 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
                         <div className="font-display font-extrabold text-lg text-[#FFD23F]">
                           {hLoc.name} ({selectedHero.realName})
                         </div>
+                        {sheetTagline(selectedHero.id, lang) && (
+                          <div className="italic text-[#E9D5FF]">“{sheetTagline(selectedHero.id, lang)}”</div>
+                        )}
                         <div className="flex items-center gap-2 flex-wrap">
                           <RoleTag role={selectedHero.role} lang={lang} />
                           <RoomRoleTag roomRole={selectedHero.roomRole} lang={lang} />
@@ -244,7 +249,18 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
                         <span>{t(lang, 'roleUpper')}: {eLoc.roleLabel.toUpperCase()}</span>
                         <span>· {t(lang, 'toughnessUpper')}: {eLoc.toughness.toUpperCase()}</span>
                       </div>
-                      <p className="text-[24px] text-[#E9D5FF]">{eLoc.mechanic}</p>
+                      {enemyDescText(e.id, lang) ? (
+                        <p className="text-[24px] text-[#E9D5FF]">
+                          <RichText text={enemyDescText(e.id, lang)!} />
+                        </p>
+                      ) : (
+                        <p className="text-[24px] text-[#E9D5FF]">{eLoc.mechanic}</p>
+                      )}
+                      {enemySkillText(e.id, lang) && (
+                        <p className="text-[24px] text-[#FCA5A5]">
+                          <RichText text={enemySkillText(e.id, lang)!} />
+                        </p>
+                      )}
                       <div className="text-[24px] font-bold text-[#34D399]">
                         {t(lang, 'counterUpper')}: {eLoc.counterTip}
                       </div>

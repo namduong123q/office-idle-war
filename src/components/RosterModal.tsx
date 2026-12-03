@@ -29,6 +29,8 @@ import {
   roomStaffCap,
 } from '../utils/balance';
 import { getHeroSkill, renderPassiveDesc, renderSkillDescSegments } from '../utils/passives';
+import { sheetBasicText, sheetTagline } from '../data/descriptions';
+import { RichText } from './RichText';
 import { getCountryName, getHeroLocalized, getRoleName, getRoomName, getRoomRoleName, t } from '../utils/i18n';
 import { HeroPixelPortrait, RarityShield, RoleTag, TactileButton, WoodModal, rarityCardClass } from './ChunkyUI';
 import { sfx } from '../utils/sound';
@@ -152,7 +154,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
               <div className="font-display font-extrabold text-[32px] text-[#FFD23F] text-stroke-sm">
                 {t(lang, 'firstHireTitle')}
               </div>
-              <div className="text-[24px] text-[#E9D5FF]">{t(lang, 'firstHireDesc')}</div>
+              <div className="text-[24px] text-[#E9D5FF]"><RichText text={t(lang, 'firstHireDesc')} /></div>
             </div>
             <TactileButton
               variant={cash >= 50 ? 'green' : 'gray'}
@@ -350,6 +352,15 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                         )
                       )}
                     </div>
+                    {sheetTagline(hero.id, lang) && (
+                      <div className="text-[20px] italic text-[#E9D5FF] leading-tight">“{sheetTagline(hero.id, lang)}”</div>
+                    )}
+                    {sheetBasicText(hero.id, lang) && (
+                      <div className="text-[20px] text-[#B8A6D9] leading-tight">
+                        <span className="font-display font-extrabold text-[#E9D5FF]">{t(lang, 'basicLabel')}: </span>
+                        <RichText text={sheetBasicText(hero.id, lang)!} />
+                      </div>
+                    )}
                     <div className="text-[20px] text-[#B8A6D9] leading-tight">
                       {renderPassiveDesc(hero.id, lang)}
                     </div>

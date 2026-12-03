@@ -57,6 +57,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       <div className="space-y-3.5">
         {/* Account & Cloud Save */}
         <div className="card-gold-glow p-3 space-y-2">
+          <div className="font-display font-extrabold text-[28px] text-[#FFD23F]">{t(lang, 'settings_account')}</div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <VipAvatar avatar={state.account.avatarId} image={state.account.avatarImage} frameLevel={state.vipFrameId} size={56} />
@@ -86,7 +87,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {state.account.provider === 'guest' && (
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#3B2161]">
               <span className="text-[22px] text-[#FB7185] font-bold flex items-center gap-1">
-                <Link2 className="w-3.5 h-3.5" /> {t(lang, 'linkGuestSave')}:
+                <Link2 className="w-3.5 h-3.5" /> {t(lang, 'settings_link_account')}:
               </span>
               <div className="flex gap-1.5">
                 <TactileButton variant="blue" onClick={() => onLinkAccount('google')} className="!px-2 !py-0.5 text-[20px]">
@@ -221,19 +222,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <TactileButton variant="blue" onClick={onRestorePurchases} className="text-[24px]">
             <span className="flex items-center justify-center gap-1">
-              <ShieldCheck className="w-3.5 h-3.5" /> {t(lang, 'restorePurchasesBtn')}
+              <ShieldCheck className="w-3.5 h-3.5" /> {t(lang, 'settings_restore')}
             </span>
           </TactileButton>
           <TactileButton variant="gray" onClick={() => setShowLegal((v) => !v)} className="text-[24px]">
             <span className="flex items-center justify-center gap-1">
-              <FileText className="w-3.5 h-3.5" /> {t(lang, 'privacyTermsBtn')}
+              <FileText className="w-3.5 h-3.5" /> {t(lang, 'settings_privacy')}
+            </span>
+          </TactileButton>
+          <TactileButton variant="gray" onClick={() => setShowLegal((v) => !v)} className="text-[24px]">
+            <span className="flex items-center justify-center gap-1">
+              <FileText className="w-3.5 h-3.5" /> {t(lang, 'settings_terms')}
             </span>
           </TactileButton>
           <TactileButton variant="blue" onClick={onSimulateOffline8h} className="text-[24px]">
             {t(lang, 'simulateOffline')}
           </TactileButton>
           <TactileButton variant="gold" onClick={onReplayTutorial} className="text-[24px]">
-            👩‍💼 {t(lang, 'replayTutorial')}
+            👩‍💼 {t(lang, 'settings_tutorial')}
           </TactileButton>
           <TactileButton variant="red" onClick={() => setConfirmAction('reset')} className="text-[24px]">
             <span className="flex items-center justify-center gap-1">

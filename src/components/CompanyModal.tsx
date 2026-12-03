@@ -16,6 +16,7 @@ import {
 import { getCountryName, t } from '../utils/i18n';
 import { sfx } from '../utils/sound';
 import { TactileButton, WoodModal } from './ChunkyUI';
+import { RichText } from './RichText';
 import { VipAvatar } from './VipFrames';
 
 interface CompanyModalProps {
@@ -29,6 +30,16 @@ interface CompanyModalProps {
 }
 
 type Tab = 'companies' | 'leaderboard' | 'relics' | 'mail';
+
+// Relic id -> text-pack key suffix (relic_<suffix>_name/_desc).
+const RELIC_PACK_KEYS: Record<string, string> = {
+  golden_charter: 'income',
+  iron_contract: 'hp',
+  audit_bounty: 'atk',
+  turbo_clock: 'crit',
+  midnight_vault: 'offline',
+  guild_discount: 'shard',
+};
 
 export const CompanyModal: React.FC<CompanyModalProps> = ({
   state,
@@ -128,7 +139,7 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
                       <div className="text-[22px] font-bold text-[#B8A6D9] tabular-nums">
                         {formatMoney(cashHere)} · {formatMoney(rate)}/s · {t(lang, 'campaignCleared')} {b.highestStageCleared}/30
                         {(b.inheritedSpeedPerRoom ?? 0) > 0 && (
-                          <span className="text-[#34D399]"> · {t(lang, 'inheritedSpeed')}: +{formatMoney(b.inheritedSpeedPerRoom)}/s</span>
+                          <span className="text-[#34D399]"> · {t(lang, 'sell_speed_split').replace('{amount}', formatMoney(b.inheritedSpeedPerRoom))}</span>
                         )}
                       </div>
                     )}
@@ -143,6 +154,14 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
                       {preview.sellable && activeCompanies.length >= 2 && (
                         confirmSell === c.id ? (
                           <>
+                            <div className="w-full rounded-lg bg-[#2A0A0A] border border-red-900 p-2">
+                              <div className="font-display font-extrabold text-[24px] text-red-300">{t(lang, 'sell_confirm_title')}</div>
+                              <p className="text-[22px] text-[#F4ECFF] font-semibold">
+                                {t(lang, 'sell_confirm_body')
+                                  .replace('{stars}', preview.prestige.toLocaleString())
+                                  .replace('{insurance}', preview.insurance.toLocaleString())}
+                              </p>
+                            </div>
                             <TactileButton
                               variant="red"
                               onClick={() => {
@@ -220,6 +239,7 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
               ))}
             </div>
             <p className="text-[22px] text-[#B8A6D9] font-semibold">{t(lang, 'weeklyRewardHint')}</p>
+            <p className="text-[22px] text-[#8B7BB8] font-semibold">{t(lang, 'prestige_desc')}</p>
           </div>
         )}
 
@@ -231,15 +251,17 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
               const maxed = lv >= r.maxLevel;
               const cost = relicUpgradeCost(r, lv);
               const afford = state.insuranceCash >= cost;
+              const packKey = RELIC_PACK_KEYS[r.id];
               return (
                 <div key={r.id} className="card-plum p-3 flex flex-wrap items-center justify-between gap-2 flex-wrap">
                   <div className="min-w-0">
                     <div className="font-display font-extrabold text-[28px] text-[#FFD23F]">
-                      {vi ? r.nameVi ?? r.name : r.name}
+                      {packKey ? t(lang, `relic_${packKey}_name`) : vi ? r.nameVi ?? r.name : r.name}
                       <span className="ml-2 text-[20px] text-[#B8A6D9]">{t(lang, r.tier === 'common' ? 'tierCommon' : r.tier === 'rare' ? 'tierRare' : 'tierLegendary')} · {t(lang, 'level')} {lv}/{r.maxLevel}</span>
                     </div>
-                    <div className="text-[22px] text-[#B8A6D9] font-semibold">{vi ? r.descVi ?? r.desc : r.desc}</div>
-                    <div className="text-[22px] text-[#34D399] font-bold">{vi ? r.effectVi ?? r.effectPerLevel : r.effectPerLevel}</div>
+                    <div className="text-[22px] text-[#B8A6D9] font-semibold">
+                      {packKey ? <RichText text={t(lang, `relic_${packKey}_desc`)} /> : vi ? r.descVi ?? r.desc : r.desc}
+                    </div>
                   </div>
                   <TactileButton
                     variant={maxed ? 'gray' : afford ? 'green' : 'gray'}
@@ -257,8 +279,9 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
 
         {tab === 'mail' && (
           <div className="space-y-2">
+            <div className="font-display font-extrabold text-[26px] text-[#FFD23F]">{t(lang, 'mail_title')}</div>
             {state.mail.length === 0 && (
-              <p className="text-[28px] text-[#B8A6D9] font-semibold">{t(lang, 'mailEmpty')}</p>
+              <p className="text-[28px] text-[#B8A6D9] font-semibold">{t(lang, 'mail_empty')}</p>
             )}
             {[...state.mail].reverse().map((m) => (
               <div key={m.id} className="card-plum p-3 space-y-1">
@@ -274,7 +297,7 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
                     <span className="text-[22px] font-extrabold text-[#34D399]">{t(lang, 'claimedLabel')}</span>
                   ) : (
                     <TactileButton variant="green" onClick={() => onClaimMail(m.id)} className="!px-3 !py-1 text-[22px]">
-                      {t(lang, 'claim')}
+                      {t(lang, 'mail_claim')}
                     </TactileButton>
                   )}
                 </div>
@@ -319,7 +342,7 @@ export const BranchChoiceModal: React.FC<BranchChoiceModalProps> = ({
   const newDef = COUNTRY_BY_ID[newCountry];
   const oldDef = COUNTRY_BY_ID[oldCountry];
   return (
-    <WoodModal title={t(lang, 'branchChoiceTitle')} onClose={onCancel} maxWidth="max-w-lg" lang={lang}>
+    <WoodModal title={t(lang, 'branch_open')} onClose={onCancel} maxWidth="max-w-lg" lang={lang}>
       <div className="space-y-3">
         <p className="text-[28px] font-semibold text-[#F4ECFF]">
           {t(lang, 'branchChoiceDesc')} {newDef?.flag} {newDef ? getCountryName(lang, newDef) : newCountry}
@@ -331,18 +354,29 @@ export const BranchChoiceModal: React.FC<BranchChoiceModalProps> = ({
           <div>⭐ {t(lang, 'prestigeStars')}: +{preview.prestige.toLocaleString()}</div>
           <div>🛡️ {t(lang, 'insuranceCashLabel')}: +{preview.insurance.toLocaleString()}</div>
           <div>
-            {t(lang, 'speedSplitLabel')}: +{formatExactMoney(preview.speedPerRoomEach, lang)}/s {t(lang, 'perRoomEach')}
+            {t(lang, 'sell_speed_split').replace('{amount}', formatExactMoney(preview.speedPerRoomEach, lang))}
           </div>
           <div>{t(lang, 'shardRefundNote')}</div>
+          <p className="text-[20px] text-[#8B7BB8]">{t(lang, 'prestige_desc')}</p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <TactileButton variant="gold" onClick={onSellAndOpen} className="w-full !py-2.5 text-[28px]">
-            {t(lang, 'sellAndOpen')}
-          </TactileButton>
-          <TactileButton variant="blue" onClick={onKeepAndOpen} className="w-full !py-2.5 text-[28px]">
-            {t(lang, 'keepAndOpen')}
-          </TactileButton>
+          <div className="space-y-1">
+            <TactileButton variant="gold" onClick={onSellAndOpen} className="w-full !py-2.5 text-[28px]">
+              {t(lang, 'sellAndOpen')}
+            </TactileButton>
+            <p className="text-[20px] text-[#B8A6D9] font-semibold">{t(lang, 'branch_sell_desc')}</p>
+            <p className="text-[20px] text-[#FB7185] font-semibold">👩‍💼 {t(lang, 'sec_branch_warn')}</p>
+          </div>
+          <div className="space-y-1">
+            <TactileButton variant="blue" onClick={onKeepAndOpen} className="w-full !py-2.5 text-[28px]">
+              {t(lang, 'keepAndOpen')}
+            </TactileButton>
+            <p className="text-[20px] text-[#B8A6D9] font-semibold">{t(lang, 'branch_keep_desc')}</p>
+          </div>
         </div>
+        <TactileButton variant="gray" onClick={onCancel} className="w-full !py-2 text-[24px]">
+          {t(lang, 'branch_sell_later')}
+        </TactileButton>
         <p className="text-[22px] text-[#8B7BB8] font-semibold">{t(lang, 'keepNote')}</p>
       </div>
     </WoodModal>

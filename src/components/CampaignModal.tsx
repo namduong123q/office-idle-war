@@ -130,6 +130,7 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
               </span>
               <span className="text-[#FB7185]">{t(lang, 'eliteBossNote')}</span>
             </div>
+            <p className="text-[20px] text-[#8B7BB8] font-semibold mb-2">{t(lang, 'campaign_locked')}</p>
 
             <div className="space-y-2.5 relative">
               {rows.map((rowStages, rIdx) => {
@@ -191,13 +192,18 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
                             </div>
 
                             {unlockHero ? (
-                              <div className="mt-0.5 flex items-center gap-0.5">
-                                <HeroPixelPortrait
-                                  hero={unlockHero}
-                                  size={34}
-                                  locked={!alreadyOwned}
-                                />
-                                <Sparkles className="w-3 h-3 text-[#FFD23F]" />
+                              <div className="mt-0.5 flex flex-col items-center gap-0.5">
+                                <div className="flex items-center gap-0.5">
+                                  <HeroPixelPortrait
+                                    hero={unlockHero}
+                                    size={34}
+                                    locked={!alreadyOwned}
+                                  />
+                                  <Sparkles className="w-3 h-3 text-[#FFD23F]" />
+                                </div>
+                                <span className="text-[18px] font-display font-extrabold text-[#FFD23F] leading-tight text-center">
+                                  {t(lang, 'campaign_stage_hero')}
+                                </span>
                               </div>
                             ) : (
                               <span
@@ -210,9 +216,9 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
                                 }`}
                               >
                                 {st.isBoss
-                                  ? t(lang, 'bossWord')
+                                  ? t(lang, 'campaign_stage_boss')
                                   : st.isElite
-                                  ? t(lang, 'eliteWord')
+                                  ? t(lang, 'campaign_stage_mini_boss')
                                   : `${st.slotsAvailable} ${t(lang, 'slotsWord')}`}
                               </span>
                             )}
@@ -248,6 +254,9 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
                 >
                   {previewStage.difficultyLabel}
                 </span>
+                {previewStage.isElite && !previewStage.isBoss && (
+                  <span className="text-[22px] text-[#FB7185] font-semibold">{t(lang, 'campaign_stage_elite')}</span>
+                )}
               </div>
 
               <div className="text-[24px] text-[#E9D5FF] flex items-center flex-wrap gap-x-3 gap-y-1 font-semibold">

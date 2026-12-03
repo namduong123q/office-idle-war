@@ -6,7 +6,67 @@
 //   mr=light purple, crit=orange.
 
 import { Language } from '../types/game';
-import { PassiveDef, SkillDef } from './combatStats';
+import { PassiveDef, SHEET_PET, SHEET_STAFF, SkillDef } from './combatStats';
+import { t } from '../utils/i18n';
+
+// ---------------------------------------------------------------------------
+// Text-pack prose (owner-approved voice). Numbers inside the prose were
+// reconciled against combatStats.ts at apply time and are guarded by
+// scripts/check-text-numbers.py — combatStats stays the numeric truth.
+// ---------------------------------------------------------------------------
+
+const HERO_PACK_SLUG: Record<string, string> = { aegis_director: 'shadow_executive' };
+const ENEMY_PACK_SLUG: Record<string, string> = { tax_sprinter: 'sprinter', audit_drone: 'drone_operator' };
+
+export function heroPackSlug(heroId: string): string {
+  return HERO_PACK_SLUG[heroId] ?? heroId;
+}
+export function enemyPackSlug(enemyType: string): string {
+  return ENEMY_PACK_SLUG[enemyType] ?? enemyType;
+}
+
+function packText(lang: Language, key: string): string | null {
+  const v = t(lang, key);
+  return v && v !== key ? v : null;
+}
+
+export function sheetTagline(heroId: string, lang: Language): string | null {
+  return packText(lang, `hero_${heroPackSlug(heroId)}_tagline`);
+}
+export function sheetBasicText(heroId: string, lang: Language): string | null {
+  return packText(lang, `hero_${heroPackSlug(heroId)}_basic`);
+}
+/** Pack skill prose + generated mana note (mana numbers stay dynamic). */
+export function sheetSkillText(heroId: string, manaCap: number, lang: Language): string | null {
+  let prose = packText(lang, `hero_${heroPackSlug(heroId)}_skill`);
+  if (!prose) return null;
+  // Pack prose often opens with the skill name; the UI already prints the
+  // name as a heading, so drop the duplicated prefix.
+  const skillId = SHEET_STAFF[heroId]?.skill.id ?? (heroId === 'office_cat' ? SHEET_PET.skill.id : undefined);
+  if (skillId) {
+    const name = skillName(skillId, lang);
+    for (const sep of [' — ', ' – ', ' - ', ': ']) {
+      if (prose.startsWith(name + sep)) {
+        prose = prose.slice(name.length + sep.length);
+        prose = prose.charAt(0).toUpperCase() + prose.slice(1);
+        break;
+      }
+    }
+  }
+  return `${prose} ${clause('manaNote', lang, manaCap, manaCap)}`;
+}
+export function sheetPassiveText(heroId: string, lang: Language): string | null {
+  return packText(lang, `hero_${heroPackSlug(heroId)}_passive`);
+}
+export function enemyDescText(enemyType: string, lang: Language): string | null {
+  return packText(lang, `enemy_${enemyPackSlug(enemyType)}_desc`);
+}
+export function enemySkillText(enemyType: string, lang: Language): string | null {
+  return packText(lang, `enemy_${enemyPackSlug(enemyType)}_skill`);
+}
+export function enemyWarnText(enemyType: string, lang: Language): string | null {
+  return packText(lang, `enemy_${enemyPackSlug(enemyType)}_warn`);
+}
 
 type ClauseKey =
   | 'dmgAtk' | 'dmgMatk' | 'hits' | 'lastHit' | 'radius' | 'stun' | 'slow'
