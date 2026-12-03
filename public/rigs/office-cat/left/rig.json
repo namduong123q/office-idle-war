@@ -1,0 +1,423 @@
+{
+ "version": 2,
+ "slug": "office-cat",
+ "facing": "left",
+ "forwardSign": -1,
+ "canvas": [
+  512,
+  600
+ ],
+ "root": [
+  255.75,
+  571.0
+ ],
+ "characterHeight": 503.0,
+ "legSwing": 1.0,
+ "castArm": "near",
+ "bones": [
+  {
+   "name": "root",
+   "parent": null,
+   "x": 255.75,
+   "y": 571.0
+  },
+  {
+   "name": "pelvis",
+   "parent": "root",
+   "x": 310.0,
+   "y": 350.0
+  },
+  {
+   "name": "torso",
+   "parent": "pelvis",
+   "x": 235.0,
+   "y": 350.0
+  },
+  {
+   "name": "neck",
+   "parent": "torso",
+   "x": 215.0,
+   "y": 320.0
+  },
+  {
+   "name": "head",
+   "parent": "neck",
+   "x": 215.0,
+   "y": 320.0
+  },
+  {
+   "name": "upperArmNear",
+   "parent": "torso",
+   "x": 235.0,
+   "y": 350.0
+  },
+  {
+   "name": "forearmNear",
+   "parent": "upperArmNear",
+   "x": 235.0,
+   "y": 410.0
+  },
+  {
+   "name": "handNear",
+   "parent": "forearmNear",
+   "x": 235.0,
+   "y": 465.0
+  },
+  {
+   "name": "upperArmFar",
+   "parent": "torso",
+   "x": 243.0,
+   "y": 350.0
+  },
+  {
+   "name": "forearmFar",
+   "parent": "upperArmFar",
+   "x": 243.0,
+   "y": 410.0
+  },
+  {
+   "name": "handFar",
+   "parent": "forearmFar",
+   "x": 243.0,
+   "y": 465.0
+  },
+  {
+   "name": "thighNear",
+   "parent": "pelvis",
+   "x": 310.0,
+   "y": 350.0
+  },
+  {
+   "name": "shinNear",
+   "parent": "thighNear",
+   "x": 310.0,
+   "y": 415.0
+  },
+  {
+   "name": "footNear",
+   "parent": "shinNear",
+   "x": 310.0,
+   "y": 470.0
+  },
+  {
+   "name": "thighFar",
+   "parent": "pelvis",
+   "x": 319.0,
+   "y": 350.0
+  },
+  {
+   "name": "shinFar",
+   "parent": "thighFar",
+   "x": 319.0,
+   "y": 415.0
+  },
+  {
+   "name": "footFar",
+   "parent": "shinFar",
+   "x": 319.0,
+   "y": 470.0
+  }
+ ],
+ "parts": [
+  {
+   "name": "head",
+   "bone": "head",
+   "image": "head.webp",
+   "box": [
+    38.5,
+    63.0,
+    332,
+    292
+   ],
+   "pivot": [
+    215.0,
+    320.0
+   ],
+   "z": 40
+  },
+  {
+   "name": "torso",
+   "bone": "torso",
+   "image": "torso.webp",
+   "box": [
+    59.0,
+    311.0,
+    383,
+    62
+   ],
+   "pivot": [
+    235.0,
+    350.0
+   ],
+   "z": 31,
+   "mesh": {
+    "cols": 4,
+    "rows": 6,
+    "verts": [
+     59.0,
+     311.0,
+     154.75,
+     311.0,
+     250.5,
+     311.0,
+     346.25,
+     311.0,
+     442.0,
+     311.0,
+     59.0,
+     321.33,
+     154.75,
+     321.33,
+     250.5,
+     321.33,
+     346.25,
+     321.33,
+     442.0,
+     321.33,
+     59.0,
+     331.67,
+     154.75,
+     331.67,
+     250.5,
+     331.67,
+     346.25,
+     331.67,
+     442.0,
+     331.67,
+     59.0,
+     342.0,
+     154.75,
+     342.0,
+     250.5,
+     342.0,
+     346.25,
+     342.0,
+     442.0,
+     342.0,
+     59.0,
+     352.33,
+     154.75,
+     352.33,
+     250.5,
+     352.33,
+     346.25,
+     352.33,
+     442.0,
+     352.33,
+     59.0,
+     362.67,
+     154.75,
+     362.67,
+     250.5,
+     362.67,
+     346.25,
+     362.67,
+     442.0,
+     362.67,
+     59.0,
+     373.0,
+     154.75,
+     373.0,
+     250.5,
+     373.0,
+     346.25,
+     373.0,
+     442.0,
+     373.0
+    ],
+    "weights": [
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "blendBone": "pelvis"
+   }
+  },
+  {
+   "name": "pelvis",
+   "bone": "pelvis",
+   "image": "pelvis.webp",
+   "box": [
+    83.5,
+    330.0,
+    390,
+    134
+   ],
+   "pivot": [
+    310.0,
+    350.0
+   ],
+   "z": 30
+  },
+  {
+   "name": "upperArmNear",
+   "bone": "upperArmNear",
+   "image": "upperArmNear.webp",
+   "box": [
+    203.0,
+    318.0,
+    64,
+    124
+   ],
+   "pivot": [
+    235.0,
+    350.0
+   ],
+   "z": 60
+  },
+  {
+   "name": "forearmNear",
+   "bone": "forearmNear",
+   "image": "forearmNear.webp",
+   "box": [
+    185.0,
+    377.0,
+    90,
+    128
+   ],
+   "pivot": [
+    235.0,
+    410.0
+   ],
+   "z": 61
+  },
+  {
+   "name": "thighNear",
+   "bone": "thighNear",
+   "image": "thighNear.webp",
+   "box": [
+    275.0,
+    315.0,
+    70,
+    132
+   ],
+   "pivot": [
+    310.0,
+    350.0
+   ],
+   "z": 50
+  },
+  {
+   "name": "shinNear",
+   "bone": "shinNear",
+   "image": "shinNear.webp",
+   "box": [
+    114.0,
+    385.0,
+    348,
+    192
+   ],
+   "pivot": [
+    310.0,
+    415.0
+   ],
+   "z": 51
+  },
+  {
+   "name": "upperArmFar",
+   "bone": "upperArmFar",
+   "image": "upperArmFar.webp",
+   "box": [
+    235.5,
+    318.0,
+    40,
+    124
+   ],
+   "pivot": [
+    243.0,
+    350.0
+   ],
+   "z": 10
+  },
+  {
+   "name": "forearmFar",
+   "bone": "forearmFar",
+   "image": "forearmFar.webp",
+   "box": [
+    214.0,
+    382.5,
+    68,
+    120
+   ],
+   "pivot": [
+    243.0,
+    410.0
+   ],
+   "z": 11
+  },
+  {
+   "name": "thighFar",
+   "bone": "thighFar",
+   "image": "thighFar.webp",
+   "box": [
+    284.0,
+    315.0,
+    70,
+    132
+   ],
+   "pivot": [
+    319.0,
+    350.0
+   ],
+   "z": 20
+  },
+  {
+   "name": "shinFar",
+   "bone": "shinFar",
+   "image": "shinFar.webp",
+   "box": [
+    274.0,
+    385.0,
+    82,
+    116
+   ],
+   "pivot": [
+    319.0,
+    415.0
+   ],
+   "z": 21
+  }
+ ],
+ "sockets": {
+  "handNear": "handNear",
+  "handFar": "handFar",
+  "headTop": "head",
+  "chest": "torso"
+ },
+ "qa": {
+  "coverage": 0.6363,
+  "enabled": false
+ }
+}
