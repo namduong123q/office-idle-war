@@ -1175,7 +1175,8 @@ y: STAGE_BASELINE_Y,
             attacking: timeSec < s.attackAnimUntil,
             attackPhase: 0.5,
           });
-          const drew = drawSprite(ctx, heroSpritePath(s.heroId, pose), sx, STAGE_BASELINE_Y, 110, s.dir === 1);
+          const bobY = s.knockedOut ? 0 : Math.sin(timeSec * 2.1 + (s.heroId.charCodeAt(0) ?? 0)) * 1.4;
+          const drew = drawSprite(ctx, heroSpritePath(s.heroId, pose), sx, STAGE_BASELINE_Y + bobY, 110, s.dir === 1);
           if (drew) {
             drawActorBars(ctx, sx, STAGE_BASELINE_Y, 110, s.hp / s.maxHp, s.mana / 100, s.stacks, isSpecialty);
             if (timeSec < s.hitFlashUntil) {
@@ -1266,7 +1267,7 @@ if (def.id === 'reception' && st.unlocked && petIds.length > 0) {
     const wander = (Math.sin(timeSec * 0.32 + pi * 2.3) * 0.5 + 0.5);
     const px = rx + 70 + wander * (ROOM_W - 160);
     const folder = PET_SPRITE_FOLDER[petId];
-    const drew = folder ? drawSprite(ctx, spritePath(folder, 'full-body'), px, STAGE_BASELINE_Y, 54, wander < 0.5) : false;
+    const drew = folder ? drawSprite(ctx, spritePath(folder, 'full-body'), px, STAGE_BASELINE_Y - Math.abs(Math.sin(timeSec * 7 + pi * 2)) * 2.4, 54, wander < 0.5) : false;
     if (!drew) drawPetSpriteAt(ctx, px, STAGE_BASELINE_Y, 1.6, petId, timeSec);
   });
 }

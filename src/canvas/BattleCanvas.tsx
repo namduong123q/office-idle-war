@@ -55,6 +55,8 @@ import {
   spritePath,
 } from './artManifest';
 import { drawEnemySpriteAt, drawHeroStandingAt, drawPetSpriteAt } from './pixelSprites';
+import { getSpriteImage, SPRITE_FEET_Y, SPRITE_CANVAS_H } from './artManifest';
+import { VfxSystem, drawStunRing, drawShieldBubble, signatureColor, easeOutBack } from './vfx';
 import { sfx } from '../utils/sound';
 
 // ---------------------------------------------------------------------------
@@ -125,6 +127,15 @@ interface BattleUnit {
   elitePassive?: string;
   mech?: EnemyMechanicState;
   isPet: boolean;
+  // VFX visual state (presentation only, never affects combat math)
+  hpGhost: number;
+  healFlashUntil: number;
+  shieldRippleUntil: number;
+  recoilX: number;
+  squashUntil: number;
+  spawnAt: number;
+  prevX: number;
+  walkDustAt: number;
 }
 
 interface FloatText {
@@ -134,6 +145,8 @@ interface FloatText {
   color: string;
   age: number;
   big?: boolean;
+  crit?: boolean;
+  heal?: boolean;
 }
 
 interface Projectile {
@@ -145,6 +158,9 @@ interface Projectile {
   empowered: boolean;
   fromUid: string;
   ranged: boolean;
+  crit?: boolean;
+  heroId?: string;
+  trail: { x: number; y: number }[];
 }
 
 interface BattleCanvasProps {
@@ -220,6 +236,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     ended: boolean;
     lastShredderSignal: number;
     lastProgressAt: number;
+    vfx: VfxSystem;
   } | null>(null);
   const propsRef = useRef({ phase, placements, selectedHeroToPlace, speedMult, shredderSignal });
   propsRef.current = { phase, placements, selectedHeroToPlace, speedMult, shredderSignal };
@@ -280,6 +297,14 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
       isBoss: false,
       isElite: false,
       isPet: false,
+      hpGhost: Math.round(stats.hp * scale),
+      healFlashUntil: 0,
+      shieldRippleUntil: 0,
+      recoilX: 0,
+      squashUntil: 0,
+      spawnAt: 0,
+      prevX: x,
+      walkDustAt: 0,
     };
   };
 
@@ -390,6 +415,14 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
         isBoss: false,
         isElite: false,
         isPet: true,
+        hpGhost: Math.round(pet.battleHp * ctf),
+        healFlashUntil: 0,
+        shieldRippleUntil: 0,
+        recoilX: 0,
+        squashUntil: 0,
+        spawnAt: 0,
+        prevX: x,
+        walkDustAt: 0,
       });
     });
 
@@ -413,6 +446,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
       banner: '',
       bannerUntil: 0,
       ended: false,
+      vfx: new VfxSystem(),
       lastShredderSignal: shredderSignal,
       lastProgressAt: 0,
     };
@@ -437,15 +471,23 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
   const alliesOf = (st: NonNullable<typeof stateRef.current>, u: BattleUnit) =>
     st.units.filter((x) => x.side === u.side && alive(x));
 
-  const addFloat = (st: NonNullable<typeof stateRef.current>, x: number, y: number, text: string, color: string, big = false) => {
-    st.floats.push({ x, y, text, color, age: 0, big });
+  const addFloat = (st: NonNullable<typeof stateRef.current>, x: number, y: number, text: string, color: string, big = false, kind?: { crit?: boolean; heal?: boolean }) => {
+    st.floats.push({ x: x + (Math.random() - 0.5) * 12, y, text, color, age: 0, big, crit: kind?.crit, heal: kind?.heal });
+  };
+
+  // Contact point on a unit for impact effects.
+  const contactY = (u: BattleUnit) => BASELINE_Y + u.yOff - (u.isBoss ? 96 : 68);
+  const heroSig = (u?: BattleUnit) => {
+    if (!u?.heroId) return '#FFFFFF';
+    const h = HERO_BY_ID[u.heroId];
+    return signatureColor(u.heroId, h?.rarity, h?.appearance?.shirt);
   };
 
   const damageUnit = (
     st: NonNullable<typeof stateRef.current>,
     target: BattleUnit,
     rawDmg: number,
-    opts: { attacker?: BattleUnit; ranged?: boolean; empowered?: boolean; skill?: boolean } = {}
+    opts: { attacker?: BattleUnit; ranged?: boolean; empowered?: boolean; skill?: boolean; crit?: boolean } = {}
   ) => {
     if (!alive(target)) return;
     const mech = target.mech;
@@ -453,6 +495,8 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     if (mech && mech.shieldHp > 0 && opts.ranged && !opts.empowered && !opts.skill) {
       mech.shieldHp -= rawDmg;
       addFloat(st, target.x, BASELINE_Y - 120, 'BLOCKED', '#E2E8F0');
+      st.vfx.hitSpark(target.x, contactY(target), '#E2E8F0', 5);
+      target.shieldRippleUntil = st.time + 0.18;
       return;
     }
     let dmg = rawDmg * target.dmgTakenMult;
@@ -466,19 +510,49 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     ) {
       damageUnit(st, opts.attacker, rawDmg * 0.35, {});
     }
+    let shieldBroke = false;
     if (target.shield > 0 && st.time < target.shieldUntil) {
       const absorbed = Math.min(target.shield, dmg);
       target.shield -= absorbed;
       dmg -= absorbed;
+      target.shieldRippleUntil = st.time + 0.18;
+      if (target.shield <= 0) shieldBroke = true;
     }
     target.hp -= dmg;
-    target.hitFlashUntil = st.time + 0.12;
+    target.hitFlashUntil = st.time + 0.09;
+    target.squashUntil = st.time + 0.16;
+    // VFX: contact effects by attack type (Chu's conventions).
+    {
+      const vfx = st.vfx;
+      const cy = contactY(target);
+      const atk = opts.attacker;
+      const dir: 1 | -1 = atk ? (target.x >= atk.x ? 1 : -1) : target.side === 'player' ? -1 : 1;
+      target.recoilX = dir * (target.isBoss ? 2 : opts.crit || opts.skill ? 7 : 4.5);
+      if (shieldBroke) vfx.shieldBreak(target.x, cy);
+      if (opts.ranged && !opts.skill) {
+        const atkHero = atk?.heroId ? HERO_BY_ID[atk.heroId] : null;
+        if (atkHero?.rarity === 'rare') vfx.waterSplash(target.x, cy);
+        else if (atk?.heroId === 'tea_lady') vfx.starBurst(target.x, cy, '#FFFFFF', false);
+        else if (atk?.heroId === 'ledger_witch') { vfx.hitSpark(target.x, cy, '#FFD23F', 8); }
+        else if (atk?.heroId === 'silent_blade') { vfx.hitSpark(target.x, cy, '#7DD3FC', 6); }
+        else vfx.hitSpark(target.x, cy, heroSig(atk), 6);
+      } else if (!opts.skill) {
+        // Melee basic: white crescent slash (signature color for non-Rare).
+        vfx.slash(target.x - dir * 10, cy, dir, heroSig(atk), Boolean(opts.empowered));
+        vfx.hitSpark(target.x, cy, '#FFE27A', opts.crit ? 10 : 6);
+      } else {
+        vfx.hitSpark(target.x, cy, heroSig(atk), opts.crit ? 12 : 8);
+      }
+      if (opts.crit) { vfx.hitStop(st.time, 0.045); vfx.addTrauma(0.22, dir, 0); }
+      else if (opts.skill) vfx.addTrauma(0.12, dir, 0);
+      if (opts.empowered) { vfx.hitStop(st.time, 0.06); vfx.addTrauma(0.3, dir, 0); }
+    }
     if (target.heroId) {
       const stackMana = stackManaMult(target.stacks);
       target.mana = Math.min(100, target.mana + MANA_ON_HURT * target.manaGainMult * stackMana);
       if (target.role === 'tank') target.lastHitAt = st.time;
     }
-    addFloat(st, target.x, BASELINE_Y - 118, `-${Math.round(dmg)}`, target.side === 'player' ? '#FB7185' : '#FFD23F');
+    addFloat(st, target.x, BASELINE_Y - 118, `-${Math.round(dmg)}`, opts.crit ? '#FF8A00' : target.side === 'player' ? '#FB7185' : '#FFD23F', Boolean(opts.crit), { crit: opts.crit });
     if (target.hp <= 0) {
       target.hp = 0;
       target.dyingUntil = st.time + 0.55;
@@ -489,6 +563,9 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
         const g = Math.round(target.gold * (tankKill ? 1.25 : 1));
         st.goldEarned += g;
         addFloat(st, target.x, BASELINE_Y - 140, `+${formatMoney(g)}`, '#FFD23F');
+        st.vfx.deathBurst(target.x, BASELINE_Y + target.yOff, target.isBoss ? '#FFD23F' : '#FCA5A5');
+        st.vfx.spawnCoins(target.x, contactY(target), target.isBoss ? 12 : 5);
+        if (target.isBoss) { st.vfx.addTrauma(0.65, 0, 1); st.vfx.zoomPulse(st.time, 0.035); st.vfx.flash(st.time, '#FFD23F', 0.18); }
         if (target.enemyType === 'audit_robot') {
           for (const u of st.units) {
             if (u.side === 'enemy' && u.uid !== target.uid && alive(u)) {
@@ -506,7 +583,9 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     const healed = Math.min(target.maxHp - target.hp, amount);
     if (healed <= 0) return;
     target.hp += healed;
-    addFloat(st, target.x, BASELINE_Y - 118, `+${Math.round(healed)}`, '#34D399');
+    target.healFlashUntil = st.time + 0.5;
+    st.vfx.healFx(target.x, contactY(target) + 6, BASELINE_Y + target.yOff);
+    addFloat(st, target.x, BASELINE_Y - 118, `+${Math.round(healed)}`, '#34D399', false, { heal: true });
   };
 
   const castSkill = (st: NonNullable<typeof stateRef.current>, u: BattleUnit) => {
@@ -517,6 +596,11 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     u.castUntil = st.time + 0.45;
     const name = lang === 'vi' ? hero.skillNameVi : hero.skillName;
     addFloat(st, u.x, BASELINE_Y - 150, name.toUpperCase(), '#FFD23F', true);
+    u.squashUntil = st.time + 0.3;
+    st.vfx.castCharge(u.x, contactY(u), heroSig(u));
+    st.vfx.castRelease(u.x, contactY(u), heroSig(u), Math.max(46, (skill.radius ?? 1.5) * TILE_PX));
+    st.vfx.addTrauma(skill.kind === 'aoe' ? 0.32 : 0.18, u.side === 'player' ? 1 : -1, 0);
+    if (skill.kind === 'aoe') st.vfx.zoomPulse(st.time, 0.02);
     if (u.side === 'player') onSkillBanner(name);
     const foes = foesOf(st, u);
     const allies = alliesOf(st, u);
@@ -538,6 +622,17 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
         target.x += (u.side === 'player' ? 1 : -1) * 2 * TILE_PX;
       }
     };
+
+    // Per-hero signature skill effects (skill-sheet conventions).
+    if (u.heroId === 'warm_heart') { st.vfx.bellWave(u.x, contactY(u), 120); st.vfx.hearts(u.x, contactY(u) - 10, 6); }
+    if (u.heroId === 'tea_lady') { const t = frontmost(foes); if (t) { st.vfx.starBurst(t.x, contactY(t), '#EF4444', true); st.vfx.starBurst(t.x - 26, contactY(t) + 8, '#EF4444', true); } }
+    if (u.heroId === 'ledger_witch') { const c = frontmost(foes); if (c) st.vfx.coinRain(c.x, BASELINE_Y, (skill.radius ?? 2) * TILE_PX * 2, 18); }
+    if (u.heroId === 'iron_stapler') st.vfx.paperTrail(u.x, contactY(u), u.side === 'player' ? 1 : -1);
+    if (u.heroId === 'iron_gate') { st.vfx.rings.push({ x: u.x, y: BASELINE_Y + u.yOff, maxR: 64, color: '#E2E8F0', age: 0, dur: 0.4, width: 4, flat: true }); }
+    if (u.heroId === 'aegis_director' || u.heroId === 'silent_blade') {
+      const path = heroSpritePath(u.heroId, 'skill-end');
+      st.vfx.afterimage(path, u.x, BASELINE_Y + u.yOff, 128, u.side === 'enemy', '#7C3AED');
+    }
 
     if (skill.kind === 'heal' || (skill.healPct ?? 0) > 0) {
       const healAmt = (ally: BattleUnit) => (ally.maxHp * (skill.healPct ?? 0)) / 100 * u.healMult;
@@ -581,6 +676,8 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
           ? foes.reduce((a, b) => (a.hp < b.hp ? a : b), foes[0])
           : frontmost(foes);
       if (target) {
+        const ghostPath = u.heroId ? heroSpritePath(u.heroId, 'skill-start') : null;
+        st.vfx.afterimage(ghostPath, u.x, BASELINE_Y + u.yOff, 128, u.side === 'enemy', heroSig(u));
         u.x = target.x + (u.side === 'player' ? -46 : 46);
         const crit = u.role === 'assassin' || skill.critGuaranteed;
         damageUnit(st, target, dmgBase * (crit ? u.critDmg : 1), { attacker: u, skill: true });
@@ -671,6 +768,14 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
       elitePassive,
       mech: { ...freshMechanicState(type, maxHp, st.time), elitePassive },
       isPet: false,
+      hpGhost: maxHp,
+      healFlashUntil: 0,
+      shieldRippleUntil: 0,
+      recoilX: 0,
+      squashUntil: 0,
+      spawnAt: st.time,
+      prevX: STAGE_W + 40,
+      walkDustAt: 0,
     });
   };
 
@@ -711,6 +816,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
         : `${lang === 'vi' ? 'ĐỢT' : 'WAVE'} ${idx + 1}`;
     st.banner = label;
     st.bannerUntil = st.time + 1.6;
+    if (wave.flag === 'huge' || wave.flag === 'final') { st.vfx.addTrauma(0.45, 0, 0); st.vfx.flash(st.time, '#7F1D1D', 0.2); }
     onWaveProgress(idx + 1, waves.length);
     sfx.click();
   };
@@ -722,6 +828,9 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     sfx.victory();
     st.banner = lang === 'vi' ? 'MÁY HỦY TÀI LIỆU!' : 'EMERGENCY SHREDDER!';
     st.bannerUntil = st.time + 1.4;
+    st.vfx.addTrauma(0.55, 1, 0);
+    st.vfx.flash(st.time, '#FCA5A5', 0.14);
+    for (let i = 0; i < 3; i++) st.vfx.paperTrail(SHREDDER_LINE_X + i * 40, BASELINE_Y - 60 - i * 22, 1);
     for (const u of st.units) {
       if (u.side !== 'enemy' || !alive(u) || u.x > STAGE_W / 2) continue;
       if (u.isBoss) {
@@ -733,9 +842,26 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     }
   };
 
-  const stepBattle = (st: NonNullable<typeof stateRef.current>, dt: number) => {
+  const stepBattle = (st: NonNullable<typeof stateRef.current>, rawDt: number) => {
+    // Hit-stop: units freeze for a few frames on heavy contact while
+    // particles keep flying (research report technique #3).
+    const frozen = st.time < st.vfx.hitStopUntil;
+    const dt = frozen ? rawDt * 0.06 : rawDt;
+    st.vfx.update(rawDt);
     st.time += dt;
     const time = st.time;
+    // Visual decay: ghost HP drains slowly, recoil springs back, walk dust.
+    for (const u of st.units) {
+      if (u.hpGhost > u.hp) u.hpGhost = Math.max(u.hp, u.hpGhost - u.maxHp * 0.35 * rawDt);
+      else u.hpGhost = u.hp;
+      u.recoilX *= Math.pow(0.0001, rawDt);
+      const moved = Math.abs(u.x - u.prevX);
+      if (moved > 14 * rawDt && alive(u) && time >= u.walkDustAt) {
+        u.walkDustAt = time + 0.22;
+        st.vfx.dust(u.x, BASELINE_Y + u.yOff, 2);
+      }
+      u.prevX = u.x;
+    }
 
     // Shredder rebuy signal
     if (propsRef.current.shredderSignal !== st.lastShredderSignal) {
@@ -895,9 +1021,9 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
                 u.shieldUntil = time + 4;
               }
               if (prof.pierce) {
-                for (const f of foes) damageUnit(st, f, dmg, { attacker: u, ranged, empowered: true });
+                for (const f of foes) damageUnit(st, f, dmg, { attacker: u, ranged, empowered: true, crit: isCrit });
               } else {
-                damageUnit(st, target, dmg, { attacker: u, ranged, empowered: true });
+                damageUnit(st, target, dmg, { attacker: u, ranged, empowered: true, crit: isCrit });
                 if (prof.splashPct > 0) {
                   for (const f of foes) {
                     if (f.uid !== target.uid && Math.abs(f.x - target.x) <= prof.splashRadiusTiles * TILE_PX) {
@@ -921,6 +1047,9 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
                 empowered: false,
                 fromUid: u.uid,
                 ranged: true,
+                crit: isCrit,
+                heroId: u.heroId,
+                trail: [],
               });
               if (u.role === 'mage') {
                 for (const f of foes) {
@@ -930,7 +1059,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
                 }
               }
             } else {
-              damageUnit(st, target, dmg, { attacker: u, ranged: false });
+              damageUnit(st, target, dmg, { attacker: u, ranged: false, crit: isCrit });
             }
             // Support basics also mend the weakest ally.
             if (u.role === 'support') {
@@ -1038,6 +1167,10 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
                 }
               }
               addFloat(st, u.x, BASELINE_Y - 150, 'STAMP SLAM!', '#FB7185', true);
+              st.vfx.addTrauma(u.isBoss ? 0.5 : 0.3, -1, 1);
+              st.vfx.hitStop(time, u.isBoss ? 0.07 : 0.04);
+              st.vfx.rings.push({ x: u.x, y: BASELINE_Y + u.yOff, maxR: 80, color: '#FB7185', age: 0, dur: 0.4, width: 5, flat: true });
+              st.vfx.dust(u.x, BASELINE_Y + u.yOff, 8);
             } else if (u.rangePx > 1.6 * TILE_PX) {
               st.projectiles.push({
                 x: u.x,
@@ -1048,6 +1181,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
                 empowered: false,
                 fromUid: u.uid,
                 ranged: true,
+                trail: [],
               });
             } else {
               let atkMult = auraAtk;
@@ -1079,9 +1213,11 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
       if (!target || !alive(target)) return false;
       const dir = target.x > p.x ? 1 : -1;
       p.x += dir * 420 * dt;
+      p.trail.push({ x: p.x, y: p.y });
+      if (p.trail.length > 5) p.trail.shift();
       if (Math.abs(target.x - p.x) < 18) {
         const attacker = st.units.find((x) => x.uid === p.fromUid);
-        damageUnit(st, target, p.dmg, { attacker, ranged: p.ranged, empowered: p.empowered });
+        damageUnit(st, target, p.dmg, { attacker, ranged: p.ranged, empowered: p.empowered, crit: p.crit });
         return false;
       }
       return p.x > -60 && p.x < STAGE_W + 60;
@@ -1104,10 +1240,20 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
   // ---- rendering -----------------------------------------------------------
   const drawBars = (ctx: CanvasRenderingContext2D, u: BattleUnit, cx: number, topY: number) => {
     const bw = 46;
+    const time = stateRef.current?.time ?? 0;
     ctx.fillStyle = '#09040F';
     ctx.fillRect(cx - bw / 2 - 1, topY - 1, bw + 2, 7);
+    // Ghost segment: recently lost HP drains slowly in white.
+    const ghostW = Math.max(0, bw * Math.max(0, u.hpGhost / u.maxHp));
+    if (ghostW > 0) { ctx.fillStyle = 'rgba(248,250,252,0.85)'; ctx.fillRect(cx - bw / 2, topY, ghostW, 5); }
+    const hpW = Math.max(0, bw * Math.max(0, u.hp / u.maxHp));
     ctx.fillStyle = u.side === 'player' ? '#34C759' : '#D92B2B';
-    ctx.fillRect(cx - bw / 2, topY, Math.max(0, bw * Math.max(0, u.hp / u.maxHp)), 5);
+    ctx.fillRect(cx - bw / 2, topY, hpW, 5);
+    // Freshly healed segment flashes green, then settles to the bar color.
+    if (time < u.healFlashUntil) {
+      ctx.fillStyle = 'rgba(74,222,128,0.9)';
+      ctx.fillRect(cx - bw / 2, topY, hpW, 5);
+    }
     if (u.shield > 0) {
       ctx.fillStyle = '#E2E8F0';
       ctx.fillRect(cx - bw / 2, topY, Math.min(bw, (bw * u.shield) / u.maxHp), 2);
@@ -1115,13 +1261,68 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     if (u.heroId) {
       ctx.fillStyle = '#09040F';
       ctx.fillRect(cx - bw / 2 - 1, topY + 6, bw + 2, 5);
-      ctx.fillStyle = '#1CCAD8';
+      const manaFull = u.mana >= 100;
+      ctx.fillStyle = manaFull ? (Math.sin(time * 14) > 0 ? '#FDE68A' : '#1CCAD8') : '#1CCAD8';
       ctx.fillRect(cx - bw / 2, topY + 7, bw * Math.min(1, u.mana / 100), 3);
       for (let i = 0; i < Math.min(5, u.stacks); i++) {
         ctx.fillStyle = u.empowered ? '#FF7A00' : '#FFD23F';
         ctx.fillRect(cx - 14 + i * 6, topY - 7, 5, 4);
       }
     }
+  };
+
+  // Sprite draw with squash/stretch, recoil offset and white hit-flash.
+  const whiteCache = new Map<string, HTMLCanvasElement>();
+  const whiteVersion = (path: string): HTMLCanvasElement | null => {
+    const hit = whiteCache.get(path);
+    if (hit) return hit;
+    const img = getSpriteImage(path);
+    if (!img) return null;
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const g = c.getContext('2d');
+    if (!g) return null;
+    g.drawImage(img, 0, 0);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = '#FFFFFF';
+    g.fillRect(0, 0, c.width, c.height);
+    whiteCache.set(path, c);
+    return c;
+  };
+
+  const drawSpriteFx = (
+    ctx: CanvasRenderingContext2D,
+    path: string | null,
+    x: number,
+    baselineY: number,
+    targetH: number,
+    flip: boolean,
+    alpha: number,
+    squash: number, // -1..1 (negative = squash down, positive = stretch up)
+    flash: boolean,
+    rot = 0
+  ): boolean => {
+    if (!path) return false;
+    const img = getSpriteImage(path);
+    if (!img) return false;
+    const scale = targetH / 1000;
+    const w = img.naturalWidth * scale;
+    const h = img.naturalHeight * scale;
+    const feet = (SPRITE_FEET_Y / SPRITE_CANVAS_H) * h;
+    const sy = 1 + squash * 0.16;
+    const sx = 1 / sy; // volume preservation
+    ctx.save();
+    if (alpha < 1) ctx.globalAlpha = alpha;
+    ctx.translate(x, baselineY);
+    if (rot) ctx.rotate(rot);
+    ctx.scale((flip ? -1 : 1) * sx, sy);
+    ctx.drawImage(img, -w / 2, -feet, w, h);
+    if (flash) {
+      const wc = whiteVersion(path);
+      if (wc) { ctx.globalAlpha = Math.min(1, alpha) * 0.85; ctx.drawImage(wc, -w / 2, -feet, w, h); }
+    }
+    ctx.restore();
+    return true;
   };
 
   const drawUnit = (ctx: CanvasRenderingContext2D, st: NonNullable<typeof stateRef.current>, u: BattleUnit) => {
@@ -1134,6 +1335,15 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     const attacking = time < u.attackAnimUntil;
     const stunned = time < u.stunUntil || time < u.boundUntil;
     const moving = alive(u) && !attacking && !casting && !stunned;
+    // Idle breathing + walk bob; squash on hit/cast; recoil offset.
+    const seed = (u.uid.charCodeAt(1) ?? 0) * 1.37;
+    const movedRecently = Math.abs(u.x - u.prevX) > 0.02 || (alive(u) && !attacking && !casting && !stunned && Math.abs(u.x - u.homeX) > 2);
+    const bob = knocked ? 0 : movedRecently ? Math.abs(Math.sin(time * 9 + seed)) * -3.2 : Math.sin(time * 2.1 + seed) * 1.6;
+    const squash = time < u.squashUntil ? -Math.sin(((u.squashUntil - time) / 0.3) * Math.PI) : casting ? Math.sin(Math.min(1, (0.45 - (u.castUntil - time)) / 0.45) * Math.PI) * 0.7 : 0;
+    const flash = time < u.hitFlashUntil;
+    const drawX = u.x + u.recoilX;
+    const drawBaseY = drawY + bob;
+    const deathRot = knocked && u.enemyType ? -0.22 : 0;
 
     let drewSprite = false;
     if (u.heroId) {
@@ -1150,7 +1360,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
       const path = heroSpritePath(u.heroId, pose);
       if (path) {
         // Player team faces right (arena pose as-is); opponents face left.
-        drewSprite = drawSprite(ctx, path, u.x, drawY, 128, u.side === 'enemy', knocked ? 0.85 : 1);
+        drewSprite = drawSpriteFx(ctx, path, drawX, drawBaseY, 128, u.side === 'enemy', knocked ? 0.85 : 1, squash, flash);
       }
       if (!drewSprite) {
         const hero = HERO_BY_ID[u.heroId];
@@ -1184,7 +1394,8 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
       const path = enemySpritePath(u.enemyType, pose);
       const h = u.isBoss ? 168 : u.isElite ? 140 : 120;
       if (path) {
-        drewSprite = drawSprite(ctx, path, u.x, drawY, h, false, u.mech?.stealthed ? 0.4 : 1);
+        const dyingFade = u.hp <= 0 && u.dyingUntil > 0 ? Math.max(0.25, (u.dyingUntil - time) / 0.55) : 1;
+        drewSprite = drawSpriteFx(ctx, path, drawX, drawBaseY, h, false, (u.mech?.stealthed ? 0.4 : 1) * dyingFade, squash, flash, deathRot);
       }
       if (!drewSprite) {
         drawEnemySpriteAt(ctx, u.x, drawY, 2.5, u.enemyType, def.suitColor, def.accentColor, time, {
@@ -1212,15 +1423,34 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
         drewSprite = true;
       }
     }
-    drawBars(ctx, u, u.x, drawY - (u.isBoss ? 178 : 138));
+    drawBars(ctx, u, drawX, drawY - (u.isBoss ? 178 : 138));
+    // Overlays: shield bubble, stun stars, mana-ready glow.
+    if (alive(u) && u.shield > 0 && time < u.shieldUntil) {
+      const ripple = time < u.shieldRippleUntil ? (u.shieldRippleUntil - time) / 0.18 : 0;
+      drawShieldBubble(ctx, drawX, drawY - 62, u.isBoss ? 92 : 72, ripple, time);
+    }
+    if (stunned && alive(u)) {
+      drawStunRing(ctx, drawX, drawY - (u.isBoss ? 168 : 128), time, seed);
+    }
+    if (u.heroId && alive(u) && u.mana >= 92 && u.mana < 100) {
+      ctx.save();
+      ctx.globalAlpha = 0.35 + Math.sin(time * 10) * 0.15;
+      ctx.strokeStyle = '#FDE68A';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(drawX, drawY + 3, 30, 9, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
   };
 
   const drawScene = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
     const st = stateRef.current;
     if (!st) return;
-    const scale = Math.max(0.4, Math.min(w / STAGE_W, h / STAGE_H, 1.6));
-    const ox = (w - STAGE_W * scale) / 2;
-    const oy = (h - STAGE_H * scale) / 2;
+    const shake = st.vfx.shakeOffset();
+    const scale = Math.max(0.4, Math.min(w / STAGE_W, h / STAGE_H, 1.6)) * shake.zoom;
+    const ox = (w - STAGE_W * scale) / 2 + shake.x * scale;
+    const oy = (h - STAGE_H * scale) / 2 + shake.y * scale;
     ctx.save();
     ctx.translate(ox, oy);
     ctx.scale(scale, scale);
@@ -1291,27 +1521,81 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
       }
     }
 
+    st.vfx.drawBehind(ctx);
+
     // Units sorted by yOff (depth)
     const sorted = [...st.units].sort((a, b) => a.yOff - b.yOff);
     for (const u of sorted) drawUnit(ctx, st, u);
 
-    // Projectiles
+    // VFX front layer (afterimages, slashes, particles, coins)
+    st.vfx.drawFront(ctx, (a, alpha) => {
+      if (!a.path) return;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      drawSpriteFx(ctx, a.path, a.x, a.y, a.h, a.flip, alpha, 0, true);
+      ctx.restore();
+    });
+
+    // Projectiles with afterimage trails; shape by thrower.
     for (const p of st.projectiles) {
-      ctx.fillStyle = p.side === 'player' ? '#7DD3FC' : '#FB7185';
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
-      ctx.fill();
+      const hero = p.heroId ? HERO_BY_ID[p.heroId] : null;
+      const color = p.side === 'enemy' ? '#FB7185' : hero ? signatureColor(p.heroId, hero.rarity, hero.appearance?.shirt) : '#7DD3FC';
+      for (let i = 0; i < p.trail.length; i++) {
+        const tp = p.trail[i];
+        ctx.save();
+        ctx.globalAlpha = (i / p.trail.length) * 0.35;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(tp.x, tp.y, 4.5 * (i / p.trail.length) + 1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      if (p.heroId === 'tea_lady') {
+        // Pom-pom: fluffy star ball.
+        ctx.fillStyle = '#F9A8D4';
+        ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#F472B6';
+        ctx.beginPath(); ctx.arc(-2, -2, 3.4, 0, Math.PI * 2); ctx.fill();
+      } else if (p.heroId === 'ledger_witch') {
+        ctx.fillStyle = '#FFD23F'; ctx.strokeStyle = '#B8860B'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.ellipse(0, 0, 4.5, 6.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      } else if (p.heroId === 'silent_blade') {
+        ctx.fillStyle = '#1E293B'; ctx.strokeStyle = '#38BDF8'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.roundRect(-4, -7, 8, 14, 2); ctx.fill(); ctx.stroke();
+      } else if (hero?.rarity === 'rare') {
+        // Water drop.
+        ctx.fillStyle = '#38BDF8';
+        ctx.beginPath();
+        ctx.moveTo(0, -7);
+        ctx.bezierCurveTo(5, -1, 4, 5, 0, 6);
+        ctx.bezierCurveTo(-4, 5, -5, -1, 0, -7);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = color;
+        ctx.beginPath(); ctx.arc(0, 0, 5.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.8)';
+        ctx.beginPath(); ctx.arc(-1.6, -1.6, 2, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
     }
 
-    // Floats
+    // Floats: ease-out-back pop, dark outline, crit bigger + orange.
     ctx.textAlign = 'center';
     for (const f of st.floats) {
-      ctx.font = f.big ? 'bold 26px sans-serif' : 'bold 17px sans-serif';
+      const pop = easeOutBack(Math.min(1, f.age / 0.16));
+      const base = f.crit ? 30 : f.big ? 26 : f.heal ? 19 : 17;
+      ctx.font = `bold ${Math.round(base * (0.6 + 0.4 * pop))}px sans-serif`;
+      ctx.globalAlpha = Math.max(0, 1 - f.age / 0.95);
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(9,4,15,0.85)';
+      ctx.strokeText(f.text, f.x, f.y);
       ctx.fillStyle = f.color;
-      ctx.globalAlpha = Math.max(0, 1 - f.age / 0.9);
       ctx.fillText(f.text, f.x, f.y);
     }
     ctx.globalAlpha = 1;
+    st.vfx.drawFlash(ctx, STAGE_W, STAGE_H);
 
     // Banner
     if (st.banner && st.time < st.bannerUntil) {
@@ -1350,6 +1634,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
           stepBattle(st, rawDt * propsRef.current.speedMult);
         } else if (st) {
           st.time += rawDt; // idle animation in prepare
+          st.vfx.update(rawDt);
         }
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.fillStyle = '#0D0617';
