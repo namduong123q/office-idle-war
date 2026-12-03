@@ -17,7 +17,8 @@ import {
   getTrapEffectLocalized,
   t,
 } from '../utils/i18n';
-import { PET_SPRITE_FOLDER, drawSprite, enemySpritePath, heroSpritePath, selectPose, spritePath } from './artManifest';
+import { ENEMY_SPRITE_FOLDER, HERO_SPRITE_FOLDER, PET_SPRITE_FOLDER, drawSprite, enemySpritePath, heroSpritePath, selectPose, spritePath } from './artManifest';
+import { drawPuppet } from './puppet';
 import { drawPetSpriteAt } from './pixelSprites';
 
 // HP/mana/stack bars drawn above a sprite-art actor (procedural actors draw
@@ -1226,7 +1227,29 @@ y: STAGE_BASELINE_Y,
             attackPhase: 0.5,
           });
           const bobY = s.knockedOut ? 0 : Math.sin(timeSec * 2.1 + (s.heroId.charCodeAt(0) ?? 0)) * 1.4;
-          const drew = drawSprite(ctx, heroSpritePath(s.heroId, pose), sx, STAGE_BASELINE_Y + bobY, 110, s.dir === 1);
+          const slug = HERO_SPRITE_FOLDER[s.heroId];
+          const movingStaff = Math.abs(s.vx) > 2 && !s.knockedOut;
+          let drew = slug
+            ? drawPuppet(ctx, slug, s.dir === 1 ? 'right' : 'left', sx, STAGE_BASELINE_Y, 110, {
+                time: timeSec,
+                seed: (s.heroId.charCodeAt(0) ?? 0) * 1.37,
+                moving: movingStaff,
+                walkPhase: s.x * 0.055,
+                walkBlend: movingStaff ? 1 : 0,
+                attacking: timeSec < s.attackAnimUntil,
+                attackPhase: Math.min(1, Math.max(0, 1 - (s.attackAnimUntil - timeSec) / 0.25)),
+                casting: timeSec < s.castUntil,
+                castPhase: Math.min(1, Math.max(0, 1 - (s.castUntil - timeSec) / 0.45)),
+                hit: timeSec < s.hitFlashUntil ? Math.min(1, (s.hitFlashUntil - timeSec) / 0.15) : 0,
+                stunned: timeSec < s.stunUntil || timeSec < s.boundUntil,
+                death: s.knockedOut ? 1 : 0,
+                flash: timeSec < s.hitFlashUntil,
+                alpha: s.knockedOut ? 0.85 : 1,
+              })
+            : false;
+          if (!drew) {
+            drew = drawSprite(ctx, heroSpritePath(s.heroId, pose), sx, STAGE_BASELINE_Y + bobY, 110, s.dir === 1);
+          }
           if (drew) {
             drawActorBars(ctx, sx, STAGE_BASELINE_Y, 110, s.hp / s.maxHp, s.mana / 100, s.stacks, isSpecialty);
             if (timeSec < s.hitFlashUntil) {
@@ -1276,7 +1299,27 @@ y: STAGE_BASELINE_Y,
             attacking: timeSec < e.attackAnimUntil,
           });
           const h = (e.isBoss ? 138 : 104) * (e.isElite ? 1.25 : 1);
-          const drew = drawSprite(ctx, enemySpritePath(e.type, pose), e.worldX + 18, STAGE_BASELINE_Y, h, true);
+          const slug = ENEMY_SPRITE_FOLDER[e.type];
+          let drew = slug
+            ? drawPuppet(ctx, slug, 'right', e.worldX + 18, STAGE_BASELINE_Y, h, {
+                time: timeSec,
+                seed: (e.type.charCodeAt(0) ?? 0) * 1.37,
+                moving: e.hp > 0 && timeSec >= e.attackAnimUntil,
+                walkPhase: e.worldX * 0.055,
+                walkBlend: e.hp > 0 && timeSec >= e.attackAnimUntil ? 1 : 0,
+                attacking: timeSec < e.attackAnimUntil,
+                attackPhase: Math.min(1, Math.max(0, 1 - (e.attackAnimUntil - timeSec) / 0.25)),
+                casting: timeSec < e.castUntil,
+                castPhase: Math.min(1, Math.max(0, 1 - (e.castUntil - timeSec) / 0.45)),
+                hit: timeSec < e.hitFlashUntil ? Math.min(1, (e.hitFlashUntil - timeSec) / 0.15) : 0,
+                stunned: timeSec < e.stunUntil,
+                death: e.dyingUntil > timeSec ? Math.min(1, Math.max(0, 1 - (e.dyingUntil - timeSec) / 0.55)) : e.hp <= 0 ? 1 : 0,
+                flash: timeSec < e.hitFlashUntil,
+              })
+            : false;
+          if (!drew) {
+            drew = drawSprite(ctx, enemySpritePath(e.type, pose), e.worldX + 18, STAGE_BASELINE_Y, h, true);
+          }
           if (drew) {
             if (e.isElite) {
               ctx.strokeStyle = '#FFD23F';

@@ -3,10 +3,10 @@ import { Language, RelicId } from '../types/game';
 import { HERO_BY_ID } from '../data/heroes';
 import { BoardSize, HexCoord } from '../data/arena';
 import { ArenaEvent, ArenaSideSetup, ArenaSim, ArenaUnit } from '../utils/arenaSim';
-import { drawSprite, heroSpritePath, selectPose } from './artManifest';
+import { drawSprite, heroSpritePath, selectPose, HERO_SPRITE_FOLDER } from './artManifest';
+import { drawPuppet } from './puppet';
 import { drawHeroStandingAt } from './pixelSprites';
 import { getHeroLocalized } from '../utils/i18n';
-import { drawStatusBadges, drawStunRing, StatusKind } from './vfx';
 
 // Hex-board Arena renderer (specs/arena-tft.md §4): oblique top-down floor,
 // pointy-top hexes squashed 0.55, own half tinted blue / enemy half tinted
@@ -217,6 +217,10 @@ function draw(
   ctx.globalAlpha = 1;
 }
 
+// Puppet walk bookkeeping per arena unit (presentation only): phase advances
+// with distance travelled on the board; blend eases in/out.
+const arenaWalk = new Map<number, { px: number; py: number; phase: number; blend: number; lastTime: number }>();
+
 function drawUnit(ctx: CanvasRenderingContext2D, u: ArenaUnit, sim: ArenaSim, unitH: number, lang: Language) {
   const hero = HERO_BY_ID[u.heroId];
   if (!hero) return;
@@ -246,7 +250,41 @@ function drawUnit(ctx: CanvasRenderingContext2D, u: ArenaUnit, sim: ArenaSim, un
   // faces left. Flip only when the unit faces the other way.
   const flip = u.side === 'player' ? u.facing < 0 : u.facing > 0;
   const alpha = u.dead ? Math.max(0.25, 1 - (time - u.deathAt) * 0.5) : time < u.invulnUntil ? 0.75 + Math.sin(time * 18) * 0.2 : 1;
-  const drew = drawSprite(ctx, heroSpritePath(u.heroId, pose), u.px, feetY + bob, unitH, flip, alpha);
+  // Cutout puppet: real turned-180 rig for the facing direction (handedness
+  // preserved, no mirror flip). Falls back to pose sprites when not ready.
+  let wk = arenaWalk.get(u.uid);
+  if (!wk || time < wk.lastTime) {
+    wk = { px: u.px, py: u.py, phase: 0, blend: 0, lastTime: time };
+    arenaWalk.set(u.uid, wk);
+  }
+  const dist = Math.hypot(u.px - wk.px, u.py - wk.py);
+  wk.phase += dist * 0.055;
+  const walkTarget = !u.dead && dist > 0.4 && !attacking && !casting && !stunned ? 1 : 0;
+  wk.blend += (walkTarget - wk.blend) * 0.18;
+  wk.px = u.px; wk.py = u.py; wk.lastTime = time;
+  const slug = HERO_SPRITE_FOLDER[u.heroId];
+  const puppetDrew = slug
+    ? drawPuppet(ctx, slug, u.facing > 0 ? 'right' : 'left', u.px, feetY, unitH, {
+        time,
+        seed: u.uid * 1.37,
+        moving: walkTarget > 0,
+        walkPhase: wk.phase,
+        walkBlend: wk.blend,
+        attacking,
+        attackPhase: attacking ? 1 - (u.attackAnimUntil - time) / 0.32 : 0,
+        casting,
+        castPhase: casting ? 1 - (u.castUntil - time) / 0.55 : 0,
+        hit: time < u.hitFlashUntil ? Math.min(1, (u.hitFlashUntil - time) / 0.15) : 0,
+        stunned,
+        death: u.dead ? Math.min(1, (time - u.deathAt) / 0.5) : 0,
+        flash: time < u.hitFlashUntil,
+        alpha,
+      })
+    : false;
+  let drew = puppetDrew;
+  if (!drew) {
+    drew = drawSprite(ctx, heroSpritePath(u.heroId, pose), u.px, feetY + bob, unitH, flip, alpha);
+  }
   if (!drew) {
     ctx.save();
     if (alpha < 1) ctx.globalAlpha = alpha;
@@ -260,7 +298,7 @@ function drawUnit(ctx: CanvasRenderingContext2D, u: ArenaUnit, sim: ArenaSim, un
     } as any);
     ctx.restore();
   }
-  if (time < u.hitFlashUntil && drew) {
+  if (time < u.hitFlashUntil && drew && !puppetDrew) {
     ctx.fillStyle = 'rgba(255,255,255,0.35)';
     ctx.beginPath();
     ctx.ellipse(u.px, feetY - unitH * 0.45, unitH * 0.3, unitH * 0.48, 0, 0, Math.PI * 2);
@@ -309,12 +347,11 @@ function drawUnit(ctx: CanvasRenderingContext2D, u: ArenaUnit, sim: ArenaSim, un
     ctx.fillStyle = '#FACC15';
     ctx.fillText(name, u.px, by - 12);
   }
-  // Status icon badges above the HP bar (frozen = snowflake, shield).
-  const kinds: StatusKind[] = [];
-  if (time < u.frozenUntil) kinds.push('slow');
-  if (u.shield > 0 && time < u.shieldUntil) kinds.push('shield');
-  drawStatusBadges(ctx, u.px, by, kinds, time);
-  if (stunned && time >= u.frozenUntil) {
-    drawStunRing(ctx, u.px, by - 14, time, u.px * 0.13);
+  if (time < u.frozenUntil) {
+    ctx.font = '14px system-ui, sans-serif';
+    ctx.fillText('❄', u.px, by - 10);
+  } else if (stunned) {
+    ctx.font = '12px system-ui, sans-serif';
+    ctx.fillText('💫', u.px, by - 10);
   }
 }

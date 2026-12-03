@@ -1,0 +1,236 @@
+{
+ "slug": "shadow-executive",
+ "facing": "right",
+ "role": "melee",
+ "weaponArm": "near",
+ "canvas": [
+  1024,
+  1200
+ ],
+ "feetY": 1160,
+ "anchorX": 512,
+ "joints": {
+  "neck": [
+   541,
+   362
+  ],
+  "headCenter": [
+   559,
+   240
+  ],
+  "headTop": [
+   539,
+   150
+  ],
+  "shoulder": [
+   485,
+   444
+  ],
+  "elbow": [
+   478,
+   620
+  ],
+  "wrist": [
+   494,
+   780
+  ],
+  "shoulderFar": [
+   483,
+   460
+  ],
+  "elbowFar": [
+   424,
+   540
+  ],
+  "wristFar": [
+   404,
+   560
+  ],
+  "hip": [
+   530,
+   648
+  ],
+  "knee": [
+   519,
+   980
+  ],
+  "ankle": [
+   509,
+   1085
+  ],
+  "toe": [
+   517,
+   1150
+  ],
+  "ankleFar": [
+   516,
+   1070
+  ],
+  "toeFar": [
+   546,
+   1130
+  ],
+  "hipFar": [
+   520,
+   651
+  ],
+  "kneeFar": [
+   509,
+   983
+  ]
+ },
+ "parts": [
+  {
+   "name": "shinFar",
+   "file": "parts/shinFar.webp",
+   "parent": "torso",
+   "joint": "kneeFar",
+   "z": 1,
+   "pivot": [
+    509,
+    983
+   ],
+   "offset": [
+    373,
+    923
+   ],
+   "size": [
+    180,
+    226
+   ]
+  },
+  {
+   "name": "upperArmFar",
+   "file": "parts/upperArmFar.webp",
+   "parent": "torso",
+   "joint": "shoulderFar",
+   "z": 2,
+   "pivot": [
+    483,
+    460
+   ],
+   "offset": [
+    390,
+    412
+   ],
+   "size": [
+    136,
+    163
+   ]
+  },
+  {
+   "name": "forearmFar",
+   "file": "parts/forearmFar.webp",
+   "parent": "upperArmFar",
+   "joint": "elbowFar",
+   "z": 3,
+   "pivot": [
+    424,
+    540
+   ],
+   "offset": [
+    328,
+    424
+   ],
+   "size": [
+    143,
+    262
+   ]
+  },
+  {
+   "name": "shinNear",
+   "file": "parts/shinNear.webp",
+   "parent": "torso",
+   "joint": "knee",
+   "z": 4,
+   "pivot": [
+    519,
+    980
+   ],
+   "offset": [
+    373,
+    923
+   ],
+   "size": [
+    142,
+    226
+   ]
+  },
+  {
+   "name": "torso",
+   "file": "parts/torso.webp",
+   "parent": null,
+   "joint": "hip",
+   "z": 5,
+   "pivot": [
+    530,
+    648
+   ],
+   "offset": [
+    330,
+    272
+   ],
+   "size": [
+    366,
+    757
+   ]
+  },
+  {
+   "name": "upperArmNear",
+   "file": "parts/upperArmNear.webp",
+   "parent": "torso",
+   "joint": "shoulder",
+   "z": 7,
+   "pivot": [
+    485,
+    444
+   ],
+   "offset": [
+    359,
+    341
+   ],
+   "size": [
+    167,
+    316
+   ]
+  },
+  {
+   "name": "forearmNear",
+   "file": "parts/forearmNear.webp",
+   "parent": "upperArmNear",
+   "joint": "elbow",
+   "z": 8,
+   "pivot": [
+    478,
+    620
+   ],
+   "offset": [
+    343,
+    584
+   ],
+   "size": [
+    172,
+    271
+   ]
+  },
+  {
+   "name": "head",
+   "file": "parts/head.webp",
+   "parent": "torso",
+   "joint": "neck",
+   "z": 9,
+   "pivot": [
+    541,
+    362
+   ],
+   "offset": [
+    364,
+    144
+   ],
+   "size": [
+    209,
+    245
+   ]
+  }
+ ]
+}

@@ -50,13 +50,16 @@ import {
   drawSprite,
   enemySpritePath,
   heroSpritePath,
+  ENEMY_SPRITE_FOLDER,
+  HERO_SPRITE_FOLDER,
   PET_SPRITE_FOLDER,
   selectPose,
   spritePath,
 } from './artManifest';
+import { drawPuppet } from './puppet';
 import { drawEnemySpriteAt, drawHeroStandingAt, drawPetSpriteAt } from './pixelSprites';
 import { getSpriteImage, SPRITE_FEET_Y, SPRITE_CANVAS_H } from './artManifest';
-import { VfxSystem, drawStunRing, drawShieldBubble, drawStatusBadges, StatusKind, signatureColor, easeOutBack } from './vfx';
+import { VfxSystem, drawStunRing, drawShieldBubble, signatureColor, easeOutBack } from './vfx';
 import { sfx } from '../utils/sound';
 
 // ---------------------------------------------------------------------------
@@ -136,6 +139,10 @@ interface BattleUnit {
   spawnAt: number;
   prevX: number;
   walkDustAt: number;
+  // Cutout puppet animation bookkeeping (presentation only)
+  walkPhase?: number;
+  walkBlend?: number;
+  downAt?: number;
 }
 
 interface FloatText {
@@ -860,6 +867,16 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
         u.walkDustAt = time + 0.22;
         st.vfx.dust(u.x, BASELINE_Y + u.yOff, 2);
       }
+      // Puppet walk cycle: phase advances with distance travelled; blend
+      // eases in/out so legs settle instead of freezing mid-stride.
+      u.walkPhase = (u.walkPhase ?? 0) + moved * 0.055;
+      const puppetMoving =
+        alive(u) && moved > 0.4 && time >= u.attackAnimUntil && time >= u.castUntil &&
+        time >= u.stunUntil && time >= u.boundUntil;
+      const walkTarget = puppetMoving ? 1 : 0;
+      u.walkBlend = (u.walkBlend ?? 0) + (walkTarget - (u.walkBlend ?? 0)) * Math.min(1, dt * 7);
+      if (u.hp <= 0 && !u.downAt) u.downAt = time;
+      if (u.hp > 0) u.downAt = 0;
       u.prevX = u.x;
     }
 
@@ -1345,8 +1362,41 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     const drawBaseY = drawY + bob;
     const deathRot = knocked && u.enemyType ? -0.22 : 0;
 
+    // Cutout puppet state (falls back to pose sprites when no rig is ready).
+    // The puppet supplies its own breathing/walk bob, so it draws at drawY
+    // (recoil offset kept) while the sprite path keeps drawBaseY.
+    const puppetDeath = knocked
+      ? u.dyingUntil > 0
+        ? Math.min(1, Math.max(0, 1 - (u.dyingUntil - time) / 0.55))
+        : Math.min(1, (time - (u.downAt || time)) / 0.5)
+      : 0;
+    const puppetState = {
+      time,
+      seed,
+      moving,
+      walkPhase: u.walkPhase ?? 0,
+      walkBlend: u.walkBlend ?? 0,
+      attacking,
+      attackPhase: attacking ? 1 - (u.attackAnimUntil - time) / 0.25 : 0,
+      casting,
+      castPhase: casting ? Math.min(1, 1 - (u.castUntil - time) / 0.45) : 0,
+      hit: time < u.hitFlashUntil ? Math.min(1, (u.hitFlashUntil - time) / 0.15) : 0,
+      stunned,
+      death: puppetDeath,
+      flash,
+      squash,
+    };
+
     let drewSprite = false;
     if (u.heroId) {
+      const slug = HERO_SPRITE_FOLDER[u.heroId];
+      if (slug) {
+        drewSprite = drawPuppet(ctx, slug, u.side === 'player' ? 'right' : 'left', drawX, drawY, 128, {
+          ...puppetState,
+          alpha: knocked ? 0.85 : 1,
+        });
+      }
+      if (!drewSprite) {
       const pose = selectPose({
         dying: knocked && u.dyingUntil > 0,
         knockedOut: knocked,
@@ -1361,6 +1411,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
       if (path) {
         // Player team faces right (arena pose as-is); opponents face left.
         drewSprite = drawSpriteFx(ctx, path, drawX, drawBaseY, 128, u.side === 'enemy', knocked ? 0.85 : 1, squash, flash);
+      }
       }
       if (!drewSprite) {
         const hero = HERO_BY_ID[u.heroId];
@@ -1381,6 +1432,16 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
       }
     } else if (u.enemyType) {
       const def = ENEMY_BY_ID[u.enemyType];
+      const h = u.isBoss ? 168 : u.isElite ? 140 : 120;
+      const slug = ENEMY_SPRITE_FOLDER[u.enemyType];
+      if (slug) {
+        const dyingFade = u.hp <= 0 && u.dyingUntil > 0 ? Math.max(0.25, (u.dyingUntil - time) / 0.55) : 1;
+        drewSprite = drawPuppet(ctx, slug, 'left', drawX, drawY, h, {
+          ...puppetState,
+          alpha: (u.mech?.stealthed ? 0.4 : 1) * dyingFade,
+        });
+      }
+      if (!drewSprite) {
       const pose = selectPose({
         dying: u.hp <= 0,
         knockedOut: false,
@@ -1392,10 +1453,10 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
         arena: false,
       });
       const path = enemySpritePath(u.enemyType, pose);
-      const h = u.isBoss ? 168 : u.isElite ? 140 : 120;
       if (path) {
         const dyingFade = u.hp <= 0 && u.dyingUntil > 0 ? Math.max(0.25, (u.dyingUntil - time) / 0.55) : 1;
         drewSprite = drawSpriteFx(ctx, path, drawX, drawBaseY, h, false, (u.mech?.stealthed ? 0.4 : 1) * dyingFade, squash, flash, deathRot);
+      }
       }
       if (!drewSprite) {
         drawEnemySpriteAt(ctx, u.x, drawY, 2.5, u.enemyType, def.suitColor, def.accentColor, time, {
@@ -1416,7 +1477,10 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     } else if (u.petId) {
       const folder = PET_SPRITE_FOLDER[u.petId];
       if (folder) {
-        drewSprite = drawSprite(ctx, spritePath(folder, 'full-body'), u.x, drawY, 64, false, 1);
+        drewSprite = drawPuppet(ctx, folder, u.side === 'player' ? 'right' : 'left', drawX, drawY, 64, puppetState);
+        if (!drewSprite) {
+          drewSprite = drawSprite(ctx, spritePath(folder, 'full-body'), u.x, drawY, 64, false, 1);
+        }
       }
       if (!drewSprite) {
         drawPetSpriteAt(ctx, u.x, drawY, 2.2, u.petId, time);
@@ -1424,14 +1488,6 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
       }
     }
     drawBars(ctx, u, drawX, drawY - (u.isBoss ? 178 : 138));
-    // Status icon badges (slow / burn / shield) above the HP bar.
-    if (alive(u)) {
-      const kinds: StatusKind[] = [];
-      if (time < u.slowUntil) kinds.push('slow');
-      if (time < u.burnUntil) kinds.push('burn');
-      if (u.shield > 0 && time < u.shieldUntil) kinds.push('shield');
-      drawStatusBadges(ctx, drawX, drawY - (u.isBoss ? 178 : 138), kinds, time);
-    }
     // Overlays: shield bubble, stun stars, mana-ready glow.
     if (alive(u) && u.shield > 0 && time < u.shieldUntil) {
       const ripple = time < u.shieldRippleUntil ? (u.shieldRippleUntil - time) / 0.18 : 0;
