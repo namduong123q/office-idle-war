@@ -153,6 +153,10 @@ export class VfxSystem {
 
   private push(p: Particle) {
     if (this.particles.length >= MAX_PARTICLES) this.particles.splice(0, this.particles.length - MAX_PARTICLES + 1);
+    // Characters are large now — scale effect particles to match.
+    p.size *= 1.55;
+    p.vx *= 1.3;
+    p.vy *= 1.3;
     this.particles.push(p);
   }
 
@@ -414,7 +418,7 @@ export class VfxSystem {
     for (const s of this.slashes) {
       const t = s.age / s.dur;
       const grow = easeOutCubic(Math.min(1, t * 2.2));
-      const R = (s.big ? 52 : 38) * grow;
+      const R = (s.big ? 88 : 64) * grow;
       ctx.save();
       ctx.translate(s.x, s.y);
       ctx.scale(s.dir, 1);

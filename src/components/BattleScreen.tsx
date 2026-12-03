@@ -7,6 +7,7 @@ import {
   OwnedHero,
   PetId,
   RelicId,
+  RoomId,
   StageWave,
 } from '../types/game';
 import { HEROES, HERO_BY_ID } from '../data/heroes';
@@ -19,6 +20,7 @@ import { formatMoney, getEnemyGold, getHeroCombatStats } from '../utils/balance'
 import { shredderRebuyCost } from '../utils/combat';
 import { stageEnemyCounts, stageEnemyPower } from '../data/stages';
 import { getEnemyLocalized, t, getHeroLocalized } from '../utils/i18n';
+import { ROOM_BY_ID } from '../data/rooms';
 import {
   HeroPixelPortrait,
   rarityCardClass,
@@ -53,6 +55,8 @@ interface BattleScreenProps {
   lang: Language;
   config: BattleLaunchConfig;
   ownedHeroes: Record<string, OwnedHero>;
+  /** Campaign: the company's rooms in order with their current staff. */
+  initialRoomStaffing?: { roomId: RoomId; heroIds: string[] }[];
   relics?: Record<string, number>;
   equippedPets?: PetId[];
   activeCountry?: CountryId;
@@ -76,6 +80,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
   lang,
   config,
   ownedHeroes,
+  initialRoomStaffing,
   relics,
   equippedPets = [],
   seenEnemies = [],
@@ -101,6 +106,53 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
     unlockedHeroes.slice(0, config.slotsAvailable).map((h, i) => ({ heroId: h.id, slot: i }))
   );
   const [selectedHero, setSelectedHero] = useState<string | null>(unlockedHeroes[0]?.id ?? null);
+  const isCampaign = config.mode === 'campaign';
+  const [roomStaffing, setRoomStaffing] = useState<{ roomId: RoomId; heroIds: string[] }[]>(() =>
+    (initialRoomStaffing ?? []).map((r) => ({ roomId: r.roomId, heroIds: [...r.heroIds] }))
+  );
+  const [previewRoomIdx, setPreviewRoomIdx] = useState(0);
+  const [deepestRoomId, setDeepestRoomId] = useState<string | null>(null);
+
+  const assignToRoom = (heroId: string, roomIdx: number, slotIdx: number) => {
+    setRoomStaffing((prev) => {
+      const next = prev.map((r) => ({ ...r, heroIds: [...r.heroIds] }));
+      // Remove the hero from wherever they currently stand.
+      let prevRoom = -1;
+      let prevSlot = -1;
+      next.forEach((r, ri) => {
+        const si = r.heroIds.indexOf(heroId);
+        if (si >= 0) { prevRoom = ri; prevSlot = si; }
+      });
+      const occupant = next[roomIdx]?.heroIds[slotIdx];
+      if (prevRoom >= 0) next[prevRoom].heroIds.splice(prevSlot, 1);
+      if (occupant && occupant !== heroId && prevRoom >= 0) {
+        // Swap: occupant takes the hero's old spot.
+        next[prevRoom].heroIds.splice(prevSlot, 0, occupant);
+        next[roomIdx].heroIds.splice(slotIdx, 1);
+      } else if (occupant && occupant !== heroId) {
+        next[roomIdx].heroIds.splice(slotIdx, 1);
+      }
+      const room = next[roomIdx];
+      if (room && room.heroIds.length < 3 && !room.heroIds.includes(heroId)) {
+        room.heroIds.splice(Math.min(slotIdx, room.heroIds.length), 0, heroId);
+      }
+      return next;
+    });
+  };
+
+  const handleRoomSlotClick = (roomIdx: number, slotIdx: number) => {
+    if (phase !== 'prepare') return;
+    setPreviewRoomIdx(roomIdx);
+    const occupant = roomStaffing[roomIdx]?.heroIds[slotIdx];
+    if (occupant && (!selectedHero || occupant === selectedHero)) {
+      setRoomStaffing((prev) => prev.map((r, ri) => (ri === roomIdx ? { ...r, heroIds: r.heroIds.filter((_, i) => i !== slotIdx) } : r)));
+      return;
+    }
+    if (selectedHero) assignToRoom(selectedHero, roomIdx, slotIdx);
+  };
+
+  const roomOfHero = (heroId: string) => roomStaffing.findIndex((r) => r.heroIds.includes(heroId));
+  const campaignStaffTotal = roomStaffing.reduce((n, r) => n + r.heroIds.length, 0);
   const [phase, setPhase] = useState<'prepare' | 'fighting' | 'victory' | 'defeat'>('prepare');
   const [speedMult, setSpeedMult] = useState<1 | 2>(1);
   const [shredderSignal, setShredderSignal] = useState(0);
@@ -148,9 +200,9 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
     }, 1600);
   };
 
-  const teamPower = placements.reduce((sum, pl) => {
-    const h = HERO_BY_ID[pl.heroId];
-    return h ? sum + getHeroCombatStats(h, ownedHeroes[pl.heroId], relics as Record<RelicId, number> | undefined).power : sum;
+  const teamPower = (isCampaign ? roomStaffing.flatMap((r) => r.heroIds) : placements.map((pl) => pl.heroId)).reduce((sum, heroId) => {
+    const h = HERO_BY_ID[heroId];
+    return h ? sum + getHeroCombatStats(h, ownedHeroes[heroId], relics as Record<RelicId, number> | undefined).power : sum;
   }, 0);
 
   const pseudoStage = useMemo(
@@ -298,6 +350,8 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
           enemyLevel={config.enemyLevel}
           stageNum={config.stageNum ?? config.enemyLevel}
           isArena={config.mode !== 'campaign'}
+          roomStaffing={isCampaign ? roomStaffing : undefined}
+          previewRoomIdx={previewRoomIdx}
           arenaEnemyTeam={config.arenaOpponentTeam}
           arenaOpponentPower={config.arenaOpponentPower}
           speedMult={speedMult}
@@ -310,9 +364,10 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
           onProgress={(gold, kills, totalEnemyHp) => {
             partialRef.current = { gold, kills, totalEnemyHp };
           }}
-          onBattleEnd={(won, goldEarned, kills, totalEnemyHp, deskHpPct) => {
+          onBattleEnd={(won, goldEarned, kills, totalEnemyHp, deskHpPct, deepest) => {
             setPhase(won ? 'victory' : 'defeat');
             setBattleResult({ won, goldEarned, kills, totalEnemyHp, deskHpPct });
+            setDeepestRoomId(deepest ?? null);
           }}
         />
 
@@ -387,6 +442,11 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                 <div className="flex items-center gap-2">
                   <StatChip icon="crit" value={battleResult.kills} label={t(lang, 'killsWord')} color="#E9D5FF" iconClass="w-6 h-6" textClass="text-[22px]" />
                 </div>
+                {config.mode === 'campaign' && deepestRoomId && ROOM_BY_ID[deepestRoomId as RoomId] && (
+                  <div className="text-[#FCA5A5] text-[22px] font-bold">
+                    {t(lang, 'deepestRoom')}: {t(lang, ROOM_BY_ID[deepestRoomId as RoomId].nameKey)}
+                  </div>
+                )}
                 {battleResult.won && config.mode === 'arena' && config.arenaStealAmount ? (
                   <div className="flex items-center gap-3">
                     <StatChip icon="banknote" value={`+${formatMoney(config.arenaStealAmount)}`} label={t(lang, 'heistLoot')} color="#FFD23F" iconClass="w-6 h-6" textClass="text-[22px]" />
@@ -443,15 +503,17 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
         <div className="shrink-0 max-h-[46dvh] overflow-y-auto parchment-scroll bg-gradient-to-b from-[#28173F] to-[#130820] border-t-[3px] border-[#09040F] p-3 space-y-2.5">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="text-[24px] sm:text-[28px] font-display font-extrabold text-[#E9D5FF] leading-tight break-words min-w-0 flex-1 basis-[320px]">
-              {t(lang, 'tapSlotPlace')} ·{' '}
+              {isCampaign ? t(lang, 'defenseTitle') : t(lang, 'tapSlotPlace')} ·{' '}
               <span className="text-[#FFD23F]">
-                {t(lang, 'slotsUsed')}: {placements.length}/{config.slotsAvailable}
+                {isCampaign
+                  ? `${campaignStaffTotal} ${t(lang, 'deployedWord')}`
+                  : `${t(lang, 'slotsUsed')}: ${placements.length}/${config.slotsAvailable}`}
               </span>
               <StatChip icon="power" value={teamPower} label={t(lang, 'powerWord')} color="#1CCAD8" iconClass="w-5 h-5" textClass="text-[20px]" className="ml-2 align-middle" />
             </div>
             <TactileButton
               variant="green"
-              disabled={placements.length === 0}
+              disabled={isCampaign ? campaignStaffTotal === 0 : placements.length === 0}
               onClick={() => setPhase('fighting')}
               className="px-6 py-3 text-[32px]"
             >
@@ -462,6 +524,56 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
             </TactileButton>
           </div>
 
+          {/* Campaign: room defense cards (staff fight in their own room) */}
+          {isCampaign ? (
+            <div className="flex items-stretch gap-2 overflow-x-auto pb-1">
+              {roomStaffing.map((room, roomIdx) => {
+                const def = ROOM_BY_ID[room.roomId];
+                const roomPower = room.heroIds.reduce((sum, id) => {
+                  const h = HERO_BY_ID[id];
+                  return h ? sum + getHeroCombatStats(h, ownedHeroes[id], relics as Record<RelicId, number> | undefined).power : sum;
+                }, 0);
+                const isPreview = previewRoomIdx === roomIdx;
+                return (
+                  <div
+                    key={room.roomId}
+                    onClick={() => setPreviewRoomIdx(roomIdx)}
+                    className={`shrink-0 w-[196px] border-[3px] p-2 cursor-pointer ${isPreview ? 'border-[#FFD23F] bg-[#3B2A10]' : 'border-[#09040F] bg-[#241533]'}`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-display font-extrabold text-[20px] text-[#F4ECFF] leading-tight">
+                        {roomIdx + 1}. {def ? t(lang, def.nameKey) : room.roomId}
+                      </span>
+                      <span className="text-[#FFD23F] font-bold text-[18px]">{roomPower}P</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 mt-1.5">
+                      {[0, 1, 2].map((slotIdx) => {
+                        const occupant = room.heroIds[slotIdx];
+                        return (
+                          <button
+                            key={slotIdx}
+                            onClick={(e) => { e.stopPropagation(); handleRoomSlotClick(roomIdx, slotIdx); }}
+                            className={`relative w-[56px] h-[56px] border-2 border-[#09040F] shadow-[0_2px_0_#09040F] flex items-center justify-center cursor-pointer ${occupant ? 'bg-[#1E3A2A]' : 'bg-[#2A1B4A] hover:brightness-125'}`}
+                            aria-label={`${def ? t(lang, def.nameKey) : room.roomId} ${slotIdx + 1}`}
+                          >
+                            {occupant ? (
+                              <HeroPixelPortrait hero={HERO_BY_ID[occupant]} size={46} />
+                            ) : (
+                              <span className="text-[#8F7CC9] font-display font-extrabold text-[20px]">+</span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {room.heroIds.length === 0 && (
+                      <div className="text-[#FCA5A5] text-[16px] font-bold leading-tight mt-1">{t(lang, 'emptyRoomWarn')}</div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+          <>
           {/* Slot chips */}
           <div className="flex items-center gap-1.5 flex-wrap">
             {Array.from({ length: 8 }, (_, slot) => {
@@ -492,12 +604,15 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
               );
             })}
           </div>
+          </>
+          )}
 
           <div className="flex items-center gap-2.5 overflow-x-auto pb-1 pt-1">
             {unlockedHeroes.map((hero) => {
               const owned = ownedHeroes[hero.id];
               const stats = getHeroCombatStats(hero, owned, relics as Record<RelicId, number> | undefined);
-              const isPlaced = placements.some((p) => p.heroId === hero.id);
+              const heroRoomIdx = isCampaign ? roomOfHero(hero.id) : -1;
+              const isPlaced = isCampaign ? heroRoomIdx >= 0 : placements.some((p) => p.heroId === hero.id);
               const isSelected = selectedHero === hero.id;
               const heroDisplayName = getHeroLocalized(lang, hero).name;
               return (
@@ -522,7 +637,10 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                     </div>
                     {isPlaced && (
                       <div className="text-[18px] font-display font-extrabold text-[#34D399] flex items-center gap-0.5">
-                        <Check className="w-4 h-4 stroke-[3]" /> {t(lang, 'deployedWord')}
+                        <Check className="w-4 h-4 stroke-[3]" />{' '}
+                        {isCampaign && heroRoomIdx >= 0 && ROOM_BY_ID[roomStaffing[heroRoomIdx].roomId]
+                          ? t(lang, ROOM_BY_ID[roomStaffing[heroRoomIdx].roomId].nameKey)
+                          : t(lang, 'deployedWord')}
                       </div>
                     )}
                   </div>

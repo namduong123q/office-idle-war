@@ -1,0 +1,150 @@
+// Spatial staging (owner direction, 3 Dec): the stage is seen from a high
+// diagonal angle — a wall/backdrop on top and a FLOOR band below. Every
+// character stands at its own (x, depth) point on the floor; depth 0 is
+// the back of the floor (higher on screen), depth 1 the front (lower on
+// screen). Draw order follows depth (painter's algorithm: back first, so a
+// character in front occludes one behind). There is NO perspective scaling:
+// every character keeps the same draw scale at any depth — only each
+// character's own default size differs (boss bigger, pet smaller).
+//
+// Battle sides (owner direction): inspectors (enemies) enter from the LEFT
+// and advance right; the player's staff hold the RIGHT side, facing left
+// toward the inspectors. Formations spread members across distinct
+// (x, depth) slots so nobody is fully hidden behind a teammate.
+
+export type RoleKey = 'tank' | 'fighter' | 'assassin' | 'shooter' | 'mage' | 'support' | string;
+
+/** Formation depth by combat role: front line low on screen (near camera). */
+export function roleDepth(role: RoleKey | undefined): number {
+  switch (role) {
+    case 'tank':
+      return 0.78;
+    case 'fighter':
+    case 'brawler':
+      return 0.68;
+    case 'assassin':
+      return 0.6;
+    case 'shooter':
+    case 'marksman':
+      return 0.42;
+    case 'mage':
+      return 0.38;
+    case 'support':
+      return 0.22;
+    default:
+      return 0.5;
+  }
+}
+
+/** Role priority for formation slots: front-line roles take front slots. */
+function rolePriority(role: RoleKey | undefined): number {
+  switch (role) {
+    case 'tank':
+      return 0;
+    case 'fighter':
+    case 'brawler':
+      return 1;
+    case 'assassin':
+      return 2;
+    case 'shooter':
+    case 'marksman':
+      return 3;
+    case 'mage':
+      return 4;
+    case 'support':
+      return 5;
+    default:
+      return 3;
+  }
+}
+
+/** Enemy entry lanes (depth), staggered so a queue stays partly visible. */
+export const ENEMY_LANES = [0.16, 0.36, 0.56, 0.76];
+
+export interface FormationSlot {
+  x: number;
+  depth: number;
+}
+
+// Formation slot templates: (steps back from the front rank, floor depth).
+// Adjacent slots differ by a full step in x AND a clear depth step, so with
+// large characters every member's head/shoulders stay visible — the front
+// member occludes the one behind only partly, never completely.
+const SLOT_TEMPLATES: { back: number; depth: number }[] = [
+  { back: 0, depth: 0.74 }, // front rank (tank)
+  { back: 1, depth: 0.5 }, // mid (shooter / mage)
+  { back: 2, depth: 0.3 }, // back (support)
+  { back: 1.6, depth: 0.82 }, // front-low (second front-liner)
+  { back: 2.6, depth: 0.58 }, // mid-low
+  { back: 3.2, depth: 0.4 }, // deep back
+  { back: 3.4, depth: 0.74 }, // deep front-low
+  { back: 4.2, depth: 0.52 }, // deepest mid
+];
+
+/**
+ * Assign home positions for a team holding one side of the floor.
+ * `frontX` is the x of the front rank; `backStepX` is the total x span of
+ * two back-steps. Members are ordered by role priority (tank front,
+ * support back) and placed on distinct (x, depth) slots.
+ * dir: +1 team faces right (ranks step left); -1 team faces left.
+ */
+export function assignFormation(
+  members: { role?: RoleKey }[],
+  frontX: number,
+  backStepX: number,
+  dir: 1 | -1
+): FormationSlot[] {
+  const stepX = backStepX / 2;
+  const order = members
+    .map((m, i) => ({ i, prio: rolePriority(m.role) }))
+    .sort((a, b) => a.prio - b.prio || a.i - b.i);
+  const slots: FormationSlot[] = new Array(members.length);
+  order.forEach(({ i }, rank) => {
+    const t = SLOT_TEMPLATES[Math.min(rank, SLOT_TEMPLATES.length - 1)];
+    const extra = Math.max(0, rank - (SLOT_TEMPLATES.length - 1));
+    slots[i] = {
+      x: frontX - dir * (t.back + extra) * stepX,
+      depth: clampDepth(t.depth + extra * 0.04),
+    };
+  });
+  return slots;
+}
+
+export function clampDepth(d: number): number {
+  return Math.max(0.06, Math.min(0.94, d));
+}
+
+/** Screen y of the feet for a depth on a floor band. */
+export function floorY(depth: number, backY: number, span: number): number {
+  return backY + clampDepth(depth) * span;
+}
+
+/**
+ * Separation steering: keep two same-side units from occupying the same
+ * screen spot. Returns an x push for `b` (the rear unit) and a depth
+ * target nudged toward the nearest free lane. Distances are sized for
+ * large characters: centers stay ~104px apart in x or a clear depth
+ * step apart, so nobody stacks into a single blob.
+ */
+export function separation(
+  a: { x: number; depth: number },
+  b: { x: number; depth: number },
+  minDx = 104,
+  minDDepth = 0.2
+): { pushX: number; depthTarget: number | null } {
+  const dx = b.x - a.x;
+  const dd = Math.abs(b.depth - a.depth);
+  if (Math.abs(dx) >= minDx || dd >= minDDepth) return { pushX: 0, depthTarget: null };
+  const pushX = (minDx - Math.abs(dx)) * (dx >= 0 ? 1 : -1);
+  // Nudge depth away from a's depth toward the closest lane edge.
+  const depthTarget = clampDepth(b.depth + (b.depth >= a.depth ? minDDepth : -minDDepth));
+  return { pushX, depthTarget };
+}
+
+/** Ease a depth toward a target at a bounded rate (per second). */
+export function approachDepth(cur: number, target: number, ratePerSec: number, dt: number): number {
+  const diff = target - cur;
+  const step = ratePerSec * dt;
+  if (Math.abs(diff) <= step) return target;
+  return cur + Math.sign(diff) * step;
+}

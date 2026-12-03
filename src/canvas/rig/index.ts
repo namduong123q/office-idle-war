@@ -31,6 +31,8 @@ export interface BattleRigInput {
   role?: string;
   enemyType?: string;
   side: 'player' | 'enemy';
+  /** Sim facing (1 = faces right, -1 = faces left); overrides side default. */
+  faceDir?: 1 | -1;
   x: number;
   time: number;
   knockedOut: boolean;
@@ -62,15 +64,15 @@ function attackClipFor(role?: string, enemyType?: string): RigClipName {
 }
 
 export function battleRigState(u: BattleRigInput): { facing: RigFacing; heading: number; state: RigDrawState } {
-  const facing: RigFacing = u.side === 'player' ? 'right' : 'left';
-  const heading = u.side === 'player' ? 0 : Math.PI;
+  const facing: RigFacing = u.faceDir !== undefined ? (u.faceDir > 0 ? 'right' : 'left') : u.side === 'player' ? 'right' : 'left';
+  const heading = facing === 'right' ? 0 : Math.PI;
   const hitPhase =
     u.time < u.hitFlashUntil ? clamp01(1 - (u.hitFlashUntil - u.time) / 0.2) : undefined;
   const base: RigDrawState = {
     clip: 'idle',
     time: u.time,
     seed: u.seed ?? 0,
-    walkPhase: walkPhaseFromX(u.x, u.side === 'player' ? 1 : -1),
+    walkPhase: walkPhaseFromX(u.x, facing === 'right' ? 1 : -1),
     speed: u.moving ? (u.speedPx ?? 46) : 0,
     hitPhase,
     flash: u.time < u.hitFlashUntil,

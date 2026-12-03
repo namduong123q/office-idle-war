@@ -143,7 +143,7 @@ export function drawSprite(
   if (!path) return false;
   const img = getSpriteImage(path);
   if (!img) return false;
-  const scale = targetHeightPx / 1000;
+  const scale = targetHeightPx / (img.naturalHeight * 0.842); // standing height = targetHeightPx (sprite content ≈84.2% of canvas)
   const w = img.naturalWidth * scale;
   const h = img.naturalHeight * scale;
   const feetOffset = (SPRITE_FEET_Y / SPRITE_CANVAS_H) * h;

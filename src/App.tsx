@@ -162,7 +162,9 @@ import {
   STAGE_BASELINE_Y,
   STAGE_STAFF_X,
   StageProjectile,
+  roomFloorY,
 } from './canvas/roomsRenderer';
+import { ENEMY_LANES, approachDepth, assignFormation, separation } from './canvas/staging';
 import {
   BanknoteIcon,
   DiamondIcon,
@@ -1004,6 +1006,7 @@ export default function App() {
 
   // Real-time room-by-room simulation refs
   const staffSimsRef = useRef<LiveStaffSim[]>([]);
+  const spawnLaneRef = useRef(0);
   const enemySimsRef = useRef<LiveEnemySim[]>([]);
   const projectilesRef = useRef<StageProjectile[]>([]);
   const trapSimsRef = useRef<Record<string, TrapSim>>({});
@@ -1115,6 +1118,9 @@ export default function App() {
           roomId: owned.assignedRoomId,
           x: STAGE_STAFF_X - slotInRoom * 44,
           y: STAGE_BASELINE_Y,
+          depth: 0.5,
+          homeDepth: 0.5,
+          homeX: STAGE_STAFF_X,
           vx: 0,
           dir: -1,
           hp: maxHp,
@@ -1148,6 +1154,28 @@ export default function App() {
           patrolHomeX: STAGE_STAFF_X - slotInRoom * 44,
         });
       }
+    }
+    // Floor formation per room: up to 3 staff by role depth — tank/fighter
+    // front (toward the door), shooter/mage mid, support back. Nobody is
+    // fully hidden: same-tier members stagger in x and depth.
+    const byRoom = new Map<string, LiveStaffSim[]>();
+    for (const s of nextList) {
+      const arr = byRoom.get(s.roomId) ?? [];
+      arr.push(s);
+      byRoom.set(s.roomId, arr);
+    }
+    for (const arr of byRoom.values()) {
+      const slots = assignFormation(arr.map((s) => ({ role: HERO_BY_ID[s.heroId]?.role })), 348, 160, -1);
+      arr.forEach((s, i) => {
+        s.homeX = slots[i].x;
+        s.homeDepth = slots[i].depth;
+        s.patrolHomeX = slots[i].x;
+        if (!existingMap.has(s.heroId)) {
+          s.x = slots[i].x;
+          s.depth = slots[i].depth;
+          s.y = roomFloorY(s.depth);
+        }
+      });
     }
     staffSimsRef.current = nextList;
   }, [state.ownedHeroes, state.relics, state.branches]);
@@ -1427,12 +1455,17 @@ export default function App() {
           const stats = getEnemyStats(eDef.baseHp, eDef.baseAtk, Math.max(1, waveCtrl.streakTarget), cur.activeCountry, Boolean(elitePassive), eDef.isBoss);
           const hp = Math.round(stats.hp * hpScale);
           waveCtrl.totalEnemyHp += hp;
+          const lane = eDef.isBoss ? 1 : spawnLaneRef.current % ENEMY_LANES.length;
+          spawnLaneRef.current += 1;
+          const depth = eDef.isBoss ? 0.46 : ENEMY_LANES[lane];
           enemySimsRef.current.push({
             uid: `aud_${Date.now()}_${Math.random()}`,
             type,
             roomIndex,
             worldX,
-            y: STAGE_BASELINE_Y,
+            y: roomFloorY(depth),
+            depth,
+            lane,
             hp,
             maxHp: hp,
             atk: Math.round(stats.atk * (elitePassive === 'brutal' ? 1.2 : 1)),
@@ -1622,6 +1655,35 @@ const damageEnemySim = (
 // Enemies move room-by-room & fight defending staff
 let breachedCompany = false;
 const robotAura = enemySimsRef.current.some((e) => e.type === 'audit_robot' && e.hp > 0);
+// Floor staging: per room, the front 3 enemies engage; the rest hold queue
+// slots behind on staggered lanes and step up when a front slot frees.
+const ROOM_ENGAGED_CAP = 3;
+const queueAnchor = new Map<string, number>();
+{
+  const byRoomE = new Map<number, typeof enemySimsRef.current>();
+  for (const e of enemySimsRef.current) {
+    if (e.hp <= 0 || timeSec < e.mech.undergroundUntil) continue;
+    const arr = byRoomE.get(e.roomIndex) ?? [];
+    arr.push(e);
+    byRoomE.set(e.roomIndex, arr);
+  }
+  for (const arr of byRoomE.values()) {
+    const sorted = [...arr].sort((a, b) => b.worldX - a.worldX);
+    sorted.forEach((e, i) => {
+      if (i >= ROOM_ENGAGED_CAP) queueAnchor.set(e.uid, sorted[i - 1].worldX - 58);
+    });
+    // Separation: rear enemy yields so nobody is fully hidden.
+    for (let i = 0; i < sorted.length; i++) {
+      for (let j = i + 1; j < sorted.length; j++) {
+        const front = sorted[i];
+        const rear = sorted[j];
+        const sep = separation({ x: front.worldX, depth: front.depth }, { x: rear.worldX, depth: rear.depth });
+        if (sep.pushX !== 0) rear.worldX += sep.pushX * Math.min(1, dt * 6);
+        if (sep.depthTarget !== null) rear.depth = approachDepth(rear.depth, sep.depthTarget, 0.5, dt);
+      }
+    }
+  }
+}
 for (const e of enemySimsRef.current) {
   if (e.hp <= 0) continue;
   if (e.burnUntil > timeSec) e.hp -= e.burnDps * dt;
@@ -1629,7 +1691,7 @@ for (const e of enemySimsRef.current) {
   if (e.hp <= 0) continue;
   if (timeSec < e.mech.undergroundUntil) continue; // tunnel: still underground
   if (e.stunUntil > timeSec) continue;
-  e.y = STAGE_BASELINE_Y;
+  e.y = roomFloorY(e.depth);
 
   // Boss phases: P2 shield + summon, P3 slam cadence.
   if (e.isBoss) {
@@ -1678,10 +1740,15 @@ for (const e of enemySimsRef.current) {
     spawnEnemy('tax_sprinter', e.roomIndex, e.worldX + 40, 0.5);
   }
 
-  const queuedBehind = enemySimsRef.current.some(
-    (o) => o !== e && o.hp > 0 && o.roomIndex === e.roomIndex && o.worldX > e.worldX && o.worldX - e.worldX < 26,
-  );
-  if (queuedBehind) continue;
+  // Queued enemies hold their slot behind the front layer (still visible
+  // on their lane) instead of piling onto the defenders.
+  const anchor = queueAnchor.get(e.uid);
+  if (anchor !== undefined && e.worldX < anchor) {
+    e.worldX = Math.min(anchor, e.worldX + e.speedPx * slowF * speedMult * dt);
+    e.depth = approachDepth(e.depth, ENEMY_LANES[e.lane], 0.6, dt);
+    e.y = roomFloorY(e.depth);
+    continue;
+  }
 
   const rIdx = Math.min(highestUnlockedIdx, Math.max(0, e.roomIndex));
   const roomDef = ROOMS[rIdx];
@@ -1715,6 +1782,8 @@ for (const e of enemySimsRef.current) {
   if (defenders.length === 0) {
     // Room cleared/unstaffed -> march rightward to next room!
     e.worldX += e.speedPx * slowF * speedMult * dt;
+    e.depth = approachDepth(e.depth, ENEMY_LANES[e.lane], 0.5, dt);
+    e.y = roomFloorY(e.depth);
     const nextRoomStart = (rIdx + 1) * ROOM_STRIDE;
     if (e.worldX >= nextRoomStart + 18) {
       if (rIdx < highestUnlockedIdx) {
@@ -1777,11 +1846,14 @@ for (const e of enemySimsRef.current) {
           if (!e.isBoss) d.stunUntil = Math.max(d.stunUntil, timeSec + 0.5);
         }
       }
-      ringsRef.current.push({ worldX: e.worldX, y: STAGE_BASELINE_Y - 8, r: 16, color: '#FB7185', age: 0 });
+      ringsRef.current.push({ worldX: e.worldX, y: e.y - 8, r: 16, color: '#FB7185', age: 0 });
     }
 
     if (distToTarget > e.rangePx) {
       e.worldX += Math.sign(targetWorldX - e.worldX) * e.speedPx * slowF * speedMult * dt;
+      // Step onto the defender's floor lane so contact reads clearly.
+      e.depth = approachDepth(e.depth, Math.max(0.06, Math.min(0.94, nearest.depth + (e.lane - 1.5) * 0.07)), 0.8, dt);
+      e.y = roomFloorY(e.depth);
     } else {
       e.cooldown -= dt * (robotAura && e.type !== 'audit_robot' ? 1.25 : 1);
       if (e.cooldown <= 0) {
@@ -1799,7 +1871,7 @@ for (const e of enemySimsRef.current) {
           projectilesRef.current.push({
             id: String(Date.now() + Math.random()),
             x: e.worldX + 18,
-            y: STAGE_BASELINE_Y - 34,
+            y: e.y - 62,
             dir: 1,
             speed: 260,
             dmg: atkNow,
@@ -1930,8 +2002,8 @@ for (const e of enemySimsRef.current) {
           if (!heroDef) continue;
           const rIdx = ROOM_BY_ID[s.roomId]?.order ?? 0;
           const roomStart = rIdx * ROOM_STRIDE;
-          s.y = STAGE_BASELINE_Y;
-          s.dir = -1;
+          s.y = roomFloorY(s.depth);
+          s.dir = -1; // default: face the door (left) where inspectors enter
 
           const roomFoes = enemySimsRef.current.filter(
             (e) => e.roomIndex === rIdx && e.hp > 0 && timeSec >= e.mech.undergroundUntil && !e.mech.stealthed
@@ -1962,10 +2034,12 @@ for (const e of enemySimsRef.current) {
           }
 
           if (targetable.length === 0) {
-            // No foes: drift back to the home post.
-            const home = s.patrolHomeX || STAGE_STAFF_X;
+            // No foes: drift back to the home post on the floor.
+            const home = s.homeX || s.patrolHomeX || STAGE_STAFF_X;
             s.vx = Math.abs(s.x - home) > 4 ? Math.sign(home - s.x) * 30 : 0;
             s.x += s.vx * dt;
+            s.depth = approachDepth(s.depth, s.homeDepth, 0.7, dt);
+            s.y = roomFloorY(s.depth);
             continue;
           }
 
@@ -1978,12 +2052,26 @@ for (const e of enemySimsRef.current) {
           }
           const dist = roomStart + s.x - target.worldX;
 
-          // Tank patrols toward the enemy line (bounded around its post).
+          // Facing law: always face the opponent being fought.
+          s.dir = target.worldX >= roomStart + s.x ? 1 : -1;
+          // Melee staff step onto the target's floor lane; ranged staff
+          // hold their formation depth.
+          const meleeRole = heroDef.role === 'tank' || heroDef.role === 'brawler' || heroDef.role === 'assassin';
+          s.depth = approachDepth(s.depth, meleeRole ? Math.max(0.06, Math.min(0.94, target.depth + (s.homeDepth - 0.5) * 0.35)) : s.homeDepth, 0.9, dt);
+          s.y = roomFloorY(s.depth);
+
+          // Tank patrols toward the enemy line (bounded around its post);
+          // other melee roles advance until in range, then hold.
           if (heroDef.role === 'tank') {
             const desired = Math.max(60, Math.min(STAGE_STAFF_X, target.worldX - roomStart + 44));
             const move = Math.sign(desired - s.x) * 46 * dt;
             s.vx = Math.abs(desired - s.x) > 3 ? Math.sign(desired - s.x) * 46 : 0;
             s.x += move;
+          } else if (meleeRole && dist > s.rangePx + 30) {
+            const desired = Math.max(70, Math.min(s.homeX + 16, target.worldX - roomStart + s.rangePx * 0.7));
+            const step = Math.sign(desired - s.x) * 52 * dt;
+            s.vx = Math.abs(desired - s.x) > 3 ? Math.sign(desired - s.x) * 52 : 0;
+            s.x += step;
           } else {
             s.vx = 0;
           }
@@ -2017,7 +2105,7 @@ for (const e of enemySimsRef.current) {
                   projectilesRef.current.push({
                     id: String(Date.now() + Math.random()),
                     x: roomStart + s.x - 14,
-                    y: STAGE_BASELINE_Y - 34,
+                    y: s.y - 62,
                     dir: -1,
                     speed: 300,
                     dmg: amount,
@@ -2083,13 +2171,15 @@ for (const e of enemySimsRef.current) {
           }
         }
 
-// Stage projectiles: horizontal shots on the single front plane
+// Stage projectiles: shots travel from the thrower's floor position to
+// the victim's chest on the victim's lane.
 projectilesRef.current = projectilesRef.current.filter((p) => {
   p.x += p.dir * p.speed * dt;
   const pRoomStart = p.roomIndex * ROOM_STRIDE;
   if (p.kind === 'enemy') {
     const t = enemySimsRef.current.find((e) => e.uid === p.targetId);
     if (!t || t.hp <= 0) return false;
+    p.y += (t.y - 60 - p.y) * Math.min(1, dt * 10);
     if (p.x <= t.worldX + 18) {
       damageEnemySim(t, p.dmg, { ranged: true, crit: p.crit });
       return false;
@@ -2098,6 +2188,7 @@ projectilesRef.current = projectilesRef.current.filter((p) => {
   }
   const tStaff = staffSimsRef.current.find((s) => s.heroId === p.targetId);
   if (!tStaff || tStaff.knockedOut || tStaff.hp <= 0) return false;
+  p.y += (tStaff.y - 60 - p.y) * Math.min(1, dt * 10);
   if (p.x >= pRoomStart + tStaff.x - 10) {
     damageStaffSim(tStaff, p.dmg);
     return false;
@@ -2122,7 +2213,9 @@ if (breachedCompany || winWave) {
     s.stacks = 0;
     s.empowered = false;
     s.shield = 0;
-    s.x = s.patrolHomeX || STAGE_STAFF_X;
+    s.x = s.homeX || s.patrolHomeX || STAGE_STAFF_X;
+    s.depth = s.homeDepth;
+    s.y = roomFloorY(s.depth);
   }
 
   const nextAuditAt = Date.now() + AUDIT_INTERVAL_SEC * 1000 * vipWaveWaitMult(cur.vipLevel);
@@ -2172,8 +2265,9 @@ if (breachedCompany || winWave) {
       } else {
         // Flat stage: staff hold the right side, facing left
         for (const s of staffSimsRef.current) {
-          s.x = s.patrolHomeX || STAGE_STAFF_X;
-          s.y = STAGE_BASELINE_Y;
+          s.x = s.homeX || s.patrolHomeX || STAGE_STAFF_X;
+          s.depth = s.homeDepth;
+          s.y = roomFloorY(s.depth);
           s.vx = 0;
           s.dir = -1;
         }
@@ -4088,6 +4182,16 @@ if (breachedCompany || winWave) {
           lang={lang}
           config={activeBattle}
           ownedHeroes={state.ownedHeroes}
+          initialRoomStaffing={ROOMS.filter((r) => r.id !== 'gate')
+            .filter((r) => branch?.rooms.find((br) => br.id === r.id)?.unlocked)
+            .map((r) => ({
+              roomId: r.id,
+              heroIds: Object.values(state.ownedHeroes)
+                .filter((o) => o.assignedRoomId === r.id)
+                .sort((a, b) => (b.level ?? 1) - (a.level ?? 1))
+                .slice(0, 3)
+                .map((o) => o.heroId),
+            }))}
           relics={state.relics as unknown as Record<string, number>}
           equippedPets={branch?.equippedPets ?? []}
           activeCountry={state.activeCountry}

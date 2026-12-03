@@ -37,7 +37,7 @@ function drawActorBars(
   stacks: number,
   isSpecialty: boolean
 ) {
-  const topY = baselineY - heightPx - 12;
+  const topY = baselineY - heightPx - 8;
   if (isSpecialty) {
     drawOutlinedText(ctx, '★', x, topY - 4, '#FFD23F', '800 12px "SVN-Retron2000", sans-serif', 2.5);
   }
@@ -61,13 +61,24 @@ export const ROOM_GAP = 14;
 export const ROOM_STRIDE = ROOM_W + ROOM_GAP;
 export const STAGE_BASELINE_Y = 268;
 export const STAGE_STAFF_X = ROOM_W - 58;
+// Room floor band (high diagonal view): wall above y=166, floor below.
+// depth 0 = back of floor (feet y 196), depth 1 = front (feet y 288).
+export const ROOM_FLOOR_BACK_Y = 196;
+export const ROOM_FLOOR_SPAN = 92;
+export function roomFloorY(depth: number): number {
+  return ROOM_FLOOR_BACK_Y + Math.max(0.06, Math.min(0.94, depth)) * ROOM_FLOOR_SPAN;
+}
 export interface StageProjectile { id: string; x: number; y: number; dir: 1 | -1; speed: number; dmg: number; crit: boolean; kind: 'enemy' | 'staff'; targetId: string; roomIndex: number; color: string; }
 
 export interface LiveStaffSim {
   heroId: string;
   roomId: RoomId;
   x: number; // local 36..424
-  y: number; // local floor 182..276
+  y: number; // local floor feet y (from depth)
+  /** Floor depth 0 (back) .. 1 (front); drives y + draw order. */
+  depth: number;
+  homeDepth: number;
+  homeX: number;
   vx: number;
   dir: 1 | -1;
   hp: number;
@@ -107,6 +118,9 @@ export interface LiveEnemySim {
   roomIndex: number;
   worldX: number; // 0 .. ROOMS.length * ROOM_STRIDE
   y: number;
+  /** Floor depth 0 (back) .. 1 (front); drives y + draw order. */
+  depth: number;
+  lane: number;
   hp: number;
   maxHp: number;
   atk: number;
@@ -1196,6 +1210,19 @@ export function renderHorizontalRooms(
       h: trapBox.h * scale,
     });
 
+    // Floor lane guides: faint depth lines so floor positions read clearly.
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,210,63,0.08)';
+    ctx.lineWidth = 1.6;
+    for (const d of [0.16, 0.36, 0.56, 0.76]) {
+      const y = roomFloorY(d) + 4;
+      ctx.beginPath();
+      ctx.moveTo(rx + 8, y);
+      ctx.lineTo(rx + ROOM_W - 8, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+
     if (i === activeRoomIndex) {
       ctx.strokeStyle = 'rgba(255, 183, 3, 0.75)';
       ctx.lineWidth = 3;
@@ -1218,9 +1245,10 @@ export function renderHorizontalRooms(
       const owned = ownedHeroes[s.heroId];
       if (!heroDef) continue;
       const sx = rx + s.x;
+      const feetY = ry + s.y;
       const isSpecialty = owned?.assignedRoomId === heroDef.specialtyRoom;
       actors.push({
-y: STAGE_BASELINE_Y,
+        y: s.y,
         draw: () => {
           // Skeletal rig first (articulated limbs + expressions);
           // sprite poses remain the fallback for unrigged heroes.
@@ -1261,12 +1289,31 @@ y: STAGE_BASELINE_Y,
             castPhase: 0.5,
             attacking: timeSec < s.attackAnimUntil,
             attackPhase: 0.5,
+            arena: s.dir === 1,
           });
           const bobY = s.knockedOut ? 0 : Math.sin(timeSec * 2.1 + (s.heroId.charCodeAt(0) ?? 0)) * 1.4;
+          const casting = timeSec < s.castUntil && !s.knockedOut;
+          // Floor shadow at the staff member's floor point.
+          ctx.save();
+          ctx.fillStyle = 'rgba(5,2,10,0.4)';
+          ctx.beginPath();
+          ctx.ellipse(sx, feetY + 3, 33, 8, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+          if (casting) {
+            ctx.save();
+            ctx.globalAlpha = 0.8 + Math.sin(timeSec * 18) * 0.15;
+            ctx.strokeStyle = '#FFD23F';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.ellipse(sx, feetY + 3, 46, 12, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
           const slug = HERO_SPRITE_FOLDER[s.heroId];
           const movingStaff = Math.abs(s.vx) > 2 && !s.knockedOut;
           let drew = slug
-            ? drawPuppet(ctx, slug, s.dir === 1 ? 'right' : 'left', sx, STAGE_BASELINE_Y, 110, {
+            ? drawPuppet(ctx, slug, s.dir === 1 ? 'right' : 'left', sx, feetY, casting ? 133 : 124, {
                 time: timeSec,
                 seed: (s.heroId.charCodeAt(0) ?? 0) * 1.37,
                 moving: movingStaff,
@@ -1274,7 +1321,7 @@ y: STAGE_BASELINE_Y,
                 walkBlend: movingStaff ? 1 : 0,
                 attacking: timeSec < s.attackAnimUntil,
                 attackPhase: Math.min(1, Math.max(0, 1 - (s.attackAnimUntil - timeSec) / 0.25)),
-                casting: timeSec < s.castUntil,
+                casting,
                 castPhase: Math.min(1, Math.max(0, 1 - (s.castUntil - timeSec) / 0.45)),
                 hit: timeSec < s.hitFlashUntil ? Math.min(1, (s.hitFlashUntil - timeSec) / 0.15) : 0,
                 stunned: timeSec < s.stunUntil || timeSec < s.boundUntil,
@@ -1284,17 +1331,14 @@ y: STAGE_BASELINE_Y,
               })
             : false;
           if (!drew) {
-            drew = drawSprite(ctx, heroSpritePath(s.heroId, pose), sx, STAGE_BASELINE_Y + bobY, 110, s.dir === 1);
+            const isIdlePose = pose === 'arena-turned-180' || pose === 'office-facing-left';
+            const flip = isIdlePose ? false : s.dir === 1;
+            drew = drawSprite(ctx, heroSpritePath(s.heroId, pose), sx, feetY + bobY, casting ? 133 : 124, flip);
           }
           if (drew) {
-            drawActorBars(ctx, sx, STAGE_BASELINE_Y, 110, s.hp / s.maxHp, s.mana / 100, s.stacks, isSpecialty);
-            if (timeSec < s.hitFlashUntil) {
-              ctx.save();
-              ctx.globalCompositeOperation = 'source-atop';
-              ctx.restore();
-            }
+            drawActorBars(ctx, sx, feetY, 124, s.hp / s.maxHp, s.mana / 100, s.stacks, isSpecialty);
           } else {
-            drawPixelChar(ctx, sx, STAGE_BASELINE_Y, heroDef.appearance, s.dir, timeSec, {
+            drawPixelChar(ctx, sx, feetY, heroDef.appearance, s.dir, timeSec, {
               hpRatio: s.hp / s.maxHp,
               manaRatio: s.mana / 100,
               stacks: s.stacks,
@@ -1307,17 +1351,35 @@ y: STAGE_BASELINE_Y,
               role: heroDef.role,
             });
           }
+          // Skill name pill above the caster: who casts what, at a glance.
+          if (casting) {
+            const label = (lang === 'vi' ? heroDef.skillNameVi : heroDef.skillName).toUpperCase();
+            ctx.save();
+            ctx.font = 'bold 12px sans-serif';
+            const tw = ctx.measureText(label).width + 14;
+            ctx.fillStyle = 'rgba(9,4,15,0.88)';
+            ctx.strokeStyle = '#FFD23F';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.roundRect(sx - tw / 2, feetY - 154, tw, 18, 9);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#FFD23F';
+            ctx.textAlign = 'center';
+            ctx.fillText(label, sx, feetY - 127);
+            ctx.restore();
+          }
         },
       });
 
-      // Hitbox covers the full drawn character (~110px tall above baseline).
+      // Hitbox covers the full drawn character at its floor position.
       hitboxes.push({
         kind: 'staff',
         roomId: def.id,
         roomIndex: i,
         heroId: s.heroId,
         screenX: (sx - 26 - cameraX) * scale,
-        screenY: topOffset + (STAGE_BASELINE_Y - 112) * scale,
+        screenY: topOffset + (s.y - 112) * scale,
         w: 52 * scale,
         h: 114 * scale,
       });
@@ -1325,10 +1387,18 @@ y: STAGE_BASELINE_Y,
 
     for (const e of roomEnemies) {
       const eDef = ENEMY_BY_ID[e.type];
+      const feetY = ry + e.y;
       actors.push({
         y: e.y,
         draw: () => {
-          const h = (e.isBoss ? 138 : 104) * (e.isElite ? 1.25 : 1);
+          const h = (e.isBoss ? 152 : 116) * (e.isElite ? 1.25 : 1);
+          // Floor shadow at the enemy's floor point.
+          ctx.save();
+          ctx.fillStyle = 'rgba(5,2,10,0.4)';
+          ctx.beginPath();
+          ctx.ellipse(e.worldX + 18, feetY + 3, h * 0.3, 8, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
           const rigFolder = ENEMY_SPRITE_FOLDER[e.type];
           let drew = false;
           if (rigFolder) {
@@ -1357,10 +1427,10 @@ y: STAGE_BASELINE_Y,
               deathWindow: 0.5,
               hpRatio: Math.max(0, e.hp / e.maxHp),
             });
-            drew = drawDirectionalCharacter(ctx, rigFolder, heading, e.worldX + 18, STAGE_BASELINE_Y, h, rigState);
+            drew = drawDirectionalCharacter(ctx, rigFolder, heading, e.worldX + 18, feetY, h, rigState);
           }
           if (!drew && rigFolder) {
-            drew = drawPuppet(ctx, rigFolder, 'right', e.worldX + 18, STAGE_BASELINE_Y, h, {
+            drew = drawPuppet(ctx, rigFolder, 'right', e.worldX + 18, feetY, h, {
               time: timeSec,
               seed: (e.type.charCodeAt(0) ?? 0) * 1.37,
               moving: e.hp > 0 && timeSec >= e.attackAnimUntil,
@@ -1383,27 +1453,27 @@ y: STAGE_BASELINE_Y,
               casting: timeSec < e.castUntil,
               attacking: timeSec < e.attackAnimUntil,
             });
-            drew = drawSprite(ctx, enemySpritePath(e.type, pose), e.worldX + 18, STAGE_BASELINE_Y, h, true);
+            // Enemy art faces left; inspectors advance right toward staff.
+            drew = drawSprite(ctx, enemySpritePath(e.type, pose), e.worldX + 18, feetY, h, true);
           }
           if (drew) {
             if (e.isElite) {
               ctx.strokeStyle = '#FFD23F';
               ctx.lineWidth = 2;
               ctx.beginPath();
-              ctx.ellipse(e.worldX + 18, STAGE_BASELINE_Y - h / 2, h * 0.34, h * 0.52, 0, 0, Math.PI * 2);
+              ctx.ellipse(e.worldX + 18, feetY - h / 2, h * 0.34, h * 0.52, 0, 0, Math.PI * 2);
               ctx.stroke();
             }
-            drawActorBars(ctx, e.worldX + 18, STAGE_BASELINE_Y, h, e.hp / e.maxHp, 0, 0, false);
+            drawActorBars(ctx, e.worldX + 18, feetY, h, e.hp / e.maxHp, 0, 0, false);
           } else {
-            drawEnemy2D(ctx, e.worldX + 18, STAGE_BASELINE_Y, e, eDef.suitColor, eDef.accentColor, timeSec, lang);
+            drawEnemy2D(ctx, e.worldX + 18, feetY, e, eDef.suitColor, eDef.accentColor, timeSec, lang);
           }
         },
       });
     }
 
-// Depth order: actors share one baseline; draw enemies first, then staff
-// on top only when staff are in front (staff stand right, enemies enter
-// left — staff drawn last keeps the defender readable at contact).
+// Painter's algorithm on the floor: back (small y) first, front last, so
+// a character in front occludes the one behind at overlapping positions.
 actors.sort((a, b) => a.y - b.y);
 for (const a of actors) a.draw();
 for (const p of projectiles) {
@@ -1424,9 +1494,11 @@ if (def.id === 'reception' && st.unlocked && petIds.length > 0) {
   petIds.forEach((petId, pi) => {
     const wander = (Math.sin(timeSec * 0.32 + pi * 2.3) * 0.5 + 0.5);
     const px = rx + 70 + wander * (ROOM_W - 160);
+    // Pets wander across floor depths, not along one line.
+    const petY = roomFloorY(0.35 + 0.45 * (Math.sin(timeSec * 0.21 + pi * 1.7) * 0.5 + 0.5));
     const folder = PET_SPRITE_FOLDER[petId];
-    const drew = folder ? drawSprite(ctx, spritePath(folder, 'full-body'), px, STAGE_BASELINE_Y - Math.abs(Math.sin(timeSec * 7 + pi * 2)) * 2.4, 54, wander < 0.5) : false;
-    if (!drew) drawPetSpriteAt(ctx, px, STAGE_BASELINE_Y, 1.6, petId, timeSec);
+    const drew = folder ? drawSprite(ctx, spritePath(folder, 'full-body'), px, petY - Math.abs(Math.sin(timeSec * 7 + pi * 2)) * 2.4, 60, wander < 0.5) : false;
+    if (!drew) drawPetSpriteAt(ctx, px, petY, 1.6, petId, timeSec);
   });
 }
   }
