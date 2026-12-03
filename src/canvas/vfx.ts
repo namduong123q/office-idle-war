@@ -599,6 +599,91 @@ export function drawStunRing(ctx: CanvasRenderingContext2D, x: number, headY: nu
   ctx.restore();
 }
 
+// Status badges above the HP bar: tiny icon chips (slow snowflake,
+// burn flame, shield) so states read without text.
+export type StatusKind = 'slow' | 'burn' | 'shield' | 'poison';
+
+export function drawStatusBadges(ctx: CanvasRenderingContext2D, cx: number, topY: number, kinds: StatusKind[], time: number) {
+  if (kinds.length === 0) return;
+  const S = 18;
+  const gap = 3;
+  const totalW = kinds.length * S + (kinds.length - 1) * gap;
+  let x = cx - totalW / 2;
+  const y = topY - S - 3;
+  ctx.save();
+  for (const kind of kinds) {
+    // chip background
+    ctx.fillStyle = 'rgba(18,8,31,0.85)';
+    ctx.strokeStyle = '#09040F';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.rect(x, y, S, S);
+    ctx.fill(); ctx.stroke();
+    const cxp = x + S / 2;
+    const cyp = y + S / 2;
+    if (kind === 'slow') {
+      ctx.strokeStyle = '#A9CBE4';
+      ctx.lineWidth = 1.7;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI;
+        ctx.beginPath();
+        ctx.moveTo(cxp - Math.cos(a) * 5, cyp - Math.sin(a) * 5);
+        ctx.lineTo(cxp + Math.cos(a) * 5, cyp + Math.sin(a) * 5);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#5B8DB8';
+      ctx.beginPath(); ctx.arc(cxp, cyp, 1.7, 0, Math.PI * 2); ctx.fill();
+    } else if (kind === 'burn') {
+      const flick = Math.sin(time * 14 + cxp) * 0.8;
+      ctx.fillStyle = '#D96B2B';
+      ctx.strokeStyle = '#7E2A1E';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(cxp, cyp - 5.5 - flick);
+      ctx.quadraticCurveTo(cxp + 4.5, cyp - 1, cxp + 3.2, cyp + 3.5);
+      ctx.quadraticCurveTo(cxp + 1.5, cyp + 5.5, cxp, cyp + 5.5);
+      ctx.quadraticCurveTo(cxp - 1.5, cyp + 5.5, cxp - 3.2, cyp + 3.5);
+      ctx.quadraticCurveTo(cxp - 4.5, cyp - 1, cxp, cyp - 5.5 - flick);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#F5CE6B';
+      ctx.beginPath(); ctx.arc(cxp, cyp + 2.2, 1.8, 0, Math.PI * 2); ctx.fill();
+    } else if (kind === 'poison') {
+      ctx.fillStyle = '#7FA653';
+      ctx.strokeStyle = '#2F4517';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(cxp, cyp - 5.5);
+      ctx.quadraticCurveTo(cxp + 4.2, cyp + 0.5, cxp + 3, cyp + 3.6);
+      ctx.quadraticCurveTo(cxp + 1.4, cyp + 5.5, cxp, cyp + 5.5);
+      ctx.quadraticCurveTo(cxp - 1.4, cyp + 5.5, cxp - 3, cyp + 3.6);
+      ctx.quadraticCurveTo(cxp - 4.2, cyp + 0.5, cxp, cyp - 5.5);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#12070F';
+      ctx.beginPath(); ctx.arc(cxp - 1.4, cyp + 2.4, 0.9, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(cxp + 1.4, cyp + 2.4, 0.9, 0, Math.PI * 2); ctx.fill();
+    } else {
+      // shield
+      ctx.fillStyle = '#B9C9D6';
+      ctx.strokeStyle = '#12070F';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(cxp - 4.5, cyp - 5);
+      ctx.lineTo(cxp + 4.5, cyp - 5);
+      ctx.lineTo(cxp + 3.8, cyp + 1.5);
+      ctx.lineTo(cxp, cyp + 5.5);
+      ctx.lineTo(cxp - 3.8, cyp + 1.5);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#4E6175';
+      ctx.beginPath();
+      ctx.moveTo(cxp, cyp - 3.4); ctx.lineTo(cxp, cyp + 3.4);
+      ctx.stroke();
+    }
+    x += S + gap;
+  }
+  ctx.restore();
+}
+
 // Shield bubble with ripple when hit.
 export function drawShieldBubble(ctx: CanvasRenderingContext2D, x: number, cy: number, r: number, ripple: number, time: number) {
   ctx.save();

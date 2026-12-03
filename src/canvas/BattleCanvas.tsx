@@ -56,7 +56,7 @@ import {
 } from './artManifest';
 import { drawEnemySpriteAt, drawHeroStandingAt, drawPetSpriteAt } from './pixelSprites';
 import { getSpriteImage, SPRITE_FEET_Y, SPRITE_CANVAS_H } from './artManifest';
-import { VfxSystem, drawStunRing, drawShieldBubble, signatureColor, easeOutBack } from './vfx';
+import { VfxSystem, drawStunRing, drawShieldBubble, drawStatusBadges, StatusKind, signatureColor, easeOutBack } from './vfx';
 import { sfx } from '../utils/sound';
 
 // ---------------------------------------------------------------------------
@@ -1424,6 +1424,14 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
       }
     }
     drawBars(ctx, u, drawX, drawY - (u.isBoss ? 178 : 138));
+    // Status icon badges (slow / burn / shield) above the HP bar.
+    if (alive(u)) {
+      const kinds: StatusKind[] = [];
+      if (time < u.slowUntil) kinds.push('slow');
+      if (time < u.burnUntil) kinds.push('burn');
+      if (u.shield > 0 && time < u.shieldUntil) kinds.push('shield');
+      drawStatusBadges(ctx, drawX, drawY - (u.isBoss ? 178 : 138), kinds, time);
+    }
     // Overlays: shield bubble, stun stars, mana-ready glow.
     if (alive(u) && u.shield > 0 && time < u.shieldUntil) {
       const ripple = time < u.shieldRippleUntil ? (u.shieldRippleUntil - time) / 0.18 : 0;

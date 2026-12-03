@@ -19,7 +19,7 @@ import {
   getRoomName,
   t,
 } from '../utils/i18n';
-import { HeroPixelPortrait, RarityShield, rarityCardClass, RoleTag, RoomRoleTag, TactileButton, WoodModal } from './ChunkyUI';
+import { GameIcon, HeroPixelPortrait, StatChip, RarityShield, rarityCardClass, RoleTag, RoomRoleTag, TactileButton, WoodModal } from './ChunkyUI';
 
 interface AlmanacModalProps {
   lang: Language;
@@ -170,7 +170,7 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
                           <span className="text-[#34D399] font-bold">
                             {t(lang, 'homeLabel')}: #{roomDef.order + 1} {getRoomName(lang, roomDef.id, roomDef.defaultName)}
                           </span>
-                          <span className="text-[#1CCAD8] font-bold">🧩 {heroShards[selectedHero.id] ?? 0}</span>
+                          <span className="inline-flex items-center gap-1 text-[#1CCAD8] font-bold tabular-nums"><GameIcon name="shard" className="w-5 h-5" />{heroShards[selectedHero.id] ?? 0}</span>
                         </div>
                         <div className="text-[#E9D5FF]">
                           {t(lang, 'skillLabel')}: <strong>{hLoc.skillName}</strong> —{' '}
@@ -216,7 +216,13 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
                       </div>
                       <RoleTag role={h.role} lang={lang} />
                       <div style={{ color: rar.text }} className="text-[20px] font-display font-extrabold uppercase">
-                        {getRarityName(lang, h.rarity)} {!isOwned ? `· ${t(lang, 'level')}${h.unlockLevel} · 🧩${heroShards[h.id] ?? 0}` : ''}
+                        {getRarityName(lang, h.rarity)}
+                        {!isOwned && (
+                          <span className="inline-flex items-center gap-1.5 ml-1 align-middle">
+                            <StatChip icon="levelUp" value={h.unlockLevel} label={t(lang, 'level')} color="#B8A6D9" iconClass="w-4 h-4" textClass="text-[16px]" />
+                            <StatChip icon="shard" value={heroShards[h.id] ?? 0} color="#1CCAD8" iconClass="w-4 h-4" textClass="text-[16px]" />
+                          </span>
+                        )}
                       </div>
                     </div>
                   </button>

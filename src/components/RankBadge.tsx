@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Language } from '../types/game';
 import { ArenaRankDef, getArenaRank, rankIconPath } from '../utils/balance';
+import { GameIcon } from './ChunkyUI';
 
 /**
  * Arena rank badge: shield-emblem icon slot (/rank-icons/rank-XX.png, placeholder
@@ -71,7 +72,10 @@ export const RankBadge: React.FC<RankBadgeProps> = ({ cups, lang, size = 40, sho
         </span>
         {showCups && (
           <span className="block font-bold text-[#E9D5FF] tabular-nums" style={{ fontSize: Math.max(13, size * 0.42) }}>
-            🏆 {cups.toLocaleString()} {lang === 'vi' ? 'CÚP' : 'CUPS'}
+            <span className="inline-flex items-center gap-1">
+              <GameIcon name="trophy" className="w-4 h-4" />
+              {cups.toLocaleString()}
+            </span>
           </span>
         )}
       </span>

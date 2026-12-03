@@ -6,6 +6,7 @@ import { ArenaEvent, ArenaSideSetup, ArenaSim, ArenaUnit } from '../utils/arenaS
 import { drawSprite, heroSpritePath, selectPose } from './artManifest';
 import { drawHeroStandingAt } from './pixelSprites';
 import { getHeroLocalized } from '../utils/i18n';
+import { drawStatusBadges, drawStunRing, StatusKind } from './vfx';
 
 // Hex-board Arena renderer (specs/arena-tft.md §4): oblique top-down floor,
 // pointy-top hexes squashed 0.55, own half tinted blue / enemy half tinted
@@ -308,11 +309,12 @@ function drawUnit(ctx: CanvasRenderingContext2D, u: ArenaUnit, sim: ArenaSim, un
     ctx.fillStyle = '#FACC15';
     ctx.fillText(name, u.px, by - 12);
   }
-  if (time < u.frozenUntil) {
-    ctx.font = '14px system-ui, sans-serif';
-    ctx.fillText('❄', u.px, by - 10);
-  } else if (stunned) {
-    ctx.font = '12px system-ui, sans-serif';
-    ctx.fillText('💫', u.px, by - 10);
+  // Status icon badges above the HP bar (frozen = snowflake, shield).
+  const kinds: StatusKind[] = [];
+  if (time < u.frozenUntil) kinds.push('slow');
+  if (u.shield > 0 && time < u.shieldUntil) kinds.push('shield');
+  drawStatusBadges(ctx, u.px, by, kinds, time);
+  if (stunned && time >= u.frozenUntil) {
+    drawStunRing(ctx, u.px, by - 14, time, u.px * 0.13);
   }
 }

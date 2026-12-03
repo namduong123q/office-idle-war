@@ -15,7 +15,7 @@ import {
 } from '../utils/balance';
 import { getCountryName, t } from '../utils/i18n';
 import { sfx } from '../utils/sound';
-import { TactileButton, WoodModal } from './ChunkyUI';
+import { GameIcon, StatChip, TactileButton, WoodModal } from './ChunkyUI';
 import { RichText } from './RichText';
 import { VipAvatar } from './VipFrames';
 
@@ -72,7 +72,7 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
     return rows;
   }, [bots, playerScore, state.account.managerName]);
 
-  const tabBtn = (id: Tab, label: string, badge?: number) => (
+  const tabBtn = (id: Tab, label: React.ReactNode, badge?: number) => (
     <button
       key={id}
       onClick={() => {
@@ -97,18 +97,18 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
     <WoodModal title={t(lang, 'companyTitle')} onClose={onClose} maxWidth="max-w-3xl" lang={lang}>
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2 text-[28px] font-display font-extrabold">
-          <span className="text-[#FFD23F]">⭐ {t(lang, 'prestigeStars')}: {state.prestige.toLocaleString()}</span>
-          <span className="text-[#7DD3FC]">🛡️ {t(lang, 'insuranceCashLabel')}: {state.insuranceCash.toLocaleString()}</span>
+          <StatChip icon="star" value={state.prestige.toLocaleString()} label={t(lang, 'prestigeStars')} color="#FFD23F" iconClass="w-7 h-7" textClass="text-[28px] font-display" />
+          <StatChip icon="shield" value={state.insuranceCash.toLocaleString()} label={t(lang, 'insuranceCashLabel')} color="#7DD3FC" iconClass="w-7 h-7" textClass="text-[28px] font-display" />
           {state.titleId === 'weekly_tycoon' && (
-            <span className="text-[#FFD23F]">👑 {t(lang, 'weeklyTycoonTitle')}</span>
+            <span className="inline-flex items-center gap-1.5 text-[#FFD23F]"><GameIcon name="crown" className="w-7 h-7" />{t(lang, 'weeklyTycoonTitle')}</span>
           )}
         </div>
 
         <div className="flex flex-wrap gap-1.5 pb-1">
-          {tabBtn('companies', `🏢 ${t(lang, 'tabCompanies')}`)}
-          {tabBtn('leaderboard', `🏆 ${t(lang, 'tabLeaderboard')}`)}
-          {tabBtn('relics', `🔮 ${t(lang, 'tabRelics')}`)}
-          {tabBtn('mail', `✉️ ${t(lang, 'tabMail')}`, unclaimedMail)}
+          {tabBtn('companies', <span className="inline-flex items-center gap-1.5"><GameIcon name="briefcase" className="w-5 h-5" />{t(lang, 'tabCompanies')}</span>)}
+          {tabBtn('leaderboard', <span className="inline-flex items-center gap-1.5"><GameIcon name="trophy" className="w-5 h-5" />{t(lang, 'tabLeaderboard')}</span>)}
+          {tabBtn('relics', <span className="inline-flex items-center gap-1.5"><GameIcon name="matk" className="w-5 h-5" />{t(lang, 'tabRelics')}</span>)}
+          {tabBtn('mail', <span className="inline-flex items-center gap-1.5"><GameIcon name="mail" className="w-5 h-5" />{t(lang, 'tabMail')}</span>, unclaimedMail)}
         </div>
 
         {tab === 'companies' && (
@@ -133,7 +133,12 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
                       {c.flag} {getCountryName(lang, c)}
                       {isActive && <span className="ml-2 text-[20px] bg-[#34C759] text-[#09040F] px-2 py-1 rounded leading-tight">{t(lang, 'activeCompany')}</span>}
                       {b.sold && <span className="ml-2 text-[20px] bg-[#E53935] text-white px-2 py-1 rounded leading-tight">{t(lang, 'soldCompany')}</span>}
-                      {!b.unlocked && <span className="ml-2 text-[20px] bg-[#3B2A5A] text-[#B8A6D9] px-2 py-1 rounded leading-tight">🔒 {getCountryUnlockProgressForBranches(state.branches, c.id).clearedStage}/30</span>}
+                      {!b.unlocked && (
+                        <span className="ml-2 inline-flex items-center gap-1 bg-[#3B2A5A] px-2 py-1 rounded leading-tight">
+                          <GameIcon name="lock" className="w-5 h-5" />
+                          <span className="text-[20px] text-[#B8A6D9] tabular-nums">{getCountryUnlockProgressForBranches(state.branches, c.id).clearedStage}/30</span>
+                        </span>
+                      )}
                     </div>
                     {b.unlocked && !b.sold && (
                       <div className="text-[22px] font-bold text-[#B8A6D9] tabular-nums">
@@ -186,7 +191,12 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
                   )}
                   {b.unlocked && !b.sold && preview.sellable && (
                     <div className="text-[22px] text-[#B8A6D9] font-semibold">
-                      {t(lang, 'sellPreview')}: ⭐ +{preview.prestige.toLocaleString()} · 🛡️ +{preview.insurance.toLocaleString()} · {t(lang, 'speedSplitLabel')} +{formatMoney(preview.speedPerRoomEach)}/s {t(lang, 'perRoomEach')}
+                      <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                        <span>{t(lang, 'sellPreview')}:</span>
+                        <StatChip icon="star" value={`+${preview.prestige.toLocaleString()}`} label={t(lang, 'prestigeStars')} color="#FFD23F" iconClass="w-5 h-5" textClass="text-[22px]" />
+                        <StatChip icon="shield" value={`+${preview.insurance.toLocaleString()}`} label={t(lang, 'insuranceCashLabel')} color="#7DD3FC" iconClass="w-5 h-5" textClass="text-[22px]" />
+                        <StatChip icon="income" value={`+${formatMoney(preview.speedPerRoomEach)}/s`} label={t(lang, 'speedSplitLabel')} color="#34D399" iconClass="w-5 h-5" textClass="text-[22px]" />
+                      </span>
                     </div>
                   )}
                   {b.unlocked && !b.sold && !preview.sellable && (
@@ -216,7 +226,10 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
             </div>
             <div className="text-[24px] font-bold text-[#FFD23F] flex flex-wrap items-center gap-2">
               <VipAvatar avatar={state.account.avatarId} image={state.account.avatarImage} frameLevel={state.vipFrameId} size={36} />
-              <span>{t(lang, 'yourRank')}: #{rank} · ⭐ {playerScore.toLocaleString()}</span>
+              <span className="inline-flex items-center gap-2">
+                {t(lang, 'yourRank')}: #{rank}
+                <StatChip icon="star" value={playerScore.toLocaleString()} label={t(lang, 'prestigeStars')} color="#FFD23F" iconClass="w-5 h-5" textClass="text-[22px]" />
+              </span>
             </div>
             <div className="space-y-1">
               {boardRows.map((row, i) => (
@@ -234,7 +247,7 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
                       {row.isPlayer && state.profileFrame === 'gold' ? ' 🥇' : row.isPlayer && state.profileFrame === 'silver' ? ' 🥈' : ''}
                     </span>
                   </span>
-                  <span className="tabular-nums shrink-0">⭐ {row.prestige.toLocaleString()}</span>
+                  <StatChip icon="star" value={row.prestige.toLocaleString()} label="Prestige" color="#FFD23F" iconClass="w-5 h-5" textClass="text-[20px]" className="shrink-0" />
                 </div>
               ))}
             </div>
@@ -269,7 +282,9 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
                     onClick={() => onBuyRelic(r.id)}
                     className="!px-3 !py-1.5 text-[22px] shrink-0"
                   >
-                    {maxed ? t(lang, 'maxedLabel') : `🛡️ ${cost.toLocaleString()}`}
+                    {maxed ? t(lang, 'maxedLabel') : (
+                      <span className="inline-flex items-center gap-1 tabular-nums"><GameIcon name="shield" className="w-5 h-5" />{cost.toLocaleString()}</span>
+                    )}
                   </TactileButton>
                 </div>
               );
@@ -289,7 +304,7 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
                 <p className="text-[24px] text-[#F4ECFF] font-semibold">{vi ? m.bodyVi : m.bodyEn}</p>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[22px] font-bold text-[#7DD3FC] tabular-nums">
-                    💎 +{m.gems.toLocaleString()}
+                    <span className="inline-flex items-center gap-1 tabular-nums"><GameIcon name="gem" className="w-5 h-5" />+{m.gems.toLocaleString()}</span>
                     {m.frame === 'gold' ? ' · 🥇' : m.frame === 'silver' ? ' · 🥈' : ''}
                     {m.titleId === 'weekly_tycoon' ? ` · 👑 ${t(lang, 'weeklyTycoonTitle')}` : ''}
                   </span>
@@ -351,8 +366,8 @@ export const BranchChoiceModal: React.FC<BranchChoiceModalProps> = ({
           <div className="font-display font-extrabold text-[#FFD23F] text-[28px]">
             {oldDef?.flag} {oldDef ? getCountryName(lang, oldDef) : oldCountry} · {t(lang, 'companyScale')}: {preview.scale}
           </div>
-          <div>⭐ {t(lang, 'prestigeStars')}: +{preview.prestige.toLocaleString()}</div>
-          <div>🛡️ {t(lang, 'insuranceCashLabel')}: +{preview.insurance.toLocaleString()}</div>
+          <div><StatChip icon="star" value={`+${preview.prestige.toLocaleString()}`} label={t(lang, 'prestigeStars')} color="#FFD23F" iconClass="w-6 h-6" textClass="text-[24px]" /></div>
+          <div><StatChip icon="shield" value={`+${preview.insurance.toLocaleString()}`} label={t(lang, 'insuranceCashLabel')} color="#7DD3FC" iconClass="w-6 h-6" textClass="text-[24px]" /></div>
           <div>
             {t(lang, 'sell_speed_split').replace('{amount}', formatExactMoney(preview.speedPerRoomEach, lang))}
           </div>

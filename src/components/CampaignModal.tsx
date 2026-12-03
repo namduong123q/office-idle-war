@@ -12,7 +12,7 @@ import { HERO_BY_ID } from '../data/heroes';
 import { ENEMY_BY_ID } from '../data/enemies';
 import { UNLOCK_SHARDS, branchOpenCost, formatMoney, getCountryUnlockProgressForBranches, getHeroCombatStats } from '../utils/balance';
 import { getCountryName, getEnemyLocalized, getHeroLocalized, t } from '../utils/i18n';
-import { HeroPixelPortrait, SkullCoinIcon, TactileButton, WoodModal } from './ChunkyUI';
+import { HeroPixelPortrait, SkullCoinIcon, StatChip, TactileButton, WoodModal } from './ChunkyUI';
 import { Skull, Crown, Sparkles, Lock, Check } from 'lucide-react';
 
 interface CampaignModalProps {
@@ -267,7 +267,7 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
                   · {t(lang, 'slotsWord')}: {previewStage.slotsAvailable}
                 </span>
                 <span>
-                  · {t(lang, 'powerWord')}: <span className="text-[#34D399]">{Object.values(ownedHeroes).map((o) => { const h = HERO_BY_ID[o.heroId]; return h ? getHeroCombatStats(h, o).power : 0; }).sort((a, b) => b - a).slice(0, 8).reduce((s, v) => s + v, 0)}</span>
+                  <StatChip icon="power" value={Object.values(ownedHeroes).map((o) => { const h = HERO_BY_ID[o.heroId]; return h ? getHeroCombatStats(h, o).power : 0; }).sort((a, b) => b - a).slice(0, 8).reduce((s, v) => s + v, 0)} label={t(lang, 'powerWord')} color="#34D399" iconClass="w-5 h-5" textClass="text-[20px]" className="ml-2 align-middle" />
                   {' vs '}
                   <span className="text-[#FB7185]">{stageEnemyPower(previewStage)}</span>
                 </span>

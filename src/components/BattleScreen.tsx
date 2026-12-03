@@ -25,6 +25,8 @@ import {
   RoleTag,
   SkullCoinIcon,
   TactileButton,
+  GameIcon,
+  StatChip,
 } from './ChunkyUI';
 import { Swords, FastForward, Scissors, Flag, Check } from 'lucide-react';
 import { VipAvatar } from './VipFrames';
@@ -211,10 +213,10 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
               ? `${t(lang, 'enemyPreview')}: ${enemySummary || config.arenaOpponentName || ''}`
               : `${t(lang, 'waveWord')} ${waveProgress.cur}/${waveProgress.total}`}
           </div>
-          <div className="text-[20px] font-bold text-[#B8A6D9] leading-tight">
-            {t(lang, 'powerWord')}: <span className="text-[#34D399]">{teamPower}</span>
-            {' vs '}
-            <span className="text-[#FB7185]">{enemyPower}</span>
+          <div className="flex items-center gap-2 leading-tight">
+            <StatChip icon="power" value={teamPower} label={t(lang, 'powerWord')} color="#34D399" iconClass="w-5 h-5" textClass="text-[20px]" />
+            <span className="text-[18px] font-bold text-[#B8A6D9]">vs</span>
+            <StatChip icon="power" value={enemyPower} label={t(lang, 'powerWord')} color="#FB7185" iconClass="w-5 h-5" textClass="text-[20px]" />
           </div>
           {config.mode !== 'campaign' && (
             <div className="flex flex-wrap items-center gap-2 mt-1">
@@ -252,7 +254,11 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                     <Scissors className="w-5 h-5" />
                     {shredderCharges > 0
                       ? `${t(lang, 'shredder')} ✓`
-                      : `${t(lang, 'shredderRebuy')} 💎${rebuyCost}`}
+                      : (
+                        <span className="inline-flex items-center gap-1 tabular-nums">
+                          {t(lang, 'shredderRebuy')} <GameIcon name="gem" className="w-5 h-5" />{rebuyCost}
+                        </span>
+                      )}
                   </span>
                 </TactileButton>
               )}
@@ -378,16 +384,17 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                     {formatMoney(battleResult.goldEarned)}
                   </strong>
                 </div>
-                <div className="text-[#E9D5FF] text-[22px]">
-                  {t(lang, 'killsWord')}: {battleResult.kills}
+                <div className="flex items-center gap-2">
+                  <StatChip icon="crit" value={battleResult.kills} label={t(lang, 'killsWord')} color="#E9D5FF" iconClass="w-6 h-6" textClass="text-[22px]" />
                 </div>
                 {battleResult.won && config.mode === 'arena' && config.arenaStealAmount ? (
-                  <div className="text-[#FFD23F] font-extrabold text-[22px]">
-                    {t(lang, 'heistLoot')} +{formatMoney(config.arenaStealAmount)} · +30 {t(lang, 'cupsWord')}
+                  <div className="flex items-center gap-3">
+                    <StatChip icon="banknote" value={`+${formatMoney(config.arenaStealAmount)}`} label={t(lang, 'heistLoot')} color="#FFD23F" iconClass="w-6 h-6" textClass="text-[22px]" />
+                    <StatChip icon="trophy" value="+30" label={t(lang, 'cupsWord')} color="#FFD23F" iconClass="w-6 h-6" textClass="text-[22px]" />
                   </div>
                 ) : null}
                 {!battleResult.won && config.mode === 'arena' ? (
-                  <div className="text-[#FB7185] font-extrabold text-[22px]">−20 {t(lang, 'cupsWord')}</div>
+                  <StatChip icon="trophy" value="−20" label={t(lang, 'cupsWord')} color="#FB7185" iconClass="w-6 h-6" textClass="text-[22px]" />
                 ) : null}
               </div>
 
@@ -440,9 +447,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
               <span className="text-[#FFD23F]">
                 {t(lang, 'slotsUsed')}: {placements.length}/{config.slotsAvailable}
               </span>
-              <span className="text-[#1CCAD8] ml-2">
-                · {t(lang, 'powerWord')}: {teamPower}
-              </span>
+              <StatChip icon="power" value={teamPower} label={t(lang, 'powerWord')} color="#1CCAD8" iconClass="w-5 h-5" textClass="text-[20px]" className="ml-2 align-middle" />
             </div>
             <TactileButton
               variant="green"

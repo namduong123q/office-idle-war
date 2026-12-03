@@ -167,9 +167,13 @@ import {
   BanknoteIcon,
   DiamondIcon,
   ErrorBoundary,
+  GameIcon,
+  GameIconName,
+  ResourceChip,
   SegmentedBar,
   SkullCoinIcon,
   SpinWheelIcon,
+  StatChip,
   TactileButton,
   WoodModal,
 } from './components/ChunkyUI';
@@ -3087,7 +3091,7 @@ if (breachedCompany || winWave) {
       }
       return sold;
     });
-    showToast(`⭐ +${preview.prestige} · 🛡️ +${preview.insurance}`);
+    showToast(`★ +${preview.prestige} · +${preview.insurance}`);
   };
 
   const handleBuyRelic = (relicId: RelicId) => {
@@ -3445,8 +3449,8 @@ if (breachedCompany || winWave) {
               className={`!px-3 !py-1.5 text-[20px] ${state.tutorialStep === 1 ? 'ring-2 ring-[#FFD23F] animate-pulse' : ''}`}
             >
               <span className="flex items-center gap-1 tabular-nums">
-                <BanknoteIcon className="w-4 h-4" />
-                {t(lang, 'collectAll')} {formatMoney(totalStoredCash)}
+                <GameIcon name="coin" className="w-5 h-5" />
+                {formatMoney(totalStoredCash)}
               </span>
             </TactileButton>
           )}
@@ -3456,14 +3460,37 @@ if (breachedCompany || winWave) {
             <DiamondIcon className="w-7 h-7 sm:w-8 sm:h-8" />
             <span>{formatLocaleNumber(state.gems, lang)}</span>
           </div>
+
+          {/* Level / Power / Cups / VIP — icon + number */}
+          <div className="hidden min-[760px]:flex shrink-0 items-center gap-3">
+            <StatChip icon="levelUp" value={state.playerLevel} label={lang === 'vi' ? 'Cấp độ' : 'Level'} color="#E9D5FF" iconClass="w-7 h-7" textClass="text-[24px] font-display" />
+            <StatChip
+              icon="power"
+              value={formatLocaleNumber(
+                Object.values(state.ownedHeroes).reduce((sum, o) => {
+                  const h = HERO_BY_ID[o.heroId];
+                  return sum + (h ? getHeroCombatStats(h, o, state.relics).power : 0);
+                }, 0),
+                lang
+              )}
+              label={t(lang, 'powerWord')}
+              color="#C084FC"
+              iconClass="w-7 h-7"
+              textClass="text-[24px] font-display"
+            />
+            <StatChip icon="trophy" value={formatLocaleNumber(state.arenaCups, lang)} label={t(lang, 'cupsWord')} color="#FFD23F" iconClass="w-7 h-7" textClass="text-[24px] font-display" />
+            {state.vipLevel > 0 && (
+              <StatChip icon="crown" value={state.vipLevel} label="VIP" color="#F5CE6B" iconClass="w-7 h-7" textClass="text-[24px] font-display" />
+            )}
+          </div>
         </div>
 
         {/* Top-Right: small icon buttons beside Spin + LIVE + Keys + Settings (far corner) */}
         <div className="flex flex-wrap items-center justify-end gap-1 sm:gap-1.5 shrink-0">
           {([
-            { modal: 'shop' as const, icon: '🛒', labelKey: 'navShop' },
-            { modal: 'roster' as const, icon: '👥', labelKey: 'navRoster' },
-            { modal: 'almanac' as const, icon: '📖', labelKey: 'navAlmanac' },
+            { modal: 'shop' as const, icon: 'cart' as GameIconName, labelKey: 'navShop' },
+            { modal: 'roster' as const, icon: 'idCard' as GameIconName, labelKey: 'navRoster' },
+            { modal: 'almanac' as const, icon: 'chart' as GameIconName, labelKey: 'navAlmanac' },
           ]).map((b) => (
             <button
               key={b.modal}
@@ -3475,7 +3502,7 @@ if (breachedCompany || winWave) {
               title={t(lang, b.labelKey)}
               aria-label={t(lang, b.labelKey)}
             >
-              {b.icon}
+              <GameIcon name={b.icon} className="w-7 h-7" />
             </button>
           ))}
           <button
@@ -3487,7 +3514,7 @@ if (breachedCompany || winWave) {
             title={t(lang, 'navCompany')}
             aria-label={t(lang, 'navCompany')}
           >
-            🏢
+            <GameIcon name="briefcase" className="w-7 h-7" />
             {state.mail.some((m) => !m.claimed) && (
               <span className="absolute -top-2 -right-2 min-w-[36px] h-[36px] px-1 rounded-full bg-[#E53935] border-2 border-[#09040F] text-white text-[20px] leading-none font-extrabold flex items-center justify-center">
                 {state.mail.filter((m) => !m.claimed).length}
@@ -3563,7 +3590,7 @@ if (breachedCompany || winWave) {
             title={t(lang, 'navSettings')}
             aria-label={t(lang, 'navSettings')}
           >
-            ⚙️
+            <GameIcon name="gear" className="w-7 h-7" />
           </button>
         </div>
       </header>
@@ -3625,7 +3652,7 @@ if (breachedCompany || winWave) {
           onClick={() => { sfx.click(); setActiveModal('campaign'); }}
           className={`px-5 py-2.5 rounded-lg border-2 border-[#09040F] shadow-[0_3px_0_#09040F] font-display font-extrabold text-[24px] sm:text-[28px] leading-tight text-center break-words cursor-pointer active:translate-y-0.5 ${activeModal === 'campaign' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-gradient-to-b from-[#2E7D32] to-[#1B5E20] text-white'}`}
         >
-          🗺️ {t(lang, 'navCampaign')}
+          <span className="inline-flex items-center gap-1.5"><GameIcon name="globe" className="w-6 h-6" />{t(lang, 'navCampaign')}</span>
         </button>
         <span className="text-[20px] sm:text-[22px] font-display font-extrabold text-[#B8A6D9] text-center break-words leading-tight">
           {COUNTRIES.find((c) => c.id === state.activeCountry)?.flag} {getCountryName(lang, COUNTRIES.find((c) => c.id === state.activeCountry) ?? COUNTRIES[0])} · {branch?.highestStageCleared ?? 0}/30
@@ -3634,7 +3661,7 @@ if (breachedCompany || winWave) {
           onClick={() => { sfx.click(); setActiveModal('arena'); }}
           className={`px-5 py-2.5 rounded-lg border-2 border-[#09040F] shadow-[0_3px_0_#09040F] font-display font-extrabold text-[24px] sm:text-[28px] leading-tight text-center break-words cursor-pointer active:translate-y-0.5 ${activeModal === 'arena' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-gradient-to-b from-[#B71C1C] to-[#7F1010] text-white'}`}
         >
-          ⚔️ {t(lang, 'navArena')}
+          <span className="inline-flex items-center gap-1.5"><GameIcon name="arena" className="w-6 h-6" />{t(lang, 'navArena')}</span>
         </button>
       </div>
 

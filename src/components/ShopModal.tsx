@@ -44,8 +44,10 @@ import {
 } from '../data/shop';
 import { getHeroLocalized, RARITY_LABELS, t } from '../utils/i18n';
 import {
+  GameIcon,
   HeroPixelPortrait,
   PinkGemIcon,
+  StatChip,
   RarityShield,
   RoleTag,
   SegmentedBar,
@@ -277,7 +279,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   {t(lang, 'vipLevelLabel')} {state.vipLevel}/10
                 </div>
                 <div className="text-[22px] text-[#E9D5FF] font-bold tabular-nums">
-                  💎 {state.purchasedGemsTotal.toLocaleString()} {t(lang, 'vipPurchasedGems')}
+                  <span className="inline-flex items-center gap-1.5"><GameIcon name="gem" className="w-6 h-6" />{state.purchasedGemsTotal.toLocaleString()}</span>
                 </div>
                 <div className="text-[22px] text-[#E9D5FF]">
                   {currentVip ? (
@@ -294,7 +296,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
               <div className="w-full sm:w-56 space-y-0.5 shrink-0">
                 <div className="text-[20px] text-[#B8A6D9] font-bold flex flex-wrap justify-between gap-1 leading-tight tabular-nums">
                   <span>{t(lang, 'nextVipLabel')} {nextVip.level}</span>
-                  <span>{state.purchasedGemsTotal.toLocaleString()}/{nextVip.minGems.toLocaleString()} 💎</span>
+                  <span className="inline-flex items-center gap-1"><GameIcon name="gem" className="w-5 h-5" />{state.purchasedGemsTotal.toLocaleString()}/{nextVip.minGems.toLocaleString()}</span>
                 </div>
                 <SegmentedBar percent={Math.min(100, (state.purchasedGemsTotal / nextVip.minGems) * 100)} segments={5} />
               </div>
@@ -331,7 +333,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                       VIP {p.level} · {t(lang, `vipFrame${p.level}`)}
                     </span>
                     <span className="text-[16px] font-bold tabular-nums leading-none">
-                      {equipped ? `✓ ${t(lang, 'vipFrameEquipped')}` : unlocked ? `💎 ${p.minGems.toLocaleString()}` : `🔒 ${p.minGems.toLocaleString()} 💎`}
+                      {equipped ? `✓ ${t(lang, 'vipFrameEquipped')}` : unlocked ? `${p.minGems.toLocaleString()}` : `${p.minGems.toLocaleString()}`}
                     </span>
                   </button>
                 );
@@ -345,7 +347,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                 >
                   <span className="font-display font-extrabold text-[#FFD23F] shrink-0">VIP {p.level}</span>
                   <RichText text={t(lang, `vip_perk_${p.level}`)} />
-                  <span className="tabular-nums">· {p.minGems.toLocaleString()} 💎</span>
+                  <span className="inline-flex items-center gap-1 tabular-nums"><GameIcon name="gem" className="w-4 h-4" />{p.minGems.toLocaleString()}</span>
                 </div>
               ))}
             </div>
@@ -448,8 +450,8 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                               <span style={{ color: REVEAL_FRAME[currentCard.rarity].color }} className="text-[20px] font-display font-extrabold uppercase leading-tight">
                                 {currentCard.rarity === 'heroic' ? '★ ' : ''}{RARITY_LABELS[currentCard.rarity][lang === 'vi' ? 'vi' : 'en']}{currentCard.rarity === 'heroic' ? ' ★' : ''}
                               </span>
-                              <div className="font-display font-extrabold text-[28px] text-[#1CCAD8] leading-tight">
-                                +{currentCard.shardsGained} {currentCard.universal ? t(lang, 'universalShards') : t(lang, 'shardsLabel')}
+                              <div className="leading-tight">
+                                <StatChip icon="shard" value={`+${currentCard.shardsGained}`} label={currentCard.universal ? t(lang, 'universalShards') : t(lang, 'shardsLabel')} color="#1CCAD8" iconClass="w-7 h-7" textClass="text-[28px] font-display" />
                               </div>
                               <div className="w-full">
                                 <SegmentedBar
@@ -459,9 +461,12 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                                 />
                               </div>
                               <div className="text-[20px] text-[#B8A6D9] font-bold leading-tight text-center">
-                                {currentCard.owned
-                                  ? `${currentCard.shardsTotal} ${t(lang, 'shardsLabel')}`
-                                  : `${currentCard.shardsTotal}/${currentCard.shardsNeeded} ${t(lang, 'unlockProgressLabel')}`}
+                                <span className="inline-flex items-center gap-1 tabular-nums">
+                                  <GameIcon name="shard" className="w-5 h-5" />
+                                  {currentCard.owned
+                                    ? currentCard.shardsTotal
+                                    : `${currentCard.shardsTotal}/${currentCard.shardsNeeded}`}
+                                </span>
                               </div>
                             </div>
                           </div>
@@ -485,7 +490,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                                 >
                                   <HeroPixelPortrait hero={h} size={32} isNew={!card.owned} goldGlow={card.rarity === 'legendary' || card.rarity === 'heroic'} />
                                   <span className="text-[20px] font-display font-extrabold text-[#1CCAD8] leading-tight tabular-nums">
-                                    +{card.shardsGained}🧩
+                                    <span className="inline-flex items-center gap-0.5">+{card.shardsGained}<GameIcon name="shard" className="w-5 h-5" /></span>
                                   </span>
                                 </div>
                               );
@@ -613,13 +618,20 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     {nextMilestone ? ` / ${nextMilestone}` : ' ✓'}
                   </div>
                   <div className="text-[22px] text-[#B8A6D9]">
-                    20 → 2 {t(lang, 'freePackLabel')} · 50 → +50 {t(lang, 'shardsLabel')} · 100 → +100 {t(lang, 'shardsLabel')}
+                    <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-0.5 tabular-nums">
+                      <span className="inline-flex items-center gap-1">20 → 2 <GameIcon name="chest" className="w-5 h-5" /></span>
+                      <span className="inline-flex items-center gap-1">50 → +50 <GameIcon name="shard" className="w-5 h-5" /></span>
+                      <span className="inline-flex items-center gap-1">100 → +100 <GameIcon name="shard" className="w-5 h-5" /></span>
+                    </span>
                   </div>
                 </div>
               </div>
               {limitedHero && (
                 <div className="text-[22px] text-[#E9D5FF]">
-                  {getHeroLocalized(lang, limitedHero).name}: {state.heroShards[limitedHero.id] ?? 0}/{UNLOCK_SHARDS[limitedHero.rarity]} {t(lang, 'shardsLabel')}
+                  <span className="inline-flex items-center gap-2">
+                    {getHeroLocalized(lang, limitedHero).name}:
+                    <StatChip icon="shard" value={`${state.heroShards[limitedHero.id] ?? 0}/${UNLOCK_SHARDS[limitedHero.rarity]}`} label={t(lang, 'shardsLabel')} color="#1CCAD8" iconClass="w-5 h-5" textClass="text-[22px]" />
+                  </span>
                 </div>
               )}
             </div>
@@ -660,7 +672,11 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             {/* Shard Shop */}
             <div className="card-plum p-3 space-y-2">
               <div className="font-display font-extrabold text-[24px] text-[#FFD23F]">
-                {t(lang, 'shardShopTitle')} · {SHARD_SHOP_PER_BUY} {t(lang, 'shardsLabel')} · {t(lang, 'maxPerWeek')} {SHARD_SHOP_WEEKLY_LIMIT}
+                <span className="inline-flex items-center gap-2">
+                  {t(lang, 'shardShopTitle')}
+                  <StatChip icon="shard" value={SHARD_SHOP_PER_BUY} label={t(lang, 'shardsLabel')} color="#1CCAD8" iconClass="w-5 h-5" textClass="text-[22px]" />
+                  <StatChip icon="cdr" value={SHARD_SHOP_WEEKLY_LIMIT} label={t(lang, 'maxPerWeek')} color="#B8A6D9" iconClass="w-5 h-5" textClass="text-[22px]" />
+                </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {shardCandidates.map(({ hero, have }) => {
@@ -680,7 +696,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                         onClick={() => onBuyShards(hero.id)}
                         className="!px-2.5 !py-1 text-[20px] shrink-0"
                       >
-                        💎{price}
+                        <span className="inline-flex items-center gap-1 tabular-nums"><GameIcon name="gem" className="w-5 h-5" />{price}</span>
                       </TactileButton>
                     </div>
                   );
@@ -731,7 +747,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     onClick={() => onExchangeCash(g)}
                     className="!px-3 !py-1.5 text-[22px]"
                   >
-                    💎{g} → {formatMoney(Math.round(g * 5 * incomePerSec))}
+                    <span className="inline-flex items-center gap-1.5 tabular-nums"><GameIcon name="gem" className="w-5 h-5" />{g} → <GameIcon name="banknote" className="w-5 h-5" />{formatMoney(Math.round(g * 5 * incomePerSec))}</span>
                   </TactileButton>
                 ))}
               </div>
@@ -757,7 +773,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     onClick={() => onBuyBoost(b.id)}
                     className="!px-3 !py-1.5 text-[22px]"
                   >
-                    {lang === 'vi' ? b.labelVi : b.label} · 💎{b.gems}
+                    <span className="inline-flex items-center gap-1.5 tabular-nums">{lang === 'vi' ? b.labelVi : b.label}<GameIcon name="gem" className="w-5 h-5" />{b.gems}</span>
                   </TactileButton>
                 ))}
               </div>
@@ -778,7 +794,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     key={i}
                     className={`px-2 py-1 border-2 border-[#09040F] font-display font-extrabold text-[20px] ${i === state.login.streak % 7 ? 'bg-[#FFD23F] text-[#09040F]' : 'bg-[#28173F] text-[#E9D5FF]'}`}
                   >
-                    💎{g}
+                    <span className="inline-flex items-center gap-1 tabular-nums"><GameIcon name="gem" className="w-5 h-5" />{g}</span>
                   </span>
                 ))}
               </div>
@@ -790,7 +806,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     <div key={m.id} className="bg-[#12081F] border border-[#09040F] px-2 py-1 flex items-center justify-between text-[20px]">
                       <span className="text-[#E9D5FF]">{lang === 'vi' ? m.labelVi : m.label}</span>
                       <span className={done ? 'text-[#34D399] font-extrabold' : 'text-[#B8A6D9] font-bold'}>
-                        {done ? '✓' : `${Math.min(prog, m.target)}/${m.target}`} · 💎{m.gems}
+                        <span className="inline-flex items-center gap-1.5 tabular-nums">{done ? '✓' : `${Math.min(prog, m.target)}/${m.target}`}<GameIcon name="gem" className="w-5 h-5" />{m.gems}</span>
                       </span>
                     </div>
                   );
@@ -817,13 +833,13 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                       )}
                     </p>
                       <p className="text-[22px] text-[#34D399] font-bold mt-1">
-                        +{vipGemsForProduct(offer).toLocaleString()} VIP 💎
+                        <span className="inline-flex items-center gap-1.5 tabular-nums">+{vipGemsForProduct(offer).toLocaleString()}<GameIcon name="crown" className="w-5 h-5" /><GameIcon name="gem" className="w-5 h-5" /></span>
                       </p>
                       {isStarter && starterVisible && (
-                        <p className="text-[22px] text-[#FB7185] font-bold">⏳ {starterHoursLeft}h {t(lang, 'leftLabel')}</p>
+                        <p className="text-[22px] text-[#FB7185] font-bold"><span className="inline-flex items-center gap-1.5 tabular-nums"><GameIcon name="cdr" className="w-5 h-5" />{starterHoursLeft}h</span></p>
                       )}
                       {!isStarter && hasMonthly && (
-                        <p className="text-[22px] text-[#34D399] font-bold">{monthlyDaysLeft} {t(lang, 'daysLeftLabel')} · +60💎/{t(lang, 'dayWord')}</p>
+                        <p className="text-[22px] text-[#34D399] font-bold"><span className="inline-flex items-center gap-1.5 tabular-nums"><GameIcon name="cdr" className="w-5 h-5" />{monthlyDaysLeft} · +60<GameIcon name="gem" className="w-5 h-5" />/{t(lang, 'dayWord')}</span></p>
                       )}
                     </div>
                     <TactileButton
@@ -999,7 +1015,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
               <div className="font-display font-extrabold text-lg text-[#FFD23F]">{checkoutProduct.title}</div>
               <div className="text-[24px] text-[#E9D5FF]">{checkoutProduct.desc}</div>
               <div className="text-[24px] font-bold text-[#34D399]">
-                +{vipGemsForProduct(checkoutProduct).toLocaleString()} 💎 {t(lang, 'vipPurchasedGems')} · VIP {state.vipLevel}
+                <span className="inline-flex items-center gap-1.5 tabular-nums">+{vipGemsForProduct(checkoutProduct).toLocaleString()}<GameIcon name="gem" className="w-5 h-5" /><GameIcon name="crown" className="w-5 h-5" />{state.vipLevel}</span>
               </div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 font-display font-extrabold text-xl">

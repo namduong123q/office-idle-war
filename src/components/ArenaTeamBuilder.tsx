@@ -13,7 +13,7 @@ import {
 import { defaultFormation, remapCells } from '../utils/arenaBot';
 import { computeLayout, hexCenter } from '../canvas/ArenaBattleCanvas';
 import { getHeroLocalized, getRoleName, t } from '../utils/i18n';
-import { HeroPixelPortrait, RarityShield, TactileButton } from './ChunkyUI';
+import { GameIcon, HeroPixelPortrait, RarityShield, StatChip, TactileButton } from './ChunkyUI';
 import { RichText } from './RichText';
 import { sfx } from '../utils/sound';
 
@@ -203,7 +203,10 @@ export const ArenaTeamBuilder: React.FC<Props> = ({ lang, state, rankIndex, pres
             {t(lang, 'arenaPickHeroes')} ({preset.heroIds.length}/{maxHeroes})
           </div>
           <div className="text-[16px] text-[#B8A6D9]">
-            {t(lang, 'arenaMainBenchSplit')}: {mainTarget} {t(lang, 'arenaMainWord')} · {benchTarget} {t(lang, 'arenaBenchWord')}
+            <span className="inline-flex items-center gap-3">
+              <StatChip icon="main" value={mainTarget} label={t(lang, 'arenaMainWord')} color="#FBBF24" iconClass="w-5 h-5" textClass="text-[18px]" />
+              <StatChip icon="reserve" value={benchTarget} label={t(lang, 'arenaBenchWord')} color="#94A3B8" iconClass="w-5 h-5" textClass="text-[18px]" />
+            </span>
           </div>
           <div className="grid grid-cols-5 lg:grid-cols-3 gap-1.5 mt-1.5 max-h-[240px] overflow-y-auto parchment-scroll pr-1">
             {unlocked.map((h) => {
@@ -223,8 +226,8 @@ export const ArenaTeamBuilder: React.FC<Props> = ({ lang, state, rankIndex, pres
                     {getHeroLocalized(lang, h).name}
                   </span>
                   {picked && (
-                    <span className={`absolute top-0.5 left-0.5 text-[11px] font-extrabold px-1 border border-[#09040F] ${isBench ? 'bg-[#334155] text-white' : 'bg-[#B45309] text-white'}`}>
-                      {isBench ? t(lang, 'arenaBenchShort') : t(lang, 'arenaMainShort')}
+                    <span className={`absolute top-0.5 left-0.5 p-0.5 border border-[#09040F] ${isBench ? 'bg-[#334155]' : 'bg-[#B45309]'}`} title={isBench ? t(lang, 'arenaBenchWord') : t(lang, 'arenaMainWord')}>
+                      <GameIcon name={isBench ? 'reserve' : 'main'} className="w-4 h-4" />
                     </span>
                   )}
                 </button>
@@ -239,7 +242,10 @@ export const ArenaTeamBuilder: React.FC<Props> = ({ lang, state, rankIndex, pres
       <div className="card-plum p-2 order-1 lg:order-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="font-display font-extrabold text-[20px] text-[#FFD23F]">
-            {t(lang, 'arenaFormation')} · {t(lang, 'powerWord')}: {teamPower}P
+            <span className="inline-flex items-center gap-2">
+              {t(lang, 'arenaFormation')}
+              <StatChip icon="power" value={teamPower} label={t(lang, 'powerWord')} color="#C084FC" iconClass="w-6 h-6" textClass="text-[20px]" />
+            </span>
           </div>
           <div className="text-[16px] text-[#B8A6D9]">{t(lang, 'arenaTapHeroThenHex')}</div>
         </div>
@@ -291,9 +297,7 @@ export const ArenaTeamBuilder: React.FC<Props> = ({ lang, state, rankIndex, pres
               >
                 <HeroPixelPortrait hero={h} size={22} />
                 {getHeroLocalized(lang, h).name}
-                <span className={isBench ? 'text-[#94A3B8]' : 'text-[#FBBF24]'}>
-                  {isBench ? t(lang, 'arenaBenchShort') : t(lang, 'arenaMainShort')}
-                </span>
+                <GameIcon name={isBench ? 'reserve' : 'main'} className="w-5 h-5" />
               </button>
             );
           })}

@@ -28,7 +28,7 @@ import { getHeroSkill, renderPassiveDesc, renderSkillDescSegments } from '../uti
 import { sheetBasicText, sheetTagline } from '../data/descriptions';
 import { RichText } from './RichText';
 import {
-  HeroPixelPortrait, rarityCardClass,
+  GameIcon, GameIconName, HeroPixelPortrait, rarityCardClass,
   RoleTag,
   RoomRoleTag,
   SegmentedBar,
@@ -36,6 +36,7 @@ import {
   TactileButton,
   WoodModal,
 } from './ChunkyUI';
+import { SHEET_STAFF, statsAtLevel } from '../data/combatStats';
 import { Shield, Sparkles, Swords, Wrench } from 'lucide-react';
 
 interface StaffInspectorModalProps {
@@ -253,7 +254,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                         <span className="text-[18px] font-extrabold text-[#FFD23F] leading-tight text-center">★ +25%</span>
                       ) : !o ? (
                         <span className="text-[18px] font-extrabold text-[#1CCAD8] leading-tight text-center">
-                          {state.heroShards[h.id] ?? 0}/{UNLOCK_SHARDS[h.rarity]}🧩
+                          <span className="inline-flex items-center gap-0.5 tabular-nums">{state.heroShards[h.id] ?? 0}/{UNLOCK_SHARDS[h.rarity]}<GameIcon name="shard" className="w-5 h-5" /></span>
                         </span>
                       ) : (
                         <span className="text-[18px] text-[#94A3B8] leading-tight text-center">
@@ -303,7 +304,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                     {selectedOwned && (
                       <div className="flex flex-wrap items-center gap-2 mt-1">
                         <span className="text-[24px] font-display font-extrabold text-[#E9D5FF]">
-                          LV.{selectedOwned.level}/20
+                          <span className="inline-flex items-center gap-1"><GameIcon name="levelUp" className="w-6 h-6" />{selectedOwned.level}/20</span>
                         </span>
                         <span className="text-[24px] text-[#FFD23F]">
                           {'★'.repeat(selectedOwned.stars)}
@@ -321,7 +322,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                   {selectedOwned ? (
                     <>
                       <div className="text-[24px] font-display font-extrabold text-[#1CCAD8]">
-                        {shardsAvail} {t(lang, 'shardsLabel')}
+                        <span className="inline-flex items-center gap-1 tabular-nums"><GameIcon name="shard" className="w-6 h-6" />{shardsAvail}</span>
                       </div>
                       {roomId === 'gate' ? null : selectedOwned.assignedRoomId === roomId ? (
                         <TactileButton
@@ -349,7 +350,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                             onClick={() => onLevelUpHero(selectedHero.id, 'cash')}
                             className="!px-2.5 !py-1.5 text-[24px]"
                           >
-                            {t(lang, 'levelUpBtn')} {levelShardsNeeded}🧩 {formatMoney(levelCashCost)}
+                            <span className="inline-flex items-center gap-1.5 tabular-nums"><GameIcon name="levelUp" className="w-6 h-6" />{levelShardsNeeded}<GameIcon name="shard" className="w-5 h-5" /><GameIcon name="banknote" className="w-6 h-6" />{formatMoney(levelCashCost)}</span>
                           </TactileButton>
                           <TactileButton
                             variant={canLevelUp && state.gems >= levelGemCost ? 'blue' : 'gray'}
@@ -357,7 +358,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                             onClick={() => onLevelUpHero(selectedHero.id, 'gems')}
                             className="!px-2.5 !py-1.5 text-[24px]"
                           >
-                            {levelGemCost}💎
+                            <span className="inline-flex items-center gap-1 tabular-nums"><GameIcon name="gem" className="w-6 h-6" />{levelGemCost}</span>
                           </TactileButton>
                         </div>
                       ) : (
@@ -371,7 +372,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                             onClick={() => onStarUpHero(selectedHero.id, 'cash')}
                             className="!px-2.5 !py-1.5 text-[24px]"
                           >
-                            {t(lang, 'starUpBtn')} {starShardsNeeded}🧩 {formatMoney(starCashCost)}
+                            <span className="inline-flex items-center gap-1.5 tabular-nums"><GameIcon name="star" className="w-6 h-6" />{starShardsNeeded}<GameIcon name="shard" className="w-5 h-5" /><GameIcon name="banknote" className="w-6 h-6" />{formatMoney(starCashCost)}</span>
                           </TactileButton>
                           <TactileButton
                             variant={canStarUp && state.gems >= starGemCost ? 'blue' : 'gray'}
@@ -379,7 +380,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                             onClick={() => onStarUpHero(selectedHero.id, 'gems')}
                             className="!px-2.5 !py-1.5 text-[24px]"
                           >
-                            {starGemCost}💎
+                            <span className="inline-flex items-center gap-1 tabular-nums"><GameIcon name="gem" className="w-6 h-6" />{starGemCost}</span>
                           </TactileButton>
                         </div>
                       ) : (
@@ -389,7 +390,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                   ) : (
                     <>
                       <div className="text-[24px] font-display font-extrabold text-[#1CCAD8]">
-                        {shardsAvail}/{unlockShardsNeeded} {t(lang, 'shardsLabel')}
+                        <span className="inline-flex items-center gap-1 tabular-nums"><GameIcon name="shard" className="w-6 h-6" />{shardsAvail}/{unlockShardsNeeded}</span>
                       </div>
                       <div className="text-[20px] text-[#8B7BB8] font-semibold">
                         {t(lang, 'universal_shard_name')} — <RichText text={t(lang, 'universal_shard_desc')} />
@@ -416,7 +417,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                           onClick={() => onUnlockAndAssign(selectedHero.id, 'gems', roomId)}
                           className="!px-3 !py-1.5 text-[24px]"
                         >
-                          {unlockGemCost}💎
+                          <span className="inline-flex items-center gap-1 tabular-nums"><GameIcon name="gem" className="w-6 h-6" />{unlockGemCost}</span>
                         </TactileButton>
                       </div>
                     </>
@@ -431,23 +432,41 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                 </div>
               )}
 
-              {/* Full Live Combat & Economic Stats Grid */}
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
-                {[
-                  { label: 'HP', val: stats.hp, col: 'text-[#34D399]' },
-                  { label: 'ATK', val: stats.atk, col: 'text-[#FB7185]' },
-                  { label: '$/S', val: `$${stats.income}`, col: 'text-[#FFD23F]' },
-                  { label: 'CRIT', val: `${Math.round(stats.crit * 100)}%`, col: 'text-[#FF7A00]' },
-                  { label: 'ASPD', val: `${stats.aspd}/s`, col: 'text-[#38BDF8]' },
-                  { label: t(lang, 'powerWord'), val: stats.power, col: 'text-[#C084FC]' },
-                ].map((s) => (
-                  <div key={s.label} className="bg-[#12081F] border border-[#09040F] p-2">
-                    <div className="text-[20px] font-bold text-[#94A3B8]">{s.label}</div>
-                    <div className={`font-display font-extrabold text-[28px] ${s.col} tabular-nums`}>
-                      {s.val}
+              {/* Full Live Combat & Economic Stats Grid — icon + number */}
+              <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 text-center">
+                {(() => {
+                  const sheet = SHEET_STAFF[selectedHero.id]
+                    ? statsAtLevel(SHEET_STAFF[selectedHero.id].stats, selectedOwned?.level ?? 1)
+                    : null;
+                  const cells: { icon: GameIconName; label: string; val: React.ReactNode; col: string }[] = [
+                    { icon: 'heart', label: 'HP', val: stats.hp, col: 'text-[#FF6B5E]' },
+                    { icon: 'sword', label: 'ATK', val: stats.atk, col: 'text-[#FB7185]' },
+                    ...(sheet && sheet.matk > 0
+                      ? [{ icon: 'matk' as GameIconName, label: 'MATK', val: sheet.matk, col: 'text-[#C99BF5]' }]
+                      : []),
+                    ...(sheet
+                      ? [
+                          { icon: 'armor' as GameIconName, label: lang === 'vi' ? 'Giáp' : 'Armor', val: sheet.armor, col: 'text-[#B9C9D6]' },
+                          { icon: 'mr' as GameIconName, label: lang === 'vi' ? 'Kháng phép' : 'Magic Resist', val: sheet.mr, col: 'text-[#C99BF5]' },
+                          { icon: 'mana' as GameIconName, label: 'Mana', val: sheet.manaCap, col: 'text-[#38BDF8]' },
+                        ]
+                      : []),
+                    { icon: 'crit', label: lang === 'vi' ? 'Chí mạng' : 'Crit', val: `${Math.round(stats.crit * 100)}%`, col: 'text-[#FF7A00]' },
+                    { icon: 'speed', label: lang === 'vi' ? 'Tốc độ đánh' : 'Attack Speed', val: `${stats.aspd}/s`, col: 'text-[#38BDF8]' },
+                    { icon: 'range', label: lang === 'vi' ? 'Tầm đánh' : 'Range', val: stats.range, col: 'text-[#FCA5A5]' },
+                    { icon: 'move', label: lang === 'vi' ? 'Tốc độ chạy' : 'Move Speed', val: stats.moveSpeed, col: 'text-[#E9DCC0]' },
+                    { icon: 'income', label: lang === 'vi' ? 'Thu nhập' : 'Income', val: `$${stats.income}/s`, col: 'text-[#FFD23F]' },
+                    { icon: 'power', label: t(lang, 'powerWord'), val: stats.power, col: 'text-[#C084FC]' },
+                  ];
+                  return cells.map((s) => (
+                    <div key={s.label} className="bg-[#12081F] border border-[#09040F] p-2 flex flex-col items-center gap-0.5" title={s.label} aria-label={s.label}>
+                      <GameIcon name={s.icon} className="w-7 h-7" />
+                      <div className={`font-display font-extrabold text-[26px] leading-none ${s.col} tabular-nums`}>
+                        {s.val}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ));
+                })()}
               </div>
 
               {/* Skill & Dual Passives */}

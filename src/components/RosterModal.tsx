@@ -32,7 +32,7 @@ import { getHeroSkill, renderPassiveDesc, renderSkillDescSegments } from '../uti
 import { sheetBasicText, sheetTagline } from '../data/descriptions';
 import { RichText } from './RichText';
 import { getCountryName, getHeroLocalized, getRoleName, getRoomName, getRoomRoleName, t } from '../utils/i18n';
-import { HeroPixelPortrait, RarityShield, RoleTag, TactileButton, WoodModal, rarityCardClass } from './ChunkyUI';
+import { GameIcon, HeroPixelPortrait, RarityShield, RoleTag, StatChip, TactileButton, WoodModal, rarityCardClass } from './ChunkyUI';
 import { sfx } from '../utils/sound';
 
 interface RosterModalProps {
@@ -318,8 +318,19 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                     </div>
                     <div className="text-[20px] text-[#B8A6D9] leading-tight">
                       {getRoomName(lang, hero.specialtyRoom, ROOM_BY_ID[hero.specialtyRoom]?.defaultName ?? '')}
-                      {stats ? ` · ${t(lang, 'powerWord')} ${stats.power}` : ''}
-                      {owned ? ` · Lv.${owned.level} ${'★'.repeat(owned.stars)}` : ''}
+                      {stats && (
+                        <StatChip icon="power" value={stats.power} label={t(lang, 'powerWord')} color="#C084FC" iconClass="w-6 h-6" textClass="text-[20px]" className="ml-2 align-middle" />
+                      )}
+                      {owned && (
+                        <span className="ml-2 inline-flex items-center gap-1 align-middle">
+                          <StatChip icon="levelUp" value={owned.level} label={lang === 'vi' ? 'Cấp' : 'Level'} color="#E9D5FF" iconClass="w-6 h-6" textClass="text-[20px]" />
+                          <span className="inline-flex items-center" aria-label={`${owned.stars}★`}>
+                            {Array.from({ length: owned.stars }).map((_, i) => (
+                              <GameIcon key={i} name="star" className="w-4 h-4" />
+                            ))}
+                          </span>
+                        </span>
+                      )}
                     </div>
                     <div className="flex items-center gap-2 mt-0.5">
                       <ShardChip heroId={hero.id} count={shardsOwned} size={26} />
@@ -365,8 +376,11 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                       {renderPassiveDesc(hero.id, lang)}
                     </div>
                     {stats && (
-                      <div className="text-[20px] font-bold text-[#E9D5FF]">
-                        HP {stats.hp} · ATK {stats.atk} · {t(lang, 'incomeWord')} {formatMoney(stats.income)}/s · {t(lang, 'critWord')} {Math.round(stats.crit * 100)}%
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                        <StatChip icon="heart" value={stats.hp} label="HP" color="#FF6B5E" iconClass="w-6 h-6" textClass="text-[20px]" />
+                        <StatChip icon="sword" value={stats.atk} label="ATK" color="#FB7185" iconClass="w-6 h-6" textClass="text-[20px]" />
+                        <StatChip icon="income" value={`${formatMoney(stats.income)}/s`} label={t(lang, 'incomeWord')} color="#FFD23F" iconClass="w-6 h-6" textClass="text-[20px]" />
+                        <StatChip icon="crit" value={`${Math.round(stats.crit * 100)}%`} label={t(lang, 'critWord')} color="#FF7A00" iconClass="w-6 h-6" textClass="text-[20px]" />
                       </div>
                     )}
                   </div>
@@ -389,7 +403,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                         onClick={() => onUnlockHero(hero.id, 'gems', activeRoomId)}
                         className="!px-2.5 !py-1 text-[20px]"
                       >
-                        {t(lang, 'unlockBtn')} 💎{unlockGemCost}
+                        <span className="inline-flex items-center gap-1.5 tabular-nums"><GameIcon name="lock" className="w-5 h-5" /><GameIcon name="gem" className="w-5 h-5" />{unlockGemCost}</span>
                       </TactileButton>
                       {hero.country === activeCountry && (
                         <TactileButton
@@ -419,7 +433,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                         onClick={() => onLevelUpHero(hero.id, 'cash')}
                         className="!px-2.5 !py-1 text-[20px]"
                       >
-                        Lv↑ {formatMoney(levelCashCost)} · 🧩{levelShardsNeeded}
+                        <span className="inline-flex items-center gap-1.5 tabular-nums"><GameIcon name="levelUp" className="w-5 h-5" /><GameIcon name="banknote" className="w-5 h-5" />{formatMoney(levelCashCost)}<GameIcon name="shard" className="w-5 h-5" />{levelShardsNeeded}</span>
                       </TactileButton>
                       <TactileButton
                         variant={canLevelUp && gems >= levelGemCost ? 'gold' : 'gray'}
@@ -427,7 +441,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                         onClick={() => onLevelUpHero(hero.id, 'gems')}
                         className="!px-2.5 !py-1 text-[20px]"
                       >
-                        Lv↑ 💎{levelGemCost}
+                        <span className="inline-flex items-center gap-1.5 tabular-nums"><GameIcon name="levelUp" className="w-5 h-5" /><GameIcon name="gem" className="w-5 h-5" />{levelGemCost}</span>
                       </TactileButton>
                       <TactileButton
                         variant={canStarUp && cash >= starCashCost ? 'gold' : 'gray'}
@@ -435,7 +449,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                         onClick={() => onStarUpHero(hero.id, 'cash')}
                         className="!px-2.5 !py-1 text-[20px]"
                       >
-                        ★↑ {formatMoney(starCashCost)} · 🧩{starShardsNeeded}
+                        <span className="inline-flex items-center gap-1.5 tabular-nums"><GameIcon name="star" className="w-5 h-5" /><GameIcon name="banknote" className="w-5 h-5" />{formatMoney(starCashCost)}<GameIcon name="shard" className="w-5 h-5" />{starShardsNeeded}</span>
                       </TactileButton>
                     </>
                   )}

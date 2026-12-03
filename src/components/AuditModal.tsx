@@ -2,7 +2,7 @@ import React from 'react';
 import { AuditChestTier, GameState } from '../types/game';
 import { ENEMY_BY_ID, buildScheduledAuditSquad, getScheduledChestTier } from '../data/enemies';
 import { formatCycleTimer, formatMoney, getCompanyIncomePerSec } from '../utils/balance';
-import { HeroPixelPortrait, SkullCoinIcon, TactileButton, WoodModal } from './ChunkyUI';
+import { GameIcon, HeroPixelPortrait, SkullCoinIcon, StatChip, TactileButton, WoodModal } from './ChunkyUI';
 import { HERO_BY_ID } from '../data/heroes';
 import { EQUIP_BY_ID } from '../data/heroes';
 import { KeyRound, ShieldAlert, Sparkles } from 'lucide-react';
@@ -105,7 +105,7 @@ export const AuditModal: React.FC<AuditModalProps> = ({
                   onClick={() => onCallNow?.()}
                   className="!px-3 !py-1.5 text-[22px]"
                 >
-                  {t(lang, 'callAuditNow')} 💎10 (+10% {t(lang, 'goldWord')})
+                  <span className="inline-flex items-center gap-1.5 tabular-nums">{t(lang, 'callAuditNow')}<GameIcon name="gem" className="w-5 h-5" />10 (+10% {t(lang, 'goldWord')})</span>
                 </TactileButton>
                 {waveActive && shredderUsed && (
                   <TactileButton
@@ -153,7 +153,7 @@ export const AuditModal: React.FC<AuditModalProps> = ({
                       <div className="font-display font-extrabold text-[24px] text-[#FFD23F]">
                         {getHeroLocalized(lang, HERO_BY_ID[chestResult.heroId]).name}
                       </div>
-                      <div className="text-[20px] text-[#34D399]">+{chestResult.shardsGained ?? 0} {t(lang, 'shardsLabel')}</div>
+                      <div><StatChip icon="shard" value={`+${chestResult.shardsGained ?? 0}`} label={t(lang, 'shardsLabel')} color="#34D399" iconClass="w-5 h-5" textClass="text-[20px]" /></div>
                     </div>
                   </div>
                 )}

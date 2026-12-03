@@ -18,7 +18,7 @@ import { ArenaEvent, ArenaSideSetup, ArenaSim } from '../utils/arenaSim';
 import { ARENA_RANKS, formatMoney, getArenaRank } from '../utils/balance';
 import { getHeroLocalized, t } from '../utils/i18n';
 import { sfx } from '../utils/sound';
-import { HeroPixelPortrait, TactileButton } from './ChunkyUI';
+import { GameIcon, HeroPixelPortrait, StatChip, TactileButton } from './ChunkyUI';
 import { RankBadge, RankIcon } from './RankBadge';
 import { VipAvatar } from './VipFrames';
 import { RichText } from './RichText';
@@ -317,13 +317,14 @@ export const ArenaScreen: React.FC<Props> = ({
         {opts.mine ? (
           <VipAvatar avatar={state.account.avatarId} image={state.account.avatarImage} frameLevel={state.vipFrameId} size={40} />
         ) : (
-          <span className="w-10 h-10 flex items-center justify-center bg-[#2E1B4E] border-2 border-[#09040F] text-[20px]">⚔️</span>
+          <span className="w-10 h-10 flex items-center justify-center bg-[#2E1B4E] border-2 border-[#09040F]"><GameIcon name="power" className="w-7 h-7" /></span>
         )}
         <div className="min-w-0">
           <div className="font-display font-extrabold text-[20px] text-white leading-tight break-words">{opts.title}</div>
           {opts.heroIds !== null && (
-            <div className="text-[16px] text-[#B8A6D9] leading-tight">
-              {opts.cups} {t(lang, 'cupsWord')} · {t(lang, 'powerWord')}: {opts.power}P
+            <div className="flex items-center gap-3 leading-tight">
+              <StatChip icon="trophy" value={opts.cups} label={t(lang, 'cupsWord')} color="#FFD23F" iconClass="w-5 h-5" textClass="text-[18px]" />
+              <StatChip icon="power" value={opts.power} label={t(lang, 'powerWord')} color="#C084FC" iconClass="w-5 h-5" textClass="text-[18px]" />
             </div>
           )}
         </div>
@@ -458,7 +459,7 @@ export const ArenaScreen: React.FC<Props> = ({
                   onClick={() => setPhase('battle')}
                   className="flex-1 min-w-[180px] !text-[26px]"
                 >
-                  ⚔️ {t(lang, 'arenaChienBtn')}
+                  <span className="inline-flex items-center gap-2"><GameIcon name="power" className="w-7 h-7" />{t(lang, 'arenaChienBtn')}</span>
                 </TactileButton>
               )}
               <TactileButton
@@ -615,16 +616,33 @@ export const ArenaScreen: React.FC<Props> = ({
       <div className="relative space-y-2">
         <div className={`card-plum p-3 text-center ${result.won ? 'card-gold-glow' : ''}`}>
           <div className={`font-display font-extrabold text-[34px] ${result.won ? 'text-[#FFD23F]' : 'text-[#F87171]'}`}>
-            {result.won ? `🏆 ${t(lang, 'arenaVictory')}` : t(lang, 'arenaDefeat')}
+            {result.won ? (
+              <span className="inline-flex items-center gap-2"><GameIcon name="trophy" className="w-9 h-9" />{t(lang, 'arenaVictory')}</span>
+            ) : (
+              t(lang, 'arenaDefeat')
+            )}
           </div>
           <div className="text-[20px] font-bold text-[#E9D5FF]">
-            {result.out.cupsDelta >= 0 ? `+${result.out.cupsDelta}` : result.out.cupsDelta} {t(lang, 'cupsWord')}
-            {result.out.stolenCash > 0 && ` · +${formatMoney(result.out.stolenCash)}`}
-            {result.out.rankUp && ` · 🎉 ${t(lang, 'arenaRankUp')}: ${getArenaRank(state.arenaCups).nameVi}`}
+            <span className="inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5">
+              <StatChip icon="trophy" value={result.out.cupsDelta >= 0 ? `+${result.out.cupsDelta}` : result.out.cupsDelta} label={t(lang, 'cupsWord')} color={result.out.cupsDelta >= 0 ? '#FFD23F' : '#F87171'} iconClass="w-6 h-6" textClass="text-[20px]" />
+              {result.out.stolenCash > 0 && (
+                <StatChip icon="banknote" value={`+${formatMoney(result.out.stolenCash)}`} color="#34D399" iconClass="w-6 h-6" textClass="text-[20px]" />
+              )}
+              {result.out.rankUp && (
+                <span className="inline-flex items-center gap-1.5">
+                  <GameIcon name="levelUp" className="w-6 h-6" />
+                  {t(lang, 'arenaRankUp')}: {getArenaRank(state.arenaCups).nameVi}
+                </span>
+              )}
+            </span>
           </div>
           {result.out.runRewardCups > 0 && (
             <div className="text-[18px] font-bold text-[#A7F3D0]">
-              {t(lang, 'arenaRunReward')}: +{result.out.runRewardCups} {t(lang, 'cupsWord')} · +{result.out.runRewardGems} 💎
+              <span className="inline-flex items-center gap-3">
+                <span>{t(lang, 'arenaRunReward')}:</span>
+                <StatChip icon="trophy" value={`+${result.out.runRewardCups}`} label={t(lang, 'cupsWord')} color="#A7F3D0" iconClass="w-5 h-5" textClass="text-[18px]" />
+                <StatChip icon="gem" value={`+${result.out.runRewardGems}`} color="#7DD3FC" iconClass="w-5 h-5" textClass="text-[18px]" />
+              </span>
             </div>
           )}
           <div className="text-[16px] text-[#B8A6D9] mt-1">
@@ -647,7 +665,11 @@ export const ArenaScreen: React.FC<Props> = ({
                         {getHeroLocalized(lang, h).name} {s.died ? '✕' : ''}
                       </div>
                       <div>
-                        <span className="text-[#F87171]">⚔ {s.dmgDealt}</span> · <span className="text-[#4ADE80]">✚ {s.healDone}</span> · 💀 {s.kills}
+                        <span className="inline-flex items-center gap-2 tabular-nums">
+                          <StatChip icon="sword" value={s.dmgDealt} label={lang === 'vi' ? 'Sát thương' : 'Damage'} color="#F87171" iconClass="w-4 h-4" textClass="text-[13px]" />
+                          <StatChip icon="heart" value={s.healDone} label={lang === 'vi' ? 'Hồi máu' : 'Healing'} color="#4ADE80" iconClass="w-4 h-4" textClass="text-[13px]" />
+                          <StatChip icon="crit" value={s.kills} label={lang === 'vi' ? 'Hạ gục' : 'Kills'} color="#E9D5FF" iconClass="w-4 h-4" textClass="text-[13px]" />
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -658,7 +680,11 @@ export const ArenaScreen: React.FC<Props> = ({
         <div className="flex flex-wrap gap-2">
           {matchMode === 'run' && state.arenaRun.active ? (
             <TactileButton variant="gold" onClick={() => startMatch('run')} className="flex-1 min-w-[160px]">
-              {t(lang, 'arenaRunNext')} (❤️ {state.arenaRun.hearts} · 🏆 {state.arenaRun.trophies}/10)
+              <span className="inline-flex items-center gap-2">
+                {t(lang, 'arenaRunNext')}
+                <StatChip icon="heart" value={state.arenaRun.hearts} color="#F87171" iconClass="w-5 h-5" textClass="text-[18px]" />
+                <StatChip icon="trophy" value={`${state.arenaRun.trophies}/10`} label={t(lang, 'cupsWord')} color="#FFD23F" iconClass="w-5 h-5" textClass="text-[18px]" />
+              </span>
             </TactileButton>
           ) : (
             <TactileButton variant="gold" onClick={() => startMatch('quick')} className="flex-1 min-w-[160px]">
@@ -690,8 +716,9 @@ export const ArenaScreen: React.FC<Props> = ({
         <VipAvatar avatar={state.account.avatarId} image={state.account.avatarImage} frameLevel={state.vipFrameId} size={56} />
         <div className="min-w-0">
           <RankBadge cups={state.arenaCups} lang={lang} size={40} showCups={false} />
-          <div className="text-[20px] font-bold text-[#E9D5FF] tabular-nums">
-            {state.arenaCups} {t(lang, 'cupsWord')} · {t(lang, 'powerWord')}: {myPower}P
+          <div className="flex items-center gap-3">
+            <StatChip icon="trophy" value={state.arenaCups} label={t(lang, 'cupsWord')} color="#FFD23F" iconClass="w-6 h-6" textClass="text-[22px] font-display" />
+            <StatChip icon="power" value={myPower} label={t(lang, 'powerWord')} color="#C084FC" iconClass="w-6 h-6" textClass="text-[22px] font-display" />
           </div>
           {nextRank ? (
             <div className="w-[220px] max-w-full">
@@ -699,7 +726,10 @@ export const ArenaScreen: React.FC<Props> = ({
                 <div className="h-full bg-gradient-to-r from-[#FFD23F] to-[#D97706]" style={{ width: `${Math.round(progress * 100)}%` }} />
               </div>
               <div className="text-[14px] text-[#B8A6D9]">
-                {t(lang, 'arenaNextRank')}: {lang === 'vi' ? nextRank.nameVi : nextRank.nameEn} ({nextRank.cupsRequired - state.arenaCups} {t(lang, 'cupsWord')})
+                <span className="inline-flex items-center gap-1.5">
+                  {lang === 'vi' ? nextRank.nameVi : nextRank.nameEn}
+                  <StatChip icon="trophy" value={nextRank.cupsRequired - state.arenaCups} label={t(lang, 'cupsWord')} color="#B8A6D9" iconClass="w-4 h-4" textClass="text-[14px]" />
+                </span>
               </div>
             </div>
           ) : (
@@ -777,10 +807,8 @@ export const ArenaScreen: React.FC<Props> = ({
           <div className="text-[16px] text-[#B8A6D9]">{t(lang, 'arenaRunDesc')}</div>
           {run.active && (
             <div className="text-[17px] font-bold text-white flex items-center gap-2">
-              <span className="flex items-center gap-1">
-                <Heart className="w-4 h-4 text-[#F87171]" /> {run.hearts}
-              </span>
-              <span>🏆 {run.trophies}/10</span>
+              <StatChip icon="heart" value={run.hearts} label={lang === 'vi' ? 'Tim' : 'Hearts'} color="#F87171" iconClass="w-5 h-5" textClass="text-[17px]" />
+              <StatChip icon="trophy" value={`${run.trophies}/10`} label={t(lang, 'cupsWord')} color="#FFD23F" iconClass="w-5 h-5" textClass="text-[17px]" />
               <span className="text-[#B8A6D9]">
                 {run.wins}W · {run.losses}L
               </span>
@@ -805,12 +833,13 @@ export const ArenaScreen: React.FC<Props> = ({
                   <strong className={log.won ? 'text-[#34D399]' : 'text-[#FB7185]'}>
                     {log.won ? t(lang, 'arenaVictory') : t(lang, 'arenaDefeat')}
                   </strong>{' '}
-                  vs {log.opponentName} ({log.opponentPower}P)
+                  vs {log.opponentName}{' '}
+                  <StatChip icon="power" value={log.opponentPower} label={t(lang, 'powerWord')} color="#C084FC" iconClass="w-4 h-4" textClass="text-[15px]" />
                   {log.mode === 'run' && <span className="text-[#1CCAD8]"> · {t(lang, 'arenaRunTitle')}</span>}
                 </span>
-                <span className="font-display font-extrabold text-[#FFD23F]">
-                  {log.cupsDelta >= 0 ? `+${log.cupsDelta}` : log.cupsDelta} {t(lang, 'cupsWord')}
-                  {log.stolenCash > 0 ? ` · +${formatMoney(log.stolenCash)}` : ''}
+                <span className="inline-flex items-center gap-2">
+                  <StatChip icon="trophy" value={log.cupsDelta >= 0 ? `+${log.cupsDelta}` : log.cupsDelta} label={t(lang, 'cupsWord')} color="#FFD23F" iconClass="w-5 h-5" textClass="text-[18px] font-display" />
+                  {log.stolenCash > 0 && <StatChip icon="banknote" value={`+${formatMoney(log.stolenCash)}`} color="#34D399" iconClass="w-5 h-5" textClass="text-[18px] font-display" />}
                 </span>
               </div>
             ))}
@@ -840,13 +869,14 @@ export const ArenaScreen: React.FC<Props> = ({
                   <strong className={log.wonDefense ? 'text-[#34D399]' : 'text-[#FB7185]'}>
                     {log.wonDefense ? t(lang, 'defendedWord') : t(lang, 'breachedWord')}
                   </strong>{' '}
-                  vs {log.attackerName} ({log.attackerPower}P)
+                  vs {log.attackerName}{' '}
+                  <StatChip icon="power" value={log.attackerPower} label={t(lang, 'powerWord')} color="#C084FC" iconClass="w-4 h-4" textClass="text-[15px]" />
                 </span>
                 <span className="flex items-center gap-2">
-                  <span className="font-display font-extrabold text-[#FFD23F]">
-                    {log.cupsDelta >= 0 ? `+${log.cupsDelta}` : log.cupsDelta} {t(lang, 'cupsWord')}
-                    {log.cashReward > 0 && !log.claimed ? ` · +${formatMoney(log.cashReward)}` : ''}
-                    {log.stolenCash > 0 ? ` · −${formatMoney(log.stolenCash)}` : ''}
+                  <span className="inline-flex items-center gap-2">
+                    <StatChip icon="trophy" value={log.cupsDelta >= 0 ? `+${log.cupsDelta}` : log.cupsDelta} label={t(lang, 'cupsWord')} color="#FFD23F" iconClass="w-5 h-5" textClass="text-[18px] font-display" />
+                    {log.cashReward > 0 && !log.claimed && <StatChip icon="banknote" value={`+${formatMoney(log.cashReward)}`} color="#34D399" iconClass="w-5 h-5" textClass="text-[18px] font-display" />}
+                    {log.stolenCash > 0 && <StatChip icon="banknote" value={`−${formatMoney(log.stolenCash)}`} color="#F87171" iconClass="w-5 h-5" textClass="text-[18px] font-display" />}
                   </span>
                   {!log.wonDefense && (
                     <TactileButton

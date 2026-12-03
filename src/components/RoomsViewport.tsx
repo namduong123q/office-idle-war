@@ -30,7 +30,7 @@ import {
 
   renderHorizontalRooms,
 } from '../canvas/roomsRenderer';
-import { BanknoteIcon, HeroPixelPortrait, SegmentedBar, TactileButton } from './ChunkyUI';
+import { BanknoteIcon, GameIcon, HeroPixelPortrait, SegmentedBar, StatChip, TactileButton } from './ChunkyUI';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { sfx } from '../utils/sound';
 
@@ -308,13 +308,13 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
               onClick={() => { sfx.click(); onOpenCampaign?.(); }}
               className="px-4 py-2 rounded-lg border-2 border-[#09040F] shadow-[0_3px_0_#09040F] font-display font-extrabold text-[22px] bg-gradient-to-b from-[#2E7D32] to-[#1B5E20] text-white cursor-pointer active:translate-y-0.5"
             >
-              🗺️ {t(lang, 'navCampaign')}
+              <span className="inline-flex items-center gap-1.5"><GameIcon name="globe" className="w-6 h-6" />{t(lang, 'navCampaign')}</span>
             </button>
             <button
               onClick={() => { sfx.click(); onOpenArena?.(); }}
               className="px-4 py-2 rounded-lg border-2 border-[#09040F] shadow-[0_3px_0_#09040F] font-display font-extrabold text-[22px] bg-gradient-to-b from-[#B71C1C] to-[#7F1010] text-white cursor-pointer active:translate-y-0.5"
             >
-              ⚔️ {t(lang, 'navArena')}
+              <span className="inline-flex items-center gap-1.5"><GameIcon name="arena" className="w-6 h-6" />{t(lang, 'navArena')}</span>
             </button>
           </div>
         )}
@@ -363,7 +363,7 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
                     <button onClick={() => { sfx.click(); onTapStaff(activeDef.id); }} className="font-display font-extrabold text-[24px] leading-tight text-[#38BDF8] text-stroke-dark truncate cursor-pointer text-left min-w-0">
                       {getRoomName(lang, activeDef.id, activeDef.defaultName)}
                     </button>
-                    <span className="px-1.5 py-0.5 bg-[#09040F] font-display font-extrabold text-[20px] leading-tight text-[#FFD23F] tabular-nums shrink-0">LV.{activeState.level}</span>
+                    <span className="px-1.5 py-0.5 bg-[#09040F] shrink-0 inline-flex items-center"><StatChip icon="levelUp" value={activeState.level} label={lang === 'vi' ? 'Cấp phòng' : 'Room level'} color="#FFD23F" iconClass="w-5 h-5" textClass="text-[20px]" /></span>
                     <span className="hidden min-[700px]:inline text-[18px] font-display font-bold text-[#B8A6D9] shrink-0">→{notches.nextMilestone}</span>
                   </div>
                   <div className="flex flex-nowrap items-center gap-2">
@@ -379,7 +379,7 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
                     onClick={() => onCollectRoomCash(activeDef.id)}
                     className={`!px-2.5 !py-1.5 text-[22px] ${state.tutorialStep === 1 && Math.floor(activeState.storedCash ?? 0) >= 1 ? 'ring-2 ring-[#FFD23F] animate-pulse' : ''}`}
                   >
-                    <span className="flex items-center gap-1 font-extrabold tabular-nums"><BanknoteIcon className="w-4 h-4" />{t(lang, 'collect')} {formatMoney(Math.floor(activeState.storedCash ?? 0))}</span>
+                    <span className="flex items-center gap-1 font-extrabold tabular-nums"><GameIcon name="coin" className="w-5 h-5" />{formatMoney(Math.floor(activeState.storedCash ?? 0))}</span>
                   </TactileButton>
                   {([1, 10, 'MAX'] as UpgradeBatch[]).map((b) => (
                     <button key={String(b)} onClick={() => { sfx.click(); onSetUpgradeBatch(b); }} className={`px-2 py-1.5 border border-[#09040F] font-display font-extrabold text-[20px] leading-tight cursor-pointer ${state.upgradeBatch === b ? 'bg-[#FFB703] text-[#09040F]' : 'bg-[#28173F] text-[#B8A6D9]'}`}>{b === 'MAX' ? 'MAX' : `×${b}`}</button>
@@ -402,7 +402,7 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
                 </div>
                 {nextUnlockDef?.id === activeDef.id && (
                   <TactileButton variant={prevStaffed && state.cash >= activeUnlockCost ? 'green' : 'gray'} disabled={!prevStaffed || state.cash < activeUnlockCost} onClick={() => onUnlockNextRoom(activeDef.id)} className="!px-3 !py-2 text-[24px]">
-                    <span className="flex items-center gap-1"><BanknoteIcon className="w-4 h-4" />{t(lang, 'unlockRoom')} ({formatMoney(activeUnlockCost)})</span>
+                    <span className="flex items-center gap-1 tabular-nums"><GameIcon name="lock" className="w-5 h-5" /><BanknoteIcon className="w-4 h-4" />{formatMoney(activeUnlockCost)}</span>
                   </TactileButton>
                 )}
               </div>
