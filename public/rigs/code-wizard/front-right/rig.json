@@ -1,0 +1,443 @@
+{
+ "version": 2,
+ "slug": "code-wizard",
+ "facing": "front-right",
+ "view": "front",
+ "forwardSign": 1,
+ "canvas": [
+  600,
+  600
+ ],
+ "root": [
+  320.96,
+  567.77
+ ],
+ "characterHeight": 488.09,
+ "legSwing": 0.6,
+ "castArm": "far",
+ "bones": [
+  {
+   "name": "root",
+   "parent": null,
+   "x": 320.96,
+   "y": 567.77
+  },
+  {
+   "name": "pelvis",
+   "parent": "root",
+   "x": 320.96,
+   "y": 384.07
+  },
+  {
+   "name": "torso",
+   "parent": "pelvis",
+   "x": 320.76,
+   "y": 239.69
+  },
+  {
+   "name": "neck",
+   "parent": "torso",
+   "x": 320.76,
+   "y": 216.25
+  },
+  {
+   "name": "head",
+   "parent": "neck",
+   "x": 320.76,
+   "y": 181.09
+  },
+  {
+   "name": "shoulderR",
+   "parent": "torso",
+   "x": 371.18,
+   "y": 219.22,
+   "restRot": 1.066
+  },
+  {
+   "name": "elbowR",
+   "parent": "shoulderR",
+   "x": 444.97,
+   "y": 247.48,
+   "restRot": 0.064
+  },
+  {
+   "name": "wristR",
+   "parent": "elbowR",
+   "x": 508.88,
+   "y": 231.68
+  },
+  {
+   "name": "shoulderL",
+   "parent": "torso",
+   "x": 270.35,
+   "y": 220.32,
+   "restRot": -1.2395
+  },
+  {
+   "name": "elbowL",
+   "parent": "shoulderL",
+   "x": 177.05,
+   "y": 238.47,
+   "restRot": -0.0744
+  },
+  {
+   "name": "wristL",
+   "parent": "elbowL",
+   "x": 115.05,
+   "y": 221.21
+  },
+  {
+   "name": "hipR",
+   "parent": "pelvis",
+   "x": 357.7,
+   "y": 384.07,
+   "restRot": 0.7436
+  },
+  {
+   "name": "kneeR",
+   "parent": "hipR",
+   "x": 400.57,
+   "y": 433.58
+  },
+  {
+   "name": "ankleR",
+   "parent": "kneeR",
+   "x": 439.43,
+   "y": 525.73
+  },
+  {
+   "name": "hipL",
+   "parent": "pelvis",
+   "x": 284.23,
+   "y": 386.64,
+   "restRot": -0.6907
+  },
+  {
+   "name": "kneeL",
+   "parent": "hipL",
+   "x": 241.68,
+   "y": 441.38
+  },
+  {
+   "name": "ankleL",
+   "parent": "kneeL",
+   "x": 187.79,
+   "y": 528.51
+  }
+ ],
+ "parts": [
+  {
+   "name": "head",
+   "bone": "head",
+   "image": "head.webp",
+   "box": [
+    212.7,
+    73.83,
+    216,
+    184
+   ],
+   "pivot": [
+    320.76,
+    216.25
+   ],
+   "z": 40,
+   "variants": {
+    "neutral": "head-neutral.webp",
+    "determined": "head-determined.webp",
+    "happy": "head-happy.webp",
+    "pain": "head-pain.webp",
+    "stunned": "head-stunned.webp",
+    "blink": "head-blink.webp",
+    "yawn": "head-yawn.webp",
+    "exhausted": "head-exhausted.webp",
+    "strained": "head-strained.webp",
+    "fallen": "head-fallen.webp"
+   }
+  },
+  {
+   "name": "torso",
+   "bone": "torso",
+   "image": "torso.webp",
+   "box": [
+    109.57,
+    125.98,
+    338,
+    284
+   ],
+   "pivot": [
+    320.76,
+    216.25
+   ],
+   "z": 31,
+   "mesh": {
+    "cols": 4,
+    "rows": 6,
+    "verts": [
+     109.57,
+     125.98,
+     194.07,
+     125.98,
+     278.57,
+     125.98,
+     363.07,
+     125.98,
+     447.57,
+     125.98,
+     109.57,
+     173.31,
+     194.07,
+     173.31,
+     278.57,
+     173.31,
+     363.07,
+     173.31,
+     447.57,
+     173.31,
+     109.57,
+     220.65,
+     194.07,
+     220.65,
+     278.57,
+     220.65,
+     363.07,
+     220.65,
+     447.57,
+     220.65,
+     109.57,
+     267.98,
+     194.07,
+     267.98,
+     278.57,
+     267.98,
+     363.07,
+     267.98,
+     447.57,
+     267.98,
+     109.57,
+     315.31,
+     194.07,
+     315.31,
+     278.57,
+     315.31,
+     363.07,
+     315.31,
+     447.57,
+     315.31,
+     109.57,
+     362.65,
+     194.07,
+     362.65,
+     278.57,
+     362.65,
+     363.07,
+     362.65,
+     447.57,
+     362.65,
+     109.57,
+     409.98,
+     194.07,
+     409.98,
+     278.57,
+     409.98,
+     363.07,
+     409.98,
+     447.57,
+     409.98
+    ],
+    "weights": [
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     0.974,
+     0.974,
+     0.974,
+     0.974,
+     0.974,
+     0.692,
+     0.692,
+     0.692,
+     0.692,
+     0.692,
+     0.41,
+     0.41,
+     0.41,
+     0.41,
+     0.41,
+     0.128,
+     0.128,
+     0.128,
+     0.128,
+     0.128,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "blendBone": "pelvis"
+   }
+  },
+  {
+   "name": "pelvis",
+   "bone": "pelvis",
+   "image": "pelvis.webp",
+   "box": [
+    186.33,
+    360.94,
+    264,
+    157
+   ],
+   "pivot": [
+    357.7,
+    384.07
+   ],
+   "z": 30
+  },
+  {
+   "name": "upperArmR",
+   "bone": "shoulderR",
+   "image": "upperArmR.webp",
+   "box": [
+    332.23,
+    180.47,
+    152,
+    111
+   ],
+   "pivot": [
+    371.18,
+    219.22
+   ],
+   "z": 60
+  },
+  {
+   "name": "forearmR",
+   "bone": "elbowR",
+   "image": "forearmR.webp",
+   "box": [
+    378.52,
+    205.66,
+    206,
+    73
+   ],
+   "pivot": [
+    444.97,
+    247.48
+   ],
+   "z": 61
+  },
+  {
+   "name": "upperArmL",
+   "bone": "shoulderL",
+   "image": "upperArmL.webp",
+   "box": [
+    109.57,
+    165.82,
+    200,
+    125
+   ],
+   "pivot": [
+    270.35,
+    220.32
+   ],
+   "z": 62
+  },
+  {
+   "name": "forearmL",
+   "bone": "elbowL",
+   "image": "forearmL.webp",
+   "box": [
+    15.82,
+    125.98,
+    216,
+    152
+   ],
+   "pivot": [
+    177.05,
+    238.47
+   ],
+   "z": 63
+  },
+  {
+   "name": "thighR",
+   "bone": "hipR",
+   "image": "thighR.webp",
+   "box": [
+    318.16,
+    344.53,
+    122,
+    126
+   ],
+   "pivot": [
+    357.7,
+    384.07
+   ],
+   "z": 50
+  },
+  {
+   "name": "shinR",
+   "bone": "kneeR",
+   "image": "shinR.webp",
+   "box": [
+    148.83,
+    399.61,
+    335,
+    175
+   ],
+   "pivot": [
+    400.57,
+    433.58
+   ],
+   "z": 51
+  },
+  {
+   "name": "thighL",
+   "bone": "hipL",
+   "image": "thighL.webp",
+   "box": [
+    202.15,
+    346.88,
+    122,
+    131
+   ],
+   "pivot": [
+    284.23,
+    386.64
+   ],
+   "z": 48
+  },
+  {
+   "name": "shinL",
+   "bone": "kneeL",
+   "image": "shinL.webp",
+   "box": [
+    152.34,
+    407.81,
+    346,
+    160
+   ],
+   "pivot": [
+    241.68,
+    441.38
+   ],
+   "z": 49
+  }
+ ],
+ "sockets": {
+  "handR": "wristR",
+  "handL": "wristL",
+  "headTop": "head",
+  "chest": "torso"
+ },
+ "qa": {
+  "coverage": 1.0,
+  "enabled": true,
+  "joints": "yolo"
+ }
+}
