@@ -11,7 +11,7 @@ import { STAGES_BY_COUNTRY } from '../data/stages';
 import { HERO_BY_ID } from '../data/heroes';
 import { ENEMY_BY_ID } from '../data/enemies';
 import { formatMoney, getCountryUnlockProgressForBranches } from '../utils/balance';
-import { t } from '../utils/i18n';
+import { t, getHeroLocalized } from '../utils/i18n';
 import { HeroPixelPortrait, SkullCoinIcon, TactileButton, WoodModal } from './ChunkyUI';
 import { Skull, Crown, Sparkles, Lock, Check } from 'lucide-react';
 
@@ -281,7 +281,7 @@ variant={unlockProgress.canUnlock ? 'green' : 'gray'}
                     goldGlow
                   />
                   <span>
-                    {t(lang, 'heroUnlockStage')}: {HERO_BY_ID[previewStage.unlockHeroId].name}
+                    {t(lang, 'heroUnlockStage')}: {getHeroLocalized(lang, HERO_BY_ID[previewStage.unlockHeroId]).name}
                   </span>
                 </div>
               )}

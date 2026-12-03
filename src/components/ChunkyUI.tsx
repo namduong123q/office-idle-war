@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import { HeroDef, HeroRole, Language, RoomRole } from '../types/game';
 import { RARITY_LABELS, ROLE_LABELS, ROOM_ROLE_LABELS, getRoleName, getRoomRoleName, t } from '../utils/i18n';
-import { heroSpritePath } from '../canvas/artManifest';
+import { heroAvatarPath, heroSpritePath } from '../canvas/artManifest';
 import { sfx } from '../utils/sound';
 
 export const SkullCoinIcon: React.FC<{ className?: string }> = ({ className = 'w-6 h-6' }) => (
@@ -302,10 +302,13 @@ export const HeroPixelPortrait: React.FC<{
   const rar = RARITY_LABELS[hero.rarity];
   const isHighTier = goldGlow || hero.rarity === 'legendary' || hero.rarity === 'heroic';
   void isHighTier;
-  // Real artwork (portrait.webp) when present; procedural SVG until Gemini's
-  // art lands. Single swap point for every portrait in the game.
-  const sprite = heroSpritePath(hero.id, 'portrait');
-  const [spriteOk, setSpriteOk] = useState(Boolean(sprite));
+  // Avatar = close-up face crop (avatar.webp). Never the full-body art:
+  // full-body is only for the room stage and battles. Fallback chain:
+  // avatar.webp → portrait.webp (top-cropped) → procedural SVG.
+  const avatar = heroAvatarPath(hero.id);
+  const portrait = heroSpritePath(hero.id, 'portrait');
+  const [imgStage, setImgStage] = useState<0 | 1 | 2>(avatar ? 0 : portrait ? 1 : 2);
+  const sprite = imgStage === 0 ? avatar : imgStage === 1 ? portrait : null;
 
   return (
     <div
@@ -320,13 +323,13 @@ export const HeroPixelPortrait: React.FC<{
       }}
       className={`relative border-[2.5px] flex items-center justify-center overflow-visible shrink-0 ${!locked && hero.rarity === 'heroic' ? 'rarity-portrait-heroic' : ''}`}
     >
-      {sprite && spriteOk ? (
+      {sprite ? (
         <img
           src={sprite}
           alt=""
           draggable={false}
-          onError={() => setSpriteOk(false)}
-          className={`w-full h-full object-cover ${locked ? 'brightness-[0.15] contrast-200' : ''}`}
+          onError={() => setImgStage((s) => (s === 0 ? 1 : 2))}
+          className={`w-full h-full object-cover ${imgStage === 1 ? 'object-top' : ''} ${locked ? 'brightness-[0.15] contrast-200' : ''}`}
         />
       ) : (
       <svg

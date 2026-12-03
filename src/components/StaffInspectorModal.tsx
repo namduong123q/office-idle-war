@@ -289,7 +289,9 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                       </span>
                     </div>
                     <div className="text-[24px] text-[#B8A6D9] leading-tight break-words">
-                      {t(lang, 'profileLabel')}: {selectedHero.realName} ·{' '}
+                      {/* Staff are identified only by their characteristic name
+                          + room + role — no person names anywhere. */}
+                      {getRoomName(lang, selectedHero.specialtyRoom, ROOM_BY_ID[selectedHero.specialtyRoom]?.defaultName ?? '')} ·{' '}
                       <RoleTag role={selectedHero.role} lang={lang} /> ·{' '}
                       <RoomRoleTag roomRole={selectedHero.roomRole} lang={lang} />
                     </div>
@@ -321,7 +323,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                       <div className="text-[24px] font-display font-extrabold text-[#1CCAD8]">
                         {shardsAvail} {t(lang, 'shardsLabel')}
                       </div>
-                      {selectedOwned.assignedRoomId === roomId ? (
+                      {roomId === 'gate' ? null : selectedOwned.assignedRoomId === roomId ? (
                         <TactileButton
                           variant="red"
                           disabled={selectedHero.id === roomDef.signatureHeroId} onClick={() => onAssignToRoom(selectedHero.id, null)}

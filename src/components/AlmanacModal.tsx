@@ -34,9 +34,9 @@ interface AlmanacModalProps {
 const ROLES: ('all' | HeroRole)[] = ['all', 'brawler', 'marksman', 'mage', 'support', 'tank', 'assassin'];
 const RARITIES: ('all' | Rarity)[] = ['all', 'rare', 'epic', 'legendary', 'heroic'];
 
-/** Enemy portrait: real sprite when available, procedural tile otherwise. */
+/** Enemy avatar: close-up face crop when available, procedural tile otherwise. */
 const EnemyPortrait: React.FC<{ enemy: EnemyDef; seen: boolean; size?: number }> = ({ enemy, seen, size = 56 }) => {
-  const path = enemySpritePath(enemy.id, 'portrait');
+  const path = enemySpritePath(enemy.id, 'avatar');
   const [ok, setOk] = useState(Boolean(path));
   return (
     <div
@@ -158,7 +158,7 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
                       <HeroPixelPortrait hero={selectedHero} size={58} locked={!ownedHeroes[selectedHero.id]} goldGlow />
                       <div className="space-y-0.5 text-[24px]">
                         <div className="font-display font-extrabold text-lg text-[#FFD23F]">
-                          {hLoc.name} ({selectedHero.realName})
+                          {hLoc.name}
                         </div>
                         {sheetTagline(selectedHero.id, lang) && (
                           <div className="italic text-[#E9D5FF]">“{sheetTagline(selectedHero.id, lang)}”</div>

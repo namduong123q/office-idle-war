@@ -1,4 +1,5 @@
 import type { EnemyDef, HeroDef, HeroRole, Language, Rarity, RoomId, RoomRole } from '../types/game';
+import { heroNameFor } from '../data/heroNames';
 
 export interface LanguageOption {
   code: Language;
@@ -6566,9 +6567,12 @@ export function getRoleName(lang: Language, role: HeroRole): string {
 
                 export function getHeroLocalized(lang: Language, hero: HeroDef) {
                   const vi = lang === 'vi';
+                  // Characteristic names in all 9 languages (heroNames.ts) —
+                  // staff never carry person names.
+                  const loc = heroNameFor(hero.id, lang);
                     return {
-                        name: vi ? ((hero as any).nameVi ?? hero.name) : hero.name,
-                            skillName: vi ? (hero.skillNameVi ?? hero.skillName) : hero.skillName,
+                        name: loc?.name ?? (vi ? ((hero as any).nameVi ?? hero.name) : hero.name),
+                            skillName: loc?.skill ?? (vi ? (hero.skillNameVi ?? hero.skillName) : hero.skillName),
                                 skillDesc: vi ? (hero.skillDescVi ?? hero.skillDesc) : hero.skillDesc,
                                     econPassive: vi ? (hero.econPassiveVi ?? hero.econPassive) : hero.econPassive,
                                         combatPassive: vi ? (hero.combatPassiveVi ?? hero.combatPassive) : hero.combatPassive,

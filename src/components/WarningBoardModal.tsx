@@ -21,7 +21,8 @@ const ENEMY_SLUGS: Record<string, string> = {
 
 export function enemyPortrait(type: string): string | null {
   const slug = ENEMY_SLUGS[type];
-  return slug ? `sprites/${slug}/portrait.webp` : null;
+  // Close-up avatar crop, never the full-body standing art.
+  return slug ? `sprites/${slug}/avatar.webp` : null;
 }
 
 interface WarningBoardModalProps {
@@ -63,7 +64,7 @@ export const WarningBoardModal: React.FC<WarningBoardModalProps> = ({ lang, enem
             <img
               src={portrait}
               alt={name}
-              className={`h-28 w-24 shrink-0 rounded-xl border-2 ${isBoss ? 'border-red-400' : 'border-amber-300'} object-cover object-top bg-[#1B0B2E]`}
+              className={`h-28 w-24 shrink-0 rounded-xl border-2 ${isBoss ? 'border-red-400' : 'border-amber-300'} object-cover bg-[#1B0B2E]`}
             />
           ) : (
             <div className="flex h-28 w-24 shrink-0 items-center justify-center rounded-xl border-2 border-amber-300 bg-[#1B0B2E] text-5xl">

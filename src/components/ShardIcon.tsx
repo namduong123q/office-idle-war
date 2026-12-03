@@ -3,6 +3,7 @@ import { Rarity } from '../types/game';
 import { SHEET_STAFF } from '../data/combatStats';
 import { HERO_BY_ID } from '../data/heroes';
 import { HeroPixelPortrait } from './ChunkyUI';
+import { heroAvatarPath } from '../canvas/artManifest';
 
 // Shard icon: the character's own portrait on a puzzle-piece shard,
 // framed in the rarity color (R blue, E orange, L metallic gold, H red).
@@ -17,8 +18,11 @@ export const RARITY_COLORS: Record<Rarity, { main: string; dark: string; glow?: 
 };
 
 export function spritePortrait(heroId: string): string | null {
+  // Avatar close-up crop — shards show the character's face, never full body.
+  const avatar = heroAvatarPath(heroId);
+  if (avatar) return avatar.replace(/^\//, '');
   const sheet = SHEET_STAFF[heroId];
-  if (sheet) return `sprites/${sheet.sprite}/portrait.webp`;
+  if (sheet) return `sprites/${sheet.sprite}/avatar.webp`;
   return null;
 }
 

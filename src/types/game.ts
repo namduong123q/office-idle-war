@@ -87,7 +87,6 @@ export interface HeroDef {
   nameVi?: string;
   id: string;
   name: string;
-  realName: string;
   country: CountryId;
   role: HeroRole;
   roomRole: RoomRole;

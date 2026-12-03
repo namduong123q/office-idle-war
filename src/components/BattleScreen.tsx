@@ -18,7 +18,7 @@ import { enemyDescText, enemySkillText } from '../data/descriptions';
 import { formatMoney, getEnemyGold, getHeroCombatStats } from '../utils/balance';
 import { shredderRebuyCost } from '../utils/combat';
 import { stageEnemyCounts, stageEnemyPower } from '../data/stages';
-import { getEnemyLocalized, t } from '../utils/i18n';
+import { getEnemyLocalized, t, getHeroLocalized } from '../utils/i18n';
 import {
   HeroPixelPortrait,
   rarityCardClass,
@@ -399,7 +399,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                       ★ {t(lang, 'shardsWord')}
                     </div>
                     <div className="font-display font-extrabold text-xl text-white text-stroke-dark">
-                      {lang === 'vi' ? HERO_BY_ID[config.unlockHeroId].nameVi : HERO_BY_ID[config.unlockHeroId].name}
+                      {getHeroLocalized(lang, HERO_BY_ID[config.unlockHeroId]).name}
                     </div>
                   </div>
                 </div>
@@ -494,7 +494,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
               const stats = getHeroCombatStats(hero, owned, relics as Record<RelicId, number> | undefined);
               const isPlaced = placements.some((p) => p.heroId === hero.id);
               const isSelected = selectedHero === hero.id;
-              const heroDisplayName = lang === 'vi' ? hero.nameVi : hero.name;
+              const heroDisplayName = getHeroLocalized(lang, hero).name;
               return (
                 <button
                   key={hero.id}

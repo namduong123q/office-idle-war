@@ -6,6 +6,7 @@
 // procedural placeholder drawing (pixelSprites.ts / roomsRenderer.ts).
 
 export type SpritePose =
+  | 'avatar'
   | 'portrait'
   | 'full-body'
   | 'office-facing-left'
@@ -19,6 +20,7 @@ export type SpritePose =
   | 'death-2';
 
 export const ALL_POSES: SpritePose[] = [
+  'avatar',
   'portrait',
   'full-body',
   'office-facing-left',
@@ -81,6 +83,17 @@ export function heroSpritePath(heroId: string, pose: SpritePose): string | null 
 export function enemySpritePath(enemyType: string, pose: SpritePose): string | null {
   const folder = ENEMY_SPRITE_FOLDER[enemyType];
   return folder ? spritePath(folder, pose) : null;
+}
+
+// Avatar rule (owner, 3 Dec): every avatar/profile slot shows the close-up
+// face crop (avatar.webp, derived from portrait.webp) — never the
+// full-body standing art. full-body is only for the room stage + battles.
+export function heroAvatarPath(heroId: string): string | null {
+  return heroSpritePath(heroId, 'avatar');
+}
+
+export function enemyAvatarPath(enemyType: string): string | null {
+  return enemySpritePath(enemyType, 'avatar');
 }
 
 // ---- Image cache / loader ----

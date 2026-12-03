@@ -1147,9 +1147,13 @@ export function renderHorizontalRooms(
       ctx.strokeRect(rx + 2, ry + 2, ROOM_W - 4, ROOM_H - 4);
     }
 
-    // Draw Staff assigned to this room (depth-sorted with enemies)
-    const roomStaff = staffSims.filter((s) => s.roomId === def.id);
-    const roomEnemies = enemySims.filter((e) => e.roomIndex === i && e.hp > 0);
+    // Draw Staff assigned to this room (depth-sorted with enemies).
+    // The company gate is empty outdoor space: no staff, no enemies, no
+    // projectiles are ever drawn there — only signage, the Campaign/Arena
+    // entrance and the security camera.
+    const isGate = def.id === 'gate';
+    const roomStaff = isGate ? [] : staffSims.filter((s) => s.roomId === def.id);
+    const roomEnemies = isGate ? [] : enemySims.filter((e) => e.roomIndex === i && e.hp > 0);
 
     type DrawActor = { y: number; draw: () => void };
     const actors: DrawActor[] = [];
@@ -1244,7 +1248,7 @@ y: STAGE_BASELINE_Y,
 actors.sort((a, b) => a.y - b.y);
 for (const a of actors) a.draw();
 for (const p of projectiles) {
-  if (p.roomIndex !== i) continue;
+  if (isGate || p.roomIndex !== i) continue;
   ctx.strokeStyle = p.color;
   ctx.lineWidth = 3;
   ctx.beginPath();

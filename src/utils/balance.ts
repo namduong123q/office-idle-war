@@ -74,6 +74,9 @@ export function roomNotchProgress(level: number): {
 }
 
 export function roomStaffCap(def: RoomDef, level: number): number {
+  // The company gate is outdoor entrance space — nobody is ever stationed
+  // there (owner rule, 3 Dec). Staff only stand in the 11 indoor rooms.
+  if (def.id === 'gate') return 0;
   return 1; // One person per room: the room's signature staff member.
 }
 
@@ -149,6 +152,7 @@ export function roomBatchUpgradePlan(
 // (or the highest-level assigned hero) as the person and return the rest
 // to the roster (unassigned) without deleting them.
 export function pickRoomPerson(roomId: RoomId, assigned: OwnedHero[], ownedHeroes: Record<string, OwnedHero>): OwnedHero | null {
+  if (roomId === 'gate') return null; // gate never holds staff
   const def = ROOM_BY_ID[roomId];
   const sig = def ? ownedHeroes[def.signatureHeroId] : undefined;
   if (sig && sig.assignedRoomId === roomId) return sig;

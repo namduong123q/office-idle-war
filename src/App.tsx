@@ -120,7 +120,7 @@ import {
   relicUpgradeCost,
   weeklyRewardForRank,
 } from './utils/balance';
-import { detectDeviceLanguage, formatLocaleNumber, getCountryName, getRoomName, t } from './utils/i18n';
+import { detectDeviceLanguage, formatLocaleNumber, getCountryName, getHeroLocalized, getRoomName, t } from './utils/i18n';
 import { sfx } from './utils/sound';
 import {
   aggregatePassives,
@@ -208,7 +208,9 @@ export function createInitialState(testMode: boolean, lang: Language = detectDev
   const ownedHeroes: Record<string, OwnedHero> = {};
   if (testMode) {
     HEROES.forEach((h, idx) => {
-      const targetRoom = h.id === 'gate_keeper' ? 'gate' : idx < 12 ? ROOMS[idx].id : idx < 24 ? ROOMS[idx - 12].id : null;
+      // Nobody is stationed at the company gate — test assignments use the
+      // 11 indoor rooms only (ROOMS[0] is the gate).
+      const targetRoom = h.id === 'gate_keeper' ? 'security' : idx < 11 ? ROOMS[idx + 1].id : idx < 22 ? ROOMS[idx - 10].id : null;
       ownedHeroes[h.id] = {
         heroId: h.id,
         level: 8,
@@ -1376,7 +1378,7 @@ export default function App() {
           for (const g of sw.enemies) {
             for (let c = 0; c < g.count; c++) {
               const tunnel = g.type === 'tunnel_auditor';
-              spawnEnemy(g.type, tunnel ? Math.min(highestUnlockedIdx, 1) : 0, tunnel ? ROOM_STRIDE * 0.6 : 16 - offset * 26);
+              spawnEnemy(g.type, tunnel ? Math.min(highestUnlockedIdx, 2) : 1, tunnel ? ROOM_STRIDE * 1.6 : ROOM_STRIDE + 16 - offset * 26);
               offset += 1;
             }
           }
@@ -2289,7 +2291,7 @@ if (breachedCompany || winWave) {
           level: 1,
           stars: 1,
           shards: prev.heroShards[heroId] ?? 0,
-          assignedRoomId: autoAssignRoom ?? null,
+          assignedRoomId: autoAssignRoom && autoAssignRoom !== 'gate' ? autoAssignRoom : null,
           equipment: {},
         },
       },
@@ -2297,6 +2299,7 @@ if (breachedCompany || winWave) {
   };
 
   const handleAssignToRoom = (heroId: string, roomId: RoomId | null) => {
+    if (roomId === 'gate') return; // the gate never holds staff
     setState((prev) => {
       const cur = prev.ownedHeroes[heroId];
       if (!cur) return prev;
@@ -2365,7 +2368,7 @@ if (breachedCompany || winWave) {
             level: 1,
             stars: 1,
             shards: spent.heroShards[heroId] ?? 0,
-            assignedRoomId: assignRoom ?? null,
+            assignedRoomId: assignRoom && assignRoom !== 'gate' ? assignRoom : null,
             equipment: {},
           },
         },
@@ -2889,7 +2892,7 @@ if (breachedCompany || winWave) {
             if (hero) {
               const shards = UNLOCK_SHARDS[hero.rarity];
               next.heroShards = { ...next.heroShards, [hero.id]: (next.heroShards[hero.id] ?? 0) + shards };
-              showToast(`+${shards} ${lang === 'vi' ? hero.nameVi ?? hero.name : hero.name} ${t(lang, 'shardsWord')}`);
+              showToast(`+${shards} ${getHeroLocalized(lang, hero).name} ${t(lang, 'shardsWord')}`);
             }
           }
           // Boss: first clear → free Standard Pack; repeats 20% (max 1/day).
