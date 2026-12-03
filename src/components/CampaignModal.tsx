@@ -255,11 +255,11 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
                   {previewStage.difficultyLabel}
                 </span>
                 {previewStage.isElite && !previewStage.isBoss && (
-                  <span className="text-[22px] text-[#FB7185] font-semibold">{t(lang, 'campaign_stage_elite')}</span>
+                  <span className="text-[20px] text-[#FB7185] font-semibold">{t(lang, 'campaign_stage_elite')}</span>
                 )}
               </div>
 
-              <div className="text-[24px] text-[#E9D5FF] flex items-center flex-wrap gap-x-3 gap-y-1 font-semibold">
+              <div className="text-[20px] leading-snug text-[#E9D5FF] flex items-center flex-wrap gap-x-3 gap-y-1 font-semibold">
                 <span>
                   {t(lang, 'wavesWord')}: {previewStage.waves.length}
                 </span>
@@ -277,7 +277,7 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
                 </span>
               </div>
 
-              <div className="text-[24px] text-[#FB7185] font-bold">
+              <div className="text-[20px] leading-snug text-[#FB7185] font-bold">
                 {t(lang, 'enemiesTipsWord')}:{' '}
                 {stageEnemyCounts(previewStage)
                   .map((e) => {
@@ -288,7 +288,7 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
               </div>
 
               {previewStage.unlockHeroId && HERO_BY_ID[previewStage.unlockHeroId] && (
-                <div className="flex items-center gap-2 text-[24px] font-extrabold text-[#FFD23F] pt-1">
+                <div className="flex items-center gap-2 text-[20px] leading-snug font-extrabold text-[#FFD23F] pt-1">
                   <HeroPixelPortrait
                     hero={HERO_BY_ID[previewStage.unlockHeroId]}
                     size={44}

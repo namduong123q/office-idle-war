@@ -1,5 +1,15 @@
 # Credits — third-party assets & techniques
 
+## Fonts (public/fonts/)
+- **SVN-SchoolBackyard** — display/title font.
+- **SVN-Retron2000** — small/body text + battle numbers (replaced
+  SVN-DeliveryNote as the primary body face on 3 Dec 2026; DeliveryNote
+  remains as fallback).
+- **SVN-DeliveryNote**, SVN-Norse, SVN-Jabana — earlier faces, fallback only.
+- ⚠️ LICENSE CHECK PENDING: commercial-use licenses for SVN-SchoolBackyard,
+  SVN-Retron2000 and SVN-DeliveryNote must be verified (or replaced with
+  licensed faces) before Google Play release.
+
 ## Particle textures (public/vfx/)
 - **Kenney Particle Pack** by Kenney (kenney.nl) — CC0 1.0 (public domain).
   Used textures: spark_01, magic_01, smoke_01, star_01, circle_01, flare_01,

@@ -27,7 +27,7 @@ export const SecretaryGuide: React.FC<SecretaryGuideProps> = ({ lang, scriptId, 
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-[70] flex justify-start pointer-events-none px-2 pb-2">
-      <div className="pointer-events-auto w-full max-w-md max-h-[46dvh] overflow-y-auto parchment-scroll bg-[#1D1030] border-[3px] border-[#09040F] shadow-[0_6px_0_#09040F] flex items-stretch gap-0">
+      <div className="pointer-events-auto w-full max-w-md max-h-[64dvh] overflow-y-auto parchment-scroll bg-[#1D1030] border-[3px] border-[#09040F] shadow-[0_6px_0_#09040F] flex items-stretch gap-0">
         {/* Portrait */}
         <div className="shrink-0 w-[88px] bg-gradient-to-b from-[#3B2161] to-[#241338] border-r-[3px] border-[#09040F] flex flex-col items-center justify-center py-1.5">
           {missingPoses[line.pose] ? (
@@ -49,7 +49,7 @@ export const SecretaryGuide: React.FC<SecretaryGuideProps> = ({ lang, scriptId, 
         </div>
         {/* Speech */}
         <div className="flex-1 min-w-0 p-2.5 flex flex-col">
-          <p className="text-[22px] font-semibold text-[#F4ECFF] leading-tight break-words flex-1">
+          <p className="text-[20px] font-semibold text-[#F4ECFF] leading-[1.35] break-words flex-1">
             {t(lang, line.key)}
           </p>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">

@@ -36,16 +36,28 @@
   font-display: swap;
 }
 
+/* SVN-Retron2000: small/body text (owner choice 3 Dec — easier to read than
+   SVN-DeliveryNote; verified full Vietnamese diacritics + digits). */
+@font-face {
+  font-family: 'SVN-Retron2000';
+  src: url('/fonts/SVN-Retron2000.woff2') format('woff2');
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
-  --font-display: 'SVN-SchoolBackyard', 'SVN-Norse', 'SVN-DeliveryNote', 'Barlow Condensed', sans-serif;
-  --font-body: 'SVN-DeliveryNote', 'Barlow', sans-serif;
+  --font-display: 'SVN-SchoolBackyard', 'SVN-Norse', 'SVN-Retron2000', 'Barlow Condensed', sans-serif;
+  --font-body: 'SVN-Retron2000', 'SVN-DeliveryNote', 'Barlow', sans-serif;
 }
 
 @layer base {
   body {
     font-family: var(--font-body);
     font-size: 2rem;
-    line-height: 1.25;
+    /* Retron2000 has a tall ascender (Vietnamese stacked tones) — 1.4 keeps
+       diacritics and descenders unclipped in single-line/truncated text. */
+    line-height: 1.4;
     background-color: #0F081A;
     color: #F4ECFF;
     margin: 0;

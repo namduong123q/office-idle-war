@@ -204,7 +204,7 @@ function draw(
     const age = sim.time - f.bornAt;
     const alpha = Math.max(0, 1 - age / 1.1);
     ctx.globalAlpha = alpha;
-    ctx.font = `800 ${f.big ? 17 : 13}px system-ui, sans-serif`;
+    ctx.font = `800 ${f.big ? 17 : 13}px "SVN-Retron2000", sans-serif`;
     ctx.lineWidth = 3;
     ctx.strokeStyle = 'rgba(9,4,15,0.85)';
     const y = f.y - unitH * 0.95 - age * 26;
@@ -300,7 +300,7 @@ function drawUnit(ctx: CanvasRenderingContext2D, u: ArenaUnit, sim: ArenaSim, un
   // Skill name above caster.
   if (casting) {
     const name = getHeroLocalized(lang, hero).skillName;
-    ctx.font = '800 12px system-ui, sans-serif';
+    ctx.font = '800 12px "SVN-Retron2000", sans-serif';
     ctx.textAlign = 'center';
     ctx.lineWidth = 3;
     ctx.strokeStyle = 'rgba(9,4,15,0.9)';

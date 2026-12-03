@@ -1471,7 +1471,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     ctx.fillStyle = '#1E3A5C';
     for (let i = 0; i < 5; i++) ctx.fillRect(146 + i * 170, 66, 98, 118);
     ctx.fillStyle = '#FFD23F';
-    ctx.font = 'bold 26px sans-serif';
+    ctx.font = '26px "SVN-SchoolBackyard", sans-serif';
     ctx.textAlign = 'center';
     const cDef = COUNTRY_BY_ID[country];
     ctx.fillText(`${cDef?.flag ?? ''} ${lang === 'vi' ? cDef?.nameVi ?? '' : cDef?.name ?? ''}`, STAGE_W / 2, 40);
@@ -1516,7 +1516,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
         ctx.ellipse(x, BASELINE_Y + 6, 26, 9, 0, 0, Math.PI * 2);
         ctx.stroke();
         ctx.fillStyle = '#FFD23F';
-        ctx.font = 'bold 15px sans-serif';
+        ctx.font = 'bold 15px "SVN-Retron2000", sans-serif';
         ctx.fillText(String(s + 1), x, BASELINE_Y + 26);
       }
     }
@@ -1586,7 +1586,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     for (const f of st.floats) {
       const pop = easeOutBack(Math.min(1, f.age / 0.16));
       const base = f.crit ? 30 : f.big ? 26 : f.heal ? 19 : 17;
-      ctx.font = `bold ${Math.round(base * (0.6 + 0.4 * pop))}px sans-serif`;
+      ctx.font = `bold ${Math.round(base * (0.6 + 0.4 * pop))}px "SVN-Retron2000", sans-serif`;
       ctx.globalAlpha = Math.max(0, 1 - f.age / 0.95);
       ctx.lineWidth = 4;
       ctx.strokeStyle = 'rgba(9,4,15,0.85)';
@@ -1599,7 +1599,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
 
     // Banner
     if (st.banner && st.time < st.bannerUntil) {
-      ctx.font = 'bold 44px sans-serif';
+      ctx.font = '44px "SVN-SchoolBackyard", sans-serif';
       ctx.fillStyle = '#FFD23F';
       ctx.strokeStyle = '#09040F';
       ctx.lineWidth = 6;
