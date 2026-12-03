@@ -1,5 +1,5 @@
 import {
-  ArenaRank,
+  ArenaRankDef,
   CountryId,
   GameState,
   HeroDef,
@@ -338,29 +338,6 @@ export function roomCyclePayout(
   return Math.max(1, Math.round(total));
 }
 
-export const VAULT_MULT_OPTIONS = [2, 5, 50, 100] as const;
-
-export function roomBaseVaultThreshold(def: RoomDef): number {
-  if (def.order === 0) return 300;
-    return Math.max(300, Math.round(def.basePayout * 26));
-}
-
-export function roomVaultThreshold(def: RoomDef, roomState: Pick<RoomState, 'vaultMult'>): number {
-      return Math.max(300, Math.round(roomBaseVaultThreshold(def) * Math.max(1, roomState.vaultMult ?? 1)));
-      
-
-}
-export function roomVaultUpgradeCost(
-  def: RoomDef,
-  roomState: Pick<RoomState, 'vaultMult'>,
-  multFactor: number,
-  discountRatio = 0
-): number {
-  const curThresh = roomVaultThreshold(def, roomState);
-  const raw = curThresh * (multFactor === 2 ? 1.2 : multFactor === 5 ? 2.6 : multFactor === 50 ? 18 : 34);
-  return Math.max(20, Math.round(raw * (1 - discountRatio)));
-}
-
 export function roomEffectiveIncomePerSec(
   def: RoomDef,
   roomState: RoomState,
@@ -475,13 +452,33 @@ export function getEnemyStats(
   return { hp, atk };
 }
 
-export function getArenaRank(cups: number): ArenaRank {
-  if (cups >= 2500) return 'Legend';
-  if (cups >= 1800) return 'Diamond';
-  if (cups >= 1200) return 'Platinum';
-  if (cups >= 700) return 'Gold';
-  if (cups >= 300) return 'Silver';
-  return 'Bronze';
+export type { ArenaRankDef } from '../types/game';
+
+/** Arena rank ladder: 10 office titles (Chu, 3/12) replacing Bronze→Legend. */
+export const ARENA_RANKS: ArenaRankDef[] = [
+  { id: 'intern', index: 1, cupsRequired: 0, nameEn: 'Intern', nameVi: 'Thực Tập Sinh', material: 'bronze', icon: '🪪' },
+  { id: 'junior', index: 2, cupsRequired: 100, nameEn: 'Junior Staff', nameVi: 'Nhân Viên Mới', material: 'bronze', icon: '📎' },
+  { id: 'staff', index: 3, cupsRequired: 300, nameEn: 'Staff', nameVi: 'Nhân Viên Chính Thức', material: 'silver', icon: '🖊️' },
+  { id: 'team-leader', index: 4, cupsRequired: 600, nameEn: 'Team Leader', nameVi: 'Tổ Trưởng', material: 'silver', icon: '📋' },
+  { id: 'dept-manager', index: 5, cupsRequired: 1000, nameEn: 'Department Manager', nameVi: 'Trưởng Phòng', material: 'gold', icon: '🗂️' },
+  { id: 'deputy-director', index: 6, cupsRequired: 1500, nameEn: 'Deputy Director', nameVi: 'Phó Giám Đốc', material: 'gold', icon: '💼' },
+  { id: 'director', index: 7, cupsRequired: 2100, nameEn: 'Director', nameVi: 'Giám Đốc', material: 'platinum', icon: '🏢' },
+  { id: 'ceo', index: 8, cupsRequired: 2800, nameEn: 'CEO', nameVi: 'Tổng Giám Đốc', material: 'diamond', icon: '👔' },
+  { id: 'chairman', index: 9, cupsRequired: 3600, nameEn: 'Chairman', nameVi: 'Chủ Tịch', material: 'royal', icon: '👑' },
+  { id: 'overlord', index: 10, cupsRequired: 4500, nameEn: 'Office Overlord', nameVi: 'Ông Trùm Công Sở', material: 'legendary', icon: '🔥' },
+];
+
+export function getArenaRank(cups: number): ArenaRankDef {
+  let current = ARENA_RANKS[0];
+  for (const rank of ARENA_RANKS) {
+    if (cups >= rank.cupsRequired) current = rank;
+  }
+  return current;
+}
+
+/** Art slot for final rank shield icons: /rank-icons/rank-01.png … rank-10.png. */
+export function rankIconPath(index: number): string {
+  return `/rank-icons/rank-${String(index).padStart(2, '0')}.png`;
 }
 
 const SUFFIXES = ['', 'K', 'M', 'B', 'T', 'AA', 'BB', 'CC', 'DD', 'EE', 'FF', 'GG', 'HH', 'XX'];

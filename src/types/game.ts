@@ -290,13 +290,29 @@ export interface BattlePlacement {
   gy: number;
 }
 
-export type ArenaRank =
-  | 'Bronze'
-  | 'Silver'
-  | 'Gold'
-  | 'Platinum'
-  | 'Diamond'
-  | 'Legend';
+export type ArenaRankId =
+  | 'intern'
+  | 'junior'
+  | 'staff'
+  | 'team-leader'
+  | 'dept-manager'
+  | 'deputy-director'
+  | 'director'
+  | 'ceo'
+  | 'chairman'
+  | 'overlord';
+
+export interface ArenaRankDef {
+  id: ArenaRankId;
+  /** 1..10 — also the /rank-icons/rank-XX.png slot index. */
+  index: number;
+  cupsRequired: number;
+  nameEn: string;
+  nameVi: string;
+  material: 'bronze' | 'silver' | 'gold' | 'platinum' | 'diamond' | 'royal' | 'legendary';
+  /** Emoji fallback shown until final rank icon artwork lands. */
+  icon: string;
+}
 
 export type RelicId =
   | 'golden_charter'

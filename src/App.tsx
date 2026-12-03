@@ -43,8 +43,6 @@ import {
   roomBatchUpgradePlan,
   roomCyclePayout,
   roomEffectiveCycleSec,
-  roomVaultThreshold,
-  roomVaultUpgradeCost,
   trapDamage,
   trapUpgradeCost,
   xpRequiredForLevel,
@@ -463,6 +461,9 @@ const recomputedVipLevel = computeVipLevelFromGems(basePurchasedGems);
 const migratedState: GameState = {
   ...freshState,
   ...parsed,
+  // Legacy accumulatedCash was folded into the gate room above; zero it so
+  // the fold does not repeat (and multiply money) on every load.
+  accumulatedCash: 0,
   wheelSpinsToday: (parsed.wheelLastDay ?? '') === new Date(nowTs).toISOString().slice(0, 10) ? parsed.wheelSpinsToday ?? 0 : 0,
   wheelLastDay: new Date(nowTs).toISOString().slice(0, 10),
   rooms: relockedActive ? branches.global.rooms : migratedRooms,
@@ -568,6 +569,10 @@ export default function App() {
   const lang = state.language;
   const branch = state.branches[state.activeCountry];
   const incomePerSec = useMemo(() => getCompanyIncomePerSec(state), [state]);
+  const totalStoredCash = useMemo(
+    () => state.rooms.reduce((sum, r) => sum + (r.unlocked ? Math.floor(r.storedCash ?? 0) : 0), 0),
+    [state.rooms]
+  );
 
   useEffect(() => {
     sfx.enabled = state.soundEnabled;
@@ -1190,10 +1195,10 @@ for (const s of staffSimsRef.current) {
     const rIdx = state.rooms.findIndex((r) => r.id === roomId);
     if (rIdx < 0) return;
     const room = state.rooms[rIdx];
-    const def = ROOM_BY_ID[roomId];
-    const threshold = roomVaultThreshold(def, room);
+    // Money accrues uncapped and can be collected at any time (Chu: capacity
+    // cap and its upgrades were cancelled — no threshold gate).
     const collectable = Math.floor(room.storedCash ?? 0);
-    if (collectable < 1 || (room.storedCash ?? 0) < threshold) return;
+    if (collectable < 1) return;
     sfx.coin();
     floatsRef.current.push({
       worldX: rIdx * ROOM_STRIDE + ROOM_W * 0.5,
@@ -1216,27 +1221,31 @@ for (const s of staffSimsRef.current) {
     });
   };
 
-  const handleUpgradeVaultMult = (roomId: RoomId, multFactor: number) => {
-    const def = ROOM_BY_ID[roomId];
-    const roomState = state.rooms.find((r) => r.id === roomId);
-    if (!def || !roomState) return;
-    const discount = getCostDiscountRatio(state);
-    const cost = roomVaultUpgradeCost(def, roomState, multFactor, discount);
-    if (state.cash < cost) return;
-    sfx.place();
-    const newThresh = roomVaultThreshold(def, {
-      vaultMult: Math.max(1, (roomState.vaultMult ?? 1) * multFactor),
+  const handleCollectAllCash = () => {
+    const total = state.rooms.reduce((sum, r) => sum + (r.unlocked ? Math.floor(r.storedCash ?? 0) : 0), 0);
+    if (total < 1) return;
+    sfx.coin();
+    setState((prev) => {
+      let collected = 0;
+      let roomsCollected = 0;
+      const rooms = prev.rooms.map((r) => {
+        if (!r.unlocked) return r;
+        const amt = Math.floor(r.storedCash ?? 0);
+        if (amt < 1) return r;
+        collected += amt;
+        roomsCollected += 1;
+        return { ...r, storedCash: Math.max(0, (r.storedCash ?? 0) - amt) };
+      });
+      if (collected < 1) return prev;
+      let next: GameState = {
+        ...prev,
+        cash: prev.cash + collected,
+        tutorialStep: prev.tutorialStep === 1 ? 2 : prev.tutorialStep,
+        rooms,
+      };
+      next = bumpMission(next, 'm_collect', roomsCollected);
+      return next;
     });
-    setState((prev) => ({
-      ...prev,
-      cash: prev.cash - cost,
-      rooms: prev.rooms.map((r) =>
-        r.id === roomId
-          ? { ...r, vaultMult: Math.max(1, (r.vaultMult ?? 1) * multFactor) }
-          : r
-      ),
-    }));
-    showToast(`${def.defaultName}: Vault Cap ×${multFactor} → ${formatMoney(newThresh)}!`);
   };
 
   const handleUpgradeRoom = (roomId: RoomId) => {
@@ -1976,6 +1985,20 @@ for (const s of staffSimsRef.current) {
             <span>{formatMoney(state.cash)}</span>
           </div>
 
+          {/* Collect-all: total cash waiting in room vaults (uncapped accrual) */}
+          {totalStoredCash >= 1 && (
+            <TactileButton
+              variant="green"
+              onClick={handleCollectAllCash}
+              className={`!px-3 !py-1.5 text-[20px] ${state.tutorialStep === 1 ? 'ring-2 ring-[#FFD23F] animate-pulse' : ''}`}
+            >
+              <span className="flex items-center gap-1 tabular-nums">
+                <BanknoteIcon className="w-4 h-4" />
+                {t(lang, 'collectAll')} {formatMoney(totalStoredCash)}
+              </span>
+            </TactileButton>
+          )}
+
           {/* Simple Ruby Display */}
           <div className="flex shrink-0 items-center gap-1.5 font-display font-extrabold text-[24px] sm:text-[28px] text-[#7DD3FC] text-stroke-sm tabular-nums">
             <DiamondIcon className="w-7 h-7 sm:w-8 sm:h-8" />
@@ -2125,6 +2148,7 @@ for (const s of staffSimsRef.current) {
         projectilesRef={projectilesRef}
 
         onSelectRoom={(idx) => setState((p) => ({ ...p, activeRoomIndex: idx }))}
+        onCollectRoomCash={handleCollectRoomCash}
         onUpgradeRoom={handleUpgradeRoom}
         onUnlockNextRoom={handleUnlockNextRoom}
         onSetUpgradeBatch={(batch: UpgradeBatch) => setState((p) => ({ ...p, upgradeBatch: batch }))}

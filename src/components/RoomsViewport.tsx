@@ -43,6 +43,7 @@ interface RoomsViewportProps {
   floatsRef: React.MutableRefObject<RoomFloatText[]>;
   ringsRef: React.MutableRefObject<RoomFxRing[]>;
   onSelectRoom: (index: number) => void;
+  onCollectRoomCash: (roomId: RoomId) => void;
   onUpgradeRoom: (roomId: RoomId) => void;
   onUnlockNextRoom: () => void;
   onSetUpgradeBatch: (batch: UpgradeBatch) => void;
@@ -68,6 +69,7 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
   projectilesRef,
   
   onSelectRoom,
+  onCollectRoomCash,
   onUpgradeRoom,
   onUnlockNextRoom,
   onSetUpgradeBatch,
@@ -337,6 +339,14 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
                   </div>
                 </div>
                 <div className="flex flex-nowrap items-center justify-end gap-1.5 shrink-0">
+                  <TactileButton
+                    variant={Math.floor(activeState.storedCash ?? 0) >= 1 ? 'green' : 'gray'}
+                    disabled={Math.floor(activeState.storedCash ?? 0) < 1}
+                    onClick={() => onCollectRoomCash(activeDef.id)}
+                    className={`!px-2.5 !py-1.5 text-[22px] ${state.tutorialStep === 1 && Math.floor(activeState.storedCash ?? 0) >= 1 ? 'ring-2 ring-[#FFD23F] animate-pulse' : ''}`}
+                  >
+                    <span className="flex items-center gap-1 font-extrabold tabular-nums"><BanknoteIcon className="w-4 h-4" />{t(lang, 'collect')} {formatMoney(Math.floor(activeState.storedCash ?? 0))}</span>
+                  </TactileButton>
                   {([1, 10, 'MAX'] as UpgradeBatch[]).map((b) => (
                     <button key={String(b)} onClick={() => { sfx.click(); onSetUpgradeBatch(b); }} className={`px-2 py-1.5 border border-[#09040F] font-display font-extrabold text-[20px] leading-tight cursor-pointer ${state.upgradeBatch === b ? 'bg-[#FFB703] text-[#09040F]' : 'bg-[#28173F] text-[#B8A6D9]'}`}>{b === 'MAX' ? 'MAX' : `×${b}`}</button>
                   ))}

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { ArenaDefenseLog, CountryId, GameState } from '../types/game';
 import { HEROES } from '../data/heroes';
-import { formatMoney, getArenaRank, getCompanyCombatPower } from '../utils/balance';
+import { formatMoney, getCompanyCombatPower } from '../utils/balance';
+import { RankBadge } from './RankBadge';
 import { t } from '../utils/i18n';
 import { SkullCoinIcon, TactileButton, WoodModal } from './ChunkyUI';
 import { VipAvatar } from './VipFrames';
@@ -36,7 +37,6 @@ export const ArenaModal: React.FC<ArenaModalProps> = ({
   const lang = state.language;
   const cups = state.arenaCups;
   const playerLevel = state.playerLevel;
-  const rank = getArenaRank(cups);
   const myPower = getCompanyCombatPower(state);
   const minFair = Math.round(myPower * 0.85);
   const maxFair = Math.round(myPower * 1.15);
@@ -104,9 +104,7 @@ export const ArenaModal: React.FC<ArenaModalProps> = ({
           <div className="flex items-center gap-3">
             <VipAvatar avatar={state.account.avatarId} image={state.account.avatarImage} frameLevel={state.vipFrameId} size={64} />
             <div>
-              <div className="font-display font-extrabold text-2xl text-[#FFD23F] text-stroke-dark">
-                {rank} {lang === 'vi' ? 'HẠNG' : 'DIVISION'}
-              </div>
+              <RankBadge cups={cups} lang={lang} size={44} showCups={false} />
               <div className="text-[24px] font-bold text-[#E9D5FF] tabular-nums">
                 {cups} {lang === 'vi' ? 'CÚP' : 'CUPS'} · {lang === 'vi' ? 'LỰC CHIẾN' : 'YOUR POWER'}: {myPower}P · {lang === 'vi' ? 'ĐỐI THỦ CÂN SỨC' : 'FAIR MATCH'}: {minFair}–{maxFair}P (±15%)
               </div>
