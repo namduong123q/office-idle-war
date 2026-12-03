@@ -48,6 +48,10 @@ def spine_bones(rig: dict) -> list[dict]:
         entry = {"name": b["name"], "x": round(x, 2), "y": round(y, 2), "length": round(length, 2)}
         if parent:
             entry["parent"] = parent
+        if b.get("restRot"):
+            # Bind-pose offset (T-pose arms hang down). Spine rotation is
+            # CCW in y-up space, so the y-down restRot sign flips.
+            entry["rotation"] = round(-math.degrees(b["restRot"]), 2)
         out.append(entry)
     return out
 
@@ -255,7 +259,8 @@ def main() -> None:
     os.makedirs(os.path.join(args.out, "dragonbones"), exist_ok=True)
     count = 0
     for slug in sorted(os.listdir(args.rigs)):
-        for facing in ("left", "right", "front", "back"):
+        for facing in ("left", "right", "front", "back",
+                       "front-left", "front-right", "back-left", "back-right"):
             path = os.path.join(args.rigs, slug, facing, "rig.json")
             if not os.path.exists(path):
                 continue
