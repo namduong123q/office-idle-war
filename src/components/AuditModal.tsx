@@ -18,11 +18,16 @@ interface AuditModalProps {
     equipId?: string;
     shardsGained?: number;
   } | null;
+  waveActive?: boolean;
+  shredderUsed?: boolean;
+  shredderRebuyCost?: number;
   onClose: () => void;
   onClearChestResult?: () => void;
   onTriggerAuditNow?: () => void;
   onGoCampaign?: () => void;
   onOpenChest: (tier: AuditChestTier) => void;
+  onCallNow?: () => void;
+  onRebuyShredder?: () => void;
 }
 
 const CHEST_COLORS: Record<AuditChestTier, { labelKey: 'chestWooden' | 'chestMetallic' | 'chestGolden' | 'chestSuper'; border: string; text: string }> = {
@@ -36,10 +41,15 @@ export const AuditModal: React.FC<AuditModalProps> = ({
   mode,
   state,
   chestResult,
+  waveActive = false,
+  shredderUsed = false,
+  shredderRebuyCost = 0,
   onClose,
   onClearChestResult,
   onGoCampaign,
   onOpenChest,
+  onCallNow,
+  onRebuyShredder,
 }) => {
   const lang = state.language;
   const nextStreak = state.auditStreak + 1;
@@ -54,6 +64,7 @@ export const AuditModal: React.FC<AuditModalProps> = ({
       title={mode === 'schedule' ? t(lang, 'livePanelTitle') : t(lang, 'chestPanelTitle')}
       onClose={onClose}
       maxWidth="max-w-xl"
+      lang={lang}
     >
       <div className="space-y-4">
         {mode === 'schedule' && (
@@ -73,6 +84,43 @@ export const AuditModal: React.FC<AuditModalProps> = ({
             </div>
             <div className="h-2.5 bg-[#12081F] border border-[#09040F] overflow-hidden">
               <div className="h-full bg-gradient-to-r from-[#FF7A00] to-[#FFD23F]" style={{ width: `${Math.min(100, ((state.branches[state.activeCountry]?.highestStageCleared ?? 0) / 30) * 100)}%` }} />
+            </div>
+            {/* Next scheduled Tax Audit */}
+            <div className="bg-[#12081F] border border-[#09040F] p-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-display font-extrabold text-[24px] text-[#FB7185]">
+                  🧾 {t(lang, 'nextAuditIn')}: {waveActive ? t(lang, 'auditWaveLive') : formatCycleTimer(secsUntil)}
+                </div>
+                <div className="text-[20px] font-bold text-[#B8A6D9]">
+                  {t(lang, 'auditStreakLabel')}: {state.auditStreak} · {t(lang, 'nextChestLabel')}: {t(lang, CHEST_COLORS[nextChest].labelKey)}
+                </div>
+              </div>
+              <div className="text-[20px] text-[#E9D5FF]">
+                {preview.enemies.map((e) => `${e.count}× ${ENEMY_BY_ID[e.type] ? (lang === 'vi' ? ENEMY_BY_ID[e.type].nameVi : ENEMY_BY_ID[e.type].name) : e.type}`).join(' · ')}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <TactileButton
+                  variant={!waveActive && state.gems >= 10 ? 'red' : 'gray'}
+                  disabled={waveActive || state.gems < 10}
+                  onClick={() => onCallNow?.()}
+                  className="!px-3 !py-1.5 text-[22px]"
+                >
+                  {t(lang, 'callAuditNow')} 💎10 (+10% {t(lang, 'goldWord')})
+                </TactileButton>
+                {waveActive && shredderUsed && (
+                  <TactileButton
+                    variant={state.cash >= shredderRebuyCost ? 'gold' : 'gray'}
+                    disabled={state.cash < shredderRebuyCost}
+                    onClick={() => onRebuyShredder?.()}
+                    className="!px-3 !py-1.5 text-[22px]"
+                  >
+                    🗑️ {t(lang, 'shredderRebuy')} {formatMoney(shredderRebuyCost)}
+                  </TactileButton>
+                )}
+                {waveActive && !shredderUsed && (
+                  <span className="text-[20px] font-bold text-[#34D399]">🗑️ {t(lang, 'shredderReady')}</span>
+                )}
+              </div>
             </div>
             <TactileButton variant="green" onClick={() => { onClose(); onGoCampaign && onGoCampaign(); }} className="w-full">
               <span className="flex items-center justify-center gap-2">
@@ -112,7 +160,7 @@ export const AuditModal: React.FC<AuditModalProps> = ({
                 {chestResult.equipId && EQUIP_BY_ID[chestResult.equipId] && (
                   <div className="bg-[#12081F] p-2 border border-[#1CCAD8] text-left">
                     <div className="font-display font-extrabold text-[24px] text-[#1CCAD8]">
-                      GEAR DROP!
+                      {t(lang, 'gearDrop')}
                     </div>
                     <div className="text-[22px] font-bold text-white">
                       {EQUIP_BY_ID[chestResult.equipId].name}
@@ -153,23 +201,23 @@ export const AuditModal: React.FC<AuditModalProps> = ({
                     onClick={() => onOpenChest(tier)}
                     className="!px-3 !py-1.5 text-[24px]"
                   >
-                    OPEN
+                    {t(lang, 'openBtn')}
                   </TactileButton>
                 </div>
               );
             })}
           </div>
 
-          {/* Gacha Drop Rates & Pity Odds Box */}
+          {/* Chest contents (matches the real chest logic) */}
           <div className="bg-[#12081F] border border-[#09040F] p-3 space-y-1.5 text-[24px]">
             <div className="font-display font-extrabold text-[#FFD23F] flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5" /> {t(lang, 'oddsTitle')}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[22px] text-[#E9D5FF]">
-              <div>• Wooden: 70% Common Staff, 25% Epic Gear, 5% Legendary</div>
-              <div>• Metallic: 55% Epic Staff, 35% Epic Gear, 10% Legendary</div>
-              <div>• Golden: 45% Epic, 40% Legendary, 15% Exclusive Gear (Pity 10)</div>
-              <div>• Super Vault: 60% Legendary Staff, 30% Exclusive Gear, 10% Director Boss (Pity 5)</div>
+              <div>• {t(lang, CHEST_COLORS.wooden.labelKey)}: {t(lang, 'chestOddsWooden')}</div>
+              <div>• {t(lang, CHEST_COLORS.metallic.labelKey)}: {t(lang, 'chestOddsMetallic')}</div>
+              <div>• {t(lang, CHEST_COLORS.golden.labelKey)}: {t(lang, 'chestOddsGolden')}</div>
+              <div>• {t(lang, CHEST_COLORS.super.labelKey)}: {t(lang, 'chestOddsSuper')}</div>
             </div>
           </div>
         </div>

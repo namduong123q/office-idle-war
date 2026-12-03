@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { GameState } from '../types/game';
-import { WHEEL_SLICES, WheelSlice } from '../data/shop';
+import { WHEEL_SLICES, WheelSlice, rollWheelSlice } from '../data/shop';
 import { t } from '../utils/i18n';
 import { TactileButton, WoodModal } from './ChunkyUI';
 import { sfx } from '../utils/sound';
@@ -41,7 +41,9 @@ export const WheelModal: React.FC<WheelModalProps> = ({ state, onClose, onSpinSt
     onSpinStart(); // consume the daily spin immediately
     setSpinning(true);
     setWonSlice(null);
-    const pickedIdx = Math.floor(Math.random() * WHEEL_SLICES.length);
+    // Weighted pick (shop.ts weights); animation lands on the same slice.
+    const picked = rollWheelSlice();
+    const pickedIdx = WHEEL_SLICES.findIndex((s) => s.id === picked.id);
     const sliceAngle = 360 / WHEEL_SLICES.length;
     // Slice i is centered at i*sliceAngle + sliceAngle/2 (see render below).
     // Land that center exactly under the top pointer, accounting for the
@@ -62,7 +64,7 @@ export const WheelModal: React.FC<WheelModalProps> = ({ state, onClose, onSpinSt
   };
 
   return (
-    <WoodModal title={t(lang, 'wheelTitle')} onClose={onClose} maxWidth="max-w-2xl">
+    <WoodModal title={t(lang, 'wheelTitle')} onClose={onClose} maxWidth="max-w-2xl" lang={lang}>
       <div className="flex flex-col sm:flex-row items-center gap-4">
         {/* Pointer + Animated Wheel */}
         <div className="relative shrink-0 w-[280px] h-[280px] max-w-full flex items-center justify-center">

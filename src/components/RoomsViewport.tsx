@@ -14,6 +14,7 @@ import {
   roomNotchProgress,
   roomPrestigeRank,
   roomStaffCap,
+  roomUnlockCost,
 } from '../utils/balance';
 import { getRoomName, getHeroLocalized, t } from '../utils/i18n';
 import {
@@ -43,12 +44,15 @@ interface RoomsViewportProps {
   floatsRef: React.MutableRefObject<RoomFloatText[]>;
   ringsRef: React.MutableRefObject<RoomFxRing[]>;
   onSelectRoom: (index: number) => void;
+  onCollectRoomCash: (roomId: RoomId) => void;
   onUpgradeRoom: (roomId: RoomId) => void;
-  onUnlockNextRoom: () => void;
+  onUnlockNextRoom: (roomId?: RoomId) => void;
   onSetUpgradeBatch: (batch: UpgradeBatch) => void;
   onTapStaff: (roomId: RoomId, heroId?: string) => void;
   onTapTrap: (roomId: RoomId) => void;
   onOpenModal?: (modal: any) => void;
+  onOpenCampaign?: () => void;
+  onOpenArena?: () => void;
 }
 
 const RANK_STYLE: Record<string, { label: string; bg: string; text: string }> = {
@@ -68,12 +72,15 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
   projectilesRef,
   
   onSelectRoom,
+  onCollectRoomCash,
   onUpgradeRoom,
   onUnlockNextRoom,
   onSetUpgradeBatch,
   onTapStaff,
   onTapTrap,
   onOpenModal,
+  onOpenCampaign,
+  onOpenArena,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const hitboxesRef = useRef<RoomHitbox[]>([]);
@@ -120,6 +127,16 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
     let last = performance.now();
 
     const loop = (now: number) => {
+      try {
+        frame(now);
+      } catch (err) {
+        // Keep the render loop alive: one bad frame must not freeze/blacken the scene.
+        console.error('RoomsViewport frame error', err);
+      }
+      animId = requestAnimationFrame(loop);
+    };
+
+    const frame = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
 
@@ -158,10 +175,9 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
         now / 1000,
         cur.activeRoomIndex,
         cur.language,
-        cur.activeCountry
+        cur.activeCountry,
+        cur.branches[cur.activeCountry]?.equippedPets ?? []
       );
-
-      animId = requestAnimationFrame(loop);
     };
 
     animId = requestAnimationFrame(loop);
@@ -219,7 +235,7 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
           onTapTrap(hb.roomId);
         } else if (hb.kind === 'locked_room') {
           onSelectRoom(hb.roomIndex);
-          onUnlockNextRoom();
+          onUnlockNextRoom(hb.roomId);
         }
         return;
       }
@@ -240,7 +256,7 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
   const roomPersonHero = roomPerson ? HERO_BY_ID[roomPerson.heroId] : undefined;
   const staffCap = roomStaffCap(activeDef, activeState.level);
   const discount = getCostDiscountRatio(state);
-  const plan = roomBatchUpgradePlan(activeDef, activeState.level, state.upgradeBatch, state.cash, discount);
+  const plan = roomBatchUpgradePlan(activeDef, activeState.level, state.upgradeBatch, state.cash, discount, state.activeCountry);
   const canAffordUpgrade = plan.levelsBought > 0 && state.cash >= plan.totalCost;
   const speedBoost = state.motivationSpeedUntil > Date.now();
   const cycleSec = roomEffectiveCycleSec(
@@ -264,6 +280,8 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
 
   const firstLockedIdx = state.rooms.findIndex((r) => !r.unlocked);
   const nextUnlockDef = firstLockedIdx >= 0 ? ROOMS[firstLockedIdx] : null;
+  const nextUnlockCost = nextUnlockDef ? roomUnlockCost(nextUnlockDef, state) : 0;
+  const activeUnlockCost = roomUnlockCost(activeDef, state);
   const prevUnlockRoom = firstLockedIdx > 0 ? state.rooms[firstLockedIdx - 1] : null;
   const prevStaffed = prevUnlockRoom
     ? getAssignedStaffForRoom(prevUnlockRoom.id, state.ownedHeroes).length > 0
@@ -283,6 +301,24 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
           className="w-full h-full block pixelated cursor-grab active:cursor-grabbing touch-pan-y"
         />
 
+        {/* GATE OVERLAY: Campaign + Arena entry on the outdoor gate scene */}
+        {activeDef.id === 'gate' && (
+          <div className="absolute left-1/2 -translate-x-1/2 bottom-3 z-10 flex items-center gap-2">
+            <button
+              onClick={() => { sfx.click(); onOpenCampaign?.(); }}
+              className="px-4 py-2 rounded-lg border-2 border-[#09040F] shadow-[0_3px_0_#09040F] font-display font-extrabold text-[22px] bg-gradient-to-b from-[#2E7D32] to-[#1B5E20] text-white cursor-pointer active:translate-y-0.5"
+            >
+              🗺️ {t(lang, 'navCampaign')}
+            </button>
+            <button
+              onClick={() => { sfx.click(); onOpenArena?.(); }}
+              className="px-4 py-2 rounded-lg border-2 border-[#09040F] shadow-[0_3px_0_#09040F] font-display font-extrabold text-[22px] bg-gradient-to-b from-[#B71C1C] to-[#7F1010] text-white cursor-pointer active:translate-y-0.5"
+            >
+              ⚔️ {t(lang, 'navArena')}
+            </button>
+          </div>
+        )}
+
         {/* LEFT / RIGHT CAMERA SLIDE BUTTONS */}
         <button
           disabled={state.activeRoomIndex <= 0}
@@ -291,7 +327,7 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
             onSelectRoom(Math.max(0, state.activeRoomIndex - 1));
           }}
           className="absolute left-1.5 top-1/2 -translate-y-1/2 w-9 h-14 bg-[#241338]/70 backdrop-blur-sm opacity-90 hover:opacity-100 border-[2.5px] border-[#09040F] shadow-[0_4px_0_#09040F] flex items-center justify-center text-[#FFD23F] disabled:opacity-30 cursor-pointer hover:brightness-120 btn-3d z-10"
-          aria-label="Previous Room"
+          aria-label={t(lang, 'prevRoom')}
         >
           <ChevronLeft className="w-6 h-6 stroke-[3]" />
         </button>
@@ -302,7 +338,7 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
             onSelectRoom(Math.min(ROOMS.length - 1, state.activeRoomIndex + 1));
           }}
           className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-14 bg-[#241338]/70 backdrop-blur-sm opacity-90 hover:opacity-100 border-[2.5px] border-[#09040F] shadow-[0_4px_0_#09040F] flex items-center justify-center text-[#FFD23F] disabled:opacity-30 cursor-pointer hover:brightness-120 btn-3d z-10"
-          aria-label="Next Room"
+          aria-label={t(lang, 'nextRoom')}
         >
           <ChevronRight className="w-6 h-6 stroke-[3]" />
         </button>
@@ -337,6 +373,14 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
                   </div>
                 </div>
                 <div className="flex flex-nowrap items-center justify-end gap-1.5 shrink-0">
+                  <TactileButton
+                    variant={Math.floor(activeState.storedCash ?? 0) >= 1 ? 'green' : 'gray'}
+                    disabled={Math.floor(activeState.storedCash ?? 0) < 1}
+                    onClick={() => onCollectRoomCash(activeDef.id)}
+                    className={`!px-2.5 !py-1.5 text-[22px] ${state.tutorialStep === 1 && Math.floor(activeState.storedCash ?? 0) >= 1 ? 'ring-2 ring-[#FFD23F] animate-pulse' : ''}`}
+                  >
+                    <span className="flex items-center gap-1 font-extrabold tabular-nums"><BanknoteIcon className="w-4 h-4" />{t(lang, 'collect')} {formatMoney(Math.floor(activeState.storedCash ?? 0))}</span>
+                  </TactileButton>
                   {([1, 10, 'MAX'] as UpgradeBatch[]).map((b) => (
                     <button key={String(b)} onClick={() => { sfx.click(); onSetUpgradeBatch(b); }} className={`px-2 py-1.5 border border-[#09040F] font-display font-extrabold text-[20px] leading-tight cursor-pointer ${state.upgradeBatch === b ? 'bg-[#FFB703] text-[#09040F]' : 'bg-[#28173F] text-[#B8A6D9]'}`}>{b === 'MAX' ? 'MAX' : `×${b}`}</button>
                   ))}
@@ -344,8 +388,8 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
                     <span className="flex items-center gap-1 font-extrabold tabular-nums"><BanknoteIcon className="w-4 h-4" />{formatMoney(plan.totalCost)}{plan.levelsBought > 0 ? ` ×${plan.levelsBought}` : ''}</span>
                   </TactileButton>
                   {nextUnlockDef && (
-                    <TactileButton variant={prevStaffed && state.cash >= nextUnlockDef.unlockCost ? 'gold' : 'gray'} disabled={!prevStaffed || state.cash < nextUnlockDef.unlockCost} onClick={onUnlockNextRoom} className="!px-3 !py-2 text-[20px]">
-                      <span className="flex flex-col items-center leading-tight"><span>{t(lang, 'nextRoomLabel')}</span><span className="text-[#FFD23F] font-extrabold">{formatMoney(nextUnlockDef.unlockCost)}</span></span>
+                    <TactileButton variant={prevStaffed && state.cash >= nextUnlockCost ? 'gold' : 'gray'} disabled={!prevStaffed || state.cash < nextUnlockCost} onClick={() => onUnlockNextRoom(nextUnlockDef.id)} className="!px-3 !py-2 text-[20px]">
+                      <span className="flex flex-col items-center leading-tight"><span>{t(lang, 'nextRoomLabel')}</span><span className="text-[#FFD23F] font-extrabold">{formatMoney(nextUnlockCost)}</span></span>
                     </TactileButton>
                   )}
                 </div>
@@ -354,11 +398,11 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
               <div className="flex-1 flex flex-wrap items-center justify-between gap-2 min-w-0">
                 <div className="min-w-0">
                   <div className="font-display font-extrabold text-[28px] text-[#FFD23F] text-stroke-dark break-words leading-tight">{getRoomName(lang, activeDef.id, activeDef.defaultName)}</div>
-                  <div className="text-[22px] text-[#B8A6D9] break-words leading-tight">{nextUnlockDef?.id === activeDef.id ? (prevStaffed ? `${t(lang, 'unlockCostLabel')}: ${formatMoney(activeDef.unlockCost)}` : t(lang, 'needStaffToUnlock')) : t(lang, 'lockedRoom')}</div>
+                  <div className="text-[22px] text-[#B8A6D9] break-words leading-tight">{nextUnlockDef?.id === activeDef.id ? (prevStaffed ? `${t(lang, 'unlockCostLabel')}: ${formatMoney(activeUnlockCost)}` : t(lang, 'needStaffToUnlock')) : t(lang, 'lockedRoom')}</div>
                 </div>
                 {nextUnlockDef?.id === activeDef.id && (
-                  <TactileButton variant={prevStaffed && state.cash >= activeDef.unlockCost ? 'green' : 'gray'} disabled={!prevStaffed || state.cash < activeDef.unlockCost} onClick={onUnlockNextRoom} className="!px-3 !py-2 text-[24px]">
-                    <span className="flex items-center gap-1"><BanknoteIcon className="w-4 h-4" />{t(lang, 'unlockRoom')} ({formatMoney(activeDef.unlockCost)})</span>
+                  <TactileButton variant={prevStaffed && state.cash >= activeUnlockCost ? 'green' : 'gray'} disabled={!prevStaffed || state.cash < activeUnlockCost} onClick={() => onUnlockNextRoom(activeDef.id)} className="!px-3 !py-2 text-[24px]">
+                    <span className="flex items-center gap-1"><BanknoteIcon className="w-4 h-4" />{t(lang, 'unlockRoom')} ({formatMoney(activeUnlockCost)})</span>
                   </TactileButton>
                 )}
               </div>

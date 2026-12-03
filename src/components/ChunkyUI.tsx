@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import { HeroDef, HeroRole, Language, RoomRole } from '../types/game';
-import { RARITY_LABELS, ROLE_LABELS, ROOM_ROLE_LABELS, getRoleName, getRoomRoleName } from '../utils/i18n';
+import { RARITY_LABELS, ROLE_LABELS, ROOM_ROLE_LABELS, getRoleName, getRoomRoleName, t } from '../utils/i18n';
+import { heroSpritePath } from '../canvas/artManifest';
 import { sfx } from '../utils/sound';
 
 export const SkullCoinIcon: React.FC<{ className?: string }> = ({ className = 'w-6 h-6' }) => (
@@ -184,10 +185,11 @@ export const WoodModal: React.FC<{
   onClose: () => void;
   children: React.ReactNode;
   maxWidth?: string;
-}> = ({ title, onClose, children, maxWidth = 'max-w-3xl' }) => {
+  lang?: Language;
+}> = ({ title, onClose, children, maxWidth = 'max-w-3xl', lang = 'en' }) => {
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-[#07030D]/80 backdrop-blur-[2px] p-2 sm:p-4"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-[#07030D]/80 backdrop-blur-[2px] p-2 sm:p-4"
       onClick={onClose}
     >
       <div
@@ -204,7 +206,7 @@ export const WoodModal: React.FC<{
               onClose();
             }}
             className="w-11 h-11 bg-[#D92B2B] border-[2.5px] border-[#09040F] shadow-[0_3px_0_#09040F] flex items-center justify-center text-white hover:brightness-115 btn-3d cursor-pointer shrink-0"
-            aria-label="Close"
+            aria-label={t(lang, 'closeBtn')}
           >
             <X className="w-5 h-5 stroke-[3.5]" />
           </button>
@@ -263,6 +265,32 @@ const RARITY_PORTRAIT_GLOW: Record<string, string> = {
   heroic: '0 0 14px rgba(239,68,68,0.85), 0 0 32px rgba(239,68,68,0.4)',
 };
 
+export const RARITY_SHIELD_LETTER: Record<string, string> = {
+  rare: 'R',
+  epic: 'E',
+  legendary: 'L',
+  heroic: 'H',
+};
+
+/** Rarity shield badge (R/E/L/H on a shield — never "Hạng H" text). */
+export const RarityShield: React.FC<{ rarity: string; size?: number }> = ({ rarity, size = 22 }) => {
+  const rar = RARITY_LABELS[rarity] ?? RARITY_LABELS.rare;
+  return (
+    <span
+      style={{
+        width: size,
+        height: size,
+        background: `linear-gradient(180deg, ${rar.border} 0%, ${rar.bg} 100%)`,
+        clipPath: 'polygon(50% 0%, 100% 12%, 100% 55%, 50% 100%, 0% 55%, 0% 12%)',
+      }}
+      className="inline-flex items-center justify-center font-display font-extrabold text-white text-stroke-sm shrink-0"
+      aria-label={rar.en}
+    >
+      <span style={{ fontSize: size * 0.58, lineHeight: 1 }}>{RARITY_SHIELD_LETTER[rarity] ?? 'R'}</span>
+    </span>
+  );
+};
+
 export const HeroPixelPortrait: React.FC<{
   hero: HeroDef;
   size?: number;
@@ -273,6 +301,11 @@ export const HeroPixelPortrait: React.FC<{
   const a = hero.appearance;
   const rar = RARITY_LABELS[hero.rarity];
   const isHighTier = goldGlow || hero.rarity === 'legendary' || hero.rarity === 'heroic';
+  void isHighTier;
+  // Real artwork (portrait.webp) when present; procedural SVG until Gemini's
+  // art lands. Single swap point for every portrait in the game.
+  const sprite = heroSpritePath(hero.id, 'portrait');
+  const [spriteOk, setSpriteOk] = useState(Boolean(sprite));
 
   return (
     <div
@@ -287,6 +320,15 @@ export const HeroPixelPortrait: React.FC<{
       }}
       className={`relative border-[2.5px] flex items-center justify-center overflow-visible shrink-0 ${!locked && hero.rarity === 'heroic' ? 'rarity-portrait-heroic' : ''}`}
     >
+      {sprite && spriteOk ? (
+        <img
+          src={sprite}
+          alt=""
+          draggable={false}
+          onError={() => setSpriteOk(false)}
+          className={`w-full h-full object-cover ${locked ? 'brightness-[0.15] contrast-200' : ''}`}
+        />
+      ) : (
       <svg
         viewBox="0 0 24 24"
         className={`w-full h-full pixelated ${locked ? 'brightness-[0.15] contrast-200' : ''}`}
@@ -333,6 +375,10 @@ export const HeroPixelPortrait: React.FC<{
           <polygon points="7,3 9,0 12,2.5 15,0 17,3" fill="#FFD23F" stroke="#09040F" strokeWidth="0.9" />
         )}
       </svg>
+      )}
+      <span className="absolute -bottom-1.5 -left-1.5 pointer-events-none">
+        <RarityShield rarity={hero.rarity} size={Math.max(16, Math.round(size * 0.34))} />
+      </span>
       {isNew && !locked && (
         <span className="absolute -top-3 -right-3 px-1.5 py-0.5 text-[18px] font-display font-extrabold tag-new leading-tight pointer-events-none">
           NEW!

@@ -150,7 +150,11 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
         {/* Top Account & Settings Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="card-plum px-3 py-2 flex flex-wrap items-center gap-2 text-[24px] leading-tight">
-            <span>{state.account.avatarId}</span>
+            {state.account.avatarImage ? (
+              <img src={state.account.avatarImage} alt="" className="w-8 h-8 rounded-full object-cover border-2 border-[#09040F]" />
+            ) : (
+              <span>{state.account.avatarId}</span>
+            )}
             <span className="font-display font-extrabold text-[#FFD23F]">
               {state.account.loggedIn ? state.account.managerName : t(lang, 'notSignedIn')}
             </span>

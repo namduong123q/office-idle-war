@@ -18,6 +18,9 @@ interface SecretaryGuideProps {
 export const SecretaryGuide: React.FC<SecretaryGuideProps> = ({ lang, scriptId, onDone, onSkipAll }) => {
   const lines = SECRETARY_SCRIPTS[scriptId] ?? [];
   const [idx, setIdx] = useState(0);
+  // Art hookup: pose artwork at /secretary/pose-<pose>.webp (Gemini); the
+  // emoji placeholder shows until the file exists or if it fails to load.
+  const [missingPoses, setMissingPoses] = useState<Record<string, boolean>>({});
   if (lines.length === 0) return null;
   const line = lines[Math.min(idx, lines.length - 1)];
   const isLast = idx >= lines.length - 1;
@@ -28,9 +31,18 @@ export const SecretaryGuide: React.FC<SecretaryGuideProps> = ({ lang, scriptId, 
       <div className="pointer-events-auto w-full max-w-md max-h-[46dvh] overflow-y-auto parchment-scroll bg-[#1D1030] border-[3px] border-[#09040F] shadow-[0_6px_0_#09040F] flex items-stretch gap-0">
         {/* Portrait */}
         <div className="shrink-0 w-[88px] bg-gradient-to-b from-[#3B2161] to-[#241338] border-r-[3px] border-[#09040F] flex flex-col items-center justify-center py-1.5">
-          <div className="w-10 h-10 rounded-full bg-[#FFD23F] border-[3px] border-[#09040F] flex items-center justify-center text-xl leading-none">
-            👩‍💼
-          </div>
+          {missingPoses[line.pose] ? (
+            <div className="w-10 h-10 rounded-full bg-[#FFD23F] border-[3px] border-[#09040F] flex items-center justify-center text-xl leading-none">
+              👩‍💼
+            </div>
+          ) : (
+            <img
+              src={`/secretary/pose-${line.pose}.webp`}
+              alt=""
+              className="w-16 h-16 object-contain"
+              onError={() => setMissingPoses((m) => ({ ...m, [line.pose]: true }))}
+            />
+          )}
           <div className="mt-1 text-[20px] font-display font-extrabold text-[#FFD23F] text-center leading-tight px-1 break-words">
             {t(lang, 'secretaryName')}
           </div>

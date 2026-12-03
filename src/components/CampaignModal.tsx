@@ -7,11 +7,11 @@ import {
   StageDef,
 } from '../types/game';
 import { COUNTRIES, COUNTRY_BY_ID } from '../data/countries';
-import { STAGES_BY_COUNTRY, getStageDisplayName } from '../data/stages';
+import { STAGES_BY_COUNTRY, getStageDisplayName, stageEnemyCounts, stageEnemyPower } from '../data/stages';
 import { HERO_BY_ID } from '../data/heroes';
 import { ENEMY_BY_ID } from '../data/enemies';
-import { formatMoney, getCountryUnlockProgressForBranches } from '../utils/balance';
-import { t } from '../utils/i18n';
+import { UNLOCK_SHARDS, branchOpenCost, formatMoney, getCountryUnlockProgressForBranches, getHeroCombatStats } from '../utils/balance';
+import { getCountryName, getEnemyLocalized, getHeroLocalized, t } from '../utils/i18n';
 import { HeroPixelPortrait, SkullCoinIcon, TactileButton, WoodModal } from './ChunkyUI';
 import { Skull, Crown, Sparkles, Lock, Check } from 'lucide-react';
 
@@ -55,7 +55,7 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
   }
 
   return (
-    <WoodModal title={t(lang, 'campaignMap')} onClose={onClose} maxWidth="max-w-4xl">
+    <WoodModal title={t(lang, 'campaignMap')} onClose={onClose} maxWidth="max-w-4xl" lang={lang}>
       <div className="space-y-2.5">
         {/* Country Selector Tabs */}
         <div className="flex flex-nowrap items-center gap-1.5 pb-1 overflow-x-auto parchment-scroll">
@@ -80,7 +80,7 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
                 }`}
               >
                 <span>{c.flag}</span>
-                <span>{lang === 'vi' ? c.nameVi : c.name}</span>
+                <span>{getCountryName(lang, c)}</span>
                 {b.sold ? (
                   <span className="opacity-85">({t(lang, 'soldCompany')})</span>
                 ) : b.unlocked ? (
@@ -98,21 +98,26 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
           <div className="card-gold-glow p-4 sm:p-6 text-center space-y-3">
             <div className="text-4xl">{countryDef.flag}</div>
             <h3 className="font-display font-extrabold text-2xl text-[#FFD23F] text-stroke-dark">
-              {lang === 'vi' ? countryDef.nameVi : countryDef.name}
+              {getCountryName(lang, countryDef)}
             </h3>
             <p className="text-[24px] text-[#E9D5FF]">
               {t(lang, 'incomeMultiplier')}: <strong>×{countryDef.incomeMultiplier}</strong> · {t(lang, 'scenery')}: {countryDef.sceneryLabel}
             </p>
-            <p className="text-[24px] text-[#FFD23F]">{t(lang, 'campaignRequirement')} {prevCountryDef ? (lang === 'vi' ? prevCountryDef.nameVi : prevCountryDef.name) : ''}</p>
+            <p className="text-[24px] text-[#FFD23F]">{t(lang, 'campaignRequirement')} {prevCountryDef ? getCountryName(lang, prevCountryDef) : ''}</p>
             <p className="text-[28px] font-bold text-[#FFD23F]">{unlockProgress.clearedStage}/30</p>
             <div className="h-2 rounded-full bg-black/40 overflow-hidden"><div className="h-full bg-[#FFD23F]" style={{ width: Math.min(100, (unlockProgress.clearedStage / 30) * 100) + '%' }} /></div>
+            <p className="text-[24px] font-bold text-[#E9D5FF]">
+              {t(lang, 'branchOpenCost')}: {formatMoney(branchOpenCost(selectedCountry))}
+              {cash < branchOpenCost(selectedCountry) && unlockProgress.canUnlock ? ` · ${t(lang, 'notEnoughCash')}` : ''}
+            </p>
             <TactileButton
-variant={unlockProgress.canUnlock ? 'green' : 'gray'}
+              variant={unlockProgress.canUnlock && cash >= branchOpenCost(selectedCountry) ? 'green' : 'gray'}
+              disabled={!unlockProgress.canUnlock || cash < branchOpenCost(selectedCountry)}
               onClick={() => onUnlockCountry(selectedCountry)}
             >
               <span className="flex items-center justify-center gap-2">
-<Lock className="w-4 h-4" />
-{unlockProgress.canUnlock ? t(lang, 'openBranch') : unlockProgress.clearedStage + '/30'}
+                <Lock className="w-4 h-4" />
+                {unlockProgress.canUnlock ? `${t(lang, 'openBranch')} · ${formatMoney(branchOpenCost(selectedCountry))}` : unlockProgress.clearedStage + '/30'}
               </span>
             </TactileButton>
           </div>
@@ -121,13 +126,9 @@ variant={unlockProgress.canUnlock ? 'green' : 'gray'}
           <div className="relative bg-gradient-to-b from-[#130822] via-[#1C0E30] to-[#11071E] border-[3px] border-[#09040F] shadow-[inset_0_2px_0_#5C3A8B] p-2.5 overflow-hidden">
             <div className="text-[20px] font-display font-extrabold text-[#FFD23F] mb-2 flex items-center justify-between flex-wrap gap-2">
               <span>
-                {lang === 'vi'
-                  ? `★ TIẾN TRÌNH: ${cleared}/30 · MỞ KHÓA TƯỚNG: MÀN 3, 7, 12, 18, 24, 30`
-                  : `★ PROGRESS: ${cleared}/30 · HERO UNLOCKS: STAGES 3, 7, 12, 18, 24, 30`}
+                ★ {t(lang, 'campaignProgress')}: {cleared}/30 · {t(lang, 'shardStagesNote')}
               </span>
-              <span className="text-[#FB7185]">
-                {lang === 'vi' ? 'TINH ANH: 10, 20 · TRÙM: 30' : 'ELITE: 10, 20 · BOSS: 30'}
-              </span>
+              <span className="text-[#FB7185]">{t(lang, 'eliteBossNote')}</span>
             </div>
 
             <div className="space-y-2.5 relative">
@@ -209,10 +210,10 @@ variant={unlockProgress.canUnlock ? 'green' : 'gray'}
                                 }`}
                               >
                                 {st.isBoss
-                                  ? lang === 'vi' ? 'TRÙM' : 'BOSS'
+                                  ? t(lang, 'bossWord')
                                   : st.isElite
-                                  ? lang === 'vi' ? 'TINH ANH' : 'ELITE'
-                                  : `${st.slotsAvailable} ${lang === 'vi' ? 'Ô' : 'SLOTS'}`}
+                                  ? t(lang, 'eliteWord')
+                                  : `${st.slotsAvailable} ${t(lang, 'slotsWord')}`}
                               </span>
                             )}
                           </button>
@@ -256,23 +257,24 @@ variant={unlockProgress.canUnlock ? 'green' : 'gray'}
                 <span>
                   · {t(lang, 'slotsWord')}: {previewStage.slotsAvailable}
                 </span>
+                <span>
+                  · {t(lang, 'powerWord')}: <span className="text-[#34D399]">{Object.values(ownedHeroes).map((o) => { const h = HERO_BY_ID[o.heroId]; return h ? getHeroCombatStats(h, o).power : 0; }).sort((a, b) => b - a).slice(0, 8).reduce((s, v) => s + v, 0)}</span>
+                  {' vs '}
+                  <span className="text-[#FB7185]">{stageEnemyPower(previewStage)}</span>
+                </span>
                 <span className="flex items-center gap-1 text-[#FFD23F]">
                   · {t(lang, 'rewardWord')}: <SkullCoinIcon className="w-3.5 h-3.5" />{' '}
-                  {formatMoney(previewStage.rewardGold)} + {previewStage.rewardXp} XP
+                  ~{formatMoney(previewStage.rewardGold)} + {previewStage.rewardXp} XP
                 </span>
               </div>
 
               <div className="text-[24px] text-[#FB7185] font-bold">
                 {t(lang, 'enemiesTipsWord')}:{' '}
-                {Array.from(
-                  new Set(previewStage.waves.flatMap((w) => w.enemies.map((e) => e.type)))
-                )
-                  .map(
-                    (et) =>
-                      `${lang === 'vi' ? ENEMY_BY_ID[et].nameVi : ENEMY_BY_ID[et].name} (${
-                        ENEMY_BY_ID[et].counterTip
-                      })`
-                  )
+                {stageEnemyCounts(previewStage)
+                  .map((e) => {
+                    const loc = getEnemyLocalized(lang, ENEMY_BY_ID[e.type]);
+                    return `${e.count}× ${loc.name} (${loc.counterTip})`;
+                  })
                   .join(' · ')}
               </div>
 
@@ -284,7 +286,7 @@ variant={unlockProgress.canUnlock ? 'green' : 'gray'}
                     goldGlow
                   />
                   <span>
-                    {t(lang, 'heroUnlockStage')}: {HERO_BY_ID[previewStage.unlockHeroId].name}
+                    {t(lang, 'firstClearReward')}: +{UNLOCK_SHARDS[HERO_BY_ID[previewStage.unlockHeroId].rarity]} {t(lang, 'shardsWord')} · {getHeroLocalized(lang, HERO_BY_ID[previewStage.unlockHeroId]).name}
                   </span>
                 </div>
               )}

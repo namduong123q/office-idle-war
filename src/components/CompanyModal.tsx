@@ -83,7 +83,7 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
   );
 
   return (
-    <WoodModal title={t(lang, 'companyTitle')} onClose={onClose} maxWidth="max-w-3xl">
+    <WoodModal title={t(lang, 'companyTitle')} onClose={onClose} maxWidth="max-w-3xl" lang={lang}>
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2 text-[28px] font-display font-extrabold">
           <span className="text-[#FFD23F]">⭐ {t(lang, 'prestigeStars')}: {state.prestige.toLocaleString()}</span>
@@ -319,7 +319,7 @@ export const BranchChoiceModal: React.FC<BranchChoiceModalProps> = ({
   const newDef = COUNTRY_BY_ID[newCountry];
   const oldDef = COUNTRY_BY_ID[oldCountry];
   return (
-    <WoodModal title={t(lang, 'branchChoiceTitle')} onClose={onCancel} maxWidth="max-w-lg">
+    <WoodModal title={t(lang, 'branchChoiceTitle')} onClose={onCancel} maxWidth="max-w-lg" lang={lang}>
       <div className="space-y-3">
         <p className="text-[28px] font-semibold text-[#F4ECFF]">
           {t(lang, 'branchChoiceDesc')} {newDef?.flag} {newDef ? getCountryName(lang, newDef) : newCountry}

@@ -1,8 +1,4 @@
 import React, { useState } from 'react';
-import { RichText } from './RichText';
-import { ShardIcon } from './ShardIcon';
-import { ROLE_SKILL, SHEET_STAFF, statsAtLevel } from '../data/combatStats';
-import { describePassive, describeSkill, passiveName, skillName } from '../data/descriptions';
 import {
   EquipSlot,
   GameState,
@@ -27,7 +23,8 @@ import {
   trapDamage,
   trapUpgradeCost,
 } from '../utils/balance';
-import { getRoomName, RARITY_LABELS, t } from '../utils/i18n';
+import { getHeroLocalized, getRoomName, RARITY_LABELS, t } from '../utils/i18n';
+import { getHeroSkill, renderPassiveDesc, renderSkillDescSegments } from '../utils/passives';
 import {
   HeroPixelPortrait, rarityCardClass,
   RoleTag,
@@ -81,29 +78,51 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
   const selectedOwned = state.ownedHeroes[selectedHero.id];
   const stats = getHeroCombatStats(selectedHero, selectedOwned);
   const shardsOwned = (state.heroShards ?? {})[selectedHero.id] ?? 0;
-  const universalShards = state.universalShards ?? 0;
-  const shardsTotal = shardsOwned + universalShards;
+  const RARITY_ORDER = ['rare', 'epic', 'legendary', 'heroic'] as const;
+  const shardsAvail = (() => {
+    const startIdx = RARITY_ORDER.indexOf(selectedHero.rarity);
+    let total = shardsOwned;
+    for (let i = startIdx; i < RARITY_ORDER.length; i++) total += state.universalShards[RARITY_ORDER[i]] ?? 0;
+    return total;
+  })();
   const unlockShardsNeeded = UNLOCK_SHARDS[selectedHero.rarity];
-  const unlockCashCost = heroUnlockCash(selectedHero.rarity, state.activeCountry);
+  const unlockCashCost = heroUnlockCash(selectedHero.rarity, selectedHero.country);
   const unlockGemCost = UNLOCK_GEMS[selectedHero.rarity];
-  const canUnlock = !selectedOwned && shardsTotal >= unlockShardsNeeded;
+  const canUnlock = !selectedOwned && shardsAvail >= unlockShardsNeeded;
   const levelShardsNeeded = selectedOwned ? heroLevelUpShards(selectedOwned.level, selectedHero.rarity) : 0;
-  const levelCashCost = selectedOwned ? heroUpgradeCost(selectedOwned.level, selectedHero.rarity, state.activeCountry) : 0;
-  const levelGemCost = gemsForCash(levelCashCost, state.activeCountry);
-  const canLevelUp = Boolean(selectedOwned && selectedOwned.level < 20 && shardsTotal >= levelShardsNeeded);
+  const levelCashCost = selectedOwned ? heroUpgradeCost(selectedHero, selectedOwned.level) : 0;
+  const levelGemCost = gemsForCash(levelCashCost, selectedHero.country);
+  const canLevelUp = Boolean(selectedOwned && selectedOwned.level < 20 && shardsAvail >= levelShardsNeeded);
   const starShardsNeeded = selectedOwned ? heroStarUpShards(selectedOwned.stars) : 0;
-  const starCashCost = selectedOwned ? heroStarUpCash(selectedHero.rarity, selectedOwned.stars, state.activeCountry) : 0;
-  const starGemCost = gemsForCash(starCashCost, state.activeCountry);
-  const canStarUp = Boolean(selectedOwned && selectedOwned.stars < 5 && shardsTotal >= starShardsNeeded);
+  const starCashCost = selectedOwned ? heroStarUpCash(selectedHero.rarity, selectedOwned.stars, selectedHero.country) : 0;
+  const starGemCost = gemsForCash(starCashCost, selectedHero.country);
+  const canStarUp = Boolean(selectedOwned && selectedOwned.stars < 5 && shardsAvail >= starShardsNeeded);
   const isHomeRoom = selectedHero.specialtyRoom === roomId;
   const passiveTier =
     (selectedOwned?.level ?? 1) >= 10 ? 3 : (selectedOwned?.level ?? 1) >= 5 ? 2 : 1;
 
   const discount = getCostDiscountRatio(state);
-  const tCost = trapUpgradeCost(roomDef, roomState.trapLevel, discount);
+  const tCost = trapUpgradeCost(roomDef, roomState.trapLevel, discount, state.activeCountry);
   const tDmg = trapDamage(roomDef, roomState.trapLevel);
   const tNextDmg = trapDamage(roomDef, roomState.trapLevel + 1);
-const candidateHeroes = [selectedHero];
+  // Candidate strip: signature hero first, then room specialists, then every
+  // owned hero, then heroes with shards toward an unlock.
+  const candidateHeroes = (() => {
+    const seen = new Set<string>();
+    const list: typeof HEROES = [];
+    const push = (h: (typeof HEROES)[number] | undefined) => {
+      if (h && !seen.has(h.id)) {
+        seen.add(h.id);
+        list.push(h);
+      }
+    };
+    push(HERO_BY_ID[roomDef.signatureHeroId]);
+    for (const h of HEROES) if (h.specialtyRoom === roomId) push(h);
+    for (const h of HEROES) if (state.ownedHeroes[h.id]) push(h);
+    for (const h of HEROES) if ((state.heroShards[h.id] ?? 0) > 0) push(h);
+    push(selectedHero);
+    return list.slice(0, 28);
+  })();
 
   return (
     <div className="relative z-[70]">
@@ -111,6 +130,7 @@ const candidateHeroes = [selectedHero];
       title={`${roomDef.order + 1}. ${getRoomName(lang, roomId, roomDef.defaultName)}`}
       onClose={onClose}
       maxWidth="max-w-3xl"
+      lang={lang}
     >
       <div className="space-y-4">
         {/* Sub-Tabs: Room Staff vs Room Trap */}
@@ -124,7 +144,7 @@ const candidateHeroes = [selectedHero];
                   : 'bg-[#28173F] text-[#E9D5FF]'
               }`}
             >
-              {t(lang, 'staff')}{assigned[0] ? ' — ' + (HERO_BY_ID[assigned[0].heroId]?.name ?? '') + ' Lv.' + assigned[0].level : ''}
+              {t(lang, 'staff')}{assigned[0] ? ' — ' + (HERO_BY_ID[assigned[0].heroId] ? getHeroLocalized(lang, HERO_BY_ID[assigned[0].heroId]).name : '') + ' Lv.' + assigned[0].level : ''}
             </button>
             <button
               onClick={() => setTab('trap')}
@@ -139,7 +159,7 @@ const candidateHeroes = [selectedHero];
             </button>
           </div>
           <span className="text-[24px] text-[#B8A6D9] font-bold">
-            {t(lang, 'signature')}: {HERO_BY_ID[roomDef.signatureHeroId]?.name} (+25% {t(lang, 'income')})
+            {t(lang, 'signature')}: {HERO_BY_ID[roomDef.signatureHeroId] ? getHeroLocalized(lang, HERO_BY_ID[roomDef.signatureHeroId]).name : ''} (+25% {t(lang, 'income')})
           </span>
           {(state.branches[state.activeCountry]?.inheritedSpeedPerRoom ?? 0) > 0 && (
             <span className="text-[24px] text-[#34D399] font-bold">
@@ -201,7 +221,7 @@ const candidateHeroes = [selectedHero];
             {/* Horizontal Picker Strip of Room Candidates */}
             <div>
               <div className="text-[24px] font-display font-extrabold text-[#FFD23F] mb-1.5">
-                {t(lang, 'signaturePerson')}{assigned[0] ? ' — ' + (HERO_BY_ID[assigned[0].heroId]?.name ?? '') + ' Lv.' + assigned[0].level : ''}
+                {t(lang, 'signaturePerson')}{assigned[0] ? ' — ' + (HERO_BY_ID[assigned[0].heroId] ? getHeroLocalized(lang, HERO_BY_ID[assigned[0].heroId]).name : '') + ' Lv.' + assigned[0].level : ''}
               </div>
               <div className="flex items-center gap-2 overflow-x-auto pb-1.5">
                 {candidateHeroes.map((h) => {
@@ -223,7 +243,7 @@ const candidateHeroes = [selectedHero];
                     >
                       <HeroPixelPortrait hero={h} size={56} locked={!o} goldGlow={isSpec && Boolean(o)} />
                       <span className="font-display font-extrabold text-[20px] text-[#F4ECFF] max-w-[132px] break-words leading-tight text-center">
-                        {h.name}
+                        {getHeroLocalized(lang, h).name}
                       </span>
                       {isInThisRoom ? (
                         <span className="text-[18px] font-extrabold text-[#34D399] leading-tight text-center">{t(lang, 'currentRoom')}</span>
@@ -257,7 +277,7 @@ const candidateHeroes = [selectedHero];
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-display font-extrabold text-xl text-[#FFD23F] text-stroke-dark">
-                        {selectedHero.name}
+                        {getHeroLocalized(lang, selectedHero).name}
                       </span>
                       <span
                         style={{ color: RARITY_LABELS[selectedHero.rarity].text }}
@@ -291,10 +311,8 @@ const candidateHeroes = [selectedHero];
                 <div className="flex w-full sm:w-auto flex-col items-stretch gap-1.5">
                   {selectedOwned ? (
                     <>
-                      <div className="flex items-center gap-2">
-                        <ShardIcon heroId={selectedHero.id} rarity={selectedHero.rarity} count={shardsOwned} size={44} />
-                        <ShardIcon count={universalShards} size={44} />
-                        <span className="text-[20px] font-bold text-[#B8A6D9]">{t(lang, 'universalShardNote')}</span>
+                      <div className="text-[24px] font-display font-extrabold text-[#1CCAD8]">
+                        {shardsAvail} {t(lang, 'shardsLabel')}
                       </div>
                       {selectedOwned.assignedRoomId === roomId ? (
                         <TactileButton
@@ -361,14 +379,12 @@ const candidateHeroes = [selectedHero];
                     </>
                   ) : (
                     <>
-                      <div className="flex items-center gap-2">
-                        <ShardIcon heroId={selectedHero.id} rarity={selectedHero.rarity} count={shardsOwned} size={44} />
-                        <span className="text-[24px] font-display font-extrabold text-[#1CCAD8]">{shardsOwned}/{unlockShardsNeeded}</span>
-                        <ShardIcon count={universalShards} size={44} />
+                      <div className="text-[24px] font-display font-extrabold text-[#1CCAD8]">
+                        {shardsAvail}/{unlockShardsNeeded} {t(lang, 'shardsLabel')}
                       </div>
                       <div className="w-40">
                         <SegmentedBar
-                          percent={Math.min(100, Math.round((shardsOwned / Math.max(1, unlockShardsNeeded)) * 100))}
+                          percent={Math.min(100, Math.round((shardsAvail / Math.max(1, unlockShardsNeeded)) * 100))}
                           segments={5}
                           heightClass="h-1.5"
                         />
@@ -403,80 +419,58 @@ const candidateHeroes = [selectedHero];
                 </div>
               )}
 
-              {/* Full 13-stat combat grid (current level + Lv20 preview) */}
-              {(() => {
-                const full = stats.full;
-                const lv1Full = getHeroCombatStats(selectedHero, selectedOwned ? { ...selectedOwned, level: 1 } : undefined).full;
-                const lv20 = statsAtLevel(lv1Full, 20);
-                const rows: { label: string; val: string; next: string; col: string }[] = [
-                  { label: t(lang, 'statHp'), val: `${full.hp}`, next: `${lv20.hp}`, col: 'text-[#EF4444]' },
-                  { label: t(lang, 'statAtk'), val: `${full.atk}`, next: `${lv20.atk}`, col: 'text-[#F87171]' },
-                  { label: t(lang, 'statMatk'), val: `${full.matk}`, next: `${lv20.matk}`, col: 'text-[#C084FC]' },
-                  { label: t(lang, 'statArmor'), val: `${full.armor}`, next: `${lv20.armor}`, col: 'text-[#9CA3AF]' },
-                  { label: t(lang, 'statMr'), val: `${full.mr}`, next: `${lv20.mr}`, col: 'text-[#D8B4FE]' },
-                  { label: t(lang, 'statCrit'), val: `${Math.round(full.crit * 100)}%`, next: `${Math.round(lv20.crit * 100)}%`, col: 'text-[#FB923C]' },
-                  { label: t(lang, 'statPen'), val: `${full.pen}`, next: `${lv20.pen}`, col: 'text-[#FCA5A5]' },
-                  { label: t(lang, 'statMpen'), val: `${full.mpen}`, next: `${lv20.mpen}`, col: 'text-[#E9D5FF]' },
-                  { label: t(lang, 'statMana'), val: `${full.manaCap}`, next: `${lv20.manaCap}`, col: 'text-[#60A5FA]' },
-                  { label: t(lang, 'statAspd'), val: `${full.aspd}/s`, next: `${lv20.aspd}/s`, col: 'text-[#38BDF8]' },
-                  { label: t(lang, 'statRange'), val: `${full.range}`, next: `${lv20.range}`, col: 'text-[#2DD4BF]' },
-                  { label: t(lang, 'statSpeed'), val: `${full.moveSpeed}`, next: `${lv20.moveSpeed}`, col: 'text-[#4ADE80]' },
-                  { label: '$/S', val: `$${stats.income}`, next: '', col: 'text-[#FFD23F]' },
-                  { label: t(lang, 'powerWord'), val: `${stats.power}`, next: '', col: 'text-[#FACC15]' },
-                ];
-                return (
-                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 text-center" data-testid="stat-grid">
-                    {rows.map((r) => (
-                      <div key={r.label} className="bg-[#12081F] border border-[#09040F] p-2">
-                        <div className="text-[20px] font-bold text-[#94A3B8]">{r.label}</div>
-                        <div className={`font-display font-extrabold text-[28px] ${r.col} tabular-nums`}>{r.val}</div>
-                        {r.next && r.next !== r.val && (
-                          <div className="text-[18px] font-bold text-[#64748B] tabular-nums">{t(lang, 'statLv20')}: {r.next}</div>
-                        )}
-                      </div>
-                    ))}
+              {/* Full Live Combat & Economic Stats Grid */}
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
+                {[
+                  { label: 'HP', val: stats.hp, col: 'text-[#34D399]' },
+                  { label: 'ATK', val: stats.atk, col: 'text-[#FB7185]' },
+                  { label: '$/S', val: `$${stats.income}`, col: 'text-[#FFD23F]' },
+                  { label: 'CRIT', val: `${Math.round(stats.crit * 100)}%`, col: 'text-[#FF7A00]' },
+                  { label: 'ASPD', val: `${stats.aspd}/s`, col: 'text-[#38BDF8]' },
+                  { label: t(lang, 'powerWord'), val: stats.power, col: 'text-[#C084FC]' },
+                ].map((s) => (
+                  <div key={s.label} className="bg-[#12081F] border border-[#09040F] p-2">
+                    <div className="text-[20px] font-bold text-[#94A3B8]">{s.label}</div>
+                    <div className={`font-display font-extrabold text-[28px] ${s.col} tabular-nums`}>
+                      {s.val}
+                    </div>
                   </div>
-                );
-              })()}
+                ))}
+              </div>
 
-              {/* Skill & Passive with colored numbers (generated from combat constants) */}
-              {(() => {
-                const sheet = SHEET_STAFF[selectedHero.id];
-                const skDef = sheet ? sheet.skill : ROLE_SKILL[selectedHero.role];
-                const psDef = sheet ? sheet.passive : null;
-                const sName = sheet ? skillName(skDef.id, lang) : lang === 'vi' ? selectedHero.skillNameVi : selectedHero.skillName;
-                const sDesc = describeSkill(skDef, stats.manaCap, lang);
-                const pName = psDef ? passiveName(psDef.id, lang) : '';
-                const pDesc = psDef ? describePassive(psDef, lang) : (lang === 'vi' ? selectedHero.combatPassiveVi : selectedHero.combatPassive);
-                return (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[24px]" data-testid="skill-desc">
-                    <div className="bg-[#12081F] border border-[#09040F] p-2.5 space-y-1">
-                      <div className="font-display font-extrabold text-[#FFD23F] flex items-center gap-1">
-                        <Swords className="w-3.5 h-3.5" />
-                        {t(lang, 'skillLabel')}: {sName}
-                      </div>
-                      <p className="text-[#E9D5FF]"><RichText text={sDesc} /></p>
-                      <p className="text-[22px] text-[#60A5FA]">
-                        <RichText text={`{mana:${stats.manaCap}}`} /> {t(lang, 'statMana')}
-                      </p>
-                    </div>
-                    <div className="bg-[#12081F] border border-[#09040F] p-2.5 space-y-1">
-                      <div className="font-display font-extrabold text-[#34D399] flex items-center gap-1">
-                        <Shield className="w-3.5 h-3.5" />
-                        {t(lang, 'passiveLabel')}{pName ? `: ${pName}` : ''}
-                      </div>
-                      <p className="text-[#FFE89E]">• {lang === 'vi' ? selectedHero.econPassiveVi : selectedHero.econPassive}</p>
-                      <p className="text-[#E9D5FF]">• <RichText text={pDesc} /></p>
-                    </div>
+              {/* Skill & Dual Passives */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[24px]">
+                <div className="bg-[#12081F] border border-[#09040F] p-2.5 space-y-1">
+                  <div className="font-display font-extrabold text-[#FFD23F] flex items-center gap-1">
+                    <Swords className="w-3.5 h-3.5" />
+                    {t(lang, 'activeSkillLabel')}: {lang === 'vi' ? selectedHero.skillNameVi : selectedHero.skillName}
                   </div>
-                );
-              })()}
+                  <p className="text-[#E9D5FF]">
+                    {renderSkillDescSegments(getHeroSkill(selectedHero), lang).map((seg, i) =>
+                      seg.color ? (
+                        <span key={i} style={{ color: seg.color }} className="font-extrabold">{seg.text}</span>
+                      ) : (
+                        <span key={i}>{seg.text}</span>
+                      )
+                    )}
+                  </p>
+                  <p className="text-[22px] text-[#38BDF8]">{t(lang, 'manaAutoCastNote')}</p>
+                </div>
+
+                <div className="bg-[#12081F] border border-[#09040F] p-2.5 space-y-1">
+                  <div className="font-display font-extrabold text-[#34D399] flex items-center gap-1">
+                    <Shield className="w-3.5 h-3.5" />
+                    {t(lang, 'dualPassivesLabel')} ({t(lang, 'tierWord')} {passiveTier}/3 · Lv.1/5/10)
+                  </div>
+                  <p className="text-[#FFE89E]">• {renderPassiveDesc(selectedHero.id, lang)}</p>
+                </div>
+              </div>
 
               {/* 3 Equipment Slots (Weapon / Accessory / Badge) */}
               {selectedOwned && (
                 <div className="bg-[#12081F] border border-[#09040F] p-2.5 space-y-2">
                   <div className="font-display font-extrabold text-[24px] text-[#FFD23F]">
-                    {lang === 'vi' ? 'TRANG BỊ VĂN PHÒNG (3 Ô TRANG BỊ)' : 'OFFICE GEAR (3 EQUIPMENT SLOTS)'}
+                    {t(lang, 'gearTitle')}
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     {(['weapon', 'accessory', 'badge'] as EquipSlot[]).map((slot) => {
@@ -487,17 +481,17 @@ const candidateHeroes = [selectedHero];
                       );
                       const slotLabel =
                         slot === 'weapon'
-                          ? lang === 'vi' ? 'VŨ KHÍ' : 'WEAPON'
+                          ? t(lang, 'slotWeapon')
                           : slot === 'accessory'
-                          ? lang === 'vi' ? 'PHỤ KIỆN' : 'ACCESSORY'
-                          : lang === 'vi' ? 'HUY HIỆU' : 'BADGE';
+                          ? t(lang, 'slotAccessory')
+                          : t(lang, 'slotBadge');
                       return (
                         <div key={slot} className="bg-[#1D1030] border border-[#09040F] p-2 space-y-1">
                           <div className="text-[20px] font-display font-extrabold text-[#B8A6D9] uppercase">
                             {slotLabel}
                           </div>
                           <div className="text-[24px] font-bold text-[#FFD23F] break-words leading-tight">
-                            {equippedItem ? equippedItem.name : lang === 'vi' ? 'Ô Trống' : 'Empty Slot'}
+                            {equippedItem ? equippedItem.name : t(lang, 'emptySlot')}
                           </div>
                           <div className="flex flex-wrap gap-1 pt-0.5">
                             {equippedItem && (
@@ -505,7 +499,7 @@ const candidateHeroes = [selectedHero];
                                 onClick={() => onEquipItem(selectedHero.id, slot, undefined)}
                                 className="px-2 py-1 min-h-10 bg-[#D92B2B] text-white text-[20px] leading-tight font-bold cursor-pointer"
                               >
-                                {lang === 'vi' ? 'GỠ' : 'REMOVE'}
+                                {t(lang, 'removeBtn')}
                               </button>
                             )}
                             {options.map((opt) => (
@@ -522,9 +516,7 @@ const candidateHeroes = [selectedHero];
                               </button>
                             ))}
                             {options.length === 0 && (
-                              <span className="text-[20px] text-[#64748B]">
-                                {lang === 'vi' ? 'Thắng thanh tra để nhận đồ' : 'Win Audits for Gear'}
-                              </span>
+                              <span className="text-[20px] text-[#64748B]">{t(lang, 'winAuditsForGear')}</span>
                             )}
                           </div>
                         </div>

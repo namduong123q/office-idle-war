@@ -7,53 +7,75 @@ import {
 } from '../types/game';
 import { HEROES, HERO_BY_ID } from '../data/heroes';
 import {
+  COUNTRY_PACK_CARDS,
+  COUNTRY_PACK_GEMS,
   EVENT_MILESTONES,
   EVENT_PACK_CARDS,
   EVENT_PACK_GEMS,
   EVENT_SEASON_MS,
+  FREE_DAILY_CARDS,
+  PREMIUM_PACK_CARDS,
+  PREMIUM_PACK_GEMS,
+  STANDARD_PACK_CARDS,
+  STANDARD_PACK_GEMS,
+  STANDARD_X10_GEMS,
   UNLOCK_SHARDS,
+  formatMoney,
+  getCompanyIncomePerSec,
   getLimitedHeroicId,
 } from '../utils/balance';
 import {
-  BATTLE_PASS_MISSIONS,
+  BATTLE_PASS_DAILY_MISSIONS,
   BATTLE_PASS_OFFERS,
   BATTLE_PASS_TIERS,
+  BATTLE_PASS_WEEKLY_POINTS,
+  BOOSTS,
+  DAILY_DEAL_SLOT2,
+  DAILY_DEAL_SLOT3,
+  DAILY_GEM_MISSIONS,
   GEM_PACKS,
+  LOGIN_REWARDS,
+  SHARD_SHOP_PER_BUY,
+  SHARD_SHOP_PRICES,
+  SHARD_SHOP_WEEKLY_LIMIT,
   SPECIAL_OFFERS,
   VIP_PERKS,
   vipGemsForProduct,
 } from '../data/shop';
-import { RARITY_LABELS, t } from '../utils/i18n';
+import { getHeroLocalized, RARITY_LABELS, t } from '../utils/i18n';
 import {
   HeroPixelPortrait,
   PinkGemIcon,
+  RarityShield,
   RoleTag,
   SegmentedBar,
   TactileButton,
   WoodModal,
 } from './ChunkyUI';
+import { ShardChip } from './RosterModal';
 import { sfx } from '../utils/sound';
 import { VipAvatar } from './VipFrames';
-import { ShardIcon } from './ShardIcon';
 import { Crown, ShieldCheck, Sparkles, Tag } from 'lucide-react';
+
+type PackKind = 'standard' | 'standard10' | 'premium' | 'country' | 'freeDaily' | 'event';
 
 interface ShopModalProps {
   state: GameState;
   onClose: () => void;
-  onOpenPack: (packCostGems: number, count: number) => PackCardResult[];
+  onOpenPackKind: (kind: PackKind) => PackCardResult[];
   onOpenEventPack: () => PackCardResult[];
   onCompleteBillingPurchase: (product: BillingProduct) => void;
   onSelectVipFrame: (frameId: number) => void;
-  onBuyDailyDealWithGems: (dealId: string, gemCost: number, reward: { cash?: number; key?: 'metallic' | 'golden'; heroId?: string }) => void;
+  onBuyBoost: (boostId: string) => void;
+  onExchangeCash: (gems: number) => void;
+  onBuyShards: (heroId: string) => void;
+  onBuyDailyDeal: (dealId: string, gemCost: number, kind: 'standard' | 'premium' | 'country' | 'event' | 'boost24h' | 'cash' | 'shards') => void;
   onClaimBattlePassTier: (level: number, track: 'free' | 'premium') => void;
-  onClaimMission: (missionId: string, points: number) => void;
 }
 
 type ShopTab = 'packs' | 'gems' | 'offers' | 'deals' | 'pass';
 
-// Pack reveal presentation: cards flip one by one with rarity escalating
-// (least rare first, rarest last). Rolls/pity/shards are untouched — only
-// the display order changes.
+// Pack reveal: cards flip one by one, rarity escalating (rarest last).
 const RARITY_RANK: Record<Rarity, number> = { rare: 0, epic: 1, legendary: 2, heroic: 3 };
 const REVEAL_FRAME: Record<Rarity, { frame: string; inner: string; color: string; particles: number }> = {
   rare: { frame: 'rarity-frame-rare p-[7px]', inner: 'rarity-frame-rare-inner', color: '#38BDF8', particles: 5 },
@@ -67,25 +89,32 @@ const sortForReveal = (cards: PackCardResult[]): PackCardResult[] =>
     .sort((a, b) => RARITY_RANK[a.card.rarity] - RARITY_RANK[b.card.rarity] || a.idx - b.idx)
     .map(({ card }) => card);
 
+const localDayKey = (ts: number): string => {
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 export const ShopModal: React.FC<ShopModalProps> = ({
   state,
   onClose,
-  onOpenPack,
+  onOpenPackKind,
   onOpenEventPack,
   onCompleteBillingPurchase,
   onSelectVipFrame,
-  onBuyDailyDealWithGems,
+  onBuyBoost,
+  onExchangeCash,
+  onBuyShards,
+  onBuyDailyDeal,
   onClaimBattlePassTier,
-  onClaimMission,
 }) => {
   const [tab, setTab] = useState<ShopTab>('packs');
   const [packAnim, setPackAnim] = useState<'idle' | 'shaking' | 'revealed'>('idle');
   const [pulledCards, setPulledCards] = useState<PackCardResult[]>([]);
   const [revealCount, setRevealCount] = useState(0);
   const [checkoutProduct, setCheckoutProduct] = useState<BillingProduct | null>(null);
+  const [showRates, setShowRates] = useState(false);
   const revealPanelRef = useRef<HTMLDivElement | null>(null);
 
-  // Keep the reveal stage in view on short (phone-landscape) screens.
   useEffect(() => {
     if (packAnim === 'revealed') {
       revealPanelRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -94,8 +123,11 @@ export const ShopModal: React.FC<ShopModalProps> = ({
 
   const lang = state.language;
   const hasMonthly = state.monthlyCardExpiresAt > Date.now();
+  const monthlyDaysLeft = hasMonthly ? Math.ceil((state.monthlyCardExpiresAt - Date.now()) / (24 * 3600 * 1000)) : 0;
   const nextVip = VIP_PERKS.find((v) => v.level === state.vipLevel + 1);
   const currentVip = VIP_PERKS.find((v) => v.level === state.vipLevel);
+  const skipAnim = state.vipLevel >= 3; // VIP3 perk: skip pack animation
+  const incomePerSec = getCompanyIncomePerSec(state);
 
   const limitedHero = HERO_BY_ID[getLimitedHeroicId(state.eventSeasonIndex)];
   const seasonDaysLeft = Math.max(
@@ -103,23 +135,33 @@ export const ShopModal: React.FC<ShopModalProps> = ({
     Math.ceil((state.eventSeasonStart + EVENT_SEASON_MS - Date.now()) / (24 * 60 * 60 * 1000))
   );
   const nextMilestone = EVENT_MILESTONES.find((m) => !state.eventMilestonesClaimed.includes(m));
+  const freeDailyAvailable = state.freeDailyLastDay !== localDayKey(Date.now());
 
   const revealTotal = pulledCards.length;
   const currentCard = revealCount > 0 ? pulledCards[revealCount - 1] : null;
   const currentHero = currentCard ? HERO_BY_ID[currentCard.heroId] : null;
   const allRevealed = revealTotal > 0 && revealCount >= revealTotal;
 
-  const triggerPull = (cost: number, count: number) => {
-    if (state.gems < cost || packAnim === 'shaking') return;
+  const presentResults = (results: PackCardResult[]) => {
+    const sorted = sortForReveal(results);
+    setPulledCards(sorted);
+    setRevealCount(skipAnim ? sorted.length : sorted.length > 0 ? 1 : 0);
+    setPackAnim('revealed');
+  };
+
+  const triggerPull = (kind: PackKind) => {
+    if (packAnim === 'shaking') return;
     sfx.click();
+    if (skipAnim) {
+      presentResults(onOpenPackKind(kind));
+      sfx.victory();
+      return;
+    }
     setPackAnim('shaking');
     setRevealCount(0);
     setTimeout(() => {
-      const results = onOpenPack(cost, count);
+      presentResults(onOpenPackKind(kind));
       sfx.victory();
-      setPulledCards(sortForReveal(results));
-      setRevealCount(results.length > 0 ? 1 : 0);
-      setPackAnim('revealed');
     }, 850);
   };
 
@@ -127,14 +169,16 @@ export const ShopModal: React.FC<ShopModalProps> = ({
     if (packAnim === 'shaking') return;
     if (state.eventFreePacks <= 0 && state.gems < EVENT_PACK_GEMS) return;
     sfx.click();
+    if (skipAnim) {
+      presentResults(onOpenEventPack());
+      sfx.victory();
+      return;
+    }
     setPackAnim('shaking');
     setRevealCount(0);
     setTimeout(() => {
-      const results = onOpenEventPack();
+      presentResults(onOpenEventPack());
       sfx.victory();
-      setPulledCards(sortForReveal(results));
-      setRevealCount(results.length > 0 ? 1 : 0);
-      setPackAnim('revealed');
     }, 850);
   };
 
@@ -159,37 +203,70 @@ export const ShopModal: React.FC<ShopModalProps> = ({
     setPulledCards([]);
   };
 
-  const dailyDeals = [
-    {
-      id: 'deal_keys',
-      title: '2× Metallic Audit Keys',
-      desc: 'Guaranteed equipment & staff rolls',
-      gemCost: 90,
-      oldCost: 150,
-      reward: { key: 'metallic' as const },
-    },
-    {
-      id: 'deal_golden',
-      title: 'Golden Key + $5,000',
-      desc: 'High-tier audit chest unlock',
-      gemCost: 180,
-      oldCost: 300,
-      reward: { key: 'golden' as const, cash: 5000 },
-    },
-    {
-      id: 'deal_ledger',
-      title: 'Ledger Witch Guarantee',
-      desc: 'Instant Accounting Producer / Shards',
-      gemCost: 240,
-      oldCost: 400,
-      reward: { heroId: 'ledger_witch' },
-    },
+  // Daily deals: slot 1 fixed, slots 2–3 rotate by day of year.
+  const dayOfYear = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0).getTime()) / (24 * 3600 * 1000));
+  const slot2 = DAILY_DEAL_SLOT2[dayOfYear % DAILY_DEAL_SLOT2.length];
+  const slot3 = DAILY_DEAL_SLOT3[dayOfYear % DAILY_DEAL_SLOT3.length];
+  const dailyDeals: { id: string; label: string; gems: number; oldGems: number; kind: 'standard' | 'premium' | 'country' | 'event' | 'boost24h' | 'cash' | 'shards' }[] = [
+    { id: 'deal_standard', label: t(lang, 'standardPackTitle'), gems: 70, oldGems: STANDARD_PACK_GEMS, kind: 'standard' },
+    { id: slot2.id, label: lang === 'vi' ? slot2.labelVi : slot2.label, gems: slot2.gems, oldGems: Math.round(slot2.gems / 0.7), kind: slot2.pack },
+    { id: slot3.id, label: lang === 'vi' ? slot3.labelVi : slot3.label, gems: slot3.gems, oldGems: slot3.kind === 'boost' ? 150 : slot3.kind === 'shards' ? 40 : 80, kind: slot3.kind === 'boost' ? 'boost24h' : slot3.kind },
   ];
 
+  // Shard shop candidates: active-country heroes closest to unlock/upgrade.
+  const shardCandidates = HEROES.filter((h) => h.country === state.activeCountry)
+    .map((h) => {
+      const owned = state.ownedHeroes[h.id];
+      const have = state.heroShards[h.id] ?? 0;
+      const need = owned ? 999 : UNLOCK_SHARDS[h.rarity];
+      return { hero: h, have, gap: need - have };
+    })
+    .sort((a, b) => a.gap - b.gap)
+    .slice(0, 8);
+  const weekKey = (() => {
+    const d = new Date();
+    const day = (d.getDay() + 6) % 7;
+    d.setDate(d.getDate() - day);
+    return localDayKey(d.getTime());
+  })();
+
+  const starterOffer = SPECIAL_OFFERS.find((o) => o.kind === 'starter');
+  const starterHoursLeft =
+    state.starterOfferExpiresAt > Date.now()
+      ? Math.max(0, Math.ceil((state.starterOfferExpiresAt - Date.now()) / 3600000))
+      : 0;
+  const starterVisible = !state.starterPackBought && state.starterOfferExpiresAt > 0 && starterHoursLeft > 0;
+
+  const packButton = (
+    kind: PackKind,
+    gems: number,
+    credit: number,
+    label: string
+  ) => {
+    const canAfford = credit > 0 || state.gems >= gems;
+    return (
+      <TactileButton
+        variant={canAfford ? 'gold' : 'gray'}
+        disabled={!canAfford || packAnim === 'shaking'}
+        onClick={() => triggerPull(kind)}
+      >
+        {credit > 0 ? (
+          <span>{t(lang, 'freePackLabel')} ×{credit}</span>
+        ) : (
+          <span className="flex items-center gap-1.5">
+            <PinkGemIcon className="w-4 h-4" />
+            {gems.toLocaleString()}
+          </span>
+        )}
+        <span className="sr-only">{label}</span>
+      </TactileButton>
+    );
+  };
+
   return (
-    <WoodModal title={t(lang, 'shopTitle')} onClose={onClose} maxWidth="max-w-3xl">
+    <WoodModal title={t(lang, 'shopTitle')} onClose={onClose} maxWidth="max-w-3xl" lang={lang}>
       <div className="space-y-4">
-        {/* VIP 1-10 Banner + Avatar Frame Gallery */}
+        {/* VIP banner + frame gallery */}
         <div className="card-plum p-3 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-center gap-3 min-w-0">
@@ -212,10 +289,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   <span>{t(lang, 'nextVipLabel')} {nextVip.level}</span>
                   <span>{state.purchasedGemsTotal.toLocaleString()}/{nextVip.minGems.toLocaleString()} 💎</span>
                 </div>
-                <SegmentedBar
-                  percent={Math.min(100, (state.purchasedGemsTotal / nextVip.minGems) * 100)}
-                  segments={5}
-                />
+                <SegmentedBar percent={Math.min(100, (state.purchasedGemsTotal / nextVip.minGems) * 100)} segments={5} />
               </div>
             ) : (
               <div className="font-display font-extrabold text-[24px] text-[#FFD23F] shrink-0">👑 {t(lang, 'vipMaxed')}</div>
@@ -259,7 +333,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
           </div>
         </div>
 
-        {/* 5 Shop Tabs */}
+        {/* Tabs */}
         <div className="flex flex-wrap gap-1.5">
           {(
             [
@@ -307,21 +381,18 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                         {t(lang, 'recruitmentResults')}
                       </span>
                       <span className="font-display font-extrabold text-[22px] text-[#1CCAD8] tabular-nums">
-                        {lang === 'vi' ? `Thẻ ${revealCount}/${revealTotal}` : `Card ${revealCount}/${revealTotal}`}
+                        {t(lang, 'cardWord')} {revealCount}/{revealTotal}
                       </span>
                     </div>
 
                     <div
                       key={`reveal-stage-${revealCount}`}
-                      className={`flex flex-col sm:flex-row items-center gap-4 ${
-                        currentCard && currentCard.rarity !== 'rare' ? 'pack-stage-shake' : ''
-                      }`}
+                      className={`flex flex-col sm:flex-row items-center gap-4 ${currentCard && currentCard.rarity !== 'rare' ? 'pack-stage-shake' : ''}`}
                     >
-                      {/* Spotlight: latest flipped card (tap to flip the next one) */}
                       {currentCard && currentHero && (
                         <div
                           onClick={revealNextCard}
-                          title={lang === 'vi' ? 'Chạm để lật thẻ tiếp' : 'Tap to reveal the next card'}
+                          title={t(lang, 'tapRevealNext')}
                           className={`relative shrink-0 ${allRevealed ? '' : 'cursor-pointer'}`}
                         >
                           <div key={`flip-${revealCount}`} className={`pack-card-flip ${REVEAL_FRAME[currentCard.rarity].frame}`}>
@@ -352,29 +423,15 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                                 goldGlow={currentCard.rarity === 'legendary' || currentCard.rarity === 'heroic'}
                               />
                               <div className="font-display font-extrabold text-[24px] text-[#F4ECFF] text-stroke-sm break-words leading-tight text-center w-full">
-                                {currentHero.name}
+                                {getHeroLocalized(lang, currentHero).name}
                               </div>
                               <RoleTag role={currentHero.role} lang={lang} />
-                              <span
-                                style={{ color: REVEAL_FRAME[currentCard.rarity].color }}
-                                className="text-[20px] font-display font-extrabold uppercase leading-tight"
-                              >
+                              <span style={{ color: REVEAL_FRAME[currentCard.rarity].color }} className="text-[20px] font-display font-extrabold uppercase leading-tight">
                                 {currentCard.rarity === 'heroic' ? '★ ' : ''}{RARITY_LABELS[currentCard.rarity][lang === 'vi' ? 'vi' : 'en']}{currentCard.rarity === 'heroic' ? ' ★' : ''}
                               </span>
-                              <div className="flex items-center gap-2">
-                                <ShardIcon heroId={currentCard.heroId} rarity={currentCard.rarity} count={currentCard.shardsGained} size={52} />
-                                <span className="font-display font-extrabold text-[28px] text-[#1CCAD8] leading-tight">
-                                  +{currentCard.shardsGained} {t(lang, 'shardsLabel')}
-                                </span>
+                              <div className="font-display font-extrabold text-[28px] text-[#1CCAD8] leading-tight">
+                                +{currentCard.shardsGained} {currentCard.universal ? t(lang, 'universalShards') : t(lang, 'shardsLabel')}
                               </div>
-                              {(currentCard.universalShardsGained ?? 0) > 0 && (
-                                <div className="flex items-center gap-2">
-                                  <ShardIcon count={currentCard.universalShardsGained} size={40} />
-                                  <span className="text-[20px] font-bold text-[#E5E7EB]">
-                                    +{currentCard.universalShardsGained} {t(lang, 'universalShards')} ({t(lang, 'shardConverted')})
-                                  </span>
-                                </div>
-                              )}
                               <div className="w-full">
                                 <SegmentedBar
                                   percent={Math.min(100, Math.round((currentCard.shardsTotal / Math.max(1, currentCard.shardsNeeded)) * 100))}
@@ -392,12 +449,9 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                         </div>
                       )}
 
-                      {/* Revealed thumbnails + face-down backs + controls */}
                       <div className="flex-1 w-full space-y-3">
                         <p className="text-[22px] text-[#E9D5FF] font-semibold leading-tight text-center sm:text-left">
-                          {allRevealed
-                            ? lang === 'vi' ? 'Đã lật hết các thẻ!' : 'All cards revealed!'
-                            : lang === 'vi' ? 'Chạm vào thẻ để lật thẻ tiếp theo — độ hiếm tăng dần!' : 'Tap the card to flip the next one — rarity keeps rising!'}
+                          {allRevealed ? t(lang, 'allRevealed') : t(lang, 'tapRevealHint')}
                         </p>
                         <div className="flex flex-wrap items-start justify-center sm:justify-start gap-2">
                           {pulledCards.map((card, i) => {
@@ -411,7 +465,9 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                                   className="w-16 p-1 flex flex-col items-center gap-0.5 border-[3px] bg-[#12081F]"
                                 >
                                   <HeroPixelPortrait hero={h} size={32} isNew={!card.owned} goldGlow={card.rarity === 'legendary' || card.rarity === 'heroic'} />
-                                  <ShardIcon heroId={card.heroId} rarity={card.rarity} count={card.shardsGained} size={34} />
+                                  <span className="text-[20px] font-display font-extrabold text-[#1CCAD8] leading-tight tabular-nums">
+                                    +{card.shardsGained}🧩
+                                  </span>
                                 </div>
                               );
                             }
@@ -421,7 +477,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                                 key={`back_${i}`}
                                 onClick={revealNextCard}
                                 className={`pack-card-back w-16 h-[72px] flex items-center justify-center font-display font-extrabold text-3xl text-[#FFD23F] text-stroke-dark ${isNext ? 'cursor-pointer ring-2 ring-[#FFD23F] animate-pulse' : 'cursor-pointer opacity-80 hover:opacity-100'}`}
-                                aria-label={lang === 'vi' ? 'Thẻ chưa lật' : 'Unrevealed card'}
+                                aria-label={t(lang, 'unrevealedCard')}
                               >
                                 ?
                               </button>
@@ -432,11 +488,11 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                           {!allRevealed && (
                             <>
                               <TactileButton variant="gold" onClick={revealNextCard} className="text-[24px]">
-                                {lang === 'vi' ? 'Lật thẻ tiếp' : 'Reveal next card'}
+                                {t(lang, 'revealNext')}
                               </TactileButton>
                               {revealCount >= 1 && (
                                 <TactileButton variant="blue" onClick={revealAllCards} className="text-[24px]">
-                                  {lang === 'vi' ? 'Lật hết' : 'Reveal all'}
+                                  {t(lang, 'revealAll')}
                                 </TactileButton>
                               )}
                             </>
@@ -454,13 +510,44 @@ export const ShopModal: React.FC<ShopModalProps> = ({
               </div>
             )}
 
-            <div className="card-plum p-3 flex flex-wrap items-center justify-between gap-2 text-[24px] text-[#E9D5FF]">
-              <span className="font-bold">
-                {t(lang, 'gachaOddsHeader')}
-              </span>
-              <span className="font-display font-extrabold text-[#1CCAD8]">
-                {t(lang, 'legendaryGuaranteedIn')} {Math.max(0, 45 - state.pityLegendary)} {t(lang, 'cardsLabel')}
-              </span>
+            {/* Pity + Rates */}
+            <div className="card-plum p-3 space-y-2 text-[24px] text-[#E9D5FF]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold">{t(lang, 'gachaOddsHeader')}</span>
+                <span className="font-display font-extrabold text-[#1CCAD8]">
+                  {t(lang, 'legendaryGuaranteedIn')} {Math.max(0, 50 - state.pityLegendary)} {t(lang, 'cardsLabel')}
+                </span>
+                <TactileButton variant="blue" onClick={() => setShowRates((v) => !v)} className="!px-3 !py-1 text-[20px]">
+                  {t(lang, 'ratesBtn')}
+                </TactileButton>
+              </div>
+              {showRates && (
+                <div className="bg-[#12081F] border border-[#09040F] p-3 space-y-1 text-[20px]">
+                  <div>{t(lang, 'ratesStandard')}</div>
+                  <div>{t(lang, 'ratesPremium')}</div>
+                  <div>{t(lang, 'ratesCountry')}</div>
+                  <div>{t(lang, 'ratesEvent')}</div>
+                  <div>{t(lang, 'ratesFreeDaily')}</div>
+                  <div className="text-[#FFD23F] font-bold">
+                    {t(lang, 'pityLegendaryLabel')}: {state.pityLegendary}/50 · {t(lang, 'eventPityLabel')}: {state.eventPity}/80
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Free Daily Pack */}
+            <div className="card-plum p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h4 className="font-display font-extrabold text-lg text-[#34D399] text-stroke-sm">{t(lang, 'freeDailyTitle')}</h4>
+                <p className="text-[24px] text-[#B8A6D9]">{FREE_DAILY_CARDS} {t(lang, 'cardsLabel')} · {t(lang, 'freeDailyDesc')}</p>
+              </div>
+              <TactileButton
+                variant={freeDailyAvailable ? 'green' : 'gray'}
+                disabled={!freeDailyAvailable || packAnim === 'shaking'}
+                onClick={() => triggerPull('freeDaily')}
+              >
+                {freeDailyAvailable ? t(lang, 'claimFree') : t(lang, 'claimedToday')}
+              </TactileButton>
             </div>
 
             {/* Seasonal Event Pack */}
@@ -472,11 +559,9 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                 <div className="flex items-center gap-3">
                   {limitedHero && <HeroPixelPortrait hero={limitedHero} size={64} goldGlow />}
                   <div>
-                    <h4 className="font-display font-extrabold text-lg text-[#FFD23F] text-stroke-sm">
-                      {t(lang, 'eventPackTitle')}
-                    </h4>
+                    <h4 className="font-display font-extrabold text-lg text-[#FFD23F] text-stroke-sm">{t(lang, 'eventPackTitle')}</h4>
                     <p className="text-[24px] text-[#E9D5FF]">
-                      {t(lang, 'limitedHeroicLabel')}: {limitedHero?.name} · {EVENT_PACK_CARDS} {t(lang, 'cardsLabel')}
+                      {t(lang, 'limitedHeroicLabel')}: {limitedHero ? getHeroLocalized(lang, limitedHero).name : ''} · {EVENT_PACK_CARDS} {t(lang, 'cardsLabel')}
                     </p>
                     <p className="text-[22px] text-[#B8A6D9]">{t(lang, 'eventRatesLabel')}</p>
                   </div>
@@ -515,117 +600,217 @@ export const ShopModal: React.FC<ShopModalProps> = ({
               </div>
               {limitedHero && (
                 <div className="text-[22px] text-[#E9D5FF]">
-                  {limitedHero.name}: {state.heroShards[limitedHero.id] ?? 0}/{UNLOCK_SHARDS[limitedHero.rarity]}{' '}
-                  {t(lang, 'shardsLabel')}
+                  {getHeroLocalized(lang, limitedHero).name}: {state.heroShards[limitedHero.id] ?? 0}/{UNLOCK_SHARDS[limitedHero.rarity]} {t(lang, 'shardsLabel')}
                 </div>
               )}
             </div>
 
+            {/* Regular packs */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="card-plum p-4 flex items-center justify-between gap-3">
                 <div>
-                  <h4 className="font-display font-extrabold text-lg text-[#F4ECFF] text-stroke-sm">
-                    {t(lang, 'singlePackTitle')}
-                  </h4>
-                  <p className="text-[24px] text-[#B8A6D9]">{t(lang, 'singlePackDesc')}</p>
+                  <h4 className="font-display font-extrabold text-lg text-[#F4ECFF] text-stroke-sm">{t(lang, 'standardPackTitle')}</h4>
+                  <p className="text-[24px] text-[#B8A6D9]">{STANDARD_PACK_CARDS} {t(lang, 'cardsLabel')} · {t(lang, 'standardPackDesc')}</p>
                 </div>
-                <TactileButton
-                  variant="blue"
-                  disabled={state.gems < 90}
-                  onClick={() => triggerPull(90, 1)}
-                >
-                  <span className="flex items-center gap-1.5">
-                    <PinkGemIcon className="w-4 h-4" />
-                    90
-                  </span>
-                </TactileButton>
+                {packButton('standard', STANDARD_PACK_GEMS, state.freePacks.standard, t(lang, 'standardPackTitle'))}
               </div>
-
               <div className="relative card-gold-glow p-4 pt-7 flex flex-wrap items-center justify-between gap-3">
-                <span className="absolute -top-3 left-3 px-2 py-1 text-[20px] leading-tight font-display font-extrabold tag-new">
-                  HOT! -22%
-                </span>
+                <span className="absolute -top-3 left-3 px-2 py-1 text-[20px] leading-tight font-display font-extrabold tag-new">-10%</span>
                 <div>
-                  <h4 className="font-display font-extrabold text-lg text-[#FFD23F] text-stroke-sm">
-                    {t(lang, 'tenPackTitle')}
-                  </h4>
-                  <p className="text-[24px] text-[#E9D5FF]">{t(lang, 'tenPackDesc')}</p>
+                  <h4 className="font-display font-extrabold text-lg text-[#FFD23F] text-stroke-sm">{t(lang, 'tenPackTitle')}</h4>
+                  <p className="text-[24px] text-[#E9D5FF]">{STANDARD_PACK_CARDS * 10} {t(lang, 'cardsLabel')} · {t(lang, 'tenPackDesc')}</p>
                 </div>
-                <TactileButton
-                  variant="gold"
-                  disabled={state.gems < 700}
-                  onClick={() => triggerPull(700, 10)}
-                >
-                  <span className="flex items-center gap-1.5">
-                    <PinkGemIcon className="w-4 h-4" />
-                    700
-                  </span>
-                </TactileButton>
+                {packButton('standard10', STANDARD_X10_GEMS, 0, t(lang, 'tenPackTitle'))}
+              </div>
+              <div className="card-plum p-4 flex items-center justify-between gap-3">
+                <div>
+                  <h4 className="font-display font-extrabold text-lg text-[#F4ECFF] text-stroke-sm">{t(lang, 'premiumPackTitle')}</h4>
+                  <p className="text-[24px] text-[#B8A6D9]">{PREMIUM_PACK_CARDS} {t(lang, 'cardsLabel')} · {t(lang, 'premiumPackDesc')}</p>
+                </div>
+                {packButton('premium', PREMIUM_PACK_GEMS, state.freePacks.premium, t(lang, 'premiumPackTitle'))}
+              </div>
+              <div className="card-plum p-4 flex items-center justify-between gap-3">
+                <div>
+                  <h4 className="font-display font-extrabold text-lg text-[#F4ECFF] text-stroke-sm">{t(lang, 'countryPackTitle')}</h4>
+                  <p className="text-[24px] text-[#B8A6D9]">{COUNTRY_PACK_CARDS} {t(lang, 'cardsLabel')} · {t(lang, 'countryPackDesc')}</p>
+                </div>
+                {packButton('country', COUNTRY_PACK_GEMS, state.freePacks.country, t(lang, 'countryPackTitle'))}
+              </div>
+            </div>
+
+            {/* Shard Shop */}
+            <div className="card-plum p-3 space-y-2">
+              <div className="font-display font-extrabold text-[24px] text-[#FFD23F]">
+                {t(lang, 'shardShopTitle')} · {SHARD_SHOP_PER_BUY} {t(lang, 'shardsLabel')} · {t(lang, 'maxPerWeek')} {SHARD_SHOP_WEEKLY_LIMIT}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {shardCandidates.map(({ hero, have }) => {
+                  const price = SHARD_SHOP_PRICES[hero.rarity];
+                  const buys = state.shardShop.weekKey === weekKey ? state.shardShop.buys[hero.id] ?? 0 : 0;
+                  const soldOut = buys >= SHARD_SHOP_WEEKLY_LIMIT;
+                  return (
+                    <div key={hero.id} className="bg-[#12081F] border border-[#09040F] p-2 flex items-center justify-between gap-2">
+                      <ShardChip heroId={hero.id} count={have} size={30} />
+                      <div className="flex-1 min-w-0">
+                        <div className="text-[20px] font-bold text-[#E9D5FF] truncate">{getHeroLocalized(lang, hero).name}</div>
+                        <div className="text-[18px] text-[#B8A6D9]">{buys}/{SHARD_SHOP_WEEKLY_LIMIT}</div>
+                      </div>
+                      <TactileButton
+                        variant={!soldOut && state.gems >= price ? 'gold' : 'gray'}
+                        disabled={soldOut || state.gems < price}
+                        onClick={() => onBuyShards(hero.id)}
+                        className="!px-2.5 !py-1 text-[20px] shrink-0"
+                      >
+                        💎{price}
+                      </TactileButton>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>
         )}
 
         {tab === 'gems' && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {GEM_PACKS.map((pk) => {
-              const firstBonus = !state.purchasedProducts.includes(pk.id);
-              return (
-                <div key={pk.id} className="relative card-plum p-3 pt-6 flex flex-col justify-between gap-2">
-                  {firstBonus && (
-                    <span className="absolute -top-2 right-2 px-2 py-1 text-[18px] leading-tight font-display font-extrabold tag-new">
-                      2× FIRST BUY
-                    </span>
-                  )}
-                  <div>
-                    <div className="font-display font-extrabold text-[32px] text-[#FF8EC4] text-stroke-sm flex items-center gap-1.5">
-                      <PinkGemIcon className="w-4 h-4" />
-                      {pk.gems?.toLocaleString('en-US')} GEMS
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {GEM_PACKS.map((pk) => {
+                const firstBonus = !state.purchasedProducts.includes(pk.id);
+                return (
+                  <div key={pk.id} className="relative card-plum p-3 pt-6 flex flex-col justify-between gap-2">
+                    {firstBonus && (
+                      <span className="absolute -top-2 right-2 px-2 py-1 text-[18px] leading-tight font-display font-extrabold tag-new">
+                        2× {t(lang, 'firstBuy')}
+                      </span>
+                    )}
+                    <div>
+                      <div className="font-display font-extrabold text-[32px] text-[#FF8EC4] text-stroke-sm flex items-center gap-1.5">
+                        <PinkGemIcon className="w-4 h-4" />
+                        {((pk.gems ?? 0) * (firstBonus ? 2 : 1)).toLocaleString()} {t(lang, 'gemsWord')}
+                      </div>
+                      <div className="text-[24px] text-[#E9D5FF] font-bold mt-0.5">{pk.title}</div>
+                      <div className="text-[22px] text-[#B8A6D9]">{pk.desc}</div>
                     </div>
-                    <div className="text-[24px] text-[#E9D5FF] font-bold mt-0.5">{pk.title}</div>
-                    <div className="text-[22px] text-[#B8A6D9]">{pk.desc}</div>
+                    <TactileButton variant="blue" onClick={() => setCheckoutProduct(pk)} className="w-full text-[28px]">
+                      ${pk.priceUsd.toFixed(2)}
+                    </TactileButton>
                   </div>
+                );
+              })}
+            </div>
+
+            {/* Cash exchange: 1 Gem = 5 seconds of income */}
+            <div className="card-plum p-3 space-y-2">
+              <div className="font-display font-extrabold text-[24px] text-[#FFD23F]">{t(lang, 'cashExchangeTitle')}</div>
+              <div className="text-[20px] text-[#B8A6D9]">{t(lang, 'cashExchangeDesc')} · {formatMoney(incomePerSec)}/s</div>
+              <div className="flex flex-wrap gap-2">
+                {[10, 50, 100].map((g) => (
                   <TactileButton
-                    variant="blue"
-                    onClick={() => setCheckoutProduct(pk)}
-                    className="w-full text-[28px]"
+                    key={g}
+                    variant={state.gems >= g ? 'green' : 'gray'}
+                    disabled={state.gems < g}
+                    onClick={() => onExchangeCash(g)}
+                    className="!px-3 !py-1.5 text-[22px]"
                   >
-                    ${pk.priceUsd.toFixed(2)}
+                    💎{g} → {formatMoney(Math.round(g * 5 * incomePerSec))}
                   </TactileButton>
+                ))}
+              </div>
+            </div>
+
+            {/* Boosts */}
+            <div className="card-plum p-3 space-y-2">
+              <div className="font-display font-extrabold text-[24px] text-[#FFD23F]">{t(lang, 'boostsTitle')}</div>
+              {state.motivationBoostUntil > Date.now() && (
+                <div className="text-[20px] font-bold text-[#34D399]">
+                  {t(lang, 'boostActiveUntil')} {new Date(state.motivationBoostUntil).toLocaleTimeString()}
                 </div>
-              );
-            })}
+              )}
+              {state.offlineDoubleArmed && (
+                <div className="text-[20px] font-bold text-[#34D399]">{t(lang, 'offlineDoubleArmed')}</div>
+              )}
+              <div className="flex flex-wrap gap-2">
+                {BOOSTS.map((b) => (
+                  <TactileButton
+                    key={b.id}
+                    variant={state.gems >= b.gems ? 'gold' : 'gray'}
+                    disabled={state.gems < b.gems}
+                    onClick={() => onBuyBoost(b.id)}
+                    className="!px-3 !py-1.5 text-[22px]"
+                  >
+                    {lang === 'vi' ? b.labelVi : b.label} · 💎{b.gems}
+                  </TactileButton>
+                ))}
+              </div>
+            </div>
           </div>
         )}
 
         {tab === 'offers' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {SPECIAL_OFFERS.map((offer) => {
-              const owned =
-                (offer.kind === 'starter' && state.starterPackBought) ||
-                (offer.kind === 'monthly' && hasMonthly);
-              return (
-                <div key={offer.id} className="relative card-gold-glow p-4 flex flex-col justify-between gap-3">
-                  <div>
-                    <div className="font-display font-extrabold text-xl text-[#FFD23F] text-stroke-dark">
-                      {offer.title}
-                    </div>
-                    <p className="text-[24px] text-[#E9D5FF] mt-1">{offer.desc}</p>
-                    <p className="text-[22px] text-[#34D399] font-bold mt-1">
-                      +{vipGemsForProduct(offer).toLocaleString()} VIP 💎
-                    </p>
-                  </div>
-                  <TactileButton
-                    variant={owned ? 'gray' : 'green'}
-                    disabled={owned}
-                    onClick={() => setCheckoutProduct(offer)}
-                    className="w-full"
+          <div className="space-y-3">
+            {/* Login streak + daily missions summary */}
+            <div className="card-plum p-3 space-y-2">
+              <div className="font-display font-extrabold text-[24px] text-[#FFD23F]">
+                {t(lang, 'loginStreakTitle')} · {t(lang, 'dayWord')} {state.login.streak % 7 + 1}/7
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {LOGIN_REWARDS.map((g, i) => (
+                  <span
+                    key={i}
+                    className={`px-2 py-1 border-2 border-[#09040F] font-display font-extrabold text-[20px] ${i === state.login.streak % 7 ? 'bg-[#FFD23F] text-[#09040F]' : 'bg-[#28173F] text-[#E9D5FF]'}`}
                   >
-                    {owned ? 'ACTIVE / OWNED' : `$${offer.priceUsd.toFixed(2)}`}
-                  </TactileButton>
-                </div>
-              );
-            })}
+                    💎{g}
+                  </span>
+                ))}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {DAILY_GEM_MISSIONS.map((m) => {
+                  const prog = state.dailyMissions.counts[m.counter] ?? 0;
+                  const done = state.dailyMissions.claimed.includes(m.id);
+                  return (
+                    <div key={m.id} className="bg-[#12081F] border border-[#09040F] px-2 py-1 flex items-center justify-between text-[20px]">
+                      <span className="text-[#E9D5FF]">{lang === 'vi' ? m.labelVi : m.label}</span>
+                      <span className={done ? 'text-[#34D399] font-extrabold' : 'text-[#B8A6D9] font-bold'}>
+                        {done ? '✓' : `${Math.min(prog, m.target)}/${m.target}`} · 💎{m.gems}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {SPECIAL_OFFERS.map((offer) => {
+                const isStarter = offer.kind === 'starter';
+                const owned = isStarter ? state.starterPackBought : hasMonthly;
+                if (isStarter && !starterVisible && !state.starterPackBought) return null;
+                return (
+                  <div key={offer.id} className="relative card-gold-glow p-4 flex flex-col justify-between gap-3">
+                    <div>
+                      <div className="font-display font-extrabold text-xl text-[#FFD23F] text-stroke-dark">{offer.title}</div>
+                      <p className="text-[24px] text-[#E9D5FF] mt-1">{offer.desc}</p>
+                      <p className="text-[22px] text-[#34D399] font-bold mt-1">
+                        +{vipGemsForProduct(offer).toLocaleString()} VIP 💎
+                      </p>
+                      {isStarter && starterVisible && (
+                        <p className="text-[22px] text-[#FB7185] font-bold">⏳ {starterHoursLeft}h {t(lang, 'leftLabel')}</p>
+                      )}
+                      {!isStarter && hasMonthly && (
+                        <p className="text-[22px] text-[#34D399] font-bold">{monthlyDaysLeft} {t(lang, 'daysLeftLabel')} · +60💎/{t(lang, 'dayWord')}</p>
+                      )}
+                    </div>
+                    <TactileButton
+                      variant={owned && isStarter ? 'gray' : 'green'}
+                      disabled={owned && isStarter}
+                      onClick={() => setCheckoutProduct(offer)}
+                      className="w-full"
+                    >
+                      {owned && isStarter ? t(lang, 'ownedLabel') : `$${offer.priceUsd.toFixed(2)}`}
+                    </TactileButton>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 
@@ -636,28 +821,28 @@ export const ShopModal: React.FC<ShopModalProps> = ({
               return (
                 <div key={d.id} className="relative card-plum p-3 pt-6 flex flex-col justify-between gap-2">
                   <span className="absolute -top-2 right-2 px-2 py-1 text-[18px] leading-tight font-display font-extrabold tag-new">
-                    -40%
+                    −{Math.round((1 - d.gems / d.oldGems) * 100)}%
                   </span>
                   <div>
-                    <div className="font-display font-extrabold text-[32px] text-[#FFD23F] flex items-center gap-1">
+                    <div className="font-display font-extrabold text-[28px] text-[#FFD23F] flex items-center gap-1">
                       <Tag className="w-4 h-4 text-[#FB7185]" />
-                      {d.title}
+                      {d.label}
                     </div>
-                    <p className="text-[24px] text-[#B8A6D9] mt-1">{d.desc}</p>
+                    <p className="text-[22px] text-[#B8A6D9] mt-1">{t(lang, 'dailyDealDesc')}</p>
                   </div>
                   <TactileButton
-                    variant={bought ? 'gray' : state.gems >= d.gemCost ? 'gold' : 'gray'}
-                    disabled={bought || state.gems < d.gemCost}
-                    onClick={() => onBuyDailyDealWithGems(d.id, d.gemCost, d.reward)}
+                    variant={bought ? 'gray' : state.gems >= d.gems ? 'gold' : 'gray'}
+                    disabled={bought || state.gems < d.gems}
+                    onClick={() => onBuyDailyDeal(d.id, d.gems, d.kind)}
                     className="w-full text-[24px]"
                   >
                     {bought ? (
                       t(lang, 'soldOutToday')
                     ) : (
                       <span className="flex items-center justify-center gap-1">
-                        <span className="line-through opacity-60">{d.oldCost}</span>
+                        <span className="line-through opacity-60">{d.oldGems}</span>
                         <PinkGemIcon className="w-3.5 h-3.5" />
-                        {d.gemCost}
+                        {d.gems}
                       </span>
                     )}
                   </TactileButton>
@@ -669,16 +854,13 @@ export const ShopModal: React.FC<ShopModalProps> = ({
 
         {tab === 'pass' && (
           <div className="space-y-4">
-            {/* Premium Unlock Banner */}
             {!state.battlePass.premiumUnlocked ? (
               <div className="card-gold-glow p-3 flex flex-col sm:flex-row items-center justify-between gap-3">
                 <div>
                   <div className="font-display font-extrabold text-lg text-[#FFD23F] text-stroke-sm">
-                    SEASON 1: TAX REBELLION PASS ({state.battlePass.points} XP)
+                    {t(lang, 'battlePassTitle')} ({state.battlePass.points} {t(lang, 'pointsWord')})
                   </div>
-                  <div className="text-[24px] text-[#E9D5FF]">
-                    Tier 20 Premium Reward: {HERO_BY_ID['coffee_storm']?.name} (Heroic)!
-                  </div>
+                  <div className="text-[24px] text-[#E9D5FF]">{t(lang, 'battlePassDesc')}</div>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {BATTLE_PASS_OFFERS.map((bp) => (
@@ -688,52 +870,45 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                       onClick={() => setCheckoutProduct(bp)}
                       className="!px-3 !py-1.5 text-[24px]"
                     >
-                      {bp.kind === 'pass_premium_plus' ? 'PASS+ ($19.99)' : 'PASS ($9.99)'}
+                      {bp.title} (${bp.priceUsd.toFixed(2)})
                     </TactileButton>
                   ))}
                 </div>
               </div>
             ) : (
               <div className="card-gold-glow p-3 font-display font-extrabold text-[28px] text-[#34D399]">
-                {lang === 'vi'
-                  ? `★ VÉ CHIẾN ĐẤU CAO CẤP ĐANG KÍCH HOẠT · ĐIỂM: ${state.battlePass.points} XP`
-                  : `★ GUILD BATTLE PASS PREMIUM ACTIVE · POINTS: ${state.battlePass.points} XP`}
+                ★ {t(lang, 'battlePassActive')} · {state.battlePass.points} {t(lang, 'pointsWord')}
               </div>
             )}
 
-            {/* Seasonal Missions */}
+            {/* Daily missions (auto-granted) */}
             <div className="card-plum p-3 space-y-2">
-              <div className="font-display font-extrabold text-[24px] text-[#FFD23F]">
-                {lang === 'vi' ? 'NHIỆM VỤ MÙA GIẢI (NHẬN ĐIỂM VÉ CHIẾN ĐẤU)' : 'SEASONAL MISSIONS (EARN PASS XP)'}
-              </div>
+              <div className="font-display font-extrabold text-[24px] text-[#FFD23F]">{t(lang, 'bpDailyMissions')}</div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {BATTLE_PASS_MISSIONS.map((m) => {
-                  const prog = state.battlePass.missionsCompleted[m.id] ?? 0;
-                  const claimed = state.battlePass.missionsClaimed.includes(m.id);
-                  const ready = prog >= m.target && !claimed;
+                {BATTLE_PASS_DAILY_MISSIONS.map((m) => {
+                  const prog = state.battlePass.missionsCompleted[m.counter] ?? 0;
+                  const done = state.battlePass.missionsClaimed.includes(m.id);
                   return (
                     <div key={m.id} className="bg-[#12081F] border border-[#09040F] p-2 flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <div className="text-[24px] font-bold text-[#F4ECFF]">{m.label}</div>
+                        <div className="text-[24px] font-bold text-[#F4ECFF]">{lang === 'vi' ? m.labelVi : m.label}</div>
                         <div className="text-[20px] text-[#34D399]">
-                          {Math.min(prog, m.target)}/{m.target} · +{m.points} XP
+                          {Math.min(prog, m.target)}/{m.target} · +{m.points} {t(lang, 'pointsWord')}
                         </div>
                       </div>
-                      <TactileButton
-                        variant={ready ? 'green' : 'gray'}
-                        disabled={!ready}
-                        onClick={() => onClaimMission(m.id, m.points)}
-                        className="!px-2.5 !py-1 text-[20px]"
-                      >
-                        {claimed ? 'DONE' : ready ? 'CLAIM' : 'IN PROG'}
-                      </TactileButton>
+                      <span className={`font-display font-extrabold text-[20px] ${done ? 'text-[#34D399]' : 'text-[#B8A6D9]'}`}>
+                        {done ? `✓ ${t(lang, 'doneWord')}` : t(lang, 'inProgress')}
+                      </span>
                     </div>
                   );
                 })}
               </div>
+              <div className="text-[20px] text-[#B8A6D9]">
+                {t(lang, 'bpWeeklyNote')}: +{BATTLE_PASS_WEEKLY_POINTS} {t(lang, 'pointsWord')}
+              </div>
             </div>
 
-            {/* 20 Reward Tiers */}
+            {/* 50 reward tiers */}
             <div className="max-h-72 overflow-y-auto parchment-scroll space-y-1.5 pr-1">
               {BATTLE_PASS_TIERS.map((tier) => {
                 const unlocked = state.battlePass.points >= tier.pointsNeeded;
@@ -742,13 +917,9 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                 return (
                   <div
                     key={tier.level}
-                    className={`p-2 flex flex-wrap items-center justify-between gap-2 text-[24px] ${
-                      unlocked ? 'card-plum' : 'bg-[#12081F] border border-[#09040F] opacity-65'
-                    }`}
+                    className={`p-2 flex flex-wrap items-center justify-between gap-2 text-[24px] ${unlocked ? 'card-plum' : 'bg-[#12081F] border border-[#09040F] opacity-65'}`}
                   >
-                    <span className="font-display font-extrabold text-[#FFD23F] w-20 shrink-0">
-                      LV.{tier.level}
-                    </span>
+                    <span className="font-display font-extrabold text-[#FFD23F] w-20 shrink-0">LV.{tier.level}</span>
                     <div className="flex-1 min-w-[220px] flex flex-wrap items-center justify-between gap-2">
                       <span>{t(lang, 'freeLabel')}: {tier.freeLabel}</span>
                       <TactileButton
@@ -757,22 +928,18 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                         onClick={() => onClaimBattlePassTier(tier.level, 'free')}
                         className="!px-2 !py-0.5 text-[20px]"
                       >
-                        {freeClaimed ? 'CLAIMED' : 'CLAIM'}
+                        {freeClaimed ? t(lang, 'claimedWord') : t(lang, 'claim')}
                       </TactileButton>
                     </div>
                     <div className="flex-1 min-w-[220px] flex flex-wrap items-center justify-between gap-2 border-l border-[#3B2161] pl-2">
-                      <span className="text-[#FF8EC4]">{t(lang, 'premLabel')}: {tier.premiumShards ? t(lang, 'bpLv20Reward') : tier.premiumLabel}</span>
+                      <span className="text-[#FF8EC4]">{t(lang, 'premLabel')}: {tier.premiumLabel}</span>
                       <TactileButton
-                        variant={
-                          unlocked && state.battlePass.premiumUnlocked && !premClaimed
-                            ? 'gold'
-                            : 'gray'
-                        }
+                        variant={unlocked && state.battlePass.premiumUnlocked && !premClaimed ? 'gold' : 'gray'}
                         disabled={!unlocked || !state.battlePass.premiumUnlocked || premClaimed}
                         onClick={() => onClaimBattlePassTier(tier.level, 'premium')}
                         className="!px-2 !py-0.5 text-[20px]"
                       >
-                        {premClaimed ? 'CLAIMED' : 'CLAIM'}
+                        {premClaimed ? t(lang, 'claimedWord') : t(lang, 'claim')}
                       </TactileButton>
                     </div>
                   </div>
@@ -782,15 +949,13 @@ export const ShopModal: React.FC<ShopModalProps> = ({
           </div>
         )}
 
-        <div className="text-[22px] text-[#B8A6D9] text-center font-semibold">
-          Pool: {HEROES.length} Staff across 7 Countries · All PvE & Arena content fair and grindable.
-        </div>
+        <div className="text-[22px] text-[#B8A6D9] text-center font-semibold">{t(lang, 'shopFooterNote')}</div>
       </div>
 
-      {/* SIMULATED IN-APP BILLING SHEET */}
+      {/* Simulated in-app billing sheet (Google Play Billing replaces this on Android) */}
       {checkoutProduct && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#07030D]/85 p-4"
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-[#07030D]/85 p-4"
           onClick={() => setCheckoutProduct(null)}
         >
           <div
@@ -802,12 +967,10 @@ export const ShopModal: React.FC<ShopModalProps> = ({
               <span>{t(lang, 'inAppCheckoutTitle')}</span>
             </div>
             <div className="card-gold-glow p-3 space-y-1">
-              <div className="font-display font-extrabold text-lg text-[#FFD23F]">
-                {checkoutProduct.title}
-              </div>
+              <div className="font-display font-extrabold text-lg text-[#FFD23F]">{checkoutProduct.title}</div>
               <div className="text-[24px] text-[#E9D5FF]">{checkoutProduct.desc}</div>
               <div className="text-[24px] font-bold text-[#34D399]">
-                +{(checkoutProduct.gems ?? 0).toLocaleString()} 💎 {t(lang, 'vipPurchasedGems')} · VIP {state.vipLevel}
+                +{vipGemsForProduct(checkoutProduct).toLocaleString()} 💎 {t(lang, 'vipPurchasedGems')} · VIP {state.vipLevel}
               </div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 font-display font-extrabold text-xl">
@@ -815,11 +978,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
               <span className="text-[#FFD23F]">${checkoutProduct.priceUsd.toFixed(2)} USD</span>
             </div>
             <div className="flex flex-wrap gap-2">
-              <TactileButton
-                variant="gray"
-                onClick={() => setCheckoutProduct(null)}
-                className="flex-1 text-[24px]"
-              >
+              <TactileButton variant="gray" onClick={() => setCheckoutProduct(null)} className="flex-1 text-[24px]">
                 {t(lang, 'cancelPlacement')}
               </TactileButton>
               <TactileButton

@@ -42,10 +42,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onAvatarError,
 }) => {
   const [showLegal, setShowLegal] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<'mode-career' | 'mode-test' | 'reset' | null>(null);
   const lang = state.language;
 
+  const runConfirmed = () => {
+    if (confirmAction === 'mode-career') onSwitchMode(false);
+    else if (confirmAction === 'mode-test') onSwitchMode(true);
+    else if (confirmAction === 'reset') onResetSave();
+    setConfirmAction(null);
+  };
+
   return (
-    <WoodModal title={t(lang, 'settingsTitle')} onClose={onClose} maxWidth="max-w-lg">
+    <WoodModal title={t(lang, 'settingsTitle')} onClose={onClose} maxWidth="max-w-lg" lang={lang}>
       <div className="space-y-3.5">
         {/* Account & Cloud Save */}
         <div className="card-gold-glow p-3 space-y-2">
@@ -181,19 +189,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <div className="flex gap-2">
             <TactileButton
               variant={!state.testMode ? 'green' : 'gray'}
-              onClick={() => onSwitchMode(false)}
+              onClick={() => setConfirmAction('mode-career')}
               className="flex-1 text-[24px]"
             >
               {t(lang, 'freshCareerBtn')}
             </TactileButton>
             <TactileButton
               variant={state.testMode ? 'gold' : 'gray'}
-              onClick={() => onSwitchMode(true)}
+              onClick={() => setConfirmAction('mode-test')}
               className="flex-1 text-[24px]"
             >
               {t(lang, 'sandboxTestBtn')}
             </TactileButton>
           </div>
+          {confirmAction && confirmAction !== 'reset' && (
+            <div className="bg-[#12081F] border-2 border-[#D92B2B] p-2 space-y-2">
+              <p className="text-[22px] font-bold text-[#FB7185]">{t(lang, 'confirmModeSwitch')}</p>
+              <div className="flex gap-2">
+                <TactileButton variant="gray" onClick={() => setConfirmAction(null)} className="flex-1 text-[22px]">
+                  {t(lang, 'cancelLabel')}
+                </TactileButton>
+                <TactileButton variant="red" onClick={runConfirmed} className="flex-1 text-[22px]">
+                  {t(lang, 'confirmLabel')}
+                </TactileButton>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Billing Restore, Legal, & Save Utilities */}
@@ -214,12 +235,26 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <TactileButton variant="gold" onClick={onReplayTutorial} className="text-[24px]">
             👩‍💼 {t(lang, 'replayTutorial')}
           </TactileButton>
-          <TactileButton variant="red" onClick={onResetSave} className="text-[24px]">
+          <TactileButton variant="red" onClick={() => setConfirmAction('reset')} className="text-[24px]">
             <span className="flex items-center justify-center gap-1">
               <RotateCcw className="w-3.5 h-3.5" /> {t(lang, 'resetSave')}
             </span>
           </TactileButton>
         </div>
+
+        {confirmAction === 'reset' && (
+          <div className="bg-[#12081F] border-2 border-[#D92B2B] p-2 space-y-2">
+            <p className="text-[22px] font-bold text-[#FB7185]">{t(lang, 'confirmResetSave')}</p>
+            <div className="flex gap-2">
+              <TactileButton variant="gray" onClick={() => setConfirmAction(null)} className="flex-1 text-[22px]">
+                {t(lang, 'cancelLabel')}
+              </TactileButton>
+              <TactileButton variant="red" onClick={runConfirmed} className="flex-1 text-[22px]">
+                {t(lang, 'confirmLabel')}
+              </TactileButton>
+            </div>
+          </div>
+        )}
 
         {showLegal && (
           <div className="bg-[#12081F] border border-[#09040F] p-3 text-[22px] text-[#B8A6D9] space-y-1">
