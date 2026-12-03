@@ -9,8 +9,8 @@ import {
   RoomId,
   RoomRole,
 } from '../types/game';
-import { ROLE_SKILL, SHEET_STAFF } from './combatStats';
-import { describePassive, describeSkill } from './descriptions';
+import { EXTRA_HEROES } from './heroesExtra';
+import { HERO_STATS } from './heroStats';
 
 interface RawHeroSpec {
   nameVi?: string;
@@ -147,9 +147,8 @@ const RAW_HEROES: RawHeroSpec[] = [
     specialtyDesk: 'walnut',
     unlockLevel: 1,
     baseCost: 50,
-    skillName: 'Steel Bastion',
-    skillNameVi: 'Thành Thép',
-    nameVi: 'Cổng Thép',
+    skillName: 'Turnstile Barrier',
+    skillNameVi: 'Khiên Chắn Cổng',
     econPassive: '+20% → 32% → 48% audit bounty gold',
     econPassiveVi: '+20% → 32% → 48% vàng thưởng đợt',
     combatPassive: '-10% → 16% → 25% damage taken',
@@ -208,9 +207,8 @@ const RAW_HEROES: RawHeroSpec[] = [
     specialtyDesk: 'beech',
     unlockLevel: 2,
     baseCost: 220,
-    skillName: 'Welcome Aura',
-    skillNameVi: 'Hào Quang Chào Đón',
-    nameVi: 'Ấm Lòng',
+    skillName: 'Full Benefits',
+    skillNameVi: 'Phúc Lợi Toàn Diện',
     econPassive: '+10% → 16% → 25% room payout; Sacrifice pays 4× cycle cash',
     econPassiveVi: '+10% → 16% → 25% thu nhập; Hy sinh thưởng x4 chu kỳ',
     combatPassive: 'Heals nearby staff +2.5 → 4 HP/sec',
@@ -238,16 +236,15 @@ const RAW_HEROES: RawHeroSpec[] = [
     name: 'Ledger Witch',
     realName: 'Hannah Voss',
     country: 'global',
-    role: 'marksman',
+    role: 'mage',
     roomRole: 'producer',
-    rarity: 'legendary',
+    rarity: 'rare',
     specialtyRoom: 'accounting',
     specialtyDesk: 'oak',
     unlockLevel: 4,
     baseCost: 680,
-    skillName: 'Golden Ledger',
-    skillNameVi: 'Sổ Vàng',
-    nameVi: 'Bà Chúa Sổ Sách',
+    skillName: 'Balance Vortex',
+    skillNameVi: 'Nổ Sổ Sách',
     econPassive: '-5% → 9% → 14% room upgrade cost',
     econPassiveVi: 'Giảm 5% → 9% → 14% giá nâng phòng',
     combatPassive: '+20% → 35% → 60% spell splash by treasury',
@@ -447,16 +444,6 @@ const RAW_HEROES: RawHeroSpec[] = [
     skillNameVi: 'Lệnh Ngầm',
     appearance: { hair: '#111827', hairStyle: 'short', shirt: '#1F2937', chair: '#111827', deskItem: 'blade' },
   },
-  // === CHAPTER 1 SHEET CAST (owner skill sheet) ===
-  { id: 'gate_keeper', name: 'Gate Keeper', nameVi: 'Ông Bảo Vệ', realName: 'Old Bram', country: 'global', role: 'support', roomRole: 'fighter', rarity: 'rare', specialtyRoom: 'gate', specialtyDesk: 'walnut', unlockLevel: 1, baseCost: 40, skillName: 'Gate Rally', skillNameVi: 'Tiếp Sức Cổng', appearance: { hair: '#9CA3AF', hairStyle: 'short', shirt: '#334155', hat: 'cap', deskItem: 'shield' } },
-  { id: 'team_spirit', name: 'Team Spirit', nameVi: 'Lửa Đội', realName: 'Poppy Lane', country: 'global', role: 'marksman', roomRole: 'producer', rarity: 'rare', specialtyRoom: 'hr', specialtyDesk: 'white', unlockLevel: 2, baseCost: 160, skillName: 'Morale Boost', skillNameVi: 'Lên Tinh Thần', appearance: { hair: '#F97316', hairStyle: 'ponytail', shirt: '#FACC15', deskItem: 'donut' } },
-  { id: 'telesales', name: 'Telesales', nameVi: 'Nhân Viên Gọi Điện', realName: 'Rita Call', country: 'global', role: 'assassin', roomRole: 'fighter', rarity: 'rare', specialtyRoom: 'sales', specialtyDesk: 'oak', unlockLevel: 2, baseCost: 180, skillName: 'Closing Call', skillNameVi: 'Cuộc Gọi Chốt', appearance: { hair: '#7C4D33', hairStyle: 'bob', shirt: '#0EA5E9', headphones: true, deskItem: 'printer' } },
-  { id: 'stamp_master', name: 'Stamp Master', nameVi: 'Thần Dấu', realName: 'Hugo Stamp', country: 'global', role: 'brawler', roomRole: 'fighter', rarity: 'epic', specialtyRoom: 'admin', specialtyDesk: 'beech', unlockLevel: 4, baseCost: 950, skillName: 'Paper Storm', skillNameVi: 'Bão Giấy', appearance: { hair: '#9333EA', hairStyle: 'curly', shirt: '#6D28D9', deskItem: 'inkwell' } },
-  { id: 'deal_closer', name: 'Deal Closer', nameVi: 'Thánh Chốt Đơn', realName: 'Max Deal', country: 'global', role: 'assassin', roomRole: 'fighter', rarity: 'epic', specialtyRoom: 'sales', specialtyDesk: 'oak', unlockLevel: 5, baseCost: 1400, skillName: 'Charm Deal', skillNameVi: 'Bắt Tay Vàng', appearance: { hair: '#1E293B', hairStyle: 'short', shirt: '#B45309', deskItem: 'blade' } },
-  { id: 'code_wizard', name: 'Code Wizard', nameVi: 'Phù Thủy Code', realName: 'Ada Byte', country: 'global', role: 'mage', roomRole: 'producer', rarity: 'epic', specialtyRoom: 'it', specialtyDesk: 'white', unlockLevel: 5, baseCost: 1500, skillName: 'Firewall', skillNameVi: 'Tường Lửa', appearance: { hair: '#14B8A6', hairStyle: 'spiky', shirt: '#0F766E', glasses: true, deskItem: 'inkwell' } },
-  { id: 'strategist', name: 'Strategist', nameVi: 'Quân Sư', realName: 'Ivy Chess', country: 'global', role: 'mage', roomRole: 'producer', rarity: 'epic', specialtyRoom: 'meeting', specialtyDesk: 'walnut', unlockLevel: 6, baseCost: 1800, skillName: 'Master Plan', skillNameVi: 'Kế Hoạch Tổng', appearance: { hair: '#E2E8F0', hairStyle: 'bun', shirt: '#854D0E', glasses: true, deskItem: 'inkwell' } },
-  { id: 'viral_queen', name: 'Viral Queen', nameVi: 'Nữ Hoàng Viral', realName: 'Vera Viral', country: 'global', role: 'assassin', roomRole: 'fighter', rarity: 'legendary', specialtyRoom: 'marketing', specialtyDesk: 'beech', unlockLevel: 9, baseCost: 6800, skillName: 'Viral Wave', skillNameVi: 'Sóng Viral', appearance: { hair: '#EC4899', hairStyle: 'ponytail', shirt: '#DB2777', hat: 'crown', deskItem: 'blade' } },
-  { id: 'chief_guard', name: 'Chief Guard', nameVi: 'Trưởng Vệ Sĩ', realName: 'Marcus Vale', country: 'global', role: 'brawler', roomRole: 'fighter', rarity: 'heroic', specialtyRoom: 'vice_director', specialtyDesk: 'walnut', unlockLevel: 12, baseCost: 24000, skillName: 'Total Counter', skillNameVi: 'Phản Công Tổng Lực', appearance: { hair: '#FACC15', hairStyle: 'short', shirt: '#7F1D1D', hat: 'cap', deskItem: 'gauntlet' } },
 
   // === VIETNAM (8 Staff) ===
   { id: 'pho_striker', name: 'Pho Striker', realName: 'Minh Nguyen', country: 'vietnam', role: 'brawler', roomRole: 'fighter', rarity: 'rare', specialtyRoom: 'sales', specialtyDesk: 'oak', unlockLevel: 3, baseCost: 350, skillName: 'Bamboo Combo', skillNameVi: 'Liên Hoàn Tre', appearance: { hair: '#1E293B', shirt: '#E11D48' } },
@@ -519,20 +506,10 @@ const RAW_HEROES: RawHeroSpec[] = [
   { id: 'emerald_king', name: 'Amazon Sovereign', realName: 'Gabriel Santos', country: 'brazil', role: 'support', roomRole: 'producer', rarity: 'heroic', specialtyRoom: 'director', specialtyDesk: 'oak', unlockLevel: 14, baseCost: 31000, skillName: 'Rainforest Blessing', skillNameVi: 'Phước Lành Rừng Xanh', appearance: { hair: '#10B981', hairStyle: 'spiky', shirt: '#047857', hat: 'crown' } },
 ];
 
-export const HEROES: HeroDef[] = RAW_HEROES.map((spec, idx) => {
+export const HEROES: HeroDef[] = [...RAW_HEROES, ...EXTRA_HEROES].map((spec, idx) => {
   const base = ROLE_BASE[spec.role];
+  const table = HERO_STATS[spec.id];
   const skills = SKILL_DESCRIPTIONS[spec.role];
-  const sheet = SHEET_STAFF[spec.id];
-  // Skill/passive descriptions are generated from the same numeric constants
-  // the battle engine uses, so text numbers always match combat.
-  const genSkillEn = sheet
-    ? describeSkill(sheet.skill, sheet.stats.manaCap, 'en')
-    : describeSkill(ROLE_SKILL[spec.role], ROLE_SKILL[spec.role] ? (spec.role === 'mage' ? 18 : spec.role === 'support' ? 24 : spec.role === 'assassin' ? 28 : spec.role === 'brawler' ? 30 : spec.role === 'marksman' ? 39 : 48) : 30, 'en');
-  const genSkillVi = sheet
-    ? describeSkill(sheet.skill, sheet.stats.manaCap, 'vi')
-    : describeSkill(ROLE_SKILL[spec.role], spec.role === 'mage' ? 18 : spec.role === 'support' ? 24 : spec.role === 'assassin' ? 28 : spec.role === 'brawler' ? 30 : spec.role === 'marksman' ? 39 : 48, 'vi');
-  const genPassiveEn = sheet ? describePassive(sheet.passive, 'en') : '';
-  const genPassiveVi = sheet ? describePassive(sheet.passive, 'vi') : '';
   const fullAppearance: HeroAppearance = {
     skin: SKIN_PALETTES[idx % SKIN_PALETTES.length],
     hair: spec.appearance.hair ?? HAIR_PALETTES[idx % HAIR_PALETTES.length],
@@ -558,21 +535,21 @@ export const HEROES: HeroDef[] = RAW_HEROES.map((spec, idx) => {
     specialtyDesk: spec.specialtyDesk,
     unlockLevel: spec.unlockLevel,
     baseCost: spec.baseCost,
-    baseHp: base.hp,
-    baseAtk: base.atk,
+    baseHp: table?.hp ?? base.hp,
+    baseAtk: table?.atk ?? base.atk,
     range: base.range,
-    attackSpeed: base.aspd,
+    attackSpeed: table?.aspd ?? base.aspd,
     moveSpeed: base.moveSpeed,
-    critChance: base.crit,
-    baseIncome: base.income,
+    critChance: table?.crit ?? base.crit,
+    baseIncome: table?.income ?? base.income,
     skillName: spec.skillName,
     skillNameVi: spec.skillNameVi,
-    skillDesc: genSkillEn,
-    skillDescVi: genSkillVi,
+    skillDesc: skills.en,
+    skillDescVi: skills.vi,
     econPassive: spec.econPassive ?? skills.econ,
     econPassiveVi: spec.econPassiveVi ?? skills.econVi,
-    combatPassive: genPassiveEn || (spec.combatPassive ?? skills.combat),
-    combatPassiveVi: genPassiveVi || (spec.combatPassiveVi ?? skills.combatVi),
+    combatPassive: spec.combatPassive ?? skills.combat,
+    combatPassiveVi: spec.combatPassiveVi ?? skills.combatVi,
     appearance: fullAppearance,
   };
 });

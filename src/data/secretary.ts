@@ -25,20 +25,39 @@ export const SECRETARY_SCRIPTS: Record<string, SecretaryLine[]> = {
   hire: [
     {
       pose: 'teaching',
-      vi: 'Bước đầu tiên: thuê Ông Bảo Vệ cho phòng Bảo Vệ. Bấm vào phòng hoặc nút Nhân Sự, chọn Ông Bảo Vệ rồi bấm Xếp Chỗ.',
-      en: 'First step: hire the Gate Keeper for Security. Tap the room or the Staff button, pick him, then tap Assign.',
+      vi: 'Bước đầu tiên: thuê Cổng Thép cho phòng Bảo Vệ. Bấm nút Thuê ở thanh hướng dẫn, hoặc vào Nhân Sự chọn Cổng Thép rồi bấm Xếp Chỗ.',
+      en: 'First step: hire Iron Gate for the Security room. Tap Hire on the guide bar, or open Staff, pick Iron Gate and tap Assign.',
     },
     {
       pose: 'explaining',
-      vi: 'Có nhân viên thì phòng mới làm ra tiền và chặn được thanh tra thuế.',
-      en: 'With staff on duty, the room earns money and can block tax inspectors.',
+      vi: 'Có nhân viên thì phòng mới làm ra tiền và chặn được thanh tra thuế. Ông Bảo Vệ ở Cổng sẽ mở khóa sau.',
+      en: 'With staff on duty, the room earns money and can block tax inspectors. The Gate Keeper at the Gate unlocks later.',
     },
   ],
   collect: [
     {
       pose: 'teaching',
-      vi: 'Phòng đang làm ra tiền rồi! Tiền tích trong két của phòng — bấm nút Thu Tiền khi két đầy để đưa về quỹ công ty.',
-      en: 'The room is earning! Cash piles up in the room vault — tap Collect when it fills to move it to the company fund.',
+      vi: 'Phòng đang làm ra tiền rồi! Tiền tích trong phòng không giới hạn — bấm nút Thu Tiền bất cứ lúc nào để đưa về quỹ công ty.',
+      en: 'The room is earning! Cash piles up in the room with no limit — tap Collect any time to move it to the company fund.',
+    },
+  ],
+  audit_warning: [
+    {
+      pose: 'warning',
+      vi: 'Thanh tra thuế đang tới! Họ sẽ đánh từng phòng từ Bảo Vệ vào trong. Nhân viên ngã sẽ hồi sinh sau đợt, nhưng nếu họ xuyên qua phòng cuối thì mình thua đợt này.',
+      en: 'Tax inspectors are coming! They fight room by room from Security inward. Knocked-out staff revive after the wave, but if inspectors break through the last room, we lose this wave.',
+    },
+    {
+      pose: 'teaching',
+      vi: 'Bấm nhãn LIVE để nhảy tới phòng đang bị đánh. Máy hủy tài liệu sẽ tự kích hoạt khi địch chạm phòng cuối — dùng được 1 lần mỗi đợt.',
+      en: 'Tap the LIVE label to jump to the room under attack. The Emergency Shredder fires automatically when enemies reach the final room — once per wave.',
+    },
+  ],
+  audit_win: [
+    {
+      pose: 'celebrating',
+      vi: 'Đánh lui được rồi! Thắng đợt nhận vàng, kinh nghiệm và chìa rương. Thua cũng vẫn giữ vàng đã hạ địch, nên cứ yên tâm nâng cấp đội dần.',
+      en: 'Repelled! Winning a wave earns gold, XP and a chest key. Even on defeat you keep the gold from defeated inspectors, so keep upgrading the team.',
     },
   ],
   upgrade: [
@@ -80,13 +99,13 @@ export const SECRETARY_SCRIPTS: Record<string, SecretaryLine[]> = {
   arena: [
     {
       pose: 'explaining',
-      vi: 'Đấu Trường là nơi đấu với văn phòng đối thủ để giành cúp, từ Đồng lên Huyền Thoại.',
-      en: 'The Arena is where you battle rival offices for cups, from Bronze to Legend.',
+      vi: 'Đấu Trường là nơi đấu với văn phòng đối thủ để giành cúp, leo từ Thực Tập Sinh lên Ông Trùm Công Sở.',
+      en: 'The Arena is where you battle rival offices for cups, climbing from Intern to Office Overlord.',
     },
     {
       pose: 'teaching',
-      vi: 'Đội hình mạnh và khắc chế đúng vai trò sẽ thắng. Thua cũng không sao — cúp trừ ít thôi.',
-      en: 'A strong team with the right role counters wins. Losing is fine — it costs only a few cups.',
+      vi: 'Thắng được cướp 10% tiền đang tích của đối thủ, thua bị cướp 10% tiền của mình — nhớ thu tiền trước khi đấu! Đấu với bot chỉ nhận kinh nghiệm, đấu xếp hạng chỉ nhận cúp.',
+      en: 'Winning steals 10% of the rival’s accumulating cash; losing costs 10% of yours — collect your cash before fighting! Bot battles give XP, ranked battles give cups.',
     },
   ],
   branch: [

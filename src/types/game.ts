@@ -125,13 +125,13 @@ export interface OwnedHero {
 
 // One card drawn from a pack: cards always yield shards, never a full hero.
 export interface PackCardResult {
-  universalShardsGained?: number;
   heroId: string;
   rarity: Rarity;
   shardsGained: number;
   shardsTotal: number; // wallet total for this hero after the pull
   shardsNeeded: number; // shards required to unlock (for progress display)
   owned: boolean; // hero already unlocked before this pull
+  universal?: boolean; // maxed hero (5★ Lv20): shards converted to Universal Shards
 }
 
 export interface RoomTrapDef {
@@ -179,7 +179,20 @@ export interface RoomState {
   vaultMult: number; // multiplier on room threshold (starts 1 -> x2, x5, x50, x100)
 }
 
-export type PetId = 'biscuit' | 'pepper' | 'pico' | 'husky' | 'peacock' | 'meerkat' | 'office_cat';
+export type PetId =
+  | 'biscuit'
+  | 'pepper'
+  | 'pico'
+  | 'husky'
+  | 'peacock'
+  | 'meerkat'
+  | 'atlas'
+  | 'vang'
+  | 'liberty'
+  | 'mochi'
+  | 'bao'
+  | 'horang'
+  | 'toco';
 
 export interface PetDef {
   id: PetId;
@@ -190,6 +203,12 @@ export interface PetDef {
   incomeBonusPct: number;
   atkBonusPct: number;
   color: string;
+  rarity: Rarity;
+  countryId: CountryId;
+  unlockLevel: number; // company level (LLv) required to buy
+  priceCash: number; // base cash price (× country cost factor at purchase)
+  battleAtk: number; // pet damage per bite in Campaign/Arena (× CTF)
+  battleHp: number;
 }
 
 export type EnemyType =
@@ -199,7 +218,6 @@ export type EnemyType =
   | 'team_leader'
   | 'stamp_officer'
   | 'audit_drone'
-  | 'shredder_golem'
   | 'undercover_auditor'
   | 'red_tape_officer'
   | 'tunnel_auditor'
@@ -235,6 +253,7 @@ export type AuditChestTier = 'wooden' | 'metallic' | 'golden' | 'super';
 export interface StageWave {
   enemies: { type: EnemyType; count: number }[];
   delaySec: number;
+  flag?: 'huge' | 'final'; // banner waves (enemies.md §6.1)
 }
 
 export interface StageDef {
@@ -266,6 +285,8 @@ export interface CountryBranchState {
   lastSeenAt: number; // last time this company was active (passive accrual)
   sellCount: number; // times this chapter was sold (repeat decay)
   prestigeEarned: number; // cumulative Prestige from this chapter (cap tracking)
+  heroLevels: Record<string, number>; // per-company hero levels (reset on sale)
+  levelShardsSpent: Record<string, number>; // level-up shards spent in THIS company (refunded on sale)
 }
 
 export interface MailItem {
@@ -288,17 +309,32 @@ export interface SecretaryState {
 
 export interface BattlePlacement {
   heroId: string;
-  gx: number;
-  gy: number;
+  slot: number; // flat-stage slot 0..7 (leftmost = front line)
 }
 
-export type ArenaRank =
-  | 'Bronze'
-  | 'Silver'
-  | 'Gold'
-  | 'Platinum'
-  | 'Diamond'
-  | 'Legend';
+export type ArenaRankId =
+  | 'intern'
+  | 'junior'
+  | 'staff'
+  | 'team-leader'
+  | 'dept-manager'
+  | 'deputy-director'
+  | 'director'
+  | 'ceo'
+  | 'chairman'
+  | 'overlord';
+
+export interface ArenaRankDef {
+  id: ArenaRankId;
+  /** 1..10 — also the /rank-icons/rank-XX.png slot index. */
+  index: number;
+  cupsRequired: number;
+  nameEn: string;
+  nameVi: string;
+  material: 'bronze' | 'silver' | 'gold' | 'platinum' | 'diamond' | 'royal' | 'legendary';
+  /** Emoji fallback shown until final rank icon artwork lands. */
+  icon: string;
+}
 
 export type RelicId =
   | 'golden_charter'
@@ -342,6 +378,9 @@ export interface BattlePassState {
   claimedPremiumLevels: number[];
   missionsCompleted: Record<string, number>;
   missionsClaimed: string[];
+  seasonStart: number; // 30-day season anchor; rollover resets points/claims
+  daily: { day: string; wavePts: number; arenaPts: number }; // daily point caps
+  weeklyClaimed: string[]; // week keys whose weekly mission points were granted
 }
 
 export interface BillingProduct {
@@ -368,11 +407,14 @@ export interface ArenaDefenseLog {
   attackerPower: number;
   wonDefense: boolean;
   cupsDelta: number;
-  cashReward: number;
+  cashReward: number; // claimable reward when defense held
+  stolenCash: number; // cash stolen from stored rooms when defense fell
+  claimed: boolean;
   timestamp: number;
 }
 
 export interface GameState {
+  saveVersion: number;
   languageChosen: boolean;
   language: Language;
   introSeen: boolean;
@@ -433,9 +475,22 @@ export interface GameState {
   pityHeroic: number;
   // Shard economy
   heroShards: Record<string, number>;
-  universalShards: number;
-  seenEnemyWarnings: Record<string, boolean>;
   levelShardsSpent: Record<string, number>;
+  universalShards: Record<Rarity, number>; // from maxed-hero cards; spendable same-or-lower rarity
+  seenEnemies: EnemyType[]; // Almanac unlocks + new-enemy intro cards
+  // Retention systems
+  login: { lastDay: string; streak: number }; // 7-day login reward cycle
+  dailyMissions: { day: string; counts: Record<string, number>; claimed: string[] };
+  starterOfferExpiresAt: number; // 48h window after first audit win (0 = not started)
+  freePacks: { standard: number; premium: number; country: number; event: number };
+  freeDailyLastDay: string;
+  shardShop: { weekKey: string; buys: Record<string, number> };
+  arenaSeason: { startAt: number; index: number };
+  lastBossPackDay: string; // repeat-boss pack drop cap (1/day)
+  dailyDealsDay: string;
+  vipDailyLastDay: string; // VIP daily gems / key grant day
+  defenseSimLastAt: number; // last offline Arena raid simulation
+  offlineDoubleArmed: boolean; // Offline ×2 boost armed for next offline grant
   // Seasonal Event Pack
   eventPity: number;
   eventPacksOpened: number;

@@ -1,216 +1,195 @@
-// Pure combat math — shared by the battle engine and the logic test script.
-import { CharStats, CRIT_MULT } from '../data/combatStats';
+// Shared combat rules for BOTH combat engines (idle room sim in App.tsx and
+// Campaign/Arena battles in BattleCanvas.tsx). One source of truth for
+// mana, stacks, empowered attacks and enemy mechanics (balance.md §3,
+// characters.md, enemies.md). Skill numbers come from data/skills.ts.
 
-export interface DamageResult {
-  amount: number;
-  isCrit: boolean;
-  kind: 'physical' | 'magic';
+import { EnemyType, HeroRole } from '../types/game';
+
+// ---- Mana (balance.md §3.3): +8 landed hit / +5 when hit / +2s in wave ----
+export const MANA_ON_HIT = 8;
+export const MANA_ON_HURT = 5;
+export const MANA_PER_SEC = 2;
+
+// ---- Stacks (characters.md): max 5; +6% damage and +10% mana gain per
+// stack; decay 1 stack per 3s without landing a hit (support: heals count,
+// tank: blocks count). At 5 stacks the NEXT basic attack is empowered and
+// consumes all stacks. ----
+export const STACK_MAX = 5;
+export const STACK_DMG_PCT = 6;
+export const STACK_MANA_PCT = 10;
+export const STACK_DECAY_SEC = 3;
+
+export interface StackState {
+  stacks: number;
+  empowered: boolean;
+  lastHitAt: number; // seconds clock of the owning engine
 }
 
-/** Damage reduction from armor: armor / (armor + 100), penetration subtracts first. */
-export function mitigation(armor: number, penetration: number): number {
-  const eff = Math.max(0, armor - penetration);
-  return eff / (eff + 100);
+export function stackDamageMult(stacks: number): number {
+  return 1 + (stacks * STACK_DMG_PCT) / 100;
 }
 
-export function physicalDamage(
-  atk: number,
-  pctOfAtk: number,
-  targetArmor: number,
-  penetration: number,
-  critChance: number,
-  rng: () => number = Math.random,
-  guaranteedCrit = false
-): DamageResult {
-  const isCrit = guaranteedCrit || rng() < critChance;
-  const raw = atk * (pctOfAtk / 100) * (isCrit ? CRIT_MULT : 1);
-  const amount = Math.max(1, Math.round(raw * (1 - mitigation(targetArmor, penetration))));
-  return { amount, isCrit, kind: 'physical' };
+export function stackManaMult(stacks: number): number {
+  return 1 + (stacks * STACK_MANA_PCT) / 100;
 }
 
-export function magicDamage(
-  matk: number,
-  pctOfMatk: number,
-  targetMr: number,
-  magicPen: number,
-  critChance: number,
-  rng: () => number = Math.random,
-  guaranteedCrit = false
-): DamageResult {
-  const isCrit = guaranteedCrit || rng() < critChance;
-  const raw = matk * (pctOfMatk / 100) * (isCrit ? CRIT_MULT : 1);
-  const amount = Math.max(1, Math.round(raw * (1 - mitigation(targetMr, magicPen))));
-  return { amount, isCrit, kind: 'magic' };
-}
-
-export function healAmount(
-  healerMatk: number,
-  healPctMatk: number,
-  targetMaxHp: number,
-  targetHp: number,
-  healPctMaxHp = 0,
-  healPctMissingHp = 0
-): number {
-  const missing = Math.max(0, targetMaxHp - targetHp);
-  return Math.round(
-    healerMatk * (healPctMatk / 100) + targetMaxHp * (healPctMaxHp / 100) + missing * (healPctMissingHp / 100)
-  );
-}
-
-export function shieldAmount(maxHp: number, baseHp: number, flatBase = 0, pctMaxHp = 0): number {
-  const scaledFlat = flatBase > 0 ? Math.round(flatBase * (maxHp / Math.max(1, baseHp))) : 0;
-  return scaledFlat + Math.round(maxHp * (pctMaxHp / 100));
-}
-
-/** Apply damage through shield first. Returns hp damage dealt. */
-export function applyDamage(target: { hp: number; shield: number }, amount: number): number {
-  let rem = amount;
-  if (target.shield > 0) {
-    const absorbed = Math.min(target.shield, rem);
-    target.shield -= absorbed;
-    rem -= absorbed;
+// Register a landed basic attack (or heal/block for support/tank).
+// Returns true when this attack is the empowered one.
+export function registerStackHit(s: StackState, nowSec: number, role: HeroRole, wasCrit: boolean): boolean {
+  s.lastHitAt = nowSec;
+  if (s.empowered) {
+    s.empowered = false;
+    s.stacks = 0;
+    return true;
   }
-  target.hp -= rem;
-  return rem;
-}
-
-// ---------------------------------------------------------------------------
-// Targeting
-// ---------------------------------------------------------------------------
-
-export interface Targetable {
-  hp: number;
-  role: string;
-  gx: number;
-  gy: number;
-  stealthUntil?: number;
-}
-
-/**
- * Enemy targeting rule (owner): enemies always target non-assassin staff
- * first; assassins are targeted last, only when no other staff member in the
- * room is alive. Stealthed units are skipped while any visible target exists.
- */
-export function pickEnemyTarget<T extends Targetable>(units: T[], fromGx: number, fromGy: number, now: number): T | null {
-  const alive = units.filter((u) => u.hp > 0);
-  if (alive.length === 0) return null;
-  const visible = alive.filter((u) => !(u.stealthUntil && now < u.stealthUntil));
-  const pool = visible.length > 0 ? visible : alive;
-  const nonAssassins = pool.filter((u) => u.role !== 'assassin');
-  const finalPool = nonAssassins.length > 0 ? nonAssassins : pool;
-  let best: T | null = null;
-  let bestD = Infinity;
-  for (const u of finalPool) {
-    const d = Math.hypot(u.gx - fromGx, u.gy - fromGy);
-    if (d < bestD) {
-      bestD = d;
-      best = u;
-    }
+  s.stacks += role === 'assassin' && wasCrit ? 2 : 1;
+  if (s.stacks >= STACK_MAX) {
+    s.stacks = STACK_MAX;
+    s.empowered = true;
   }
-  return best;
+  return false;
 }
 
-/** Staff targeting: assassins hunt the lowest-HP enemy; others nearest. */
-export function pickStaffTarget<T extends { hp: number; gx: number; gy: number; stealthUntil?: number }>(
-  enemies: T[],
-  role: string,
-  fromGx: number,
-  fromGy: number,
-  now: number
-): T | null {
-  const alive = enemies.filter((e) => e.hp > 0 && !(e.stealthUntil && now < e.stealthUntil));
-  if (alive.length === 0) return null;
-  if (role === 'assassin') {
-    return alive.reduce((a, b) => (b.hp < a.hp ? b : a));
+export function decayStacks(s: StackState, nowSec: number): void {
+  if (s.stacks <= 0 || s.empowered) return;
+  if (nowSec - s.lastHitAt >= STACK_DECAY_SEC) {
+    s.stacks = Math.max(0, s.stacks - Math.floor((nowSec - s.lastHitAt) / STACK_DECAY_SEC));
+    s.lastHitAt = nowSec;
   }
-  let best: T | null = null;
-  let bestD = Infinity;
-  for (const e of alive) {
-    const d = Math.hypot(e.gx - fromGx, e.gy - fromGy);
-    if (d < bestD) {
-      bestD = d;
-      best = e;
-    }
+}
+
+// Empowered basic-attack profile per role (characters.md).
+export interface EmpoweredProfile {
+  dmgMult: number;
+  guaranteedCrit: boolean;
+  splashPct: number; // % of damage splashed to neighbors
+  splashRadiusTiles: number;
+  knockback: boolean;
+  healAoePct: number; // support: % max HP healed to allies in radius
+  healRadiusTiles: number;
+  selfShieldPct: number; // tank: % max HP shield on empowered hit
+  pierce: boolean; // marksman: hits every enemy in line
+  slowPct: number;
+  slowSec: number;
+}
+
+export function empoweredProfile(role: HeroRole): EmpoweredProfile {
+  const base: EmpoweredProfile = {
+    dmgMult: 2.0,
+    guaranteedCrit: false,
+    splashPct: 0,
+    splashRadiusTiles: 0,
+    knockback: false,
+    healAoePct: 0,
+    healRadiusTiles: 0,
+    selfShieldPct: 0,
+    pierce: false,
+    slowPct: 0,
+    slowSec: 0,
+  };
+  switch (role) {
+    case 'brawler':
+      return { ...base, splashPct: 50, splashRadiusTiles: 1, knockback: true };
+    case 'marksman':
+      return { ...base, pierce: true };
+    case 'mage':
+      return { ...base, splashPct: 60, splashRadiusTiles: 1.5, slowPct: 30, slowSec: 2 };
+    case 'support':
+      return { ...base, dmgMult: 1.0, healAoePct: 25, healRadiusTiles: 3 };
+    case 'tank':
+      return { ...base, selfShieldPct: 20, splashPct: 50, splashRadiusTiles: 1 };
+    case 'assassin':
+      return { ...base, dmgMult: 2.5, guaranteedCrit: true };
   }
-  return best;
 }
 
-// ---------------------------------------------------------------------------
-// Mana
-// ---------------------------------------------------------------------------
+// Mage basic attacks splash 60% within 1 tile (characters.md).
+export const MAGE_BASIC_SPLASH_PCT = 60;
+export const MAGE_BASIC_SPLASH_TILES = 1;
 
-export interface ManaState {
-  mana: number;
-  manaCap: number;
+// Support basic attacks also mend the weakest ally a little.
+export const SUPPORT_BASIC_HEAL_PCT = 6; // % of support max HP per basic attack
+
+// Tank aggro: enemies prefer a tank within this many tiles.
+export const TANK_AGGRO_TILES = 3;
+
+// ---- Enemy mechanics (enemies.md §2) ----
+export interface EnemyMechanicState {
+  armorTier: number; // senior_inspector crack tier 0..2
+  shieldHp: number; // stamp_officer projectile shield
+  enraged: boolean;
+  stealthed: boolean; // undercover_auditor
+  undergroundUntil: number; // tunnel_auditor
+  bindCooldownAt: number; // red_tape_officer
+  bindWarnAt: number;
+  bindTargetUid: string | null;
+  slamCooldownAt: number; // tax_officer Stamp Slam / boss phase-3 slam
+  throwCooldownAt: number; // demolition_auditor mini-sprinter throw
+  burstUntil: number; // tax_sprinter burst
+  burstCooldownAt: number;
+  healTickAt: number; // team_leader aura heal
+  bossPhase: number; // 1..3
+  elitePassive?: 'swift' | 'brutal' | 'regen' | 'armored';
 }
 
-export function gainMana(u: ManaState, amount: number): boolean {
-  u.mana = Math.min(u.manaCap, u.mana + amount);
-  return u.mana >= u.manaCap;
+export function freshMechanicState(type: EnemyType, maxHp: number, nowSec: number): EnemyMechanicState {
+  return {
+    armorTier: 0,
+    shieldHp: type === 'stamp_officer' ? Math.round(maxHp * 0.4) : 0,
+    enraged: false,
+    stealthed: type === 'undercover_auditor',
+    undergroundUntil: type === 'tunnel_auditor' ? nowSec + 0.8 : 0,
+    bindCooldownAt: nowSec + 4,
+    bindWarnAt: 0,
+    bindTargetUid: null,
+    slamCooldownAt: nowSec + 5,
+    throwCooldownAt: nowSec + 6,
+    burstUntil: 0,
+    burstCooldownAt: nowSec + 3,
+    healTickAt: nowSec + 1,
+    bossPhase: 1,
+  };
 }
 
-/** Seconds to fill mana from empty with passive regen only. */
-export function manaFillSeconds(manaCap: number, regenPerSec = 1): number {
-  return manaCap / regenPerSec;
-}
-
-// ---------------------------------------------------------------------------
-// Universal shards
-// ---------------------------------------------------------------------------
-
-export const UNIVERSAL_CONVERSION_RATE = 0.5;
-
-export function isHeroMaxed(level: number, stars: number): boolean {
-  return level >= 20 && stars >= 5;
-}
-
-/**
- * Shards gained for a maxed hero convert to universal shards at 50%.
- * Returns { heroShards, universalShards }.
- */
-export function convertOverflowShards(gained: number, maxed: boolean): { heroShards: number; universalShards: number } {
-  if (!maxed || gained <= 0) return { heroShards: gained, universalShards: 0 };
-  const universal = Math.floor(gained * UNIVERSAL_CONVERSION_RATE);
-  return { heroShards: 0, universalShards: universal };
-}
-
-/**
- * Spend shards for an upgrade: hero shards first, universal shards cover the
- * shortfall 1:1. Returns null when the player cannot afford it.
- */
-export function spendShards(
-  heroShardsOwned: number,
-  universalOwned: number,
-  needed: number
-): { heroSpent: number; universalSpent: number } | null {
-  if (heroShardsOwned + universalOwned < needed) return null;
-  const heroSpent = Math.min(heroShardsOwned, needed);
-  return { heroSpent, universalSpent: needed - heroSpent };
-}
-
-// ---------------------------------------------------------------------------
-// Warning boards
-// ---------------------------------------------------------------------------
-
-/** Enemy types in a stage's waves that still need a first-appearance warning. */
-export function pendingWarnings(
-  waveEnemyTypes: string[],
-  warningTypes: readonly string[],
-  seen: Record<string, boolean>
-): string[] {
-  const out: string[] = [];
-  for (const t of waveEnemyTypes) {
-    if (warningTypes.includes(t) && !seen[t] && !out.includes(t)) out.push(t);
+// senior_inspector armor: −30% damage above 66% HP, −15% at 33–66%, cracked below.
+export function enemyArmorMult(type: EnemyType, hp: number, maxHp: number, elitePassive?: string): number {
+  let mult = 1;
+  if (type === 'senior_inspector') {
+    const frac = maxHp > 0 ? hp / maxHp : 0;
+    mult = frac > 0.66 ? 0.7 : frac > 0.33 ? 0.85 : 1;
   }
-  return out;
+  if (elitePassive === 'armored') mult *= 0.8;
+  return mult;
 }
 
-// ---------------------------------------------------------------------------
-// Power rating (for matchmaking / UI) from full stats
-// ---------------------------------------------------------------------------
+export function isFlying(type: EnemyType): boolean {
+  return type === 'audit_drone';
+}
 
-export function powerFromStats(s: CharStats): number {
-  const dps = (s.atk * s.aspd + s.matk * s.aspd * 0.9) * (1 + s.crit * (CRIT_MULT - 1));
-  const ehp = s.hp * (1 + mitigation(s.armor, 0) + mitigation(s.mr, 0)) * 0.5 + s.hp * 0.5;
-  return Math.round(ehp * 0.35 + dps * 4.5 + s.aspd * 40);
+// tax_sprinter resists slows: half strength, half duration.
+export function slowResistMult(type: EnemyType): number {
+  return type === 'tax_sprinter' ? 0.5 : 1;
+}
+
+export const ELITE_CHANCE = 0.1;
+export const ELITE_MIN_STAGE = 6;
+export const ELITE_PASSIVES: NonNullable<EnemyMechanicState['elitePassive']>[] = ['swift', 'brutal', 'regen', 'armored'];
+
+export function rollElite(stageNum: number): EnemyMechanicState['elitePassive'] | undefined {
+  if (stageNum < ELITE_MIN_STAGE) return undefined;
+  if (Math.random() >= ELITE_CHANCE) return undefined;
+  return ELITE_PASSIVES[Math.floor(Math.random() * ELITE_PASSIVES.length)];
+}
+
+// Emergency Shredder (enemies.md §10): auto-fires when an enemy reaches the
+// boss desk line; clears the desk zone, boss takes 10% max HP + knockback.
+export const SHREDDER_BOSS_HP_PCT = 0.1;
+export const SHREDDER_KNOCKBACK_TILES = 3;
+export function shredderRebuyCost(waveGoldRewardEstimate: number): number {
+  return Math.max(30, Math.round(waveGoldRewardEstimate / 3));
+}
+
+// Boss desk HP for Campaign battles.
+export function bossDeskHp(stageNum: number, countryMult: number): number {
+  return Math.round((400 + stageNum * 40) * countryMult);
 }

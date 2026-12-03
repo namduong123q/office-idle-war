@@ -3,79 +3,136 @@ import { COUNTRIES, COUNTRY_BY_ID } from './countries';
 import { t } from '../utils/i18n';
 import type { Language } from '../types/game';
 import { HEROES } from './heroes';
+import { ENEMY_BY_ID } from './enemies';
+import { getEnemyStats } from '../utils/balance';
 
 const UNLOCK_STAGES = [3, 7, 12, 18, 24, 30];
 
+// Campaign unlock stages grant SHARDS (never full heroes, never Heroic):
+// the reward is UNLOCK_SHARDS[rarity] shards of the named hero.
 const COUNTRY_HERO_UNLOCKS: Record<CountryId, string[]> = (() => {
   const map = {} as Record<CountryId, string[]>;
   for (const c of COUNTRIES) {
-    const list = HEROES.filter((h) => h.country === c.id);
     if (c.id === 'global') {
-      // Unlock 6 iconic heroes across stages 3, 7, 12, 18, 24, 30
-      map[c.id] = [
-        'inkjet_lady',
-        'coffee_storm',
-        'ledger_witch',
-        'iron_gate',
-        'silent_blade',
-        'aegis_director',
-      ];
+      map[c.id] = ['inkjet_lady', 'ledger_witch', 'iron_gate', 'silent_blade', 'violet_shot', 'steel_umbrella'];
     } else {
-      map[c.id] = list.slice(0, 6).map((h) => h.id);
+      map[c.id] = HEROES.filter((h) => h.country === c.id && h.rarity !== 'heroic')
+        .sort((a, b) => a.unlockLevel - b.unlockLevel)
+        .slice(0, 6)
+        .map((h) => h.id);
     }
   }
   return map;
 })();
 
-function buildStageWaves(stageNum: number, isElite: boolean, isBoss: boolean): StageWave[] {
-  // Campaign wave structure: stages 1-10: 3 waves, 11-20: 4, 21-29: 5, 30: 6 + boss. Mini-bosses at 10/20.
-  const waveCount = stageNum === 30 ? 6 : stageNum >= 21 ? 5 : stageNum >= 11 ? 4 : 3;
-  const waves: StageWave[] = [];
+function enemyPool(stageNum: number): EnemyType[] {
   const pool: EnemyType[] = ['tax_officer'];
   if (stageNum >= 2) pool.push('tax_sprinter');
   if (stageNum >= 4) pool.push('senior_inspector');
   if (stageNum >= 6) pool.push('team_leader');
   if (stageNum >= 8) pool.push('stamp_officer');
   if (stageNum >= 10) pool.push('audit_drone');
-  if (stageNum >= 12) pool.push('shredder_golem');
   if (stageNum >= 13) pool.push('undercover_auditor');
   if (stageNum >= 15) pool.push('red_tape_officer');
   if (stageNum >= 17) pool.push('tunnel_auditor');
   if (stageNum >= 20) pool.push('copycat_auditor');
   if (stageNum >= 22) pool.push('demolition_auditor');
   if (stageNum >= 24) pool.push('audit_robot');
+  return pool;
+}
 
-  for (let w = 0; w < waveCount; w++) {
-    const entries: { type: EnemyType; count: number }[] = [];
-    const baseCount = Math.min(8, 2 + Math.floor((stageNum + w * 2) / 5));
-    const primary = pool[Math.min(pool.length - 1, (stageNum + w) % pool.length)];
-    entries.push({ type: primary, count: baseCount });
+// Deterministic pseudo-random from a seed so stage previews match battles.
+function seeded(seed: number): () => number {
+  let h = seed * 2654435761 % 4294967296;
+  return () => {
+    h = (h * 1664525 + 1013904223) % 4294967296;
+    return h / 4294967296;
+  };
+}
 
-    if (stageNum >= 3) {
-      const secondary = pool[(stageNum + w * 3) % pool.length];
-      if (secondary !== primary) {
-        entries.push({ type: secondary, count: Math.max(1, Math.floor(baseCount * 0.6)) });
-      }
-    }
-    if (isElite && w === waveCount - 1) {
-      // Mini-boss wave (stages 10 & 20)
-      entries.push({ type: 'audit_robot', count: 1 });
-      entries.push({ type: 'demolition_auditor', count: 1 });
-      entries.push({ type: 'senior_inspector', count: 2 });
-    } else if (stageNum >= 18 && w === waveCount - 1) {
-      entries.push({ type: 'audit_robot', count: 1 });
-      entries.push({ type: 'demolition_auditor', count: 1 });
-    }
-    if (isBoss && w === waveCount - 1) {
-      entries.push({ type: 'chief_inspector', count: 1 });
-    }
+// Wave composition by point budget (enemies.md §6.1): frontline ~55%,
+// ranged/support ~25%, specials ~20% of the budget; Huge waves ×1.5 budget,
+// Final wave ×1.6. Budget grows with stage and wave index.
+function buildWave(stageNum: number, waveIdx: number, waveCount: number, isElite: boolean, isBoss: boolean): StageWave {
+  const rand = seeded(stageNum * 100 + waveIdx * 7 + 13);
+  const pool = enemyPool(stageNum);
+  const isFinal = waveIdx === waveCount - 1;
+  const isHuge = !isFinal && stageNum >= 11 && waveIdx > 0 && waveIdx % 3 === 2;
+  let budget = 5 + stageNum * 1.6 + waveIdx * 2.2;
+  if (isHuge) budget *= 1.5;
+  if (isFinal) budget *= 1.6;
+  if (isElite && isFinal) budget *= 1.35;
 
-    waves.push({
-      enemies: entries,
-      delaySec: w === 0 ? 1.5 : 8,
-    });
+  const counts = new Map<EnemyType, number>();
+  const spend = (type: EnemyType) => {
+    const cost = ENEMY_BY_ID[type]?.costPoints ?? 1;
+    if (budget < cost) return false;
+    budget -= cost;
+    counts.set(type, (counts.get(type) ?? 0) + 1);
+    return true;
+  };
+
+  const frontline: EnemyType[] = pool.filter((tp) => ['tax_officer', 'tax_sprinter', 'senior_inspector', 'stamp_officer', 'tunnel_auditor', 'demolition_auditor'].includes(tp));
+  const ranged: EnemyType[] = pool.filter((tp) => ['team_leader', 'audit_drone', 'red_tape_officer', 'copycat_auditor'].includes(tp));
+  const specials: EnemyType[] = pool.filter((tp) => ['undercover_auditor', 'audit_robot'].includes(tp));
+
+  // Guaranteed frontline presence.
+  spend('tax_officer');
+  if (stageNum >= 2) spend('tax_sprinter');
+
+  let guard = 0;
+  while (budget >= 1 && guard < 40) {
+    guard += 1;
+    const r = rand();
+    const bucket = r < 0.55 ? frontline : r < 0.8 ? ranged : specials.length > 0 ? specials : frontline;
+    if (bucket.length === 0) continue;
+    const type = bucket[Math.floor(rand() * bucket.length)];
+    if (!spend(type)) {
+      // Try the cheapest frontline unit before giving up.
+      if (!spend('tax_officer')) break;
+    }
   }
-  return waves;
+
+  if (isElite && isFinal) {
+    counts.set('audit_robot', (counts.get('audit_robot') ?? 0) + 1);
+    counts.set('demolition_auditor', (counts.get('demolition_auditor') ?? 0) + 1);
+  }
+  if (isBoss && isFinal) {
+    counts.set('chief_inspector', 1);
+  }
+
+  return {
+    enemies: [...counts.entries()].map(([type, count]) => ({ type, count })),
+    delaySec: waveIdx === 0 ? 1.5 : 2.5,
+    flag: isFinal && waveCount > 1 ? 'final' : isHuge ? 'huge' : undefined,
+  };
+}
+
+function buildStageWaves(stageNum: number, isElite: boolean, isBoss: boolean): StageWave[] {
+  const waveCount = stageNum === 30 ? 6 : stageNum >= 21 ? 5 : stageNum >= 11 ? 4 : 3;
+  return Array.from({ length: waveCount }, (_, w) => buildWave(stageNum, w, waveCount, isElite, isBoss));
+}
+
+// Estimated enemy power of a stage (for preview vs team power).
+export function stageEnemyPower(stage: StageDef): number {
+  let power = 0;
+  for (const wave of stage.waves) {
+    for (const e of wave.enemies) {
+      const def = ENEMY_BY_ID[e.type];
+      if (!def) continue;
+      const stats = getEnemyStats(def.baseHp, def.baseAtk, stage.stageNum, stage.country, false, def.isBoss);
+      power += e.count * (stats.hp * 0.5 + stats.atk * 10);
+    }
+  }
+  return Math.round(power);
+}
+
+export function stageEnemyCounts(stage: StageDef): { type: EnemyType; count: number }[] {
+  const counts = new Map<EnemyType, number>();
+  for (const wave of stage.waves) {
+    for (const e of wave.enemies) counts.set(e.type, (counts.get(e.type) ?? 0) + e.count);
+  }
+  return [...counts.entries()].map(([type, count]) => ({ type, count }));
 }
 
 export const STAGES_BY_COUNTRY: Record<CountryId, StageDef[]> = COUNTRIES.reduce(
@@ -109,8 +166,10 @@ export const STAGES_BY_COUNTRY: Record<CountryId, StageDef[]> = COUNTRIES.reduce
         unlockHeroId,
         slotsAvailable,
         waves: buildStageWaves(s, isElite, isBoss),
+        // Display estimates; actual rewards are computed at battle end
+        // (enemy gold + win bonus; XP from kills/HP pool with 5% floor).
         rewardGold: Math.round((80 + s * 35) * c.incomeMultiplier * (isBoss ? 3 : isElite ? 1.8 : 1)),
-        rewardXp: Math.round((110 + s * 45) * (isBoss ? 2.5 : isElite ? 1.6 : 1)),
+        rewardXp: Math.round((45 + s * 18) * (isBoss ? 2.5 : isElite ? 1.6 : 1)),
         difficultyLabel,
       });
     }

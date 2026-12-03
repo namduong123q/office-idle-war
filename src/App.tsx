@@ -6,6 +6,7 @@ import {
   BillingProduct,
   CountryBranchState,
   CountryId,
+  EnemyType,
   EquipSlot,
   GameState,
   HeroDef,
@@ -19,34 +20,73 @@ import {
   StageDef,
   UpgradeBatch,
 } from './types/game';
-import { COUNTRIES } from './data/countries';
-import { getStageDisplayName } from './data/stages';
+import { COUNTRIES, COUNTRY_BY_ID, PET_BY_ID } from './data/countries';
+import { getStageDisplayName, stageEnemyCounts } from './data/stages';
 import { EQUIPMENT_CATALOG, HEROES, HERO_BY_ID } from './data/heroes';
 import { ROOMS, ROOM_BY_ID } from './data/rooms';
 import { ENEMY_BY_ID, buildScheduledAuditSquad, getScheduledChestTier } from './data/enemies';
-import { BATTLE_PASS_TIERS, GEM_PACKS, RELIC_BY_ID, VIP_GEM_THRESHOLDS, WheelSlice, computeVipLevelFromGems, vipGemsForProduct } from './data/shop';
 import {
+  BATTLE_PASS_DAILY_MISSIONS,
+  BATTLE_PASS_TIERS,
+  BATTLE_PASS_WEEKLY_POINTS,
+  BATTLE_PASS_WEEKLY_TARGET,
+  BOOSTS,
+  DAILY_GEM_MISSIONS,
+  GEM_PACKS,
+  LOGIN_REWARDS,
+  RELIC_BY_ID,
+  SHARD_SHOP_PER_BUY,
+  SHARD_SHOP_PRICES,
+  SHARD_SHOP_WEEKLY_LIMIT,
+  VIP_GEM_THRESHOLDS,
+  WheelSlice,
+  computeVipLevelFromGems,
+  vipGemsForProduct,
+} from './data/shop';
+import {
+  ARENA_CUP_LOSS,
+  ARENA_CUP_WIN,
+  ARENA_STEAL_PCT,
+  AUDIT_FIRST_DELAY_SEC,
+  AUDIT_INTERVAL_SEC,
+  COUNTRY_PACK_CARDS,
+  COUNTRY_PACK_GEMS,
+  FREE_DAILY_CARDS,
+  PREMIUM_PACK_CARDS,
+  PREMIUM_PACK_GEMS,
+  STANDARD_PACK_CARDS,
+  STANDARD_PACK_GEMS,
+  STANDARD_X10_GEMS,
+  bossIncomePerSec,
+  branchOpenCost,
   computeOfflineEarnings,
   createDefaultRooms,
   formatCycleTimer,
   formatExactMoney,
   formatMoney,
   getAssignedStaffForRoom,
+  getArenaRank,
+  getEnemyGold,
   getRoomPerson,
   normalizeRoomStaff,
   getCompanyIncomePerSec,
   getCostDiscountRatio,
   getEnemyStats,
   getHeroCombatStats,
+  getPetBonuses,
   heroRecruitCost,
   heroUpgradeCost,
   roomBatchUpgradePlan,
   roomCyclePayout,
   roomEffectiveCycleSec,
-  roomVaultThreshold,
-  roomVaultUpgradeCost,
+  roomEffectiveIncomePerSec,
+  roomUnlockCost,
+  stageWinBonusGold,
+  stageXpReward,
   trapDamage,
   trapUpgradeCost,
+  vipDailyGems,
+  vipWaveWaitMult,
   xpRequiredForLevel,
   // Shard economy
   EVENT_MILESTONES,
@@ -62,7 +102,10 @@ import {
   heroStarUpCash,
   heroStarUpShards,
   heroUnlockCash,
+  rollCountryRarity,
   rollEventRarity,
+  rollFreeDailyRarity,
+  rollPremiumRarity,
   rollRegularRarity,
   // Companies / Prestige / Relics
   bonusShards,
@@ -77,9 +120,34 @@ import {
   relicUpgradeCost,
   weeklyRewardForRank,
 } from './utils/balance';
-import { convertOverflowShards, isHeroMaxed, spendShards } from './utils/combat';
-import { detectDeviceLanguage, formatLocaleNumber, getCountryName, t } from './utils/i18n';
+import { detectDeviceLanguage, formatLocaleNumber, getCountryName, getRoomName, t } from './utils/i18n';
 import { sfx } from './utils/sound';
+import {
+  aggregatePassives,
+  computeGoldBonusPct,
+  computePassiveIncomeMult,
+  getHeroSkill,
+} from './utils/passives';
+import {
+  MANA_ON_HIT,
+  MANA_ON_HURT,
+  MANA_PER_SEC,
+  MAGE_BASIC_SPLASH_PCT,
+  MAGE_BASIC_SPLASH_TILES,
+  SHREDDER_BOSS_HP_PCT,
+  SUPPORT_BASIC_HEAL_PCT,
+  decayStacks,
+  empoweredProfile,
+  enemyArmorMult,
+  freshMechanicState,
+  isFlying,
+  registerStackHit,
+  rollElite,
+  shredderRebuyCost,
+  slowResistMult,
+  stackDamageMult,
+  stackManaMult,
+} from './utils/combat';
 import {
   LiveEnemySim,
   LiveStaffSim,
@@ -120,8 +188,22 @@ import { SecretaryGuide } from './components/SecretaryGuide';
 import { KeyRound, ShieldAlert } from 'lucide-react';
 
 const SAVE_KEY = 'office_idle_war_rooms_v3';
+export const SAVE_VERSION = 4;
 
-function createInitialState(testMode: boolean, lang: Language = detectDeviceLanguage()): GameState {
+// Local calendar day key (daily systems reset at local midnight, not UTC).
+export function localDayKey(ts: number): string {
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function freshBranchFields() {
+  return {
+    heroLevels: {} as Record<string, number>,
+    levelShardsSpent: {} as Record<string, number>,
+  };
+}
+
+export function createInitialState(testMode: boolean, lang: Language = detectDeviceLanguage()): GameState {
   const ownedHeroes: Record<string, OwnedHero> = {};
   if (testMode) {
     HEROES.forEach((h, idx) => {
@@ -164,10 +246,12 @@ function createInitialState(testMode: boolean, lang: Language = detectDeviceLang
       lastSeenAt: Date.now(),
       sellCount: 0,
       prestigeEarned: 0,
+      ...freshBranchFields(),
     };
   }
 
   return {
+    saveVersion: SAVE_VERSION,
     languageChosen: false,
     language: lang,
     introSeen: testMode,
@@ -222,12 +306,12 @@ function createInitialState(testMode: boolean, lang: Language = detectDeviceLang
     },
 
     auditStreak: 0,
-    nextAuditAt: Date.now() + 75_000,
+    nextAuditAt: Date.now() + AUDIT_FIRST_DELAY_SEC * 1000,
     homeAuditDefeatedCount: 0,
     motivationBoostUntil: 0,
     motivationSpeedUntil: 0,
     wheelSpinsToday: 0,
-    wheelLastDay: new Date().toISOString().slice(0, 10),
+    wheelLastDay: localDayKey(Date.now()),
 
     totalSpentUsd: 0,
     purchasedGemsTotal: 0,
@@ -242,9 +326,21 @@ function createInitialState(testMode: boolean, lang: Language = detectDeviceLang
     pityLegendary: 0,
     pityHeroic: 0,
     heroShards: {},
-    universalShards: 0,
-    seenEnemyWarnings: {},
     levelShardsSpent: {},
+    universalShards: { rare: 0, epic: 0, legendary: 0, heroic: 0 },
+    seenEnemies: [],
+    login: { lastDay: '', streak: 0 },
+    dailyMissions: { day: localDayKey(Date.now()), counts: {}, claimed: [] },
+    starterOfferExpiresAt: 0,
+    freePacks: { standard: 0, premium: 0, country: 0, event: 0 },
+    freeDailyLastDay: '',
+    shardShop: { weekKey: mondayWeekKey(Date.now()), buys: {} },
+    arenaSeason: { startAt: Date.now(), index: 0 },
+    lastBossPackDay: '',
+    dailyDealsDay: localDayKey(Date.now()),
+    vipDailyLastDay: '',
+    defenseSimLastAt: Date.now(),
+    offlineDoubleArmed: false,
     eventPity: 0,
     eventPacksOpened: 0,
     eventSeasonStart: Date.now(),
@@ -258,6 +354,9 @@ function createInitialState(testMode: boolean, lang: Language = detectDeviceLang
       claimedPremiumLevels: [],
       missionsCompleted: {},
       missionsClaimed: [],
+      seasonStart: Date.now(),
+      daily: { day: localDayKey(Date.now()), wavePts: 0, arenaPts: 0 },
+      weeklyClaimed: [],
     },
 
     arenaCups: testMode ? 1250 : 0,
@@ -270,6 +369,8 @@ function createInitialState(testMode: boolean, lang: Language = detectDeviceLang
             wonDefense: true,
             cupsDelta: 18,
             cashReward: 1200,
+            stolenCash: 0,
+            claimed: false,
             timestamp: Date.now() - 3600_000,
           },
         ]
@@ -279,21 +380,57 @@ function createInitialState(testMode: boolean, lang: Language = detectDeviceLang
     activeCountry: 'global',
     ownedHeroes,
     unlockedEquipment: testMode ? { eq_stapler_brass: 2, eq_mug_espresso: 2, eq_badge_union: 2 } : {},
-    unlockedPets: testMode ? ['biscuit', 'pepper', 'pico'] : ['biscuit'],
+    unlockedPets: testMode ? ['biscuit', 'pepper', 'pico'] : [],
     branches,
   };
 }
 
-// Write the active company's live rooms/cash back into its branch record.
+// Write the active company's live rooms/cash/levels back into its branch record.
 function snapshotActive(state: GameState): GameState {
   const b = state.branches[state.activeCountry];
   if (!b) return state;
+  const heroLevels: Record<string, number> = { ...(b.heroLevels ?? {}) };
+  for (const o of Object.values(state.ownedHeroes)) heroLevels[o.heroId] = o.level;
   return {
     ...state,
     branches: {
       ...state.branches,
-      [state.activeCountry]: { ...b, rooms: state.rooms, cash: state.cash, lastSeenAt: Date.now() },
+      [state.activeCountry]: {
+        ...b,
+        rooms: state.rooms,
+        cash: state.cash,
+        branchLevel: state.playerLevel,
+        branchXp: state.playerXp,
+        heroLevels,
+        levelShardsSpent: { ...state.levelShardsSpent },
+        lastSeenAt: Date.now(),
+      },
     },
+  };
+}
+
+// Switch the live view to another company: rooms, cash, company level (LLv),
+// per-company hero levels and level-shard ledger all swap with the branch.
+function switchCompanyState(state: GameState, country: CountryId): GameState {
+  const target = state.branches[country];
+  if (!target?.unlocked || target.sold || country === state.activeCountry) return state;
+  const snap = accruePassiveIncome(snapshotActive(state), Date.now());
+  const t = snap.branches[country];
+  const ownedHeroes: Record<string, OwnedHero> = {};
+  for (const [id, o] of Object.entries(snap.ownedHeroes)) {
+    ownedHeroes[id] = { ...o, level: t.heroLevels?.[id] ?? 1 };
+  }
+  return {
+    ...snap,
+    activeCountry: country,
+    rooms: t.rooms,
+    cash: t.cash,
+    playerLevel: t.branchLevel ?? 1,
+    playerXp: t.branchXp ?? 0,
+    ownedHeroes,
+    levelShardsSpent: { ...(t.levelShardsSpent ?? {}) },
+    activeRoomIndex: 1,
+    branches: { ...snap.branches, [country]: { ...t, lastSeenAt: Date.now() } },
   };
 }
 
@@ -327,11 +464,18 @@ function sellCompanyState(state: GameState, countryId: CountryId): GameState {
   if (!preview.sellable) return state;
   const branches = { ...snap.branches };
   const soldBranch = branches[countryId];
+  // Selling closes the company: a later re-open must re-grind 30/30 stages
+  // and hero levels reset to 1 (level-up shards are refunded 100% below).
   branches[countryId] = {
     ...soldBranch,
     sold: true,
     cash: 0,
     rooms: createDefaultRooms(),
+    highestStageCleared: 0,
+    branchLevel: 1,
+    branchXp: 0,
+    heroLevels: {},
+    levelShardsSpent: {},
     sellCount: (soldBranch.sellCount ?? 0) + 1,
     prestigeEarned: (soldBranch.prestigeEarned ?? 0) + preview.prestige,
   };
@@ -342,7 +486,8 @@ function sellCompanyState(state: GameState, countryId: CountryId): GameState {
     }
   }
   const heroShards = { ...snap.heroShards };
-  for (const [heroId, spent] of Object.entries(snap.levelShardsSpent)) {
+  const refundLedger = countryId === snap.activeCountry ? snap.levelShardsSpent : soldBranch.levelShardsSpent ?? {};
+  for (const [heroId, spent] of Object.entries(refundLedger)) {
     heroShards[heroId] = (heroShards[heroId] ?? 0) + spent;
   }
   const ownedHeroes = { ...snap.ownedHeroes };
@@ -354,7 +499,7 @@ function sellCompanyState(state: GameState, countryId: CountryId): GameState {
     branches,
     heroShards,
     ownedHeroes,
-    levelShardsSpent: {},
+    levelShardsSpent: countryId === snap.activeCountry ? {} : snap.levelShardsSpent,
     prestige: snap.prestige + preview.prestige,
     prestigeWeekly: snap.prestigeWeekly + preview.prestige,
     prestigeCount: snap.prestigeCount + 1,
@@ -362,7 +507,168 @@ function sellCompanyState(state: GameState, countryId: CountryId): GameState {
   };
 }
 
-function loadSavedState(): GameState {
+const ARENA_SEASON_MS = 30 * 24 * 3600 * 1000;
+const BP_SEASON_MS = 30 * 24 * 3600 * 1000;
+
+// Arena season rewards by rank tier (monetization §3.7): 50–600 gems.
+function arenaSeasonRewardGems(rankIndex: number): number {
+  return [50, 80, 120, 180, 250, 320, 400, 480, 550, 600][Math.min(9, Math.max(0, rankIndex - 1))];
+}
+
+// Battle Pass 30-day season rollover: points/claims/premium reset.
+function rollBattlePassSeason(state: GameState, now: number): GameState {
+  const bp = state.battlePass;
+  if (now - (bp.seasonStart ?? now) < BP_SEASON_MS) return state;
+  const elapsed = Math.floor((now - bp.seasonStart) / BP_SEASON_MS);
+  return {
+    ...state,
+    battlePass: {
+      premiumUnlocked: false,
+      points: 0,
+      claimedFreeLevels: [],
+      claimedPremiumLevels: [],
+      missionsCompleted: {},
+      missionsClaimed: [],
+      seasonStart: bp.seasonStart + elapsed * BP_SEASON_MS,
+      daily: { day: localDayKey(now), wavePts: 0, arenaPts: 0 },
+      weeklyClaimed: [],
+    },
+  };
+}
+
+// Arena 30-day season rollover: reward mail by rank, cups soft-reset to 50%.
+function rollArenaSeason(state: GameState, now: number): GameState {
+  const season = state.arenaSeason ?? { startAt: now, index: 0 };
+  if (now - season.startAt < ARENA_SEASON_MS) return state;
+  const elapsed = Math.floor((now - season.startAt) / ARENA_SEASON_MS);
+  const rank = getArenaRank(state.arenaCups);
+  const gems = state.arenaCups > 0 ? arenaSeasonRewardGems(rank.index) : 0;
+  return {
+    ...state,
+    arenaCups: Math.floor(state.arenaCups * 0.5),
+    arenaSeason: { startAt: season.startAt + elapsed * ARENA_SEASON_MS, index: season.index + elapsed },
+    mail:
+      gems > 0
+        ? [
+            ...state.mail,
+            {
+              id: `arena_season_${season.index}`,
+              titleEn: 'Arena Season Reward',
+              titleVi: 'Thưởng Mùa Arena',
+              bodyEn: `Season ${season.index + 1} ended at ${rank.nameEn}. Cups soft-reset to 50%.`,
+              bodyVi: `Mùa ${season.index + 1} kết thúc ở hạng ${rank.nameVi}. Cúp được giữ lại 50%.`,
+              gems,
+              claimed: false,
+              ts: now,
+            },
+          ]
+        : state.mail,
+  };
+}
+
+// Offline Arena raids: roughly one raid per 3h of absence (max 3 per check).
+// Defense power = top-5 heroes + room traps; losses steal 10% of stored cash.
+function simulateDefenseRaids(state: GameState, now: number): GameState {
+  if (state.testMode) return { ...state, defenseSimLastAt: now };
+  const elapsedH = (now - (state.defenseSimLastAt ?? now)) / 3600000;
+  if (elapsedH < 2 || Object.keys(state.ownedHeroes).length === 0) return state;
+  const raids = Math.min(3, Math.floor(elapsedH / 3));
+  if (raids <= 0) return { ...state, defenseSimLastAt: now };
+  const defensePower =
+    Object.values(state.ownedHeroes)
+      .map((o) => {
+        const h = HERO_BY_ID[o.heroId];
+        return h ? getHeroCombatStats(h, o, state.relics).power : 0;
+      })
+      .sort((a, b) => b - a)
+      .slice(0, 5)
+      .reduce((a, b) => a + b, 0) +
+    state.rooms.reduce((a, r) => a + (r.unlocked ? trapDamage(ROOM_BY_ID[r.id], r.trapLevel) : 0), 0);
+  const names = ['KenjiDev', 'MartaOps', 'PixelBoss', 'LedgerFox', 'NoodleNina', 'CaptainCash', 'SofiaRuns', 'DeskDragon', 'TuanTrade', 'MomoWorks'];
+  const logs = [...state.arenaDefenseLogs];
+  let cups = state.arenaCups;
+  let rooms = state.rooms;
+  for (let i = 0; i < raids; i++) {
+    const attackerPower = Math.max(60, Math.round(defensePower * (0.7 + Math.random() * 0.6)));
+    const won = defensePower >= attackerPower * (0.92 + Math.random() * 0.16);
+    let stolen = 0;
+    if (!won) {
+      const totalStored = rooms.reduce((a, r) => a + (r.unlocked ? Math.floor(r.storedCash ?? 0) : 0), 0);
+      stolen = Math.floor(totalStored * ARENA_STEAL_PCT);
+      if (stolen > 0 && totalStored > 0) {
+        rooms = rooms.map((r) => {
+          if (!r.unlocked) return r;
+          const share = Math.floor(((r.storedCash ?? 0) / totalStored) * stolen);
+          return { ...r, storedCash: Math.max(0, (r.storedCash ?? 0) - share) };
+        });
+      }
+      cups = Math.max(0, cups - ARENA_CUP_LOSS);
+    } else {
+      cups += 12;
+    }
+    logs.unshift({
+      id: `raid_${now}_${i}`,
+      attackerName: names[Math.floor(Math.random() * names.length)],
+      attackerPower,
+      wonDefense: won,
+      cupsDelta: won ? 12 : -ARENA_CUP_LOSS,
+      cashReward: won ? Math.round(120 + attackerPower * 0.4) : 0,
+      stolenCash: stolen,
+      claimed: false,
+      timestamp: now - Math.floor(Math.random() * elapsedH * 3600000),
+    });
+  }
+  return { ...state, rooms, arenaCups: cups, arenaDefenseLogs: logs.slice(0, 30), defenseSimLastAt: now };
+}
+
+// Daily grants on local-day rollover: login reward, Monthly Card 60 gems,
+// VIP daily gems (+ key at VIP4+ via gems table), deal/mission resets.
+function applyDailySystems(state: GameState, now: number): { state: GameState; notices: string[] } {
+  const today = localDayKey(now);
+  const notices: string[] = [];
+  let next = state;
+  // Login streak (7-day cycle)
+  if (next.login.lastDay !== today && !next.testMode) {
+    const yesterday = localDayKey(now - 86400000);
+    const streak = next.login.lastDay === yesterday ? (next.login.streak % 7) + 1 : 1;
+    const gems = LOGIN_REWARDS[streak - 1];
+    next = { ...next, gems: next.gems + gems, login: { lastDay: today, streak } };
+    notices.push(`login:${gems}`);
+  }
+  // Monthly Card daily gems (catch-up for missed days, max 30 grants per card)
+  if (next.monthlyCardExpiresAt > now && next.monthlyCardLastClaimDay !== today) {
+    const last = next.monthlyCardLastClaimDay ? new Date(`${next.monthlyCardLastClaimDay}T00:00:00`).getTime() : now - 86400000;
+    const days = Math.min(30, Math.max(1, Math.round((now - last) / 86400000)));
+    next = { ...next, gems: next.gems + 60 * days, monthlyCardLastClaimDay: today };
+    notices.push(`monthly:${60 * days}`);
+  }
+  // VIP daily gems
+  const vipGems = vipDailyGems(next.vipLevel);
+  if (vipGems > 0 && next.vipDailyLastDay !== today) {
+    next = { ...next, gems: next.gems + vipGems, vipDailyLastDay: today };
+    notices.push(`vip:${vipGems}`);
+  }
+  // Resets
+  if (next.dailyDealsDay !== today) {
+    next = { ...next, dailyDealsDay: today, dailyDealsPurchased: [] };
+  }
+  if (next.dailyMissions.day !== today) {
+    next = { ...next, dailyMissions: { day: today, counts: {}, claimed: [] } };
+  }
+  if (next.battlePass.daily.day !== today) {
+    next = { ...next, battlePass: { ...next.battlePass, daily: { day: today, wavePts: 0, arenaPts: 0 }, missionsCompleted: {}, missionsClaimed: [] } };
+  }
+  if (next.wheelLastDay !== today) {
+    next = { ...next, wheelSpinsToday: 0, wheelLastDay: today };
+  }
+  const wk = mondayWeekKey(now);
+  if (next.shardShop.weekKey !== wk) {
+    next = { ...next, shardShop: { weekKey: wk, buys: {} } };
+  }
+  return { state: next, notices };
+}
+
+export function loadSavedState(): GameState {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return createInitialState(false); // Fresh Career by default!
@@ -422,6 +728,12 @@ for (const c of COUNTRIES) {
   b.lastSeenAt = b.lastSeenAt ?? nowTs;
   b.sellCount = b.sellCount ?? 0;
   b.prestigeEarned = b.prestigeEarned ?? 0;
+  b.equippedPets = b.equippedPets ?? [];
+  b.highestStageCleared = b.highestStageCleared ?? 0;
+  b.branchLevel = b.branchLevel ?? 1;
+  b.branchXp = b.branchXp ?? 0;
+  b.heroLevels = b.heroLevels ?? {};
+  b.levelShardsSpent = b.levelShardsSpent ?? {};
 }
 // --- Prestige weekly rollover: last week's reward arrives by mail ---
 let prestigeWeekly = parsed.prestigeWeekly ?? 0;
@@ -466,8 +778,39 @@ const recomputedVipLevel = computeVipLevelFromGems(basePurchasedGems);
 const migratedState: GameState = {
   ...freshState,
   ...parsed,
-  wheelSpinsToday: (parsed.wheelLastDay ?? '') === new Date(nowTs).toISOString().slice(0, 10) ? parsed.wheelSpinsToday ?? 0 : 0,
-  wheelLastDay: new Date(nowTs).toISOString().slice(0, 10),
+  saveVersion: SAVE_VERSION,
+  // Deep-merged nested records (shallow spread would drop new sub-fields).
+  account: { ...freshState.account, ...(parsed.account ?? {}) },
+  keys: { ...freshState.keys, ...(parsed.keys ?? {}) },
+  relics: { ...freshState.relics, ...(parsed.relics ?? {}) },
+  secretary: { seen: { ...(parsed.secretary?.seen ?? {}) }, skipped: parsed.secretary?.skipped ?? false },
+  battlePass: {
+    ...freshState.battlePass,
+    ...(parsed.battlePass ?? {}),
+    daily: { ...freshState.battlePass.daily, ...(parsed.battlePass?.daily ?? {}) },
+    seasonStart: parsed.battlePass?.seasonStart ?? nowTs,
+    weeklyClaimed: parsed.battlePass?.weeklyClaimed ?? [],
+  },
+  universalShards: { ...freshState.universalShards, ...(parsed.universalShards ?? {}) },
+  seenEnemies: parsed.seenEnemies ?? [],
+  login: { ...freshState.login, ...(parsed.login ?? {}) },
+  dailyMissions: { ...freshState.dailyMissions, ...(parsed.dailyMissions ?? {}) },
+  starterOfferExpiresAt: parsed.starterOfferExpiresAt ?? 0,
+  freePacks: { ...freshState.freePacks, ...(parsed.freePacks ?? {}) },
+  freeDailyLastDay: parsed.freeDailyLastDay ?? '',
+  shardShop: { ...freshState.shardShop, ...(parsed.shardShop ?? {}) },
+  arenaSeason: { ...freshState.arenaSeason, ...(parsed.arenaSeason ?? {}) },
+  lastBossPackDay: parsed.lastBossPackDay ?? '',
+  dailyDealsDay: parsed.dailyDealsDay ?? localDayKey(nowTs),
+  vipDailyLastDay: parsed.vipDailyLastDay ?? '',
+  defenseSimLastAt: parsed.defenseSimLastAt ?? nowTs,
+  offlineDoubleArmed: parsed.offlineDoubleArmed ?? false,
+  arenaDefenseLogs: (parsed.arenaDefenseLogs ?? []).map((l) => ({ ...l, stolenCash: l.stolenCash ?? 0, claimed: l.claimed ?? (l.cashReward ?? 0) <= 0 })),
+  // Legacy accumulatedCash was folded into the gate room above; zero it so
+  // the fold does not repeat (and multiply money) on every load.
+  accumulatedCash: 0,
+  wheelSpinsToday: (parsed.wheelLastDay ?? '') === localDayKey(nowTs) ? parsed.wheelSpinsToday ?? 0 : 0,
+  wheelLastDay: localDayKey(nowTs),
   rooms: relockedActive ? branches.global.rooms : migratedRooms,
   cash: relockedActive ? branches.global.cash ?? 0 : parsed.cash ?? freshState.cash,
   activeCountry: activeCountryId,
@@ -476,8 +819,6 @@ const migratedState: GameState = {
   ownedHeroes: migratedOwned,
   heroShards,
   levelShardsSpent: parsed.levelShardsSpent ?? {},
-  universalShards: parsed.universalShards ?? 0,
-  seenEnemyWarnings: parsed.seenEnemyWarnings ?? {},
   eventPity,
   eventPacksOpened,
   eventSeasonStart,
@@ -495,10 +836,41 @@ const migratedState: GameState = {
   vipFrameId: Math.min(parsed.vipFrameId ?? recomputedVipLevel, recomputedVipLevel),
   titleId: parsed.titleId ?? '',
   mail,
-  secretary: parsed.secretary ?? { seen: {}, skipped: false },
 };
+// --- Per-company progression migration: seed branch hero levels / LLv ---
+{
+  const activeBranch = migratedState.branches[migratedState.activeCountry];
+  if (activeBranch && Object.keys(activeBranch.heroLevels ?? {}).length === 0) {
+    const seeded: Record<string, number> = {};
+    for (const o of Object.values(migratedState.ownedHeroes)) seeded[o.heroId] = o.level;
+    activeBranch.heroLevels = seeded;
+    activeBranch.branchLevel = parsed.playerLevel ?? 1;
+    activeBranch.branchXp = parsed.playerXp ?? 0;
+    activeBranch.levelShardsSpent = { ...(parsed.levelShardsSpent ?? {}) };
+  }
+  for (const c of COUNTRIES) {
+    const b = migratedState.branches[c.id];
+    if (!b) continue;
+    b.heroLevels = b.heroLevels ?? {};
+    b.levelShardsSpent = b.levelShardsSpent ?? {};
+    if (c.id !== migratedState.activeCountry && b.unlocked && !b.sold && Object.keys(b.heroLevels).length === 0) {
+      // Legacy saves earned with global hero levels everywhere: seed them so
+      // kept companies do not collapse to level 1 on migration.
+      const seeded: Record<string, number> = {};
+      for (const o of Object.values(migratedState.ownedHeroes)) seeded[o.heroId] = o.level;
+      b.heroLevels = seeded;
+    }
+  }
+  migratedState.playerLevel = activeBranch?.branchLevel ?? migratedState.playerLevel;
+  migratedState.playerXp = activeBranch?.branchXp ?? migratedState.playerXp;
+  migratedState.levelShardsSpent = { ...(activeBranch?.levelShardsSpent ?? {}) };
+}
+// Season rollovers + daily grants + offline Arena raids, then passive income.
+let finalState = rollArenaSeason(rollBattlePassSeason(migratedState, nowTs), nowTs);
+finalState = applyDailySystems(finalState, nowTs).state;
+finalState = simulateDefenseRaids(finalState, nowTs);
 // Kept (non-active) companies earned 50% while away, capped 12h (24h with Monthly Card).
-return accruePassiveIncome(migratedState, nowTs);
+return accruePassiveIncome(finalState, nowTs);
           } catch {
     return createInitialState(false);
   }
@@ -513,10 +885,11 @@ export default function App() {
     const changed = Object.values(state.ownedHeroes).some((o) => normalized[o.heroId]?.assignedRoomId !== o.assignedRoomId);
     if (changed) setState((prev) => ({ ...prev, ownedHeroes: normalizeRoomStaff(prev.ownedHeroes) }));
   }, [state.ownedHeroes]);
-  const [enteredGame, setEnteredGame] = useState<boolean>(() => {
-    const s = loadSavedState();
-    return s.testMode || (s.languageChosen && s.account.loggedIn && s.introSeen);
-  });
+  const [enteredGame, setEnteredGame] = useState<boolean>(
+    // Returning players still pass the splash → title → Continue screen;
+    // only the optional sandbox test mode jumps straight in.
+    () => state.testMode
+  );
 
   const [modalStack, setModalStack] = useState<ActiveModal[]>([]);
   const activeModal: ActiveModal = modalStack[modalStack.length - 1] ?? null;
@@ -530,6 +903,8 @@ export default function App() {
     tab: 'staff' | 'trap';
   } | null>(null);
   const [activeBattle, setActiveBattle] = useState<BattleLaunchConfig | null>(null);
+  const activeBattleRef = useRef<BattleLaunchConfig | null>(null);
+  activeBattleRef.current = activeBattle;
   const [offlinePopup, setOfflinePopup] = useState<{
     earned: number;
     hours: number;
@@ -558,12 +933,22 @@ export default function App() {
     isMega: boolean;
     streakTarget: number;
     goldEarned: number;
+    kills: number;
+    totalEnemyHp: number;
+    earlyCall: boolean;
+    shredderCharges: number;
+    waveGoldEstimate: number;
   }>({
     active: false,
     pendingSubWaves: [],
     isMega: false,
     streakTarget: 1,
     goldEarned: 0,
+    kills: 0,
+    totalEnemyHp: 0,
+    earlyCall: false,
+    shredderCharges: 1,
+    waveGoldEstimate: 100,
   });
 
   const stateRef = useRef(state);
@@ -572,29 +957,51 @@ export default function App() {
 
   const lang = state.language;
   const branch = state.branches[state.activeCountry];
-  const incomePerSec = useMemo(() => getCompanyIncomePerSec(state), [state]);
+  const incomePerSec = useMemo(() => getCompanyIncomePerSec(state, computePassiveIncomeMult(state)), [state]);
+  const totalStoredCash = useMemo(
+    () => state.rooms.reduce((sum, r) => sum + (r.unlocked ? Math.floor(r.storedCash ?? 0) : 0), 0),
+    [state.rooms]
+  );
 
   useEffect(() => {
-    sfx.enabled = state.soundEnabled;
+    sfx.setEnabled(state.soundEnabled);
     sfx.sfxVolume = state.sfxVolume / 100;
-    sfx.musicVolume = state.musicVolume / 100;
+    sfx.setMusicVolume(state.musicVolume / 100);
   }, [state.soundEnabled, state.sfxVolume, state.musicVolume]);
+
+  // Background music starts once the player enters the game (autoplay-safe:
+  // the Continue tap is the user gesture that unlocks the AudioContext).
+  useEffect(() => {
+    if (enteredGame && state.soundEnabled && state.musicVolume > 0) {
+      sfx.startMusic();
+    } else {
+      sfx.stopMusic();
+    }
+  }, [enteredGame, state.soundEnabled, state.musicVolume]);
 
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 2500);
   };
 
-  // Sync live patrolling staff objects whenever ownedHeroes / rooms change
+  // Sync live patrolling staff objects whenever ownedHeroes / rooms change.
+  // Combat stats include passive bonuses (team aggregation) + pet ATK.
   useEffect(() => {
     const existingMap = new Map(staffSimsRef.current.map((s) => [s.heroId, s]));
     const nextList: LiveStaffSim[] = [];
+    const staffEntries = Object.values(state.ownedHeroes)
+      .filter((o) => o.assignedRoomId)
+      .map((o) => ({ def: HERO_BY_ID[o.heroId], owned: o }))
+      .filter((x): x is { def: HeroDef; owned: OwnedHero } => Boolean(x.def));
+    const agg = aggregatePassives(staffEntries);
+    const petAtkPct = getPetBonuses(state).atkPct;
     for (const owned of Object.values(state.ownedHeroes)) {
       if (!owned.assignedRoomId) continue;
       const roomDef = ROOM_BY_ID[owned.assignedRoomId];
       const heroDef = HERO_BY_ID[owned.heroId];
       if (!roomDef || !heroDef) continue;
-      const stats = getHeroCombatStats(heroDef, owned, state.relics);
+      const bonuses = { ...(agg.perHero[owned.heroId] ?? {}), atkPct: Math.min(50, (agg.perHero[owned.heroId]?.atkPct ?? 0) + petAtkPct) };
+      const stats = getHeroCombatStats(heroDef, owned, state.relics, bonuses);
       const maxHp = stats.hp;
       const atk = stats.atk;
 
@@ -608,45 +1015,71 @@ export default function App() {
           rangePx: Math.max(46, stats.range * 54),
           aspd: stats.aspd,
           crit: stats.crit,
+          critDmg: stats.critDmg,
+          manaGainMult: stats.manaGainMult,
+          dmgTakenMult: stats.dmgTakenMult,
+          healMult: stats.healMult,
+          skillDmgMult: stats.skillDmgMult,
           isSacrifice: heroDef.roomRole === 'sacrifice',
         });
       } else {
         nextList.push({
           heroId: owned.heroId,
           roomId: owned.assignedRoomId,
-x: STAGE_STAFF_X,
-y: STAGE_BASELINE_Y,
-vx: 0,
-dir: -1,
+          x: STAGE_STAFF_X,
+          y: STAGE_BASELINE_Y,
+          vx: 0,
+          dir: -1,
           hp: maxHp,
           maxHp,
           atk,
           rangePx: Math.max(46, stats.range * 54),
           aspd: stats.aspd,
           crit: stats.crit,
+          critDmg: stats.critDmg,
           mana: 0,
           stacks: 0,
+          empowered: false,
+          lastHitAt: 0,
           cooldown: 0.2,
           knockedOut: false,
           isSacrifice: heroDef.roomRole === 'sacrifice',
           hitFlashUntil: 0,
           attackAnimUntil: 0,
+          castUntil: 0,
+          stunUntil: 0,
+          boundUntil: 0,
           shield: 0,
+          shieldUntil: 0,
+          tauntUntil: 0,
+          buffAspdPct: 0,
+          buffUntil: 0,
+          manaGainMult: stats.manaGainMult,
+          dmgTakenMult: stats.dmgTakenMult,
+          healMult: stats.healMult,
+          skillDmgMult: stats.skillDmgMult,
+          patrolHomeX: STAGE_STAFF_X,
         });
       }
     }
     staffSimsRef.current = nextList;
-  }, [state.ownedHeroes, state.relics.iron_contract]);
+  }, [state.ownedHeroes, state.relics, state.branches]);
 
-  // Check offline earnings on boot
+  // Offline earnings are granted immediately at boot (closing the popup can
+  // never lose them); the popup is informational only.
+  const offlineGrantedRef = useRef(false);
   useEffect(() => {
+    if (!enteredGame || offlineGrantedRef.current) return;
+    offlineGrantedRef.current = true;
     const now = Date.now();
     const elapsedSec = Math.floor((now - state.lastActiveTimestamp) / 1000);
-    if (enteredGame && elapsedSec >= 30) {
+    if (elapsedSec >= 30) {
       const { earned, cappedSeconds, rate } = computeOfflineEarnings(incomePerSec, elapsedSec, state);
-      if (earned >= 5) {
+      const total = state.offlineDoubleArmed ? earned * 2 : earned;
+      if (total >= 5) {
+        setState((p) => ({ ...p, cash: p.cash + total, offlineDoubleArmed: false }));
         setOfflinePopup({
-          earned,
+          earned: total,
           hours: Number((cappedSeconds / 3600).toFixed(1)),
           ratePct: Math.round(rate * 100),
         });
@@ -654,24 +1087,34 @@ dir: -1,
     }
   }, [enteredGame]);
 
-  // Autosave with Cloud Sync pulse
+  // Autosave with Cloud Sync pulse + save on tab hide/close.
+  const saveNow = () => {
+    try {
+      const snap = snapshotActive(stateRef.current);
+      localStorage.setItem(
+        SAVE_KEY,
+        JSON.stringify({
+          ...snap,
+          lastActiveTimestamp: Date.now(),
+          account: { ...snap.account, cloudStatus: 'saved', lastSyncAt: Date.now() },
+        })
+      );
+    } catch {
+      showToast(t(stateRef.current.language, 'saveStorageFull'));
+    }
+  };
   useEffect(() => {
-    const saveTimer = setInterval(() => {
-      try {
-        const snap = snapshotActive(stateRef.current);
-        localStorage.setItem(
-          SAVE_KEY,
-          JSON.stringify({
-            ...snap,
-            lastActiveTimestamp: Date.now(),
-            account: { ...snap.account, cloudStatus: 'saved', lastSyncAt: Date.now() },
-          })
-        );
-      } catch {
-        // ignore quota errors
-      }
-    }, 1500);
-    return () => clearInterval(saveTimer);
+    const saveTimer = setInterval(saveNow, 1500);
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') saveNow();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('beforeunload', saveNow);
+    return () => {
+      clearInterval(saveTimer);
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('beforeunload', saveNow);
+    };
   }, []);
 
   const grantXp = (prev: GameState, xpGain: number): GameState => {
@@ -684,18 +1127,89 @@ dir: -1,
     return { ...prev, playerLevel: lv, playerXp: xp };
   };
 
-  const bumpMission = (prev: GameState, missionId: string, delta: number): GameState => ({
+  // Daily counters drive Battle Pass daily missions (auto-granted points)
+  // and daily gem missions (auto-granted gems). Legacy mission ids map onto
+  // counters so older call sites keep working.
+  const LEGACY_MISSION_COUNTER: Record<string, string> = {
+    m_collect: 'collect',
+    m_upgrade: 'upgrade',
+    m_audit: 'auditWin',
+    m_stage: 'stageWin',
+    m_wheel: 'wheel',
+  };
+
+  const grantBpPoints = (prev: GameState, points: number): GameState => ({
     ...prev,
-    battlePass: {
-      ...prev.battlePass,
-      missionsCompleted: {
-        ...prev.battlePass.missionsCompleted,
-        [missionId]: (prev.battlePass.missionsCompleted[missionId] ?? 0) + delta,
-      },
-    },
+    battlePass: { ...prev.battlePass, points: prev.battlePass.points + points },
   });
 
-  const launchAuditWave = () => {
+  const bumpDaily = (prev: GameState, counter: string, delta: number): GameState => {
+    const today = localDayKey(Date.now());
+    let next: GameState =
+      prev.dailyMissions.day === today
+        ? prev
+        : { ...prev, dailyMissions: { day: today, counts: {}, claimed: [] } };
+    const counts = { ...next.dailyMissions.counts, [counter]: (next.dailyMissions.counts[counter] ?? 0) + delta };
+    const claimed = [...next.dailyMissions.claimed];
+    let gems = next.gems;
+    for (const m of DAILY_GEM_MISSIONS) {
+      if (m.counter === counter && counts[counter] >= m.target && !claimed.includes(m.id)) {
+        claimed.push(m.id);
+        gems += m.gems;
+      }
+    }
+    next = { ...next, gems, dailyMissions: { day: today, counts, claimed } };
+    // Battle Pass daily missions: points granted once when the target is met.
+    const wk = mondayWeekKey(Date.now());
+    const weeklyKey = `weekly:${wk}`;
+    const bpCounts = {
+      ...next.battlePass.missionsCompleted,
+      [counter]: (next.battlePass.missionsCompleted[counter] ?? 0) + delta,
+    };
+    const bpClaimed = [...next.battlePass.missionsClaimed];
+    let points = next.battlePass.points;
+    for (const m of BATTLE_PASS_DAILY_MISSIONS) {
+      if (m.counter === counter && bpCounts[counter] >= m.target && !bpClaimed.includes(m.id)) {
+        bpClaimed.push(m.id);
+        points += m.points;
+        bpCounts[weeklyKey] = (bpCounts[weeklyKey] ?? 0) + 1;
+      }
+    }
+    // Weekly mission: 15 daily-mission completions in the week → +300 once.
+    let weeklyClaimed = next.battlePass.weeklyClaimed ?? [];
+    if ((bpCounts[weeklyKey] ?? 0) >= BATTLE_PASS_WEEKLY_TARGET && !weeklyClaimed.includes(wk)) {
+      weeklyClaimed = [...weeklyClaimed, wk];
+      points += BATTLE_PASS_WEEKLY_POINTS;
+    }
+    next = {
+      ...next,
+      battlePass: { ...next.battlePass, missionsCompleted: bpCounts, missionsClaimed: bpClaimed, points, weeklyClaimed },
+    };
+    return next;
+  };
+
+  const bumpMission = (prev: GameState, missionId: string, delta: number): GameState =>
+    bumpDaily(prev, LEGACY_MISSION_COUNTER[missionId] ?? missionId, delta);
+
+  // Battle Pass activity points: wave wins +10 (cap 100/day), Arena +15 (cap 75/day).
+  const grantBpActivity = (prev: GameState, kind: 'wave' | 'arena'): GameState => {
+    const today = localDayKey(Date.now());
+    const daily = prev.battlePass.daily.day === today ? prev.battlePass.daily : { day: today, wavePts: 0, arenaPts: 0 };
+    if (kind === 'wave' && daily.wavePts >= 100) return { ...prev, battlePass: { ...prev.battlePass, daily } };
+    if (kind === 'arena' && daily.arenaPts >= 75) return { ...prev, battlePass: { ...prev.battlePass, daily } };
+    const pts = kind === 'wave' ? 10 : 15;
+    const nextDaily = kind === 'wave' ? { ...daily, wavePts: daily.wavePts + pts } : { ...daily, arenaPts: daily.arenaPts + pts };
+    return {
+      ...prev,
+      battlePass: { ...prev.battlePass, points: prev.battlePass.points + pts, daily: nextDaily },
+    };
+  };
+
+  const [waveActive, setWaveActive] = useState(false);
+  const [shredderUsed, setShredderUsed] = useState(false);
+  const [showCashBreakdown, setShowCashBreakdown] = useState(false);
+
+  const launchAuditWave = (earlyCall = false) => {
     const cur = stateRef.current;
     if (activeAuditWaveRef.current.active) return;
     const streakTarget = cur.auditStreak + 1;
@@ -711,54 +1225,107 @@ dir: -1,
       isMega: squad.isMega,
       streakTarget,
       goldEarned: 0,
+      kills: 0,
+      totalEnemyHp: 0,
+      earlyCall,
+      shredderCharges: 1,
+      waveGoldEstimate: Math.max(60, Math.round(getCompanyIncomePerSec(cur) * 12)),
     };
+    setWaveActive(true);
+    setShredderUsed(false);
     sfx.skill();
     showToast(squad.isMega ? `${t(lang,'megaAuditWave')} #${streakTarget} ${t(lang,'atSecurityGate')}` : `${t(lang,'taxAuditIncoming')} #${streakTarget}`);
+    if (!cur.secretary.seen.audit_warning && !cur.secretary.skipped && !cur.testMode) {
+      setSecretaryScript('audit_warning');
+    }
   };
 
-  // Main 150ms Room Cycles + Room-by-Room Combat Loop
+  const handleCallAuditNow = () => {
+    if (activeAuditWaveRef.current.active) return;
+    if (state.gems < 10) {
+      showToast(t(lang, 'notEnoughGems'));
+      return;
+    }
+    setState((p) => ({ ...p, gems: p.gems - 10 }));
+    launchAuditWave(true);
+  };
+
+  const handleRebuyShredder = () => {
+    const waveCtrl = activeAuditWaveRef.current;
+    if (!waveCtrl.active || waveCtrl.shredderCharges > 0) return;
+    const cost = shredderRebuyCost(waveCtrl.waveGoldEstimate);
+    if (state.cash < cost) {
+      showToast(t(lang, 'notEnoughCash'));
+      return;
+    }
+    setState((p) => ({ ...p, cash: p.cash - cost }));
+    waveCtrl.shredderCharges = 1;
+    setShredderUsed(false);
+    sfx.coin();
+  };
+
+  // Main loop: room production cycles + room-by-room audit combat.
+  // Income uses real elapsed time (background tabs keep accruing); combat
+  // uses a clamped step so throttled timers cannot teleport actors.
+  const lastTickRef = useRef(Date.now());
   useEffect(() => {
-    const dt = 0.15;
     const interval = setInterval(() => {
       const cur = stateRef.current;
       const now = Date.now();
+      const elapsed = Math.max(0, (now - lastTickRef.current) / 1000);
+      lastTickRef.current = now;
+      const incomeDt = Math.min(3600, elapsed);
+      const dt = Math.min(0.3, Math.max(0.001, elapsed));
       const timeSec = performance.now() / 1000;
       setNowMs(now);
 
-      // 1. Campaign redesign: NO periodic idle invasions — battles happen only
-      // inside Campaign stages and Arena. Idle rooms only earn money.
+      // 1. Scheduled idle audits: first at 60s, then every 150s (VIP-shortened).
+      //    Held back until at least one staff member is on duty.
+      const waveCtrl0 = activeAuditWaveRef.current;
+      if (enteredGame && !waveCtrl0.active && !activeBattleRef.current && now >= cur.nextAuditAt) {
+        const hasStaff = Object.values(cur.ownedHeroes).some((o) => o.assignedRoomId);
+        if (hasStaff) {
+          launchAuditWave(false);
+        } else {
+          setState((p) => ({ ...p, nextAuditAt: now + 30_000 }));
+        }
+      }
 
-      // 2. Per-Room Production Cycles + Boss $1/s Baseline -> Accumulate in each room's Cash Vault (uncapped!)
+      // 2. Per-room production cycles + boss $1/s×CTF baseline → uncapped stored cash.
+      const passiveMult = computePassiveIncomeMult(cur);
       const nextRooms = cur.rooms.map((r, rIdx) => {
         if (!r.unlocked) return r;
         const def = ROOM_BY_ID[r.id];
         const staff = getAssignedStaffForRoom(r.id, cur.ownedHeroes);
         const speedBoost = cur.motivationSpeedUntil > now;
         const cyc = roomEffectiveCycleSec(def, r, staff, cur.relics, speedBoost, cur.vipLevel);
-        const pay = roomCyclePayout(def, r, staff, cur);
+        const pay = roomCyclePayout(def, r, staff, cur, passiveMult);
         const inheritedSpeed = def.id === 'gate' ? 0 : cur.branches[cur.activeCountry]?.inheritedSpeedPerRoom ?? 0;
-        const roomRatePerSec = pay / cyc + (rIdx === 0 ? 1 : 0) + inheritedSpeed;
-        let prog = r.cycleProgressSec + dt;
+        const roomRatePerSec = pay / cyc + (def.id === 'security' ? bossIncomePerSec(cur.activeCountry) : 0) + inheritedSpeed;
+        let prog = r.cycleProgressSec + incomeDt;
         if (prog >= cyc) {
           prog = prog % cyc;
-          floatsRef.current.push({
-            worldX: rIdx * ROOM_STRIDE + ROOM_W * 0.55,
-            y: 120,
-            text: `+${formatMoney(pay)}`,
-            color: '#FFD23F',
-            age: 0,
-          });
+          if (pay > 0) {
+            floatsRef.current.push({
+              worldX: rIdx * ROOM_STRIDE + ROOM_W * 0.55,
+              y: 120,
+              text: `+${formatMoney(pay)}`,
+              color: '#FFD23F',
+              age: 0,
+            });
+          }
         }
         return {
           ...r,
           cycleProgressSec: prog,
-          storedCash: (r.storedCash ?? 0) + roomRatePerSec * dt,
+          storedCash: (r.storedCash ?? 0) + roomRatePerSec * incomeDt,
         };
       });
 
       // 3. Advance Room-by-Room Tax Audit Combat
       const waveCtrl = activeAuditWaveRef.current;
       const highestUnlockedIdx = cur.rooms.reduce((m, r, i) => (r.unlocked ? i : m), 0);
+      const TILE_PX = 54;
 
       if (waveCtrl.active) {
         // Spawn pending sub-waves from Room #1 left entrance
@@ -767,38 +1334,47 @@ dir: -1,
           .filter((pw) => pw.delay > 0)
           .map((pw) => ({ ...pw, delay: pw.delay - dt }));
 
+        const spawnEnemy = (type: EnemyType, roomIndex: number, worldX: number, hpScale = 1) => {
+          const eDef = ENEMY_BY_ID[type];
+          const elitePassive = eDef.isBoss ? undefined : rollElite(waveCtrl.streakTarget);
+          const stats = getEnemyStats(eDef.baseHp, eDef.baseAtk, Math.max(1, waveCtrl.streakTarget), cur.activeCountry, Boolean(elitePassive), eDef.isBoss);
+          const hp = Math.round(stats.hp * hpScale);
+          waveCtrl.totalEnemyHp += hp;
+          enemySimsRef.current.push({
+            uid: `aud_${Date.now()}_${Math.random()}`,
+            type,
+            roomIndex,
+            worldX,
+            y: STAGE_BASELINE_Y,
+            hp,
+            maxHp: hp,
+            atk: Math.round(stats.atk * (elitePassive === 'brutal' ? 1.2 : 1)),
+            speedPx: eDef.speed * 42 * (elitePassive === 'swift' ? 1.2 : 1),
+            rangePx: Math.max(40, eDef.range * 42),
+            cooldown: 0.4,
+            hitFlashUntil: 0,
+            attackAnimUntil: 0,
+            castUntil: 0,
+            dyingUntil: 0,
+            slowUntil: 0,
+            slowPct: 0,
+            stunUntil: 0,
+            burnUntil: 0,
+            burnDps: 0,
+            isBoss: Boolean(eDef.isBoss),
+            isElite: Boolean(elitePassive),
+            gold: getEnemyGold(eDef.goldReward, Math.max(1, waveCtrl.streakTarget), cur.activeCountry, Boolean(elitePassive), eDef.isBoss),
+            mech: { ...freshMechanicState(type, hp, timeSec), elitePassive },
+            tauntedBy: null,
+          });
+        };
+
         for (const sw of toSpawn) {
           let offset = 0;
           for (const g of sw.enemies) {
-            const eDef = ENEMY_BY_ID[g.type];
-            const stats = getEnemyStats(
-              eDef.baseHp,
-              eDef.baseAtk,
-              Math.max(1, waveCtrl.streakTarget),
-              cur.activeCountry,
-              eDef.isElite,
-              eDef.isBoss
-            );
             for (let c = 0; c < g.count; c++) {
-              enemySimsRef.current.push({
-                uid: `aud_${Date.now()}_${Math.random()}`,
-                type: g.type,
-                roomIndex: 0,
-worldX: 16 - offset * 26,
-y: STAGE_BASELINE_Y,
-                hp: stats.hp,
-                maxHp: stats.hp,
-                atk: stats.atk,
-                speedPx: eDef.speed * 42,
-                rangePx: Math.max(40, eDef.range * 42),
-                cooldown: 0.4,
-                hitFlashUntil: 0,
-
-                slowUntil: 0,
-                stunUntil: 0,
-                burnUntil: 0,
-                isBoss: Boolean(eDef.isBoss),
-              });
+              const tunnel = g.type === 'tunnel_auditor';
+              spawnEnemy(g.type, tunnel ? Math.min(highestUnlockedIdx, 1) : 0, tunnel ? ROOM_STRIDE * 0.6 : 16 - offset * 26);
               offset += 1;
             }
           }
@@ -818,15 +1394,28 @@ y: STAGE_BASELINE_Y,
             trap.triggerFlashUntil = timeSec + 0.45;
             const dmg = trapDamage(roomDef, roomState.trapLevel);
             for (const target of inRoom) {
-              target.hp -= dmg;
-              if (roomDef.trap.effect === 'slow') target.slowUntil = timeSec + 2.6;
+              target.hp -= dmg * enemyArmorMult(target.type, target.hp, target.maxHp, target.mech.elitePassive);
+              target.hitFlashUntil = timeSec + 0.14;
+              if (roomDef.trap.effect === 'slow') {
+                target.slowUntil = timeSec + 2.6 * slowResistMult(target.type);
+                target.slowPct = 45 * slowResistMult(target.type);
+              }
               if (roomDef.trap.effect === 'stun') target.stunUntil = timeSec + 1.4;
-              if (roomDef.trap.effect === 'burn') target.burnUntil = timeSec + 3.0;
+              if (roomDef.trap.effect === 'burn') {
+                target.burnUntil = timeSec + 3.0;
+                target.burnDps = Math.max(2, target.maxHp * 0.025);
+              }
+              if (roomDef.trap.effect === 'shock') {
+                // Shock trap: chain zap — main target + nearest neighbor.
+                target.stunUntil = Math.max(target.stunUntil, timeSec + 0.4);
+                const neighbor = inRoom.find((o) => o !== target && Math.abs(o.worldX - target.worldX) < 90);
+                if (neighbor) neighbor.hp -= dmg * 0.5;
+              }
               if (roomDef.trap.effect === 'knockback') target.worldX = Math.max(rIdx * ROOM_STRIDE + 10, target.worldX - 38);
               floatsRef.current.push({
                 worldX: target.worldX,
                 y: target.y - 44,
-                text: `-${dmg} TRAP`,
+                text: `-${Math.round(dmg)} TRAP`,
                 color: roomDef.trap.color,
                 age: 0,
               });
@@ -842,201 +1431,569 @@ y: STAGE_BASELINE_Y,
           trapSimsRef.current[roomDef.id] = trap;
         }
 
-// Flat stage: shared inspector damage application (melee + projectiles)
+// Shared damage application: staff taking hits (shield absorb, mana +5,
+// tank block stacks) and enemies taking hits (armor, stamp shield, reflect).
+const goldBonus = computeGoldBonusPct(cur);
 const damageStaffSim = (target: (typeof staffSimsRef.current)[number], rawDmg: number) => {
   const tRoomIdx = ROOM_BY_ID[target.roomId]?.order ?? 0;
   const tRoomStart = tRoomIdx * ROOM_STRIDE;
   const tRoomDef = ROOMS[tRoomIdx];
-  let dmg = rawDmg;
-  if (target.shield > 0) {
+  let dmg = rawDmg * (target.dmgTakenMult ?? 1);
+  if (target.shield > 0 && timeSec < target.shieldUntil) {
     const absorb = Math.min(target.shield, dmg);
     target.shield -= absorb;
     dmg -= absorb;
-          }
-          target.hp -= dmg;
-          target.hitFlashUntil = timeSec + 0.14;
-          target.mana = Math.min(100, target.mana + 12);
-          floatsRef.current.push({
-            worldX: tRoomStart + target.x,
-            y: target.y - 54,
-            text: `-${dmg}`,
-            color: '#FB7185',
-            age: 0,
-                  });
-                  if (target.hp <= 0) {
-                    target.hp = 0;
-                    target.knockedOut = true;
-                    if (target.isSacrifice) {
-                      const sacBonus = Math.max(40, Math.round(tRoomDef.basePayout * 4));
-                      waveCtrl.goldEarned += sacBonus;
-                      floatsRef.current.push({
-                        worldX: tRoomStart + target.x,
-                        y: target.y - 72,
-                        text: `SACRIFICE +${formatMoney(sacBonus)}!`,
-                        color: '#FF8EC4',
-                        age: 0,
-                              });
-                              for (const mate of staffSimsRef.current) {
-                                if (mate !== target && !mate.knockedOut && mate.hp > 0 && mate.roomId === target.roomId) {
-                                  mate.atk = Math.round(mate.atk * 1.25);
-                                        }
-                                      }
-                            }
-                          }
-        };
-                // Enemies move room-by-room & fight defending staff
-        let breachedCompany = false;
-        for (const e of enemySimsRef.current) {
-          if (e.hp <= 0) continue;
-          if (e.burnUntil > timeSec) e.hp -= Math.max(2, e.maxHp * 0.025 * dt);
-          if (e.stunUntil > timeSec) continue;
-          e.y = STAGE_BASELINE_Y;
-          const queuedBehind = enemySimsRef.current.some(
-            (o) => o !== e && o.hp > 0 && o.roomIndex === e.roomIndex && o.worldX > e.worldX && o.worldX - e.worldX < 26,
-          );
-          if (queuedBehind) continue;
-
-
-          const rIdx = Math.min(highestUnlockedIdx, Math.max(0, e.roomIndex));
-          const roomDef = ROOMS[rIdx];
-          const roomStart = rIdx * ROOM_STRIDE;
-          const defenders = staffSimsRef.current.filter(
-            (s) => s.roomId === roomDef.id && !s.knockedOut && s.hp > 0
-          );
-
-          if (defenders.length === 0) {
-            // Room cleared/unstaffed -> march rightward to next room!
-            const slowF = e.slowUntil > timeSec ? 0.55 : 1;
-            e.worldX += e.speedPx * slowF * dt;
-            const nextRoomStart = (rIdx + 1) * ROOM_STRIDE;
-            if (e.worldX >= nextRoomStart + 18) {
-              if (rIdx < highestUnlockedIdx) {
-                e.roomIndex = rIdx + 1;
-              } else if (e.worldX >= highestUnlockedIdx * ROOM_STRIDE + ROOM_W - 24) {
-                breachedCompany = true;
-              }
-            }
-          } else {
-            // Engage nearest defender inside this room
-            let nearest = defenders[0];
-            let minDist = Math.abs(roomStart + nearest.x - e.worldX);
-            for (const d of defenders) {
-              const dist = Math.abs(roomStart + d.x - e.worldX);
-              if (dist < minDist) {
-                minDist = dist;
-                nearest = d;
-              }
-            }
-            const targetWorldX = roomStart + nearest.x;
-            if (minDist > e.rangePx) {
-              const slowF = e.slowUntil > timeSec ? 0.55 : 1;
-              e.worldX += Math.sign(targetWorldX - e.worldX) * e.speedPx * slowF * dt;
-            } else {
-              e.cooldown -= dt;
-              if (e.cooldown <= 0) {
-                e.cooldown = 1.1;
-if (e.rangePx > 60) {
-  projectilesRef.current.push({
-    id: String(Date.now() + Math.random()),
-    x: e.worldX + 18,
-    y: STAGE_BASELINE_Y - 34,
-    dir: 1,
-    speed: 260,
-    dmg: e.atk,
-    crit: false,
-    kind: 'staff',
-    targetId: nearest.heroId,
-    roomIndex: e.roomIndex,
-    color: '#FF5A5A',
-  });
-} else {
-  damageStaffSim(nearest, e.atk);
-}
-
-            }
-          }
-        }
-        }
-
-        // Staff AI: defend room if enemies present, else patrol smoothly!
-        for (const s of staffSimsRef.current) {
-          if (s.knockedOut) continue;
-          const rIdx = ROOM_BY_ID[s.roomId]?.order ?? 0;
-          const roomStart = rIdx * ROOM_STRIDE;
-          s.x = STAGE_STAFF_X;
-          s.y = STAGE_BASELINE_Y;
-          s.vx = 0;
-          s.dir = -1;
-
-const roomFoes = enemySimsRef.current.filter((e) => e.roomIndex === rIdx && e.hp > 0 && e.worldX <= roomStart + s.x + 6);
-          if (roomFoes.length > 0) {
-let target = roomFoes[0];
-for (const f of roomFoes) if (f.worldX > target.worldX) target = f;
-const dist = roomStart + s.x - target.worldX;
-if (dist <= s.rangePx) {
-
-              s.vx = 0;
-              s.cooldown -= dt;
-              s.mana = Math.min(100, s.mana + dt * 8);
-              if (s.cooldown <= 0) {
-                s.cooldown = 1 / s.aspd;
-                s.attackAnimUntil = timeSec + 0.18;
-                sfx.hit();
-                if (s.mana >= 100) {
-                  s.mana = 0;
-                  const heroDef = HERO_BY_ID[s.heroId];
-                  const skillDmg = Math.round(s.atk * 2.3);
-                  target.hp -= skillDmg;
-                  target.hitFlashUntil = timeSec + 0.14;
-
-                  if (heroDef?.role === 'tank') s.shield = Math.round(s.maxHp * 0.35);
-                  if (heroDef?.role === 'support') s.hp = Math.min(s.maxHp, s.hp + Math.round(s.maxHp * 0.25));
-                  ringsRef.current.push({ worldX: roomStart + s.x, y: s.y - 12, r: 12, color: '#FFD23F', age: 0 });
-                  floatsRef.current.push({
-                    worldX: target.worldX,
-                    y: target.y - 52,
-                    text: `SKILL -${skillDmg}!`,
-                    color: '#FFD23F',
-                    age: 0,
-                  });
-                } else {
-                  s.stacks += 1;
-                  const emp = s.stacks >= 5;
-                  if (emp) s.stacks = 0;
-                  const crit = emp || Math.random() < s.crit;
-                  const dmg = Math.round(s.atk * (emp ? 2.0 : crit ? 1.65 : 1));
-s.mana = Math.min(100, s.mana + 18);
-if (s.rangePx > 60) {
-  projectilesRef.current.push({
-    id: String(Date.now() + Math.random()),
-    x: roomStart + s.x - 14,
-    y: STAGE_BASELINE_Y - 34,
-    dir: -1,
-    speed: 300,
-    dmg,
-    crit,
-    kind: 'enemy',
-    targetId: target.uid,
-    roomIndex: rIdx,
-    color: emp ? '#FF7A00' : crit ? '#FFD23F' : '#38BDF8',
-  });
-} else {
+    const heroDef = HERO_BY_ID[target.heroId];
+    if (heroDef?.role === 'tank') {
+      target.lastHitAt = timeSec; // blocks refresh stack decay
+    }
+  }
+  dmg = Math.max(0, Math.round(dmg));
   target.hp -= dmg;
   target.hitFlashUntil = timeSec + 0.14;
+  target.mana = Math.min(100, target.mana + MANA_ON_HURT * (target.manaGainMult ?? 1) * stackManaMult(target.stacks));
+  if (dmg > 0) {
+    floatsRef.current.push({
+      worldX: tRoomStart + target.x,
+      y: target.y - 54,
+      text: `-${dmg}`,
+      color: '#FB7185',
+      age: 0,
+    });
+  }
+  if (target.hp <= 0 && !target.knockedOut) {
+    target.hp = 0;
+    target.knockedOut = true;
+    if (target.isSacrifice) {
+      const sacBonus = Math.max(40, Math.round(tRoomDef.basePayout * 4));
+      waveCtrl.goldEarned += sacBonus;
+      floatsRef.current.push({
+        worldX: tRoomStart + target.x,
+        y: target.y - 72,
+        text: `SACRIFICE +${formatMoney(sacBonus)}!`,
+        color: '#FF8EC4',
+        age: 0,
+      });
+      for (const mate of staffSimsRef.current) {
+        if (mate !== target && !mate.knockedOut && mate.hp > 0 && mate.roomId === target.roomId) {
+          mate.atk = Math.round(mate.atk * 1.25);
+        }
+      }
+    }
+  }
+};
+
+const damageEnemySim = (
+  target: (typeof enemySimsRef.current)[number],
+  rawDmg: number,
+  opts: { ranged?: boolean; empowered?: boolean; skill?: boolean; crit?: boolean; attacker?: (typeof staffSimsRef.current)[number] } = {}
+) => {
+  if (target.hp <= 0) return;
+  // Stamp officer projectile shield blocks ranged basics (not empowered/skills).
+  if (target.type === 'stamp_officer' && opts.ranged && !opts.empowered && !opts.skill && target.mech.shieldHp > 0) {
+    target.mech.shieldHp -= rawDmg;
+    floatsRef.current.push({ worldX: target.worldX, y: target.y - 60, text: 'BLOCKED', color: '#E2E8F0', age: 0 });
+    return;
+  }
+  const dmg = Math.max(1, Math.round(rawDmg * enemyArmorMult(target.type, target.hp, target.maxHp, target.mech.elitePassive)));
+  target.hp -= dmg;
+  target.hitFlashUntil = timeSec + 0.14;
+  // Copycat reflects 35% of marksman basic damage (empowered/skills pierce).
+  if (
+    target.type === 'copycat_auditor' &&
+    opts.attacker &&
+    HERO_BY_ID[opts.attacker.heroId]?.role === 'marksman' &&
+    !opts.empowered &&
+    !opts.skill
+  ) {
+    damageStaffSim(opts.attacker, Math.round(dmg * 0.35));
+  }
   floatsRef.current.push({
     worldX: target.worldX,
     y: target.y - 44,
-    text: emp ? `-${dmg}★` : crit ? `-${dmg}!` : `-${dmg}`,
-    color: emp ? '#FF7A00' : crit ? '#FFD23F' : '#FFFFFF',
+    text: opts.empowered ? `-${dmg}★` : opts.crit ? `-${dmg}!` : `-${dmg}`,
+    color: opts.empowered ? '#FF7A00' : opts.crit ? '#FFD23F' : '#FFFFFF',
     age: 0,
   });
+  if (target.hp <= 0 && target.dyingUntil === 0) {
+    target.dyingUntil = timeSec + 0.5;
+    waveCtrl.kills += 1;
+    const tankKill = opts.attacker && HERO_BY_ID[opts.attacker.heroId]?.role === 'tank';
+    let gold = target.gold * (tankKill ? 1.25 : 1);
+    gold *= 1 + goldBonus.goldPct / 100 + (target.isBoss || target.isElite ? goldBonus.bossGoldPct / 100 : 0);
+    if (waveCtrl.earlyCall) gold *= 1.1;
+    waveCtrl.goldEarned += Math.round(gold);
+    // Audit robot death: signal loss stuns every other enemy briefly.
+    if (target.type === 'audit_robot') {
+      for (const o of enemySimsRef.current) {
+        if (o !== target && o.hp > 0) o.stunUntil = Math.max(o.stunUntil, timeSec + 0.5);
+      }
+    }
+  }
+};
+
+// Enemies move room-by-room & fight defending staff
+let breachedCompany = false;
+const robotAura = enemySimsRef.current.some((e) => e.type === 'audit_robot' && e.hp > 0);
+for (const e of enemySimsRef.current) {
+  if (e.hp <= 0) continue;
+  if (e.burnUntil > timeSec) e.hp -= e.burnDps * dt;
+  if (e.mech.elitePassive === 'regen') e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.01 * dt);
+  if (e.hp <= 0) continue;
+  if (timeSec < e.mech.undergroundUntil) continue; // tunnel: still underground
+  if (e.stunUntil > timeSec) continue;
+  e.y = STAGE_BASELINE_Y;
+
+  // Boss phases: P2 shield + summon, P3 slam cadence.
+  if (e.isBoss) {
+    const frac = e.hp / e.maxHp;
+    if (e.mech.bossPhase === 1 && frac < 0.66) {
+      e.mech.bossPhase = 2;
+      e.mech.shieldHp = Math.round(e.maxHp * 0.25);
+      for (let i = 0; i < 3; i++) spawnEnemy('tax_officer', e.roomIndex, e.worldX - 30 - i * 24, 0.6);
+      floatsRef.current.push({ worldX: e.worldX, y: e.y - 80, text: 'PHASE 2!', color: '#FB7185', age: 0 });
+    } else if (e.mech.bossPhase === 2 && frac < 0.33) {
+      e.mech.bossPhase = 3;
+      e.speedPx *= 1.3;
+      floatsRef.current.push({ worldX: e.worldX, y: e.y - 80, text: 'FINAL PHASE!', color: '#FB7185', age: 0 });
+    }
+  }
+  // Stamp officer enrage
+  if (e.type === 'stamp_officer' && !e.mech.enraged && e.hp < e.maxHp * 0.3) {
+    e.mech.enraged = true;
+    e.speedPx *= 1.4;
+    e.atk = Math.round(e.atk * 1.4);
+  }
+  // Sprinter burst
+  let speedMult = 1;
+  if (e.type === 'tax_sprinter') {
+    if (timeSec >= e.mech.burstCooldownAt) {
+      e.mech.burstUntil = timeSec + 1;
+      e.mech.burstCooldownAt = timeSec + 4;
+    }
+    if (timeSec < e.mech.burstUntil) speedMult = 1.6;
+  }
+  if (robotAura && e.type !== 'audit_robot') speedMult *= 1.3;
+  const slowF = e.slowUntil > timeSec ? 1 - (e.slowPct || 45) / 100 : 1;
+
+  // Team leader aura heal
+  if (e.type === 'team_leader' && timeSec >= e.mech.healTickAt) {
+    e.mech.healTickAt = timeSec + 1;
+    for (const ally of enemySimsRef.current) {
+      if (ally !== e && ally.hp > 0 && ally.roomIndex === e.roomIndex && Math.abs(ally.worldX - e.worldX) < 150) {
+        ally.hp = Math.min(ally.maxHp, ally.hp + ally.maxHp * 0.04);
+      }
+    }
+  }
+  // Demolition: throw a mini sprinter
+  if (e.type === 'demolition_auditor' && timeSec >= e.mech.throwCooldownAt) {
+    e.mech.throwCooldownAt = timeSec + 6;
+    spawnEnemy('tax_sprinter', e.roomIndex, e.worldX + 40, 0.5);
+  }
+
+  const queuedBehind = enemySimsRef.current.some(
+    (o) => o !== e && o.hp > 0 && o.roomIndex === e.roomIndex && o.worldX > e.worldX && o.worldX - e.worldX < 26,
+  );
+  if (queuedBehind) continue;
+
+  const rIdx = Math.min(highestUnlockedIdx, Math.max(0, e.roomIndex));
+  const roomDef = ROOMS[rIdx];
+  const roomStart = rIdx * ROOM_STRIDE;
+  const defenders = staffSimsRef.current.filter(
+    (s) => s.roomId === roomDef.id && !s.knockedOut && s.hp > 0
+  );
+
+  // Emergency Shredder: fires when an enemy first enters the final room.
+  if (rIdx === highestUnlockedIdx && highestUnlockedIdx > 0 && waveCtrl.shredderCharges > 0 && e.worldX > roomStart + 20) {
+    waveCtrl.shredderCharges -= 1;
+    setShredderUsed(true);
+    sfx.skill();
+    ringsRef.current.push({ worldX: roomStart + ROOM_W / 2, y: STAGE_BASELINE_Y - 10, r: 30, color: '#FB7185', age: 0 });
+    floatsRef.current.push({ worldX: roomStart + ROOM_W / 2, y: STAGE_BASELINE_Y - 90, text: 'SHREDDER!', color: '#FB7185', age: 0 });
+    for (const victim of enemySimsRef.current) {
+      if (victim.roomIndex !== rIdx || victim.hp <= 0) continue;
+      if (victim.isBoss) {
+        victim.hp -= Math.round(victim.maxHp * SHREDDER_BOSS_HP_PCT);
+        victim.worldX = Math.max(roomStart + 10, victim.worldX - 3 * TILE_PX);
+      } else {
+        victim.hp = 0;
+        victim.dyingUntil = timeSec + 0.4;
+        waveCtrl.kills += 1;
+        waveCtrl.goldEarned += victim.gold;
+      }
+    }
+    continue;
+  }
+
+  if (defenders.length === 0) {
+    // Room cleared/unstaffed -> march rightward to next room!
+    e.worldX += e.speedPx * slowF * speedMult * dt;
+    const nextRoomStart = (rIdx + 1) * ROOM_STRIDE;
+    if (e.worldX >= nextRoomStart + 18) {
+      if (rIdx < highestUnlockedIdx) {
+        e.roomIndex = rIdx + 1;
+      } else if (e.worldX >= highestUnlockedIdx * ROOM_STRIDE + ROOM_W - 24) {
+        breachedCompany = true;
+      }
+    }
+  } else {
+    // Target selection: taunt first, then tank aggro, undercover prefers backline.
+    let nearest = defenders[0];
+    const taunter = e.tauntedBy ? defenders.find((d) => d.heroId === e.tauntedBy && timeSec < d.tauntUntil) : undefined;
+    if (taunter) {
+      nearest = taunter;
+    } else if (e.type === 'undercover_auditor') {
+      const backline = defenders.filter((d) => ['support', 'mage', 'marksman'].includes(HERO_BY_ID[d.heroId]?.role ?? ''));
+      nearest = backline[0] ?? defenders[0];
+      if (Math.abs(roomStart + nearest.x - e.worldX) < 70) e.mech.stealthed = false;
+    } else {
+      const tank = defenders.find((d) => HERO_BY_ID[d.heroId]?.role === 'tank');
+      if (tank && Math.abs(roomStart + tank.x - e.worldX) < 3 * TILE_PX) {
+        nearest = tank;
+      } else {
+        let minDist = Math.abs(roomStart + nearest.x - e.worldX);
+        for (const d of defenders) {
+          const dist = Math.abs(roomStart + d.x - e.worldX);
+          if (dist < minDist) {
+            minDist = dist;
+            nearest = d;
+          }
+        }
+      }
+    }
+    const targetWorldX = roomStart + nearest.x;
+    const distToTarget = Math.abs(targetWorldX - e.worldX);
+
+    // Red-tape bind: 1s warning, then bind 3s (no attacks, stacks frozen).
+    if (e.type === 'red_tape_officer') {
+      if (e.mech.bindWarnAt > 0 && timeSec >= e.mech.bindWarnAt) {
+        nearest.boundUntil = timeSec + 3;
+        e.mech.bindWarnAt = 0;
+        e.mech.bindCooldownAt = timeSec + 6;
+        floatsRef.current.push({ worldX: targetWorldX, y: nearest.y - 70, text: 'BOUND!', color: '#22D3EE', age: 0 });
+      } else if (timeSec >= e.mech.bindCooldownAt && distToTarget <= e.rangePx) {
+        e.mech.bindWarnAt = timeSec + 1;
+        e.castUntil = timeSec + 1;
+        floatsRef.current.push({ worldX: e.worldX, y: e.y - 70, text: '!', color: '#22D3EE', age: 0 });
+      }
+    }
+    // Tax officer Stamp Slam / boss phase-3 slam: AoE around the officer.
+    const slamReady =
+      (e.type === 'tax_officer' && timeSec >= e.mech.slamCooldownAt) ||
+      (e.isBoss && e.mech.bossPhase === 3 && timeSec >= e.mech.slamCooldownAt);
+    if (slamReady && distToTarget < 70) {
+      e.mech.slamCooldownAt = timeSec + (e.isBoss ? 4 : 5);
+      e.castUntil = timeSec + 0.4;
+      for (const d of defenders) {
+        if (Math.abs(roomStart + d.x - e.worldX) < 70) {
+          damageStaffSim(d, Math.round(e.atk * (e.isBoss ? 2.0 : 1.5)));
+          if (!e.isBoss) d.stunUntil = Math.max(d.stunUntil, timeSec + 0.5);
+        }
+      }
+      ringsRef.current.push({ worldX: e.worldX, y: STAGE_BASELINE_Y - 8, r: 16, color: '#FB7185', age: 0 });
+    }
+
+    if (distToTarget > e.rangePx) {
+      e.worldX += Math.sign(targetWorldX - e.worldX) * e.speedPx * slowF * speedMult * dt;
+    } else {
+      e.cooldown -= dt * (robotAura && e.type !== 'audit_robot' ? 1.25 : 1);
+      if (e.cooldown <= 0) {
+        e.cooldown = 1.1;
+        e.attackAnimUntil = timeSec + 0.18;
+        e.mech.stealthed = false;
+        let atkNow = e.atk;
+        if (robotAura && e.type !== 'audit_robot') atkNow = Math.round(atkNow * 1.25);
+        if (e.type === 'team_leader') atkNow = Math.round(atkNow * 1.1);
+        if (e.type === 'tax_officer') {
+          const mates = enemySimsRef.current.filter((o) => o !== e && o.type === 'tax_officer' && o.hp > 0 && Math.abs(o.worldX - e.worldX) < 80).length;
+          atkNow = Math.round(atkNow * (1 + Math.min(0.25, mates * 0.05)));
+        }
+        if (e.rangePx > 60) {
+          projectilesRef.current.push({
+            id: String(Date.now() + Math.random()),
+            x: e.worldX + 18,
+            y: STAGE_BASELINE_Y - 34,
+            dir: 1,
+            speed: 260,
+            dmg: atkNow,
+            crit: false,
+            kind: 'staff',
+            targetId: nearest.heroId,
+            roomIndex: e.roomIndex,
+            color: '#FF5A5A',
+          });
+        } else {
+          damageStaffSim(nearest, atkNow);
+          if (e.type === 'demolition_auditor') {
+            for (const d of defenders) {
+              if (d !== nearest && Math.abs(d.x - nearest.x) < 50) damageStaffSim(d, Math.round(atkNow * 0.5));
+            }
+          }
+        }
+      }
+    }
+  }
 }
 
+        // Staff AI: defend the room; tanks patrol toward enemies, others hold
+        // the right side. Combat numbers come from utils/combat.ts +
+        // data/skills.ts (single source of truth).
+        const castSkill = (s: (typeof staffSimsRef.current)[number], roomStart: number, roomFoes: (typeof enemySimsRef.current)) => {
+          const heroDef = HERO_BY_ID[s.heroId];
+          if (!heroDef) return;
+          const skill = getHeroSkill(heroDef);
+          s.mana = 0;
+          s.castUntil = timeSec + 0.45;
+          s.attackAnimUntil = timeSec + 0.3;
+          sfx.skill();
+          const skillName = lang === 'vi' ? heroDef.skillNameVi : heroDef.skillName;
+          floatsRef.current.push({
+            worldX: roomStart + s.x,
+            y: s.y - 84,
+            text: skillName.toUpperCase(),
+            color: '#FFD23F',
+            age: 0,
+          });
+          ringsRef.current.push({ worldX: roomStart + s.x, y: s.y - 12, r: 14, color: '#FFD23F', age: 0 });
+          const staffWorldX = roomStart + s.x;
+          const dmgOf = (pct: number) => Math.round(s.atk * (pct / 100) * (s.skillDmgMult ?? 1));
+          const applyDebuffs = (e: (typeof enemySimsRef.current)[number]) => {
+            if (skill.slowPct) {
+              e.slowUntil = timeSec + (skill.slowSec ?? 3) * slowResistMult(e.type);
+              e.slowPct = skill.slowPct * slowResistMult(e.type);
+            }
+            if (skill.stunSec) e.stunUntil = Math.max(e.stunUntil, timeSec + skill.stunSec);
+            if (skill.dotPct) {
+              e.burnUntil = timeSec + (skill.dotSec ?? 3);
+              e.burnDps = Math.max(1, Math.round(s.atk * (skill.dotPct / 100)));
+            }
+            if (skill.knockback) e.worldX = Math.max(roomStart + 8, e.worldX - 2 * TILE_PX);
+          };
+          const foesInRadius = (centerX: number, tiles: number) =>
+            roomFoes.filter((e) => e.hp > 0 && Math.abs(e.worldX - centerX) <= tiles * TILE_PX);
+          const weakest = [...roomFoes].filter((e) => e.hp > 0).sort((a, b) => a.hp - b.hp)[0];
+          const strongest = [...roomFoes].filter((e) => e.hp > 0).sort((a, b) => b.hp - a.hp)[0];
+          const frontmost = [...roomFoes].filter((e) => e.hp > 0).sort((a, b) => b.worldX - a.worldX)[0];
+
+          if (skill.kind === 'heal' || skill.healPct) {
+            const healAmt = Math.round(s.maxHp * ((skill.healPct ?? 35) / 100) * (s.healMult ?? 1));
+            for (const ally of staffSimsRef.current) {
+              if (ally.knockedOut || ally.hp <= 0) continue;
+              if (Math.abs(ROOM_BY_ID[ally.roomId]!.order * ROOM_STRIDE + ally.x - staffWorldX) <= (skill.radius ?? 3) * TILE_PX) {
+                ally.hp = Math.min(ally.maxHp, ally.hp + healAmt);
+                if (skill.buffAspdPct) {
+                  ally.buffAspdPct = skill.buffAspdPct;
+                  ally.buffUntil = timeSec + (skill.buffSec ?? 5);
+                }
+                floatsRef.current.push({ worldX: ROOM_BY_ID[ally.roomId]!.order * ROOM_STRIDE + ally.x, y: ally.y - 60, text: `+${healAmt}`, color: '#34D399', age: 0 });
+              }
+            }
+          }
+          if (skill.shieldPct) {
+            s.shield = Math.round(s.maxHp * (skill.shieldPct / 100));
+            s.shieldUntil = timeSec + (skill.shieldSec ?? 4);
+          }
+          if (skill.tauntSec) {
+            s.tauntUntil = timeSec + skill.tauntSec;
+            for (const e of foesInRadius(staffWorldX, skill.tauntRadius ?? skill.radius ?? 3)) e.tauntedBy = s.heroId;
+          }
+          if (!skill.dmgPct) {
+            if (skill.kind === 'aoe' || skill.slowPct || skill.dotPct) {
+              for (const e of foesInRadius(staffWorldX, skill.radius ?? 2)) applyDebuffs(e);
+            }
+            return;
+          }
+          const dmg = dmgOf(skill.dmgPct);
+          if (skill.kind === 'dash') {
+            const target = heroDef.role === 'assassin' ? weakest : strongest ?? weakest;
+            if (target) {
+              s.x = Math.max(40, Math.min(ROOM_W - 30, target.worldX - roomStart + 34));
+              const crit = skill.critGuaranteed ? true : Math.random() < s.crit;
+              damageEnemySim(target, crit ? Math.round(dmg * s.critDmg) : dmg, { skill: true, crit, attacker: s });
+              applyDebuffs(target);
+            }
+          } else if (skill.kind === 'multi') {
+            const hits = skill.hits ?? 3;
+            for (let i = 0; i < hits; i++) {
+              const pool = roomFoes.filter((e) => e.hp > 0 && staffWorldX - e.worldX <= s.rangePx + 40);
+              if (pool.length === 0) break;
+              const target = pool[Math.floor(Math.random() * pool.length)];
+              damageEnemySim(target, dmg, { skill: true, ranged: true, attacker: s });
+              applyDebuffs(target);
+            }
+          } else if (skill.kind === 'aoe' || skill.kind === 'shield') {
+            const center = frontmost ? frontmost.worldX : staffWorldX - TILE_PX;
+            for (const e of foesInRadius(center, skill.radius ?? 1.5)) {
+              damageEnemySim(e, dmg, { skill: true, ranged: heroDef.role === 'mage' || heroDef.role === 'marksman', attacker: s });
+              applyDebuffs(e);
+            }
+          } else {
+            const target = frontmost ?? weakest;
+            if (target) {
+              const crit = skill.critGuaranteed ? true : Math.random() < s.crit;
+              damageEnemySim(target, crit ? Math.round(dmg * s.critDmg) : dmg, { skill: true, crit, ranged: s.rangePx > 60, attacker: s });
+              applyDebuffs(target);
+            }
+          }
+        };
+
+        for (const s of staffSimsRef.current) {
+          if (s.knockedOut) continue;
+          const heroDef = HERO_BY_ID[s.heroId];
+          if (!heroDef) continue;
+          const rIdx = ROOM_BY_ID[s.roomId]?.order ?? 0;
+          const roomStart = rIdx * ROOM_STRIDE;
+          s.y = STAGE_BASELINE_Y;
+          s.dir = -1;
+
+          const roomFoes = enemySimsRef.current.filter(
+            (e) => e.roomIndex === rIdx && e.hp > 0 && timeSec >= e.mech.undergroundUntil && !e.mech.stealthed
+          );
+          const meleeCapable = s.rangePx <= 60;
+          const targetable = roomFoes.filter((e) => !(meleeCapable && isFlying(e.type)));
+
+          // Stack decay (frozen while bound)
+          if (timeSec >= s.boundUntil) {
+            const stackState = { stacks: s.stacks, empowered: s.empowered, lastHitAt: s.lastHitAt };
+            decayStacks(stackState, timeSec);
+            s.stacks = stackState.stacks;
+          }
+
+          if (roomFoes.length > 0) {
+            s.mana = Math.min(100, s.mana + MANA_PER_SEC * dt * (s.manaGainMult ?? 1) * stackManaMult(s.stacks));
+          }
+
+          // Full mana casts immediately — even without a target in range for
+          // heal/shield skills (support heals, tank shields proactively).
+          if (s.mana >= 100 && timeSec >= s.stunUntil && timeSec >= s.boundUntil) {
+            const skill = getHeroSkill(heroDef);
+            const needsTarget = Boolean(skill.dmgPct) && skill.kind !== 'heal' && skill.kind !== 'shield';
+            if (!needsTarget || targetable.length > 0) {
+              castSkill(s, roomStart, targetable.length > 0 ? targetable : roomFoes);
+              continue;
+            }
+          }
+
+          if (targetable.length === 0) {
+            // No foes: drift back to the home post.
+            const home = s.patrolHomeX || STAGE_STAFF_X;
+            s.vx = Math.abs(s.x - home) > 4 ? Math.sign(home - s.x) * 30 : 0;
+            s.x += s.vx * dt;
+            continue;
+          }
+
+          // Target: assassin hunts the weakest; others take the frontmost.
+          let target = targetable[0];
+          if (heroDef.role === 'assassin') {
+            for (const f of targetable) if (f.hp < target.hp) target = f;
+          } else {
+            for (const f of targetable) if (f.worldX > target.worldX) target = f;
+          }
+          const dist = roomStart + s.x - target.worldX;
+
+          // Tank patrols toward the enemy line (bounded around its post).
+          if (heroDef.role === 'tank') {
+            const desired = Math.max(60, Math.min(STAGE_STAFF_X, target.worldX - roomStart + 44));
+            const move = Math.sign(desired - s.x) * 46 * dt;
+            s.vx = Math.abs(desired - s.x) > 3 ? Math.sign(desired - s.x) * 46 : 0;
+            s.x += move;
+          } else {
+            s.vx = 0;
+          }
+
+          if (dist <= s.rangePx + 30 && timeSec >= s.stunUntil && timeSec >= s.boundUntil) {
+            const aspdNow = s.aspd * (timeSec < s.buffUntil ? 1 + (s.buffAspdPct ?? 0) / 100 : 1);
+            s.cooldown -= dt;
+            if (s.cooldown <= 0) {
+              s.cooldown = 1 / Math.max(0.2, aspdNow);
+              s.attackAnimUntil = timeSec + 0.18;
+              sfx.hit();
+              const crit = Math.random() < s.crit;
+              const stackState = { stacks: s.stacks, empowered: s.empowered, lastHitAt: s.lastHitAt };
+              const empowered = registerStackHit(stackState, timeSec, heroDef.role, crit);
+              s.stacks = stackState.stacks;
+              s.empowered = stackState.empowered;
+              s.lastHitAt = stackState.lastHitAt;
+              s.mana = Math.min(100, s.mana + MANA_ON_HIT * (s.manaGainMult ?? 1) * stackManaMult(s.stacks));
+
+              const profile = empoweredProfile(heroDef.role);
+              const baseDmg = s.atk * stackDamageMult(s.stacks);
+              let dmg = baseDmg;
+              if (empowered) dmg = baseDmg * profile.dmgMult;
+              const isCrit = empowered && profile.guaranteedCrit ? true : crit;
+              if (isCrit) dmg *= s.critDmg;
+              dmg = Math.round(dmg);
+              const ranged = s.rangePx > 60;
+
+              const landHit = (t: (typeof enemySimsRef.current)[number], amount: number, emp: boolean) => {
+                if (ranged) {
+                  projectilesRef.current.push({
+                    id: String(Date.now() + Math.random()),
+                    x: roomStart + s.x - 14,
+                    y: STAGE_BASELINE_Y - 34,
+                    dir: -1,
+                    speed: 300,
+                    dmg: amount,
+                    crit: isCrit,
+                    kind: 'enemy',
+                    targetId: t.uid,
+                    roomIndex: rIdx,
+                    color: emp ? '#FF7A00' : isCrit ? '#FFD23F' : '#38BDF8',
+                  });
+                } else {
+                  damageEnemySim(t, amount, { empowered: emp, crit: isCrit, attacker: s });
+                }
+              };
+
+              if (empowered && profile.healAoePct > 0) {
+                // Support empowered: AoE heal instead of damage.
+                const healAmt = Math.round(s.maxHp * (profile.healAoePct / 100) * (s.healMult ?? 1));
+                for (const ally of staffSimsRef.current) {
+                  if (ally.knockedOut || ally.hp <= 0) continue;
+                  if (Math.abs(ROOM_BY_ID[ally.roomId]!.order * ROOM_STRIDE + ally.x - (roomStart + s.x)) <= profile.healRadiusTiles * TILE_PX) {
+                    ally.hp = Math.min(ally.maxHp, ally.hp + healAmt);
+                    floatsRef.current.push({ worldX: ROOM_BY_ID[ally.roomId]!.order * ROOM_STRIDE + ally.x, y: ally.y - 60, text: `+${healAmt}`, color: '#34D399', age: 0 });
+                  }
+                }
+                ringsRef.current.push({ worldX: roomStart + s.x, y: s.y - 12, r: 14, color: '#34D399', age: 0 });
+              } else if (empowered && profile.pierce) {
+                for (const t of targetable) landHit(t, dmg, true);
+              } else {
+                landHit(target, dmg, empowered);
+                if (empowered && profile.selfShieldPct > 0) {
+                  s.shield = Math.round(s.maxHp * (profile.selfShieldPct / 100));
+                  s.shieldUntil = timeSec + 4;
+                }
+                if (empowered && profile.knockback) {
+                  target.worldX = Math.max(roomStart + 8, target.worldX - 2 * TILE_PX);
+                }
+                if (empowered && profile.slowPct > 0) {
+                  target.slowUntil = timeSec + profile.slowSec * slowResistMult(target.type);
+                  target.slowPct = profile.slowPct * slowResistMult(target.type);
+                }
+                // Splash: empowered splash, or mage basic splash 60% r1.
+                const splashPct = empowered ? profile.splashPct : heroDef.role === 'mage' ? MAGE_BASIC_SPLASH_PCT : 0;
+                const splashTiles = empowered ? profile.splashRadiusTiles : MAGE_BASIC_SPLASH_TILES;
+                if (splashPct > 0) {
+                  for (const t of targetable) {
+                    if (t !== target && Math.abs(t.worldX - target.worldX) <= splashTiles * TILE_PX) {
+                      damageEnemySim(t, Math.round(dmg * (splashPct / 100)), { empowered, ranged, attacker: s });
+                    }
+                  }
+                }
+              }
+
+              // Support basics also mend the weakest ally.
+              if (heroDef.role === 'support') {
+                const allies = staffSimsRef.current.filter((a) => !a.knockedOut && a.hp > 0);
+                const weakestAlly = allies.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+                if (weakestAlly && weakestAlly.hp < weakestAlly.maxHp) {
+                  const healAmt = Math.round(s.maxHp * (SUPPORT_BASIC_HEAL_PCT / 100) * (s.healMult ?? 1));
+                  weakestAlly.hp = Math.min(weakestAlly.maxHp, weakestAlly.hp + healAmt);
                 }
               }
             }
-}
-
+          }
         }
 
 // Stage projectiles: horizontal shots on the single front plane
@@ -1047,88 +2004,92 @@ projectilesRef.current = projectilesRef.current.filter((p) => {
     const t = enemySimsRef.current.find((e) => e.uid === p.targetId);
     if (!t || t.hp <= 0) return false;
     if (p.x <= t.worldX + 18) {
-      t.hp -= p.dmg;
-      t.hitFlashUntil = timeSec + 0.14;
-      floatsRef.current.push({
-        worldX: t.worldX,
-        y: STAGE_BASELINE_Y - 52,
-        text: p.crit ? `-${p.dmg}!` : `-${p.dmg}`,
-        color: p.crit ? '#FFD23F' : '#FFFFFF',
-        age: 0,
-              });
-              return false;
-            }
-            return p.x > pRoomStart - 24;
-          }
-          const tStaff = staffSimsRef.current.find((s) => s.heroId === p.targetId);
-          if (!tStaff || tStaff.knockedOut || tStaff.hp <= 0) return false;
-          if (p.x >= pRoomStart + tStaff.x - 10) {
-            damageStaffSim(tStaff, p.dmg);
-            return false;
-                  }
-                  return p.x < pRoomStart + ROOM_W + 24;
-        });
-                // Remove defeated enemies & check win/loss
-        const bountyMult = 1 + (cur.vipLevel >= 5 ? 0.2 : 0);
-        enemySimsRef.current = enemySimsRef.current.filter((e) => {
-          if (e.hp <= 0) {
-            const rew = Math.round(ENEMY_BY_ID[e.type].goldReward * bountyMult);
-            waveCtrl.goldEarned += rew;
-            return false;
-          }
-          return true;
-        });
+      damageEnemySim(t, p.dmg, { ranged: true, crit: p.crit });
+      return false;
+    }
+    return p.x > pRoomStart - 24;
+  }
+  const tStaff = staffSimsRef.current.find((s) => s.heroId === p.targetId);
+  if (!tStaff || tStaff.knockedOut || tStaff.hp <= 0) return false;
+  if (p.x >= pRoomStart + tStaff.x - 10) {
+    damageStaffSim(tStaff, p.dmg);
+    return false;
+  }
+  return p.x < pRoomStart + ROOM_W + 24;
+});
 
-        const winWave = waveCtrl.pendingSubWaves.length === 0 && enemySimsRef.current.length === 0;
-        if (breachedCompany || winWave) {
-          waveCtrl.active = false;
-          enemySimsRef.current = [];
-          // Revive all staff cleanly after audit concludes
-          for (const s of staffSimsRef.current) {
-            s.hp = s.maxHp;
-            s.knockedOut = false;
-            s.mana = 0;
-            s.stacks = 0;
-            s.shield = 0;
-          }
+// Remove defeated enemies after their death-pose window
+enemySimsRef.current = enemySimsRef.current.filter((e) => !(e.hp <= 0 && e.dyingUntil > 0 && timeSec >= e.dyingUntil) && !(e.hp <= 0 && e.dyingUntil === 0));
 
-          if (winWave) {
-            sfx.victory();
-            const tier = getScheduledChestTier(waveCtrl.streakTarget, waveCtrl.isMega);
-            const bonusCash = waveCtrl.goldEarned + Math.max(80, Math.round(getCompanyIncomePerSec(cur) * 20));
-            showToast(`AUDIT #${waveCtrl.streakTarget} REPELLED! +1 ${tier.toUpperCase()} KEY!`);
-            setState((p) => {
-              let next = {
-                ...p,
-                cash: p.cash + bonusCash,
-                auditStreak: waveCtrl.streakTarget,
-                homeAuditDefeatedCount: p.homeAuditDefeatedCount + 1,
-                nextAuditAt: Date.now() + 95_000,
-                keys: { ...p.keys, [tier]: (p.keys[tier] ?? 0) + 1 },
-              };
-              next = grantXp(next, Math.ceil(xpRequiredForLevel(next.playerLevel) * 0.12));
-              next = bumpMission(next, 'm_audit', 1);
-              return next;
-            });
-          } else {
-            sfx.defeat();
-            showToast('AUDIT BREACHED DIRECTOR VAULT! UPGRADE ROOMS & STAFF!');
-            setState((p) => ({
-              ...p,
-              cash: p.cash + waveCtrl.goldEarned,
-              auditStreak: 0,
-              nextAuditAt: Date.now() + 95_000,
-            }));
-          }
-        }
-      } else {
-// Flat stage: staff hold the right side, facing left
-for (const s of staffSimsRef.current) {
-  s.x = STAGE_STAFF_X;
-  s.y = STAGE_BASELINE_Y;
-  s.vx = 0;
-  s.dir = -1;
+const winWave = waveCtrl.pendingSubWaves.length === 0 && enemySimsRef.current.length === 0;
+if (breachedCompany || winWave) {
+  waveCtrl.active = false;
+  setWaveActive(false);
+  enemySimsRef.current = [];
+  projectilesRef.current = [];
+  // Revive all staff cleanly after the audit concludes
+  for (const s of staffSimsRef.current) {
+    s.hp = s.maxHp;
+    s.knockedOut = false;
+    s.mana = 0;
+    s.stacks = 0;
+    s.empowered = false;
+    s.shield = 0;
+    s.x = s.patrolHomeX || STAGE_STAFF_X;
+  }
+
+  const nextAuditAt = Date.now() + AUDIT_INTERVAL_SEC * 1000 * vipWaveWaitMult(cur.vipLevel);
+  if (winWave) {
+    sfx.victory();
+    const tier = getScheduledChestTier(waveCtrl.streakTarget, waveCtrl.isMega);
+    const bonusCash = stageWinBonusGold(cur.playerLevel, cur.activeCountry, waveCtrl.isMega, false);
+    const totalCash = waveCtrl.goldEarned + bonusCash;
+    showToast(`${t(lang, 'auditRepelled')} #${waveCtrl.streakTarget}! +1 ${tier.toUpperCase()} ${t(lang, 'keyWord')}!`);
+    setState((p) => {
+      let next: GameState = {
+        ...p,
+        cash: p.cash + totalCash,
+        auditStreak: waveCtrl.streakTarget,
+        homeAuditDefeatedCount: p.homeAuditDefeatedCount + 1,
+        nextAuditAt,
+        keys: { ...p.keys, [tier]: (p.keys[tier] ?? 0) + 1 },
+        starterOfferExpiresAt:
+          p.starterOfferExpiresAt === 0 && !p.starterPackBought ? Date.now() + 48 * 3600 * 1000 : p.starterOfferExpiresAt,
+      };
+      const minXp = Math.ceil(xpRequiredForLevel(next.playerLevel) * 0.05);
+      const xpGain = Math.max(minXp, stageXpReward(waveCtrl.kills, waveCtrl.totalEnemyHp, waveCtrl.isMega ? 'elite' : 'normal'));
+      next = grantXp(next, xpGain);
+      next = bumpMission(next, 'm_audit', 1);
+      next = bumpDaily(next, 'kills', waveCtrl.kills);
+      next = grantBpActivity(next, 'wave');
+      return next;
+    });
+    if (!cur.secretary.seen.audit_win && !cur.secretary.skipped && !cur.testMode) {
+      setSecretaryScript('audit_win');
+    }
+  } else {
+    sfx.defeat();
+    showToast(t(lang, 'auditBreached'));
+    setState((p) => {
+      let next: GameState = {
+        ...p,
+        cash: p.cash + waveCtrl.goldEarned, // gold from kills is kept on defeat
+        auditStreak: 0,
+        nextAuditAt,
+      };
+      next = bumpDaily(next, 'kills', waveCtrl.kills);
+      return next;
+    });
+  }
 }
+      } else {
+        // Flat stage: staff hold the right side, facing left
+        for (const s of staffSimsRef.current) {
+          s.x = s.patrolHomeX || STAGE_STAFF_X;
+          s.y = STAGE_BASELINE_Y;
+          s.vx = 0;
+          s.dir = -1;
+        }
       }
 
       // Age float texts & FX rings
@@ -1143,14 +2104,13 @@ for (const s of staffSimsRef.current) {
       if (enteredGame) {
         setState((prev) => {
           let next: GameState = { ...prev, rooms: nextRooms };
-          // Every ~30s: kept companies accrue 50% passive income;
-          // weekly Prestige rollover sends Monday rewards by mail.
+          // Every ~30s: daily systems, season rollovers, defense raids,
+          // kept-company passive income, weekly Prestige mail.
           if (now - lastPassiveRef.current >= 30_000) {
             lastPassiveRef.current = now;
-            const todayKey = new Date(now).toISOString().slice(0, 10);
-            if (next.wheelLastDay !== todayKey) {
-              next = { ...next, wheelSpinsToday: 0, wheelLastDay: todayKey };
-            }
+            next = applyDailySystems(next, now).state;
+            next = rollArenaSeason(rollBattlePassSeason(next, now), now);
+            next = simulateDefenseRaids(next, now);
             next = accruePassiveIncome(next, now);
             const wk = mondayWeekKey(now);
             if (next.prestigeWeekKey !== wk) {
@@ -1195,10 +2155,10 @@ for (const s of staffSimsRef.current) {
     const rIdx = state.rooms.findIndex((r) => r.id === roomId);
     if (rIdx < 0) return;
     const room = state.rooms[rIdx];
-    const def = ROOM_BY_ID[roomId];
-    const threshold = roomVaultThreshold(def, room);
+    // Money accrues uncapped and can be collected at any time (Chu: capacity
+    // cap and its upgrades were cancelled — no threshold gate).
     const collectable = Math.floor(room.storedCash ?? 0);
-    if (collectable < 1 || (room.storedCash ?? 0) < threshold) return;
+    if (collectable < 1) return;
     sfx.coin();
     floatsRef.current.push({
       worldX: rIdx * ROOM_STRIDE + ROOM_W * 0.5,
@@ -1221,27 +2181,31 @@ for (const s of staffSimsRef.current) {
     });
   };
 
-  const handleUpgradeVaultMult = (roomId: RoomId, multFactor: number) => {
-    const def = ROOM_BY_ID[roomId];
-    const roomState = state.rooms.find((r) => r.id === roomId);
-    if (!def || !roomState) return;
-    const discount = getCostDiscountRatio(state);
-    const cost = roomVaultUpgradeCost(def, roomState, multFactor, discount);
-    if (state.cash < cost) return;
-    sfx.place();
-    const newThresh = roomVaultThreshold(def, {
-      vaultMult: Math.max(1, (roomState.vaultMult ?? 1) * multFactor),
+  const handleCollectAllCash = () => {
+    const total = state.rooms.reduce((sum, r) => sum + (r.unlocked ? Math.floor(r.storedCash ?? 0) : 0), 0);
+    if (total < 1) return;
+    sfx.coin();
+    setState((prev) => {
+      let collected = 0;
+      let roomsCollected = 0;
+      const rooms = prev.rooms.map((r) => {
+        if (!r.unlocked) return r;
+        const amt = Math.floor(r.storedCash ?? 0);
+        if (amt < 1) return r;
+        collected += amt;
+        roomsCollected += 1;
+        return { ...r, storedCash: Math.max(0, (r.storedCash ?? 0) - amt) };
+      });
+      if (collected < 1) return prev;
+      let next: GameState = {
+        ...prev,
+        cash: prev.cash + collected,
+        tutorialStep: prev.tutorialStep === 1 ? 2 : prev.tutorialStep,
+        rooms,
+      };
+      next = bumpMission(next, 'm_collect', roomsCollected);
+      return next;
     });
-    setState((prev) => ({
-      ...prev,
-      cash: prev.cash - cost,
-      rooms: prev.rooms.map((r) =>
-        r.id === roomId
-          ? { ...r, vaultMult: Math.max(1, (r.vaultMult ?? 1) * multFactor) }
-          : r
-      ),
-    }));
-    showToast(`${def.defaultName}: Vault Cap ×${multFactor} → ${formatMoney(newThresh)}!`);
   };
 
   const handleUpgradeRoom = (roomId: RoomId) => {
@@ -1250,7 +2214,7 @@ for (const s of staffSimsRef.current) {
     const roomState = state.rooms[rIdx];
     const roomDef = ROOM_BY_ID[roomId];
     const discount = getCostDiscountRatio(state);
-    const plan = roomBatchUpgradePlan(roomDef, roomState.level, state.upgradeBatch, state.cash, discount);
+    const plan = roomBatchUpgradePlan(roomDef, roomState.level, state.upgradeBatch, state.cash, discount, state.activeCountry);
     if (plan.levelsBought <= 0 || state.cash < plan.totalCost) return;
 
     sfx.place();
@@ -1263,37 +2227,54 @@ for (const s of staffSimsRef.current) {
           r.id === roomId ? { ...r, level: r.level + plan.levelsBought } : r
         ),
       };
-      next = grantXp(next, Math.max(15, plan.levelsBought * 15));
+      // XP comes only from winning waves (balance.md §4.1) — no upgrade XP.
       next = bumpMission(next, 'm_upgrade', plan.levelsBought);
       return next;
     });
   };
 
-  const handleUnlockNextRoom = () => {
+  const handleUnlockNextRoom = (roomId?: RoomId) => {
     const firstLockedIdx = state.rooms.findIndex((r) => !r.unlocked);
     if (firstLockedIdx <= 0) return;
+    const targetIdx = roomId ? state.rooms.findIndex((r) => r.id === roomId) : firstLockedIdx;
+    if (targetIdx !== firstLockedIdx) {
+      // Rooms unlock in order; tapping a deeper locked room just selects it.
+      if (targetIdx > 0) setState((p) => ({ ...p, activeRoomIndex: targetIdx }));
+      showToast(t(lang, 'unlockInOrder'));
+      return;
+    }
     const prevRoom = state.rooms[firstLockedIdx - 1];
     const nextDef = ROOMS[firstLockedIdx];
     if (getAssignedStaffForRoom(prevRoom.id, state.ownedHeroes).length === 0) {
       showToast(t(lang, 'needStaffToUnlock'));
       return;
     }
-    if (state.cash < nextDef.unlockCost) {
-      showToast('Not enough cash!');
+    const cost = roomUnlockCost(nextDef, state);
+    if (state.cash < cost) {
+      showToast(t(lang, 'notEnoughCash'));
       return;
     }
     sfx.victory();
     setState((prev) => ({
       ...prev,
-      cash: prev.cash - nextDef.unlockCost,
+      cash: prev.cash - cost,
       activeRoomIndex: firstLockedIdx,
       rooms: prev.rooms.map((r, i) => (i === firstLockedIdx ? { ...r, unlocked: true } : r)),
     }));
-    showToast(`Unlocked #${firstLockedIdx + 1}: ${nextDef.defaultName}!`);
+    showToast(`${t(lang, 'unlockedRoom')} ${getRoomName(lang, nextDef.id, nextDef.defaultName)}!`);
   };
 
-  const handleRecruitHero = (heroId: string, cost: number, autoAssignRoom?: RoomId) => {
-    if (state.cash < cost || state.ownedHeroes[heroId]) return;
+  const handleRecruitHero = (heroId: string, _cost: number, autoAssignRoom?: RoomId) => {
+    const hero = HERO_BY_ID[heroId];
+    if (!hero || state.ownedHeroes[heroId]) return;
+    const ownedInCompany = Object.values(state.ownedHeroes).filter(
+      (o) => HERO_BY_ID[o.heroId]?.country === state.activeCountry
+    ).length;
+    const cost = heroRecruitCost(hero, ownedInCompany);
+    if (state.cash < cost) {
+      showToast(t(lang, 'notEnoughCash'));
+      return;
+    }
     sfx.victory();
     setState((prev) => ({
       ...prev,
@@ -1305,7 +2286,7 @@ for (const s of staffSimsRef.current) {
           heroId,
           level: 1,
           stars: 1,
-          shards: 0,
+          shards: prev.heroShards[heroId] ?? 0,
           assignedRoomId: autoAssignRoom ?? null,
           equipment: {},
         },
@@ -1325,33 +2306,63 @@ for (const s of staffSimsRef.current) {
   };
 
   // ---- Shard economy: unlock / level-up / star-up (shards + Cash OR Gems) ----
+  // Universal Shards (from maxed-hero cards) fill gaps at same-or-higher rarity.
+  const RARITY_ORDER: Rarity[] = ['rare', 'epic', 'legendary', 'heroic'];
+  const spendShards = (
+    prev: GameState,
+    hero: HeroDef,
+    needed: number
+  ): { heroShards: Record<string, number>; universalShards: Record<Rarity, number> } | null => {
+    const have = prev.heroShards[hero.id] ?? 0;
+    let remaining = needed - Math.min(have, needed);
+    const universal = { ...prev.universalShards };
+    if (remaining > 0) {
+      const startIdx = RARITY_ORDER.indexOf(hero.rarity);
+      for (let i = startIdx; i < RARITY_ORDER.length && remaining > 0; i++) {
+        const take = Math.min(universal[RARITY_ORDER[i]] ?? 0, remaining);
+        universal[RARITY_ORDER[i]] -= take;
+        remaining -= take;
+      }
+      if (remaining > 0) return null;
+    }
+    return {
+      heroShards: { ...prev.heroShards, [hero.id]: have - Math.min(have, needed) },
+      universalShards: universal,
+    };
+  };
+  const shardsAvailable = (hero: HeroDef): number => {
+    const startIdx = RARITY_ORDER.indexOf(hero.rarity);
+    let total = state.heroShards[hero.id] ?? 0;
+    for (let i = startIdx; i < RARITY_ORDER.length; i++) total += state.universalShards[RARITY_ORDER[i]] ?? 0;
+    return total;
+  };
+
   const handleUnlockHero = (heroId: string, payWith: 'cash' | 'gems', assignRoom?: RoomId) => {
     const hero = HERO_BY_ID[heroId];
     if (!hero || state.ownedHeroes[heroId]) return;
     const shardsNeeded = UNLOCK_SHARDS[hero.rarity];
-    const shardsOwned = (state.heroShards[heroId] ?? 0) + (state.universalShards ?? 0);
-    if (shardsOwned < shardsNeeded) return;
-    const cashCost = heroUnlockCash(hero.rarity, state.activeCountry);
+    if (shardsAvailable(hero) < shardsNeeded) return;
+    const cashCost = heroUnlockCash(hero.rarity, hero.country);
     const gemCost = UNLOCK_GEMS[hero.rarity];
     if (payWith === 'cash' ? state.cash < cashCost : state.gems < gemCost) return;
     sfx.victory();
     setState((prev) => {
-      const spend = spendShards(prev.heroShards[heroId] ?? 0, prev.universalShards ?? 0, shardsNeeded) ?? { heroSpent: shardsNeeded, universalSpent: 0 };
-      const wallet = { ...prev.heroShards, [heroId]: (prev.heroShards[heroId] ?? 0) - spend.heroSpent };
+      const spent = spendShards(prev, hero, shardsNeeded);
+      if (!spent) return prev;
       return {
         ...prev,
         cash: payWith === 'cash' ? prev.cash - cashCost : prev.cash,
         gems: payWith === 'gems' ? prev.gems - gemCost : prev.gems,
         tutorialStep: prev.tutorialStep === 0 ? 1 : prev.tutorialStep,
-        universalShards: (prev.universalShards ?? 0) - spend.universalSpent,
-        heroShards: wallet,
+        heroShards: spent.heroShards,
+        universalShards: spent.universalShards,
         ownedHeroes: {
           ...prev.ownedHeroes,
           [heroId]: {
             heroId,
             level: 1,
             stars: 1,
-            shards: wallet[heroId],
+            shards: spent.heroShards[heroId] ?? 0,
             assignedRoomId: assignRoom ?? null,
             equipment: {},
           },
@@ -1365,30 +2376,29 @@ for (const s of staffSimsRef.current) {
     const owned = state.ownedHeroes[heroId];
     if (!hero || !owned || owned.level >= 20) return;
     const shardsNeeded = heroLevelUpShards(owned.level, hero.rarity);
-    const shardsOwned = (state.heroShards[heroId] ?? 0) + (state.universalShards ?? 0);
-    if (shardsOwned < shardsNeeded) return;
-    const cashCost = heroUpgradeCost(owned.level, hero.rarity, state.activeCountry);
-    const gemCost = gemsForCash(cashCost, state.activeCountry);
+    if (shardsAvailable(hero) < shardsNeeded) return;
+    const cashCost = heroUpgradeCost(hero, owned.level);
+    const gemCost = gemsForCash(cashCost, hero.country);
     if (payWith === 'cash' ? state.cash < cashCost : state.gems < gemCost) return;
     sfx.place();
     setState((prev) => {
       const cur = prev.ownedHeroes[heroId];
       if (!cur) return prev;
-      const spend = spendShards(prev.heroShards[heroId] ?? 0, prev.universalShards ?? 0, shardsNeeded) ?? { heroSpent: shardsNeeded, universalSpent: 0 };
-      const wallet = { ...prev.heroShards, [heroId]: (prev.heroShards[heroId] ?? 0) - spend.heroSpent };
+      const spent = spendShards(prev, hero, shardsNeeded);
+      if (!spent) return prev;
       return {
         ...prev,
         cash: payWith === 'cash' ? prev.cash - cashCost : prev.cash,
         gems: payWith === 'gems' ? prev.gems - gemCost : prev.gems,
-        universalShards: (prev.universalShards ?? 0) - spend.universalSpent,
-        heroShards: wallet,
+        heroShards: spent.heroShards,
+        universalShards: spent.universalShards,
         levelShardsSpent: {
           ...prev.levelShardsSpent,
           [heroId]: (prev.levelShardsSpent[heroId] ?? 0) + shardsNeeded,
         },
         ownedHeroes: {
           ...prev.ownedHeroes,
-          [heroId]: { ...cur, level: cur.level + 1, shards: wallet[heroId] },
+          [heroId]: { ...cur, level: cur.level + 1, shards: spent.heroShards[heroId] ?? 0 },
         },
       };
     });
@@ -1399,26 +2409,25 @@ for (const s of staffSimsRef.current) {
     const owned = state.ownedHeroes[heroId];
     if (!hero || !owned || owned.stars >= 5) return;
     const shardsNeeded = heroStarUpShards(owned.stars);
-    const shardsOwned = (state.heroShards[heroId] ?? 0) + (state.universalShards ?? 0);
-    if (shardsOwned < shardsNeeded) return;
-    const cashCost = heroStarUpCash(hero.rarity, owned.stars, state.activeCountry);
-    const gemCost = gemsForCash(cashCost, state.activeCountry);
+    if (shardsAvailable(hero) < shardsNeeded) return;
+    const cashCost = heroStarUpCash(hero.rarity, owned.stars, hero.country);
+    const gemCost = gemsForCash(cashCost, hero.country);
     if (payWith === 'cash' ? state.cash < cashCost : state.gems < gemCost) return;
     sfx.victory();
     setState((prev) => {
       const cur = prev.ownedHeroes[heroId];
       if (!cur) return prev;
-      const spend = spendShards(prev.heroShards[heroId] ?? 0, prev.universalShards ?? 0, shardsNeeded) ?? { heroSpent: shardsNeeded, universalSpent: 0 };
-      const wallet = { ...prev.heroShards, [heroId]: (prev.heroShards[heroId] ?? 0) - spend.heroSpent };
+      const spent = spendShards(prev, hero, shardsNeeded);
+      if (!spent) return prev;
       return {
         ...prev,
         cash: payWith === 'cash' ? prev.cash - cashCost : prev.cash,
         gems: payWith === 'gems' ? prev.gems - gemCost : prev.gems,
-        universalShards: (prev.universalShards ?? 0) - spend.universalSpent,
-        heroShards: wallet,
+        heroShards: spent.heroShards,
+        universalShards: spent.universalShards,
         ownedHeroes: {
           ...prev.ownedHeroes,
-          [heroId]: { ...cur, stars: Math.min(5, cur.stars + 1), shards: wallet[heroId] },
+          [heroId]: { ...cur, stars: Math.min(5, cur.stars + 1), shards: spent.heroShards[heroId] ?? 0 },
         },
       };
     });
@@ -1445,7 +2454,7 @@ for (const s of staffSimsRef.current) {
     const def = ROOM_BY_ID[roomId];
     const roomState = state.rooms.find((r) => r.id === roomId);
     if (!roomState) return;
-    const cost = trapUpgradeCost(def, roomState.trapLevel, getCostDiscountRatio(state));
+    const cost = trapUpgradeCost(def, roomState.trapLevel, getCostDiscountRatio(state), state.activeCountry);
     if (state.cash < cost) return;
     sfx.place();
     setState((prev) => ({
@@ -1457,9 +2466,9 @@ for (const s of staffSimsRef.current) {
 
   // Spin count is consumed the moment the spin starts (prevents closing
   // and reopening the modal mid-animation to spin twice); the reward is
-  // granted when the wheel stops. Daily reset by calendar day.
+  // granted when the wheel stops. Daily reset by LOCAL calendar day.
   const handleSpinStart = () => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDayKey(Date.now());
     setState((prev) => ({
       ...prev,
       wheelSpinsToday: (prev.wheelLastDay === today ? prev.wheelSpinsToday : 0) + 1,
@@ -1488,24 +2497,32 @@ for (const s of staffSimsRef.current) {
     });
   };
 
+  // Card pool (monetization §2.1): heroes of the active company whose unlock
+  // level is within reach (LLv ≤ playerLevel + 2); widened only if empty.
+  const cardPool = (rarity: Rarity, country: CountryId = state.activeCountry): HeroDef[] => {
+    const inCountry = HEROES.filter((h) => h.country === country && h.rarity === rarity);
+    const reachable = inCountry.filter((h) => h.unlockLevel <= state.playerLevel + 2);
+    if (reachable.length > 0) return reachable;
+    if (inCountry.length > 0) return inCountry;
+    return HEROES.filter((h) => h.rarity === rarity);
+  };
+
+  const pickHeroByRarity = (rarity: Rarity, country?: CountryId): HeroDef => {
+    const pool = cardPool(rarity, country);
+    return pool[Math.floor(Math.random() * pool.length)] ?? HEROES[0];
+  };
+
   const handleOpenChest = (tier: AuditChestTier) => {
     if ((state.keys[tier] ?? 0) <= 0) return;
     sfx.victory();
+    // Chests do NOT advance pack pity (monetization §2.1); picks are random
+    // from the active-company pool at the chest's minimum rarity.
     const minRarity: Rarity =
       tier === 'super' ? 'legendary' : tier === 'golden' ? 'epic' : 'rare';
-    const pool = HEROES.filter(
-      (h) =>
-        h.rarity !== 'heroic' &&
-        (minRarity === 'rare' ||
-          (minRarity === 'epic' && h.rarity !== 'rare') ||
-          (minRarity === 'legendary' && h.rarity === 'legendary'))
-    );
-    const pLeg = state.pityLegendary ?? 0;
-    let picked = pool[Math.floor(Math.random() * pool.length)] ?? HEROES[0];
-    if (pLeg + 1 >= 50) {
-      picked = HEROES.find((h) => h.rarity === 'legendary') ?? picked;
-    }
-    // Chest hero drops yield shards like pack cards (Heroic only via Event Pack)
+    const rarities: Rarity[] =
+      minRarity === 'legendary' ? ['legendary'] : minRarity === 'epic' ? ['epic', 'legendary'] : ['rare', 'epic', 'legendary'];
+    const rarity = rarities[Math.floor(Math.random() * rarities.length)];
+    const picked = pickHeroByRarity(rarity);
     const shardsGained = bonusShards(SHARD_PER_CARD[picked.rarity] * (tier === 'super' ? 2 : 1), state.relics);
     const cashGain = Math.max(
       120,
@@ -1516,10 +2533,8 @@ for (const s of staffSimsRef.current) {
         ? EQUIPMENT_CATALOG[Math.floor(Math.random() * EQUIPMENT_CATALOG.length)].id
         : undefined;
 
-    const chestOwned = state.ownedHeroes[picked.id];
-    const chestConv = convertOverflowShards(shardsGained, chestOwned ? isHeroMaxed(chestOwned.level, chestOwned.stars) : false);
     setState((prev) => {
-      const wallet = { ...prev.heroShards, [picked.id]: (prev.heroShards[picked.id] ?? 0) + chestConv.heroShards };
+      const wallet = { ...prev.heroShards, [picked.id]: (prev.heroShards[picked.id] ?? 0) + shardsGained };
       const nextOwned = { ...prev.ownedHeroes };
       if (nextOwned[picked.id]) nextOwned[picked.id] = { ...nextOwned[picked.id], shards: wallet[picked.id] };
       return {
@@ -1527,72 +2542,120 @@ for (const s of staffSimsRef.current) {
         cash: prev.cash + cashGain,
         keys: { ...prev.keys, [tier]: prev.keys[tier] - 1 },
         ownedHeroes: nextOwned,
-        universalShards: (prev.universalShards ?? 0) + chestConv.universalShards,
         heroShards: wallet,
-        pityLegendary: picked.rarity === 'legendary' ? 0 : pLeg + 1,
         unlockedEquipment: equipDrop
           ? { ...prev.unlockedEquipment, [equipDrop]: (prev.unlockedEquipment[equipDrop] ?? 0) + 1 }
           : prev.unlockedEquipment,
       };
     });
 
-    setChestResult({ tier, cash: cashGain, heroId: picked.id, equipId: equipDrop, shardsGained: chestConv.heroShards });
+    setChestResult({ tier, cash: cashGain, heroId: picked.id, equipId: equipDrop, shardsGained });
   };
 
   // Cards always yield shards of the drawn hero — never the hero itself.
+  // Maxed heroes (5★ Lv20) convert to Universal Shards at 50% value.
   const applyCardShards = (
     wallet: Record<string, number>,
+    universal: Record<Rarity, number>,
     ownedHeroes: Record<string, OwnedHero>,
-    hero: HeroDef,
-    universalBox: { value: number }
+    hero: HeroDef
   ): PackCardResult => {
     const gained = bonusShards(SHARD_PER_CARD[hero.rarity], state.relics);
     const owned = ownedHeroes[hero.id];
-    const maxed = owned ? isHeroMaxed(owned.level, owned.stars) : false;
-    const conv = convertOverflowShards(gained, maxed);
-    wallet[hero.id] = (wallet[hero.id] ?? 0) + conv.heroShards;
-    universalBox.value += conv.universalShards;
+    const maxed = owned && owned.stars >= 5 && owned.level >= 20;
+    if (maxed) {
+      const universalGained = Math.max(1, Math.floor(gained / 2));
+      universal[hero.rarity] = (universal[hero.rarity] ?? 0) + universalGained;
+      return {
+        heroId: hero.id,
+        rarity: hero.rarity,
+        shardsGained: universalGained,
+        shardsTotal: universal[hero.rarity],
+        shardsNeeded: UNLOCK_SHARDS[hero.rarity],
+        owned: true,
+        universal: true,
+      };
+    }
+    wallet[hero.id] = (wallet[hero.id] ?? 0) + gained;
     if (owned) ownedHeroes[hero.id] = { ...owned, shards: wallet[hero.id] };
     return {
       heroId: hero.id,
       rarity: hero.rarity,
-      shardsGained: conv.heroShards,
-      universalShardsGained: conv.universalShards,
+      shardsGained: gained,
       shardsTotal: wallet[hero.id],
       shardsNeeded: UNLOCK_SHARDS[hero.rarity],
       owned: Boolean(owned),
     };
   };
 
-  const pickHeroByRarity = (rarity: Rarity): HeroDef => {
-    const pool = HEROES.filter((h) => h.rarity === rarity);
-    return pool[Math.floor(Math.random() * pool.length)] ?? HEROES[0];
+  type PackKind = 'standard' | 'standard10' | 'premium' | 'country' | 'freeDaily' | 'event';
+
+  const PACK_DEFS: Record<Exclude<PackKind, 'event'>, { gems: number; cards: number; credit?: 'standard' | 'premium' | 'country' }> = {
+    standard: { gems: STANDARD_PACK_GEMS, cards: STANDARD_PACK_CARDS, credit: 'standard' },
+    standard10: { gems: STANDARD_X10_GEMS, cards: STANDARD_PACK_CARDS * 10 },
+    premium: { gems: PREMIUM_PACK_GEMS, cards: PREMIUM_PACK_CARDS, credit: 'premium' },
+    country: { gems: COUNTRY_PACK_GEMS, cards: COUNTRY_PACK_CARDS, credit: 'country' },
+    freeDaily: { gems: 0, cards: FREE_DAILY_CARDS },
   };
 
-  const handleOpenPack = (packCostGems: number, count: number): PackCardResult[] => {
-    if (state.gems < packCostGems) return [];
+  const handleOpenPackKind = (kind: PackKind): PackCardResult[] => {
+    if (kind === 'event') return handleOpenEventPack();
+    const def = PACK_DEFS[kind];
+    const today = localDayKey(Date.now());
+    if (kind === 'freeDaily' && state.freeDailyLastDay === today) return [];
+    const useCredit = def.credit ? (state.freePacks[def.credit] ?? 0) > 0 : false;
+    if (!useCredit && state.gems < def.gems) return [];
+
     const results: PackCardResult[] = [];
     let pity = state.pityLegendary;
     const wallet = { ...state.heroShards };
+    const universal = { ...state.universalShards };
     const nextOwned = { ...state.ownedHeroes };
-    const universalBox = { value: 0 };
+    const rolledRarities: Rarity[] = [];
 
-    for (let i = 0; i < count; i++) {
-      const roll = rollRegularRarity(pity);
+    for (let i = 0; i < def.cards; i++) {
+      let roll: { rarity: Rarity; pity: number };
+      if (kind === 'premium') roll = rollPremiumRarity(pity, i === 0);
+      else if (kind === 'country') roll = rollCountryRarity(pity);
+      else if (kind === 'freeDaily') roll = rollFreeDailyRarity(pity);
+      else roll = rollRegularRarity(pity);
       pity = roll.pity;
-      results.push(applyCardShards(wallet, nextOwned, pickHeroByRarity(roll.rarity), universalBox));
+      rolledRarities.push(roll.rarity);
+      results.push(applyCardShards(wallet, universal, nextOwned, pickHeroByRarity(roll.rarity)));
+    }
+    // Country Pack guarantees at least one Epic-or-better card.
+    if (kind === 'country' && !rolledRarities.some((r) => r !== 'rare')) {
+      const last = results[results.length - 1];
+      const hero = pickHeroByRarity('epic');
+      results[results.length - 1] = applyCardShards(wallet, universal, nextOwned, hero);
+      void last;
     }
 
-    setState((prev) => ({
-      ...prev,
-      gems: prev.gems - packCostGems,
-      pityLegendary: pity,
-      heroShards: wallet,
-      universalShards: (prev.universalShards ?? 0) + universalBox.value,
-      ownedHeroes: nextOwned,
-    }));
+    setState((prev) => {
+      let next: GameState = {
+        ...prev,
+        gems: useCredit ? prev.gems : prev.gems - def.gems,
+        pityLegendary: pity,
+        heroShards: wallet,
+        universalShards: universal,
+        ownedHeroes: nextOwned,
+        freeDailyLastDay: kind === 'freeDaily' ? today : prev.freeDailyLastDay,
+        freePacks:
+          useCredit && def.credit
+            ? { ...prev.freePacks, [def.credit]: prev.freePacks[def.credit] - 1 }
+            : prev.freePacks,
+      };
+      next = bumpDaily(next, 'pack', 1);
+      return next;
+    });
 
     return results;
+  };
+
+  // Legacy signature kept for ShopModal compatibility (standard pack).
+  const handleOpenPack = (packCostGems: number, count: number): PackCardResult[] => {
+    void packCostGems;
+    return handleOpenPackKind(count >= 50 ? 'standard10' : 'standard');
   };
 
   const handleOpenEventPack = (): PackCardResult[] => {
@@ -1618,17 +2681,18 @@ for (const s of staffSimsRef.current) {
 
     const limitedId = getLimitedHeroicId(seasonIndex);
     const wallet = { ...state.heroShards };
+    const universal = { ...state.universalShards };
     const nextOwned = { ...state.ownedHeroes };
-    const universalBox = { value: 0 };
     const results: PackCardResult[] = [];
     for (let i = 0; i < EVENT_PACK_CARDS; i++) {
       const roll = rollEventRarity(pity);
       pity = roll.pity;
+      // Heroic card: 50% the season's limited Heroic, else a random Heroic.
       const hero =
-        roll.rarity === 'heroic' && HERO_BY_ID[limitedId]
+        roll.rarity === 'heroic' && HERO_BY_ID[limitedId] && Math.random() < 0.5
           ? HERO_BY_ID[limitedId]
           : pickHeroByRarity(roll.rarity);
-      results.push(applyCardShards(wallet, nextOwned, hero, universalBox));
+      results.push(applyCardShards(wallet, universal, nextOwned, hero));
     }
 
     packsOpened += 1;
@@ -1646,19 +2710,23 @@ for (const s of staffSimsRef.current) {
       nextOwned[limitedId] = { ...nextOwned[limitedId], shards: wallet[limitedId] ?? 0 };
     }
 
-    setState((prev) => ({
-      ...prev,
-      gems: useFree ? prev.gems : prev.gems - EVENT_PACK_GEMS,
-      universalShards: (prev.universalShards ?? 0) + universalBox.value,
-      heroShards: wallet,
-      ownedHeroes: nextOwned,
-      eventPity: pity,
-      eventPacksOpened: packsOpened,
-      eventSeasonStart: seasonStart,
-      eventSeasonIndex: seasonIndex,
-      eventMilestonesClaimed: milestonesClaimed,
-      eventFreePacks: freePacks,
-    }));
+    setState((prev) => {
+      let next: GameState = {
+        ...prev,
+        gems: useFree ? prev.gems : prev.gems - EVENT_PACK_GEMS,
+        heroShards: wallet,
+        universalShards: universal,
+        ownedHeroes: nextOwned,
+        eventPity: pity,
+        eventPacksOpened: packsOpened,
+        eventSeasonStart: seasonStart,
+        eventSeasonIndex: seasonIndex,
+        eventMilestonesClaimed: milestonesClaimed,
+        eventFreePacks: freePacks,
+      };
+      next = bumpDaily(next, 'pack', 1);
+      return next;
+    });
 
     return results;
   };
@@ -1689,18 +2757,25 @@ for (const s of staffSimsRef.current) {
 
       if (product.kind === 'starter') {
         next.starterPackBought = true;
-        next.cash += 2500;
+        // 300 Gems (product.gems) + 15 minutes of income (min $500) +
+        // 10 Inkjet Lady shards + 1 free Standard Pack + 2 Metallic Keys.
+        next.cash += Math.max(500, Math.round(getCompanyIncomePerSec(prev, computePassiveIncomeMult(prev)) * 900));
+        next.heroShards = { ...next.heroShards, inkjet_lady: (next.heroShards.inkjet_lady ?? 0) + 10 };
+        next.freePacks = { ...next.freePacks, standard: next.freePacks.standard + 1 };
         next.keys = { ...next.keys, metallic: next.keys.metallic + 2 };
       } else if (product.kind === 'monthly') {
-        next.monthlyCardExpiresAt = Date.now() + 30 * 24 * 3600 * 1000;
+        // Stackable up to 90 days; 300 Gems now (product.gems), 60/day granted
+        // by the daily system (lastClaimDay cleared so today grants too).
+        const base = Math.max(Date.now(), prev.monthlyCardExpiresAt);
+        next.monthlyCardExpiresAt = Math.min(Date.now() + 90 * 24 * 3600 * 1000, base + 30 * 24 * 3600 * 1000);
+        next.monthlyCardLastClaimDay = '';
       } else if (product.kind === 'pass_premium') {
         next.battlePass = { ...next.battlePass, premiumUnlocked: true };
-        next.keys = { ...next.keys, super: next.keys.super + 1 };
       } else if (product.kind === 'pass_premium_plus') {
         next.battlePass = {
           ...next.battlePass,
           premiumUnlocked: true,
-          points: next.battlePass.points + 500,
+          points: next.battlePass.points + 1000,
         };
       }
       return next;
@@ -1718,6 +2793,12 @@ for (const s of staffSimsRef.current) {
 
   const handleLaunchStage = (stage: StageDef) => {
     setActiveModal(null);
+    // Almanac learns every enemy type in the stage.
+    const stageTypes = stageEnemyCounts(stage).map((e) => e.type);
+    setState((p) => ({
+      ...p,
+      seenEnemies: Array.from(new Set([...p.seenEnemies, ...stageTypes])),
+    }));
     setActiveBattle({
       mode: 'campaign',
       country: stage.country,
@@ -1735,27 +2816,58 @@ for (const s of staffSimsRef.current) {
   const handleFinishBattle = (result: {
     won: boolean;
     goldEarned: number;
+    kills?: number;
+    totalEnemyHp?: number;
     config: BattleLaunchConfig;
   }) => {
     const { won, goldEarned, config } = result;
+    const kills = result.kills ?? 0;
+    const totalEnemyHp = result.totalEnemyHp ?? 0;
     setState((prev) => {
-      let next: GameState = {
-        ...prev,
-        cash: prev.cash + goldEarned + (won ? config.rewardGold + (config.arenaStealAmount ?? 0) : 0),
-        arenaCups:
-          config.mode === 'arena'
-            ? Math.max(0, prev.arenaCups + (won ? config.arenaCupDelta ?? 28 : -12))
-            : prev.arenaCups,
-      };
+      let next: GameState = { ...prev, cash: prev.cash + goldEarned };
+
+      if (config.mode === 'arena' || config.mode === 'bot') {
+        next = bumpDaily(next, 'arena', 1);
+        next = grantBpActivity(next, 'arena');
+      }
+      if (kills > 0) next = bumpDaily(next, 'kills', kills);
+
+      if (config.mode === 'arena') {
+        // Ranked Arena: cups only (no XP). Winner steals 10% of the loser's
+        // accumulating cash; on defeat the player loses 10% of stored cash.
+        next.arenaCups = Math.max(0, prev.arenaCups + (won ? ARENA_CUP_WIN : -ARENA_CUP_LOSS));
+        if (won) {
+          next.cash += config.arenaStealAmount ?? 0;
+        } else {
+          const totalStored = next.rooms.reduce((a, r) => a + (r.unlocked ? Math.floor(r.storedCash ?? 0) : 0), 0);
+          const stolen = Math.floor(totalStored * ARENA_STEAL_PCT);
+          if (stolen > 0 && totalStored > 0) {
+            next.rooms = next.rooms.map((r) => {
+              if (!r.unlocked) return r;
+              const share = Math.floor(((r.storedCash ?? 0) / totalStored) * stolen);
+              return { ...r, storedCash: Math.max(0, (r.storedCash ?? 0) - share) };
+            });
+          }
+        }
+        return next;
+      }
 
       if (won) {
         const minXp = Math.ceil(xpRequiredForLevel(prev.playerLevel) * 0.05);
-        next = grantXp(next, Math.max(minXp, config.rewardXp));
+        const difficulty = config.mode === 'bot' ? 'normal' : config.stageNum === 30 ? 'boss' : config.stageNum === 10 || config.stageNum === 20 ? 'elite' : (config.stageNum ?? 1) % 5 === 0 ? 'hard' : 'normal';
+        const xpGain = Math.max(minXp, stageXpReward(kills, totalEnemyHp, difficulty));
+        next = grantXp(next, xpGain);
         next = bumpMission(next, 'm_stage', 1);
+        next = grantBpActivity(next, 'wave');
 
         if (config.mode === 'campaign' && config.stageNum) {
           const curB = next.branches[config.country];
-          const isFirstClear = config.stageNum > curB.highestStageCleared;
+          const firstClear = config.stageNum > curB.highestStageCleared;
+          next.cash += stageWinBonusGold(prev.playerLevel, config.country, config.stageNum === 10 || config.stageNum === 20, config.stageNum === 30);
+          // 20% bonus chest: triples the win bonus (extra ×2).
+          if (Math.random() < 0.2) {
+            next.cash += stageWinBonusGold(prev.playerLevel, config.country, config.stageNum === 10 || config.stageNum === 20, config.stageNum === 30) * 2;
+          }
           next = {
             ...next,
             branches: {
@@ -1766,41 +2878,24 @@ for (const s of staffSimsRef.current) {
               },
             },
           };
-          // First-clear shard grant: steady F2P hero growth without packs.
-          // 10 shards of a random hero of this country (boss stages: 25).
-          if (isFirstClear) {
-            const pool = HEROES.filter((h) => h.country === config.country && h.rarity !== 'heroic');
-            const pick = pool[Math.floor(Math.random() * pool.length)];
-            if (pick) {
-              const grant = config.stageNum === 30 ? 25 : 10;
-              const ownedPick = next.ownedHeroes[pick.id];
-              const conv = convertOverflowShards(grant, ownedPick ? isHeroMaxed(ownedPick.level, ownedPick.stars) : false);
-              const wallet = { ...next.heroShards, [pick.id]: (next.heroShards[pick.id] ?? 0) + conv.heroShards };
-              next = {
-                ...next,
-                heroShards: wallet,
-                universalShards: (next.universalShards ?? 0) + conv.universalShards,
-                ownedHeroes: ownedPick
-                  ? { ...next.ownedHeroes, [pick.id]: { ...ownedPick, shards: wallet[pick.id] } }
-                  : next.ownedHeroes,
-              };
+          // Unlock stages grant SHARDS on first clear (never full heroes).
+          if (firstClear && config.unlockHeroId) {
+            const hero = HERO_BY_ID[config.unlockHeroId];
+            if (hero) {
+              const shards = UNLOCK_SHARDS[hero.rarity];
+              next.heroShards = { ...next.heroShards, [hero.id]: (next.heroShards[hero.id] ?? 0) + shards };
+              showToast(`+${shards} ${lang === 'vi' ? hero.nameVi ?? hero.name : hero.name} ${t(lang, 'shardsWord')}`);
             }
           }
-          if (config.unlockHeroId && !next.ownedHeroes[config.unlockHeroId]) {
-            next = {
-              ...next,
-              ownedHeroes: {
-                ...next.ownedHeroes,
-                [config.unlockHeroId]: {
-                  heroId: config.unlockHeroId,
-                  level: 1,
-                  stars: 1,
-                  shards: 0,
-                  assignedRoomId: null,
-                  equipment: {},
-                },
-              },
-            };
+          // Boss: first clear → free Standard Pack; repeats 20% (max 1/day).
+          if (config.stageNum === 30) {
+            const today = localDayKey(Date.now());
+            if (firstClear) {
+              next.freePacks = { ...next.freePacks, standard: next.freePacks.standard + 1 };
+            } else if (next.lastBossPackDay !== today && Math.random() < 0.2) {
+              next.freePacks = { ...next.freePacks, standard: next.freePacks.standard + 1 };
+              next.lastBossPackDay = today;
+            }
           }
         }
       }
@@ -1815,44 +2910,47 @@ for (const s of staffSimsRef.current) {
   const [secretaryScript, setSecretaryScript] = useState<string | null>(null);
 
   const handleSwitchCompany = (country: CountryId) => {
-    setState((prev) => {
-      const target = prev.branches[country];
-      if (!target?.unlocked || target.sold || country === prev.activeCountry) return prev;
-      const snap = accruePassiveIncome(snapshotActive(prev), Date.now());
-      const t = snap.branches[country];
-      return {
-        ...snap,
-        activeCountry: country,
-        rooms: t.rooms,
-        cash: t.cash,
-        activeRoomIndex: 0,
-        branches: { ...snap.branches, [country]: { ...t, lastSeenAt: Date.now() } },
-      };
-    });
+    setState((prev) => switchCompanyState(prev, country));
     sfx.click();
   };
 
+  // Open a fresh branch: the CURRENT company pays round(50,000 × its CTF);
+  // the new company starts at $0 / Lv1 with fresh hero levels, and receives
+  // one free Country Pack (monetization §2.5).
   const openFreshBranch = (prev: GameState, country: CountryId): GameState => {
+    const cost = branchOpenCost(country);
     const snap = snapshotActive(prev);
-    const freshRooms = createDefaultRooms();
-    return {
+    if (snap.cash < cost) return prev;
+    const paid: GameState = {
       ...snap,
-      activeCountry: country,
-      rooms: freshRooms,
-      cash: 0,
-      activeRoomIndex: 0,
+      cash: snap.cash - cost,
       branches: {
         ...snap.branches,
+        [snap.activeCountry]: { ...snap.branches[snap.activeCountry], cash: snap.cash - cost },
+      },
+    };
+    const freshRooms = createDefaultRooms();
+    const opened: GameState = {
+      ...paid,
+      branches: {
+        ...paid.branches,
         [country]: {
-          ...snap.branches[country],
+          ...paid.branches[country],
           unlocked: true,
           sold: false,
           rooms: freshRooms,
           cash: 0,
+          branchLevel: 1,
+          branchXp: 0,
+          heroLevels: {},
+          levelShardsSpent: {},
+          highestStageCleared: 0,
           lastSeenAt: Date.now(),
         },
       },
+      freePacks: { ...paid.freePacks, country: paid.freePacks.country + 1 },
     };
+    return switchCompanyState(opened, country);
   };
 
   const handleOpenBranchChoice = (country: CountryId) => {
@@ -1862,6 +2960,15 @@ for (const s of staffSimsRef.current) {
       const prevDef = prevId ? COUNTRIES.find((c) => c.id === prevId) : null;
       const cleared = prevId ? state.branches[prevId]?.highestStageCleared ?? 0 : 0;
       showToast(`${t(lang, 'campaignRequirement')} ${prevDef ? getCountryName(lang, prevDef) : ''} (${cleared}/30)`);
+      return;
+    }
+    if (state.branches[country]?.unlocked && !state.branches[country]?.sold) {
+      handleSwitchCompany(country);
+      return;
+    }
+    const cost = branchOpenCost(country);
+    if (state.cash < cost) {
+      showToast(`${t(lang, 'branchOpenCost')} ${formatMoney(cost)}`);
       return;
     }
     const prevCountry = getPreviousCountryId(country);
@@ -1883,13 +2990,11 @@ for (const s of staffSimsRef.current) {
     }
     sfx.victory();
     setState((prev) => {
-      let next = sellCompanyState(prev, country);
-      if (next.activeCountry === country) {
-        const target = remaining[0].country;
-        const t = next.branches[target];
-        next = { ...next, activeCountry: target, rooms: t.rooms, cash: t.cash, activeRoomIndex: 0 };
+      const sold = sellCompanyState(prev, country);
+      if (sold.activeCountry === country) {
+        return switchCompanyState(sold, remaining[0].country);
       }
-      return next;
+      return sold;
     });
     showToast(`⭐ +${preview.prestige} · 🛡️ +${preview.insurance}`);
   };
@@ -1906,6 +3011,96 @@ for (const s of staffSimsRef.current) {
       ...prev,
       insuranceCash: prev.insuranceCash - cost,
       relics: { ...prev.relics, [relicId]: (prev.relics[relicId] ?? 0) + 1 },
+    }));
+  };
+
+  const handleBuyPet = (petId: PetId) => {
+    const pet = PET_BY_ID[petId];
+    if (!pet || state.unlockedPets.includes(petId)) return;
+    if (state.playerLevel < pet.unlockLevel) return;
+    const cost = Math.round(pet.priceCash * (COUNTRY_BY_ID[state.activeCountry]?.costMultiplier ?? 1));
+    if (state.cash < cost) {
+      showToast(t(lang, 'notEnoughCash'));
+      return;
+    }
+    sfx.victory();
+    setState((prev) => ({
+      ...prev,
+      cash: prev.cash - cost,
+      unlockedPets: [...prev.unlockedPets, petId],
+    }));
+  };
+
+  const handleTogglePet = (petId: PetId) => {
+    setState((prev) => {
+      const cur = prev.branches[prev.activeCountry];
+      const maxPets = prev.vipLevel >= 5 ? 3 : 2;
+      const has = cur.equippedPets.includes(petId);
+      const nextPets = has
+        ? cur.equippedPets.filter((p) => p !== petId)
+        : cur.equippedPets.length < maxPets
+        ? [...cur.equippedPets, petId]
+        : cur.equippedPets;
+      return {
+        ...prev,
+        branches: { ...prev.branches, [prev.activeCountry]: { ...cur, equippedPets: nextPets } },
+      };
+    });
+  };
+
+  const handleBuyBoost = (boostId: string) => {
+    const boost = BOOSTS.find((b) => b.id === boostId);
+    if (!boost || state.gems < boost.gems) return;
+    sfx.coin();
+    setState((prev) => {
+      if (boost.kind === 'income2x') {
+        return {
+          ...prev,
+          gems: prev.gems - boost.gems,
+          motivationBoostUntil: Math.max(Date.now(), prev.motivationBoostUntil) + boost.durationSec * 1000,
+        };
+      }
+      return { ...prev, gems: prev.gems - boost.gems, offlineDoubleArmed: true };
+    });
+  };
+
+  // Cash exchange: 1 Gem = 5 seconds of current income (monetization §3.6).
+  const handleExchangeCash = (gems: number) => {
+    if (gems <= 0 || state.gems < gems) return;
+    const cashGain = Math.round(gems * 5 * incomePerSec);
+    sfx.coin();
+    setState((prev) => ({ ...prev, gems: prev.gems - gems, cash: prev.cash + cashGain }));
+  };
+
+  const handleBuyShards = (heroId: string) => {
+    const hero = HERO_BY_ID[heroId];
+    if (!hero) return;
+    const price = SHARD_SHOP_PRICES[hero.rarity];
+    const wk = mondayWeekKey(Date.now());
+    const buys = state.shardShop.weekKey === wk ? state.shardShop.buys[heroId] ?? 0 : 0;
+    if (buys >= SHARD_SHOP_WEEKLY_LIMIT || state.gems < price) return;
+    sfx.coin();
+    setState((prev) => ({
+      ...prev,
+      gems: prev.gems - price,
+      heroShards: { ...prev.heroShards, [heroId]: (prev.heroShards[heroId] ?? 0) + SHARD_SHOP_PER_BUY },
+      shardShop: {
+        weekKey: wk,
+        buys: { ...(prev.shardShop.weekKey === wk ? prev.shardShop.buys : {}), [heroId]: buys + 1 },
+      },
+    }));
+  };
+
+  const handleClaimDefenseRewards = () => {
+    const total = state.arenaDefenseLogs
+      .filter((l) => l.wonDefense && !l.claimed && l.cashReward > 0)
+      .reduce((a, b) => a + b.cashReward, 0);
+    if (total <= 0) return;
+    sfx.coin();
+    setState((p) => ({
+      ...p,
+      cash: p.cash + total,
+      arenaDefenseLogs: p.arenaDefenseLogs.map((l) => (l.wonDefense && !l.claimed ? { ...l, claimed: true } : l)),
     }));
   };
 
@@ -2014,11 +3209,56 @@ for (const s of staffSimsRef.current) {
             </div>
           </button>
 
-          {/* Simple Cash Display */}
-          <div className="flex shrink-0 items-center gap-2 font-display font-extrabold text-[28px] sm:text-[32px] text-[#FFD23F] text-stroke-dark tabular-nums">
-            <BanknoteIcon className="w-7 h-7 sm:w-8 sm:h-8" />
-            <span>{formatMoney(state.cash)}</span>
+          {/* Cash display: total $/s + click for per-room breakdown */}
+          <div className="relative shrink-0">
+            <button
+              onClick={() => setShowCashBreakdown((v) => !v)}
+              className="flex items-center gap-2 font-display font-extrabold text-[28px] sm:text-[32px] text-[#FFD23F] text-stroke-dark tabular-nums cursor-pointer"
+              title={t(lang, 'incomeBreakdown')}
+              aria-label={t(lang, 'incomeBreakdown')}
+            >
+              <BanknoteIcon className="w-7 h-7 sm:w-8 sm:h-8" />
+              <span className="flex flex-col items-start leading-none">
+                <span>{formatMoney(state.cash)}</span>
+                <span className="text-[16px] text-[#34D399]">{formatMoney(incomePerSec)}/s</span>
+              </span>
+            </button>
+            {showCashBreakdown && (
+              <div className="absolute left-0 top-full mt-1 z-[70] w-[320px] max-w-[86vw] bg-[#1B1030] border-2 border-[#09040F] shadow-[0_4px_0_#09040F] p-2 space-y-1">
+                <div className="text-[20px] font-display font-extrabold text-[#FFD23F]">{t(lang, 'incomeBreakdown')}</div>
+                {state.rooms.filter((r) => r.unlocked && r.id !== 'gate').map((r) => {
+                  const def = ROOM_BY_ID[r.id];
+                  const rate = roomEffectiveIncomePerSec(def, r, state, computePassiveIncomeMult(state));
+                  return (
+                    <div key={r.id} className="flex items-center justify-between gap-2 text-[18px] font-bold text-[#E9D5FF]">
+                      <span className="truncate">{getRoomName(lang, def.id, def.defaultName)} Lv.{r.level}</span>
+                      <span className="tabular-nums text-[#34D399]">{formatMoney(rate)}/s</span>
+                      <span className="tabular-nums text-[#FFD23F]">{formatMoney(Math.floor(r.storedCash ?? 0))}</span>
+                    </div>
+                  );
+                })}
+                <div className="flex items-center justify-between gap-2 text-[18px] font-bold text-[#E9D5FF] border-t border-[#3B2A5A] pt-1">
+                  <span>{t(lang, 'bossBaseline')}</span>
+                  <span className="tabular-nums text-[#34D399]">{formatMoney(bossIncomePerSec(state.activeCountry))}/s</span>
+                  <span />
+                </div>
+              </div>
+            )}
           </div>
+
+          {/* Collect-all: total cash waiting in room vaults (uncapped accrual) */}
+          {totalStoredCash >= 1 && (
+            <TactileButton
+              variant="green"
+              onClick={handleCollectAllCash}
+              className={`!px-3 !py-1.5 text-[20px] ${state.tutorialStep === 1 ? 'ring-2 ring-[#FFD23F] animate-pulse' : ''}`}
+            >
+              <span className="flex items-center gap-1 tabular-nums">
+                <BanknoteIcon className="w-4 h-4" />
+                {t(lang, 'collectAll')} {formatMoney(totalStoredCash)}
+              </span>
+            </TactileButton>
+          )}
 
           {/* Simple Ruby Display */}
           <div className="flex shrink-0 items-center gap-1.5 font-display font-extrabold text-[24px] sm:text-[28px] text-[#7DD3FC] text-stroke-sm tabular-nums">
@@ -2082,21 +3322,28 @@ for (const s of staffSimsRef.current) {
           </button>
 
           <TactileButton
-            variant={activeBattle ? 'red' : 'blue'}
+            variant={waveActive || activeBattle ? 'red' : 'blue'}
             onClick={() => {
               sfx.click();
-              if (activeBattle) {
-                // Battle running: bring the battle screen to the front
+              if (waveActive) {
+                // Jump to the leftmost room currently under attack.
+                const underAttack = enemySimsRef.current.filter((e) => e.hp > 0).map((e) => e.roomIndex);
+                if (underAttack.length > 0) {
+                  setState((p) => ({ ...p, activeRoomIndex: Math.min(...underAttack) }));
+                }
+                setActiveModal(null);
+                setInspectorTarget(null);
+              } else if (activeBattle) {
                 setActiveModal(null);
                 setInspectorTarget(null);
               } else {
                 setActiveModal('audit_schedule');
               }
             }}
-            className={`!px-3 !py-1.5 text-[22px] ${activeBattle ? 'animate-pulse ring-2 ring-[#FB7185]' : ''}`}
+            className={`!px-3 !py-1.5 text-[22px] ${waveActive || activeBattle ? 'animate-pulse ring-2 ring-[#FB7185]' : ''}`}
           >
             <span className="flex items-center gap-1 tabular-nums">
-              <span className={`w-3 h-3 rounded-full shrink-0 ${activeBattle ? 'bg-[#FB7185] animate-ping' : 'bg-[#34D399]'}`} />
+              <span className={`w-3 h-3 rounded-full shrink-0 ${waveActive || activeBattle ? 'bg-[#FB7185] animate-ping' : 'bg-[#34D399]'}`} />
               {t(lang, 'liveLabel')}
             </span>
           </TactileButton>
@@ -2169,12 +3416,15 @@ for (const s of staffSimsRef.current) {
         projectilesRef={projectilesRef}
 
         onSelectRoom={(idx) => setState((p) => ({ ...p, activeRoomIndex: idx }))}
+        onCollectRoomCash={handleCollectRoomCash}
         onUpgradeRoom={handleUpgradeRoom}
         onUnlockNextRoom={handleUnlockNextRoom}
         onSetUpgradeBatch={(batch: UpgradeBatch) => setState((p) => ({ ...p, upgradeBatch: batch }))}
         onTapStaff={(roomId, heroId) => setInspectorTarget({ roomId, heroId, tab: 'staff' })}
         onTapTrap={(roomId) => setInspectorTarget({ roomId, tab: 'trap' })}
         onOpenModal={(m: any) => setActiveModal(m)}
+        onOpenCampaign={() => setActiveModal('campaign')}
+        onOpenArena={() => setActiveModal('arena')}
       />
 
       {/* BELOW-FRAME ENTRY BAR: Campaign + Arena (normal size, never overlaying the scene) */}
@@ -2196,55 +3446,63 @@ for (const s of staffSimsRef.current) {
         </button>
       </div>
 
+      {/* Wave banner + shredder rebuy (over the rooms scene) */}
+      {waveActive && !activeBattle && (
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 pointer-events-none">
+          <div className="bg-[#DC2626] border-2 border-[#09040F] shadow-[0_3px_0_#09040F] px-3 py-1 text-white font-display font-extrabold text-[20px] animate-pulse">
+            🧾 {t(lang, 'auditWaveLive')}
+          </div>
+          {shredderUsed && (
+            <button
+              onClick={handleRebuyShredder}
+              className="pointer-events-auto bg-[#FFD23F] border-2 border-[#09040F] shadow-[0_3px_0_#09040F] px-3 py-1 text-[#1B1030] font-display font-extrabold text-[20px] cursor-pointer"
+            >
+              🗑️ {t(lang, 'shredderRebuy')} {formatMoney(shredderRebuyCost(activeAuditWaveRef.current?.waveGoldEstimate ?? 90))}
+            </button>
+          )}
+        </div>
+      )}
+
       {/* TOAST BANNER */}
       {toast && (
-        <div className="fixed top-28 sm:top-24 left-1/2 -translate-x-1/2 z-[60] pointer-events-none max-w-[92vw] text-center break-words leading-tight px-5 py-3 card-gold-glow text-[#FFD23F] font-display font-extrabold text-[28px] text-stroke-sm">
+        <div className="fixed top-28 sm:top-24 left-1/2 -translate-x-1/2 z-[80] pointer-events-none max-w-[92vw] text-center break-words leading-tight px-5 py-3 card-gold-glow text-[#FFD23F] font-display font-extrabold text-[28px] text-stroke-sm">
           {toast}
         </div>
       )}
 
       {/* STAFF & TRAP INSPECTOR */}
-      {/* ROSTER MODAL */}
-      {activeModal === 'roster' && (
+      {/* ROSTER MODAL (stacked frames stay mounted so inner state survives) */}
+      {modalStack.includes('roster') && (
+        <div className={activeModal === 'roster' ? undefined : 'invisible pointer-events-none'}>
         <RosterModal
           lang={lang}
           cash={state.cash}
           gems={state.gems}
           activeCountry={state.activeCountry}
           heroShards={state.heroShards}
-          universalShards={state.universalShards ?? 0}
+          universalShards={state.universalShards}
           playerLevel={state.playerLevel}
           activeRoomId={activeRoom.id}
           activeRoomLevel={activeRoom.level}
           branch={branch}
           ownedHeroes={state.ownedHeroes}
           unlockedPets={state.unlockedPets}
+          vipLevel={state.vipLevel}
           onClose={() => setActiveModal(null)}
           onLevelUpHero={handleLevelUpHero}
           onStarUpHero={handleStarUpHero}
           onUnlockHero={handleUnlockHero}
           onRecruitHero={handleRecruitHero}
           onAssignRoom={handleAssignToRoom}
-          onTogglePet={(petId: PetId) => {
-            setState((prev) => {
-              const cur = prev.branches[prev.activeCountry];
-              const has = cur.equippedPets.includes(petId);
-              const nextPets = has
-                ? cur.equippedPets.filter((p) => p !== petId)
-                : cur.equippedPets.length < 2
-                ? [...cur.equippedPets, petId]
-                : cur.equippedPets;
-              return {
-                ...prev,
-                branches: { ...prev.branches, [prev.activeCountry]: { ...cur, equippedPets: nextPets } },
-              };
-            });
-          }}
+          onTogglePet={handleTogglePet}
+          onBuyPet={handleBuyPet}
         />
+        </div>
       )}
 
-      {/* ADVENTURE MAP MODAL */}
-      {activeModal === 'campaign' && (
+      {/* CAMPAIGN MAP MODAL */}
+      {modalStack.includes('campaign') && (
+        <div className={activeModal === 'campaign' ? undefined : 'invisible pointer-events-none'}>
         <CampaignModal
           lang={lang}
           cash={state.cash}
@@ -2256,10 +3514,12 @@ for (const s of staffSimsRef.current) {
           onUnlockCountry={(country) => handleOpenBranchChoice(country)}
           onLaunchStage={handleLaunchStage}
         />
+        </div>
       )}
 
       {/* ARENA MODAL */}
-      {activeModal === 'arena' && (
+      {modalStack.includes('arena') && (
+        <div className={activeModal === 'arena' ? undefined : 'invisible pointer-events-none'}>
         <ArenaModal
           state={state}
           onClose={() => setActiveModal(null)}
@@ -2267,77 +3527,113 @@ for (const s of staffSimsRef.current) {
             setActiveModal(null);
             setActiveBattle(cfg);
           }}
-          onClaimDefenseRewards={() => {
-            const total = state.arenaDefenseLogs
-              .filter((l) => l.wonDefense && l.cashReward > 0)
-              .reduce((a, b) => a + b.cashReward, 0);
-            if (total <= 0) return;
-            sfx.coin();
-            setState((p) => ({
-              ...p,
-              cash: p.cash + total,
-              arenaDefenseLogs: p.arenaDefenseLogs.map((l) => ({ ...l, cashReward: 0 })),
-            }));
+          onClaimDefenseRewards={handleClaimDefenseRewards}
+          onRevenge={(log) => {
+            const cost = state.vipLevel >= 7 ? 0 : 10;
+            if (state.gems < cost) {
+              showToast(t(lang, 'notEnoughGems'));
+              return;
+            }
+            setState((p) => ({ ...p, gems: p.gems - cost }));
+            setActiveModal(null);
+            setActiveBattle({
+              mode: 'arena',
+              country: state.activeCountry,
+              title: `⚔️ ${t(lang, 'revenge')}: ${log.attackerName}`,
+              slotsAvailable: 8,
+              waves: [],
+              enemyLevel: state.playerLevel,
+              rewardGold: 0,
+              rewardXp: 0,
+              arenaOpponentPower: log.attackerPower,
+              arenaStealAmount: Math.round(log.attackerPower * 2.5),
+              arenaOpponentName: log.attackerName,
+            });
           }}
         />
+        </div>
       )}
 
       {/* MOTIVATION WHEEL MODAL */}
-      {activeModal === 'wheel' && (
+      {modalStack.includes('wheel') && (
+        <div className={activeModal === 'wheel' ? undefined : 'invisible pointer-events-none'}>
         <WheelModal
           state={state}
           onClose={() => setActiveModal(null)}
           onSpinStart={handleSpinStart}
           onSpinReward={handleSpinReward}
         />
+        </div>
       )}
 
       {/* AUDIT SCHEDULE & CHEST KEYS MODAL */}
-      {(activeModal === 'audit_schedule' || activeModal === 'chest_open') && (
+      {(modalStack.includes('audit_schedule') || modalStack.includes('chest_open')) && (
+        <div className={activeModal === 'audit_schedule' || activeModal === 'chest_open' ? undefined : 'invisible pointer-events-none'}>
         <AuditModal
           mode={activeModal === 'audit_schedule' ? 'schedule' : 'chest'}
           state={state}
           chestResult={chestResult}
+          waveActive={waveActive}
+          shredderUsed={shredderUsed}
+          shredderRebuyCost={shredderRebuyCost(activeAuditWaveRef.current?.waveGoldEstimate ?? 90)}
           onClose={() => setActiveModal(null)}
           onGoCampaign={() => setActiveModal('campaign')}
           onOpenChest={handleOpenChest}
+          onCallNow={() => {
+            handleCallAuditNow();
+            setActiveModal(null);
+          }}
+          onRebuyShredder={handleRebuyShredder}
         />
+        </div>
       )}
 
       {/* SHOP & MONETIZATION MODAL */}
-      {activeModal === 'shop' && (
+      {modalStack.includes('shop') && (
+        <div className={activeModal === 'shop' ? undefined : 'invisible pointer-events-none'}>
         <ShopModal
           state={state}
           onClose={() => setActiveModal(null)}
-          onOpenPack={handleOpenPack}
+          onOpenPackKind={handleOpenPackKind}
           onOpenEventPack={handleOpenEventPack}
           onCompleteBillingPurchase={handleCompleteBilling}
           onSelectVipFrame={handleSelectVipFrame}
-          onBuyDailyDealWithGems={(dealId, gemCost, reward) => {
+          onBuyBoost={handleBuyBoost}
+          onExchangeCash={handleExchangeCash}
+          onBuyShards={handleBuyShards}
+          onBuyDailyDeal={(dealId, gemCost, kind) => {
             if (state.gems < gemCost || state.dailyDealsPurchased.includes(dealId)) return;
             sfx.coin();
             setState((p) => {
-              const nextOwned = { ...p.ownedHeroes };
-              if (reward.heroId && !nextOwned[reward.heroId]) {
-                nextOwned[reward.heroId] = {
-                  heroId: reward.heroId,
-                  level: 1,
-                  stars: 1,
-                  shards: 0,
-                  assignedRoomId: null,
-                  equipment: {},
-                };
-              }
-              return {
+              let next: GameState = {
                 ...p,
                 gems: p.gems - gemCost,
-                cash: p.cash + (reward.cash ?? 0),
                 dailyDealsPurchased: [...p.dailyDealsPurchased, dealId],
-                keys: reward.key
-                  ? { ...p.keys, [reward.key]: (p.keys[reward.key] ?? 0) + (reward.key === 'metallic' ? 2 : 1) }
-                  : p.keys,
-                ownedHeroes: nextOwned,
               };
+              if (kind === 'standard') next.freePacks = { ...next.freePacks, standard: next.freePacks.standard + 1 };
+              else if (kind === 'premium') next.freePacks = { ...next.freePacks, premium: next.freePacks.premium + 1 };
+              else if (kind === 'country') next.freePacks = { ...next.freePacks, country: next.freePacks.country + 1 };
+              else if (kind === 'event') next.eventFreePacks = next.eventFreePacks + 1;
+              else if (kind === 'boost24h') next.motivationBoostUntil = Math.max(Date.now(), next.motivationBoostUntil) + 24 * 3600 * 1000;
+              else if (kind === 'cash') next.cash += Math.round(getCompanyIncomePerSec(next, computePassiveIncomeMult(next)) * 1800);
+              else if (kind === 'shards') {
+                // Shards for the hero closest to an unlock/upgrade.
+                let best: string | null = null;
+                let bestGap = Infinity;
+                for (const h of HEROES) {
+                  if (h.country !== next.activeCountry) continue;
+                  const owned = next.ownedHeroes[h.id];
+                  const have = next.heroShards[h.id] ?? 0;
+                  const need = owned ? heroLevelUpShards(owned.level, h.rarity) : UNLOCK_SHARDS[h.rarity];
+                  const gap = need - have;
+                  if (gap > 0 && gap < bestGap) {
+                    bestGap = gap;
+                    best = h.id;
+                  }
+                }
+                if (best) next.heroShards = { ...next.heroShards, [best]: (next.heroShards[best] ?? 0) + 5 };
+              }
+              return next;
             });
           }}
           onClaimBattlePassTier={(level, track) => {
@@ -2352,8 +3648,9 @@ for (const s of staffSimsRef.current) {
                   claimedFreeLevels: [...p.battlePass.claimedFreeLevels, level],
                 };
                 next.gems += tierDef.freeGems ?? 0;
-                next.cash += tierDef.freeCash ?? 0;
+                next.cash += (tierDef.freeCash ?? 0) * (COUNTRY_BY_ID[p.activeCountry]?.costMultiplier ?? 1);
                 if (tierDef.freeKey) next.keys = { ...p.keys, [tierDef.freeKey]: p.keys[tierDef.freeKey] + 1 };
+                if (tierDef.freePack === 'standard') next.freePacks = { ...p.freePacks, standard: p.freePacks.standard + 1 };
               } else {
                 next.battlePass = {
                   ...p.battlePass,
@@ -2361,8 +3658,9 @@ for (const s of staffSimsRef.current) {
                 };
                 next.gems += tierDef.premiumGems ?? 0;
                 if (tierDef.premiumKey) next.keys = { ...p.keys, [tierDef.premiumKey]: p.keys[tierDef.premiumKey] + 1 };
-                // Shards only — Heroic characters come solely from Event Packs
-                // and event milestones, never as a full-character reward.
+                if (tierDef.premiumPack === 'premium') next.freePacks = { ...p.freePacks, premium: p.freePacks.premium + 1 };
+                if (tierDef.premiumPack === 'event2') next.eventFreePacks = p.eventFreePacks + 2;
+                // Shards only — Heroic characters come solely from Event Packs.
                 if (tierDef.premiumShards) {
                   next.heroShards = {
                     ...(p.heroShards ?? {}),
@@ -2374,22 +3672,13 @@ for (const s of staffSimsRef.current) {
               return next;
             });
           }}
-          onClaimMission={(missionId, points) => {
-            sfx.coin();
-            setState((p) => ({
-              ...p,
-              battlePass: {
-                ...p.battlePass,
-                points: p.battlePass.points + points,
-                missionsClaimed: [...p.battlePass.missionsClaimed, missionId],
-              },
-            }));
-          }}
         />
+        </div>
       )}
 
       {/* COMPANY / PRESTIGE / RELICS / MAIL MODAL */}
-      {activeModal === 'company' && (
+      {modalStack.includes('company') && (
+        <div className={activeModal === 'company' ? undefined : 'invisible pointer-events-none'}>
         <CompanyModal
           state={state}
           onClose={() => setActiveModal(null)}
@@ -2406,6 +3695,7 @@ for (const s of staffSimsRef.current) {
             }
           }}
         />
+        </div>
       )}
 
       {/* SELL-OR-KEEP BRANCH CHOICE */}
@@ -2452,16 +3742,23 @@ for (const s of staffSimsRef.current) {
       )}
 
       {/* ALMANAC MODAL */}
-      {activeModal === 'almanac' && (
+      {modalStack.includes('almanac') && (
+        <div className={activeModal === 'almanac' ? undefined : 'invisible pointer-events-none'}>
         <AlmanacModal
           lang={lang}
           ownedHeroes={state.ownedHeroes}
+          heroShards={state.heroShards}
+          seenEnemies={state.seenEnemies}
+          playerLevel={state.playerLevel}
+          activeCountry={state.activeCountry}
           onClose={() => setActiveModal(null)}
         />
+        </div>
       )}
 
       {/* SETTINGS MODAL */}
-      {activeModal === 'settings' && (
+      {modalStack.includes('settings') && (
+        <div className={activeModal === 'settings' ? undefined : 'invisible pointer-events-none'}>
         <SettingsModal
           state={state}
           onClose={() => setActiveModal(null)}
@@ -2477,7 +3774,7 @@ for (const s of staffSimsRef.current) {
               ...p,
               account: { ...p.account, provider, cloudStatus: 'saved', lastSyncAt: Date.now() },
             }));
-            showToast(`Account linked to ${provider.toUpperCase()}!`);
+            showToast(`${t(lang, 'accountLinked')} ${provider.toUpperCase()}!`);
           }}
           onLogout={() => {
             setActiveModal(null);
@@ -2487,8 +3784,8 @@ for (const s of staffSimsRef.current) {
           onRestorePurchases={() => {
             showToast(
               state.purchasedProducts.length > 0
-                ? `Restored ${state.purchasedProducts.length} previous purchases!`
-                : 'No prior cloud purchases found.'
+                ? `${t(lang, 'purchasesRestored')} ${state.purchasedProducts.length}`
+                : t(lang, 'noCloudPurchases')
             );
           }}
           onSwitchMode={(tm) => {
@@ -2496,10 +3793,12 @@ for (const s of staffSimsRef.current) {
             setInspectorTarget(null);
             setActiveModal(null);
             setEnteredGame(true);
-            showToast(tm ? 'Sandbox Test Mode Active' : 'Fresh Career ($0, Lv.1) Started!');
+            showToast(tm ? t(lang, 'sandboxActive') : t(lang, 'freshCareerStarted'));
           }}
           onSimulateOffline8h={() => {
             const { earned, rate } = computeOfflineEarnings(incomePerSec, 8 * 3600, state);
+            // Granted immediately; the popup is informational.
+            setState((p) => ({ ...p, cash: p.cash + earned }));
             setActiveModal(null);
             setOfflinePopup({
               earned,
@@ -2523,9 +3822,10 @@ for (const s of staffSimsRef.current) {
             setState(createInitialState(false, state.language));
             setInspectorTarget(null);
             setActiveModal(null);
-            showToast('Save Reset to Fresh Career ($0, Lv.1)!');
+            showToast(t(lang, 'saveResetDone'));
           }}
         />
+        </div>
       )}
 
       {/* OFFLINE EARNINGS POPUP — queued until the secretary dialogue and
@@ -2535,6 +3835,7 @@ for (const s of staffSimsRef.current) {
           title={t(lang, 'offlineTitle')}
           onClose={() => setOfflinePopup(null)}
           maxWidth="max-w-sm"
+          lang={lang}
         >
           <div className="text-center space-y-4 py-2">
             <p className="text-[28px] text-[#B8A6D9] font-semibold">{t(lang, 'offlineDesc')}</p>
@@ -2549,14 +3850,15 @@ for (const s of staffSimsRef.current) {
             <TactileButton
               variant="green"
               onClick={() => {
+                // Earnings were granted at boot; closing never loses money.
                 sfx.coin();
-                setState((p) => ({ ...p, cash: p.cash + offlinePopup.earned }));
                 setOfflinePopup(null);
               }}
               className="w-full text-[32px]"
             >
               {t(lang, 'claim')}
             </TactileButton>
+            <div className="text-[20px] font-bold text-[#8F7CC9]">{t(lang, 'offlineGrantedNote')}</div>
           </div>
         </WoodModal>
       )}
@@ -2587,25 +3889,22 @@ for (const s of staffSimsRef.current) {
           config={activeBattle}
           ownedHeroes={state.ownedHeroes}
           relics={state.relics as unknown as Record<string, number>}
+          equippedPets={branch?.equippedPets ?? []}
+          activeCountry={state.activeCountry}
+          seenEnemies={state.seenEnemies}
+          gems={state.gems}
+          onSpendGems={(n) => setState((p) => ({ ...p, gems: Math.max(0, p.gems - n) }))}
           vipFrameId={state.vipFrameId}
           avatarId={state.account.avatarId}
           avatarImage={state.account.avatarImage}
           onFinishAndExit={handleFinishBattle}
           onCancel={() => setActiveBattle(null)}
-          petCatLevel={state.branches[state.activeCountry]?.equippedPets?.includes('office_cat') ? Math.min(20, state.playerLevel) : 0}
-          seenEnemyWarnings={state.seenEnemyWarnings}
-          onWarningSeen={(enemyType) =>
-            setState((prev) => ({
-              ...prev,
-              seenEnemyWarnings: { ...(prev.seenEnemyWarnings ?? {}), [enemyType]: true },
-            }))
-          }
         />
       )}
 
       {/* VIP-UP CELEBRATION */}
       {vipUpLevel !== null && (
-        <WoodModal title={t(lang, 'vipUpTitle')} onClose={() => setVipUpLevel(null)} maxWidth="max-w-md">
+        <WoodModal title={t(lang, 'vipUpTitle')} onClose={() => setVipUpLevel(null)} maxWidth="max-w-md" lang={lang}>
           <div className="text-center space-y-3">
             <div className="flex justify-center">
               <VipAvatar avatar={state.account.avatarId} image={state.account.avatarImage} frameLevel={vipUpLevel} size={128} />

@@ -1,5 +1,5 @@
 import {
-  ArenaRank,
+  ArenaRankDef,
   CountryId,
   GameState,
   HeroDef,
@@ -15,10 +15,8 @@ import {
   UpgradeBatch,
 } from '../types/game';
 import { EQUIP_BY_ID, HEROES, HERO_BY_ID } from '../data/heroes';
-import { COUNTRY_BY_ID } from '../data/countries';
+import { COUNTRY_BY_ID, PET_BY_ID } from '../data/countries';
 import { ROOMS, ROOM_BY_ID } from '../data/rooms';
-import { CharStats, GROWTH, SHEET_ENEMIES, SHEET_STAFF, genericStats, statsAtLevel } from '../data/combatStats';
-import { powerFromStats } from './combat';
 
 export const RARITY_MULTIPLIER: Record<Rarity, number> = {
   rare: 1.0,
@@ -27,12 +25,15 @@ export const RARITY_MULTIPLIER: Record<Rarity, number> = {
   heroic: 2.2,
 };
 
-export const ROOM_MILESTONES = [30, 75, 135, 210, 300, 450, 640, 900];
+// Room level cap is 50, so milestones/ranks live inside 1..50.
+// Level 25 doubles cycle speed (rooms-redesign milestone).
+export const ROOM_LEVEL_CAP = 50;
+export const ROOM_MILESTONES = [10, 20, 30, 40, 50];
 
 export function roomPrestigeRank(level: number): RoomRank {
-    if (level >= 450) return 'platinum';
-  if (level >= 210) return 'gold';
-  if (level >= 75) return 'silver';
+  if (level >= 50) return 'platinum';
+  if (level >= 30) return 'gold';
+  if (level >= 15) return 'silver';
   return 'copper';
 }
 
@@ -76,9 +77,10 @@ export function roomStaffCap(def: RoomDef, level: number): number {
   return 1; // One person per room: the room's signature staff member.
 }
 
-export function getCostDiscountRatio(state: Pick<GameState, 'relics' | 'vipLevel'>): number {
-  const vipDiscount = state.vipLevel >= 6 ? 0.1 : 0;
-  return Math.min(0.6, vipDiscount);
+export function getCostDiscountRatio(_state: Pick<GameState, 'relics' | 'vipLevel'>): number {
+  // No standing cost discount: VIP perks (monetization §3.9) grant none.
+  // Hero passive discounts are applied separately via the passive engine.
+  return 0;
 }
 
 // ---- Relic effects (bought with Insurance Cash; modest, hard-capped) ----
@@ -178,30 +180,40 @@ export function getAssignedStaffForRoom(
   const assigned = Object.values(ownedHeroes).filter((o) => o.assignedRoomId === roomId); const person = pickRoomPerson(roomId, assigned, ownedHeroes); return person ? [person] : [];
 }
 
-export interface HeroCombatStats {
-  hp: number;
-  atk: number;
-  matk: number;
-  armor: number;
-  mr: number;
-  pen: number;
-  mpen: number;
-  manaCap: number;
-  income: number;
-  crit: number;
-  range: number;
-  aspd: number;
-  moveSpeed: number;
-  power: number;
-  specialtyMatch: boolean;
-  full: CharStats;
+export interface PassiveBonuses {
+  atkPct?: number; // +% damage (cap +50 from passives/synergy)
+  hpPct?: number;
+  critPct?: number; // +percentage points of crit chance (total cap 60%)
+  critDmgPct?: number;
+  aspdPct?: number;
+  incomePct?: number; // +% hero $/s contribution
+  healPct?: number;
+  skillDmgPct?: number;
+  manaPct?: number;
+  dmgTakenPct?: number; // negative = takes less damage (armor cap -60%)
 }
 
 export function getHeroCombatStats(
   hero: HeroDef,
   owned?: Partial<OwnedHero>,
-  relics?: Record<RelicId, number>
-): HeroCombatStats {
+  relics?: Record<RelicId, number>,
+  passive?: PassiveBonuses
+): {
+  hp: number;
+  atk: number;
+  income: number;
+  crit: number;
+  critDmg: number;
+  range: number;
+  aspd: number;
+  moveSpeed: number;
+  power: number;
+  specialtyMatch: boolean;
+  dmgTakenMult: number;
+  healMult: number;
+  skillDmgMult: number;
+  manaGainMult: number;
+} {
   const lv = owned?.level ?? 1;
   const stars = owned?.stars ?? 1;
   const rarityMult = RARITY_MULTIPLIER[hero.rarity];
@@ -214,7 +226,6 @@ export function getHeroCombatStats(
   let eqInc = 0;
   let eqCrit = 0;
   const tierMult = COUNTRY_BY_ID[hero.country]?.enemyMultiplier ?? 1;
-  const focus = countryFocusMultipliers(hero.country);
   if (owned?.equipment) {
     for (const eqId of Object.values(owned.equipment)) {
       if (!eqId) continue;
@@ -227,30 +238,12 @@ export function getHeroCombatStats(
     }
   }
 
-  // Base stats: sheet characters use the owner's exact tables; other heroes
-  // derive from role templates calibrated to the same scale. Per-level growth
-  // follows the sheet (HP +9%, ATK/MATK +8%, Armor/MR +5%, Crit +0.5%/lv).
-  const sheet = SHEET_STAFF[hero.id];
-  const base: CharStats = sheet
-    ? sheet.stats
-    : genericStats(
-        hero.role,
-        hero.rarity,
-        Math.max(0.6, Math.min(1.6, hero.baseHp / 150)),
-        Math.max(0.6, Math.min(1.6, hero.baseAtk / 24))
-      );
-  const grown = statsAtLevel(base, lv);
-  const combatMult = starMult * homeMult * tierMult;
-  const full: CharStats = {
-    ...grown,
-    hp: Math.round(grown.hp * combatMult * (1 + eqHp) * focus.def * (relics ? relicHpMult(relics) : 1)),
-    atk: Math.round(grown.atk * combatMult * (1 + eqAtk) * focus.atk * (relics ? relicAtkMult(relics) : 1)),
-    matk: Math.round(grown.matk * combatMult * (1 + eqAtk) * focus.atk * (relics ? relicAtkMult(relics) : 1)),
-    armor: Math.round(grown.armor * (0.85 + 0.15 * starMult) * focus.def),
-    mr: Math.round(grown.mr * (0.85 + 0.15 * starMult) * focus.def),
-    crit: Math.min(GROWTH.critCap, grown.crit + (stars - 1) * 0.02 + eqCrit + (relics ? relicCritBonus(relics) : 0)),
-  };
-
+  const hp = Math.round(
+    hero.baseHp * Math.pow(1.12, lv - 1) * rarityMult * starMult * homeMult * (1 + eqHp) * tierMult * (relics ? relicHpMult(relics) : 1) * (1 + (passive?.hpPct ?? 0) / 100)
+  );
+  const atk = Math.round(
+    hero.baseAtk * Math.pow(1.11, lv - 1) * rarityMult * starMult * homeMult * (1 + eqAtk) * tierMult * (relics ? relicAtkMult(relics) : 1) * (1 + Math.min(50, passive?.atkPct ?? 0) / 100)
+  );
   const income = Number(
     (
       hero.baseIncome *
@@ -258,28 +251,34 @@ export function getHeroCombatStats(
       rarityMult *
       starMult *
       homeMult *
-      (1 + eqInc)
+      (1 + eqInc) *
+      (1 + (passive?.incomePct ?? 0) / 100)
     ).toFixed(1)
   );
-  const power = powerFromStats(full) + stars * 35;
+  // Crit: base + 0.5%/level (level bonus capped +10%) + equipment + relic + passives; total cap 60%.
+  const crit = Math.min(0.6, hero.critChance + Math.min(0.1, (lv - 1) * 0.005) + eqCrit + (relics ? relicCritBonus(relics) : 0) + (passive?.critPct ?? 0) / 100);
+  const critDmg = (hero.role === 'assassin' ? 2.0 : 1.65) * (1 + (passive?.critDmgPct ?? 0) / 100);
+  const aspd = Number((hero.attackSpeed * (1 + (passive?.aspdPct ?? 0) / 100)).toFixed(2));
+  // Power (countries.md §2.3): Power_goc from base stats, then ×1.12^(Lv-1) × CTF.
+  const healPerSec = hero.role === 'support' ? (0.35 * hero.baseHp) / 12 : 0;
+  const powerGoc = (hero.baseHp * 0.5 + hero.baseAtk * hero.attackSpeed * 10 + hero.baseIncome * 20 + hero.critChance * 100 * 3 + healPerSec * 4) * rarityMult;
+  const power = Math.round(powerGoc * Math.pow(1.12, lv - 1) * tierMult * starMult);
 
   return {
-    hp: full.hp,
-    atk: full.atk,
-    matk: full.matk,
-    armor: full.armor,
-    mr: full.mr,
-    pen: full.pen,
-    mpen: full.mpen,
-    manaCap: full.manaCap,
+    hp,
+    atk,
     income,
-    crit: full.crit,
-    range: full.range,
-    aspd: full.aspd,
-    moveSpeed: full.moveSpeed,
+    crit,
+    critDmg,
+    range: hero.range,
+    aspd,
+    moveSpeed: hero.moveSpeed,
     power,
     specialtyMatch,
-    full,
+    dmgTakenMult: 1 + Math.max(-60, Math.min(0, passive?.dmgTakenPct ?? 0)) / 100,
+    healMult: 1 + (passive?.healPct ?? 0) / 100,
+    skillDmgMult: 1 + (passive?.skillDmgPct ?? 0) / 100,
+    manaGainMult: 1 + (passive?.manaPct ?? 0) / 100,
   };
 }
 
@@ -291,10 +290,10 @@ export function roomEffectiveCycleSec(
   speedBoostActive: boolean,
   vipLevel: number
 ): number {
-    const speedHalvings = Math.floor(roomState.level / 40);
-    let speedFactor = Math.pow(1.6, speedHalvings);
+    const speedFactor0 = roomState.level >= 25 ? 2 : 1; // milestone 25: cycle speed ×2
+    let speedFactor = speedFactor0;
 
-  // Producer staff & turbo clock relic accelerate room cycle timers
+  // Producer staff accelerate room cycle timers
   for (const s of assignedStaff) {
     const hero = HERO_BY_ID[s.heroId];
     if (!hero) continue;
@@ -304,11 +303,32 @@ export function roomEffectiveCycleSec(
       speedFactor *= 1.05;
     }
   }
-  speedFactor *= 1 + (relics.turbo_clock ?? 0) * 0; // turbo_clock is a crit relic now
-  if (vipLevel >= 7) speedFactor *= 1.15;
   if (speedBoostActive) speedFactor *= 2.0;
 
       return Math.max(0.7, Number(((def.baseCycleSec * 1.5) / speedFactor).toFixed(2)));
+}
+
+export function vipIncomeMult(vipLevel: number): number {
+  // monetization §3.9: VIP2 +4%, VIP4 +8%, VIP6 +12%, VIP8 +16%, VIP10 +20%
+  if (vipLevel >= 10) return 1.2;
+  if (vipLevel >= 8) return 1.16;
+  if (vipLevel >= 6) return 1.12;
+  if (vipLevel >= 4) return 1.08;
+  if (vipLevel >= 2) return 1.04;
+  return 1;
+}
+
+export function vipDailyGems(vipLevel: number): number {
+  if (vipLevel >= 8) return 20;
+  if (vipLevel >= 3) return 10;
+  if (vipLevel >= 1) return 5;
+  return 0;
+}
+
+export function vipWaveWaitMult(vipLevel: number): number {
+  if (vipLevel >= 7) return 0.9;
+  if (vipLevel >= 4) return 0.95;
+  return 1;
 }
 
 export function roomCyclePayout(
@@ -322,7 +342,8 @@ export function roomCyclePayout(
     | 'monthlyCardExpiresAt'
     | 'motivationBoostUntil'
     | 'activeCountry'
-  >
+  >,
+  passiveIncomeMult = 1 // hero passives + synergy + pets (capped by caller)
 ): number {
   if (!roomState.unlocked) return 0;
   if (def.id === 'gate') return 0;
@@ -344,20 +365,10 @@ export function roomCyclePayout(
   staffIncomeBoost = Math.min(3.8, staffIncomeBoost);
 
   const charterMult = relicIncomeMult(state.relics);
-  const vipMult =
-    state.vipLevel >= 10
-      ? 2.5
-      : state.vipLevel >= 9
-      ? 2.0
-      : state.vipLevel >= 5
-      ? 1.3
-      : state.vipLevel >= 1
-      ? 1.05 + (state.vipLevel - 1) * 0.05
-      : 1;
-  const monthlyMult = state.monthlyCardExpiresAt > Date.now() ? 1.1 : 1;
+  const vipMult = vipIncomeMult(state.vipLevel);
+  const monthlyMult = state.monthlyCardExpiresAt > Date.now() ? 1.2 : 1;
   const wheelMult = state.motivationBoostUntil > Date.now() ? 2.0 : 1;
   const countryMult = COUNTRY_BY_ID[state.activeCountry]?.incomeMultiplier ?? 1;
-  const focusMult = countryFocusMultipliers(state.activeCountry).income;
 
   const total =
     (def.basePayout * lvScale + flatStaffContribution) *
@@ -367,60 +378,43 @@ export function roomCyclePayout(
     vipMult *
     monthlyMult *
     wheelMult *
-    countryMult * focusMult * 0.375; // tuned 3 Dec: money generation halved (was 0.75)
+    passiveIncomeMult *
+    countryMult * 0.375; // tuned 3 Dec: money generation halved (was 0.75)
 
   return Math.max(1, Math.round(total));
 }
 
-export const VAULT_MULT_OPTIONS = [2, 5, 50, 100] as const;
-
-export function roomBaseVaultThreshold(def: RoomDef): number {
-  if (def.order === 0) return 300;
-    return Math.max(300, Math.round(def.basePayout * 26));
-}
-
-export function roomVaultThreshold(def: RoomDef, roomState: Pick<RoomState, 'vaultMult'>): number {
-      return Math.max(300, Math.round(roomBaseVaultThreshold(def) * Math.max(1, roomState.vaultMult ?? 1)));
-      
-
-}
-export function roomVaultUpgradeCost(
-  def: RoomDef,
-  roomState: Pick<RoomState, 'vaultMult'>,
-  multFactor: number,
-  discountRatio = 0
-): number {
-  const curThresh = roomVaultThreshold(def, roomState);
-  const raw = curThresh * (multFactor === 2 ? 1.2 : multFactor === 5 ? 2.6 : multFactor === 50 ? 18 : 34);
-  return Math.max(20, Math.round(raw * (1 - discountRatio)));
+export function bossIncomePerSec(countryId: CountryId): number {
+  return COUNTRY_BY_ID[countryId]?.incomeMultiplier ?? 1; // boss baseline $1/s × CTF
 }
 
 export function roomEffectiveIncomePerSec(
   def: RoomDef,
   roomState: RoomState,
-  state: GameState
+  state: GameState,
+  passiveIncomeMult = 1
 ): number {
   if (!roomState.unlocked) return 0;
   const speedBoost = state.motivationSpeedUntil > Date.now();
   const staff = getAssignedStaffForRoom(def.id, state.ownedHeroes);
   const cyc = roomEffectiveCycleSec(def, roomState, staff, state.relics, speedBoost, state.vipLevel);
-  const pay = roomCyclePayout(def, roomState, staff, state);
-    const bossBase = def.id === 'security' ? 1 : 0;
+  const pay = roomCyclePayout(def, roomState, staff, state, passiveIncomeMult);
+    const bossBase = def.id === 'security' ? bossIncomePerSec(state.activeCountry) : 0;
   const inherited = def.id === 'gate' ? 0 : state.branches[state.activeCountry]?.inheritedSpeedPerRoom ?? 0;
   return Number((pay / cyc + bossBase + inherited).toFixed(2));
 }
 
-export function getCompanyIncomePerSec(state: GameState): number {
+export function getCompanyIncomePerSec(state: GameState, passiveIncomeMult = 1): number {
   const now = Date.now();
   const speedBoost = state.motivationSpeedUntil > now;
   const inherited = state.branches[state.activeCountry]?.inheritedSpeedPerRoom ?? 0;
-  let sum = 1; // Boss baseline $1/s even when idle
+  let sum = bossIncomePerSec(state.activeCountry); // Boss baseline $1/s × CTF
   for (const r of state.rooms) {
     if (!r.unlocked) continue;
     const def = ROOM_BY_ID[r.id];
     const staff = getAssignedStaffForRoom(r.id, state.ownedHeroes);
     const cyc = roomEffectiveCycleSec(def, r, staff, state.relics, speedBoost, state.vipLevel);
-    const pay = roomCyclePayout(def, r, staff, state);
+    const pay = roomCyclePayout(def, r, staff, state, passiveIncomeMult);
     sum += pay / cyc + (def.id === 'gate' ? 0 : inherited);
   }
   return Number(sum.toFixed(1));
@@ -430,33 +424,72 @@ export function getCompanyCombatPower(state: GameState): number {
   const squad = Object.values(state.ownedHeroes)
     .map((o) => {
       const h = HERO_BY_ID[o.heroId];
-      return h ? getHeroCombatStats(h, o).power : 0;
+      return h ? getHeroCombatStats(h, o, state.relics).power : 0;
     })
     .sort((a, b) => b - a)
-    .slice(0, 5);
+    .slice(0, 8);
   return Math.max(120, squad.reduce((a, b) => a + b, 0));
+}
+
+export function getTeamPower(heroIds: string[], state: GameState): number {
+  return heroIds.reduce((sum, id) => {
+    const h = HERO_BY_ID[id];
+    const o = state.ownedHeroes[id];
+    return sum + (h && o ? getHeroCombatStats(h, o, state.relics).power : 0);
+  }, 0);
+}
+
+// Equipped-pet bonuses (active branch): income cap +30%, ATK cap +30%.
+export function getPetBonuses(state: GameState): { incomePct: number; atkPct: number } {
+  const equipped = state.branches[state.activeCountry]?.equippedPets ?? [];
+  let incomePct = 0;
+  let atkPct = 0;
+  for (const petId of equipped) {
+    const pet = (PET_BY_ID as Record<string, { incomeBonusPct: number; atkBonusPct: number }>)[petId];
+    if (!pet) continue;
+    incomePct += pet.incomeBonusPct;
+    atkPct += pet.atkBonusPct;
+  }
+  return { incomePct: Math.min(30, incomePct), atkPct: Math.min(30, atkPct) };
 }
 
 export function computeOfflineEarnings(
   incomePerSec: number,
   elapsedSeconds: number,
-  state: Pick<GameState, 'monthlyCardExpiresAt' | 'relics' | 'vipLevel'>
+  state: Pick<GameState, 'monthlyCardExpiresAt' | 'relics' | 'vipLevel'>,
+  passiveOfflinePct = 0
 ): { earned: number; cappedSeconds: number; rate: number } {
   const hasMonthly = state.monthlyCardExpiresAt > Date.now();
-  const maxHours = hasMonthly ? 24 : 12;
-  const vipRate = state.vipLevel >= 2 ? 0.1 : 0;
-  const rate = Math.min(1.0, (hasMonthly ? 0.75 : 0.5) + vipRate + relicOfflineRateBonus(state.relics));
+  // Caps: base 12h; VIP6 16h; VIP9 24h; Monthly Card 24h (Chu chốt 24h).
+  const maxHours = hasMonthly || state.vipLevel >= 9 ? 24 : state.vipLevel >= 6 ? 16 : 12;
+  const rate = Math.min(1.0, (hasMonthly ? 0.75 : 0.5) + relicOfflineRateBonus(state.relics) + passiveOfflinePct / 100);
   const cappedSeconds = Math.min(elapsedSeconds, maxHours * 3600);
   const earned = Math.floor(incomePerSec * cappedSeconds * rate);
   return { earned, cappedSeconds, rate };
 }
 
-export function heroUpgradeCost(heroLevel: number, rarity: Rarity, countryId: CountryId = 'global'): number {
-return Math.round(45 * Math.pow(1.18, heroLevel - 1) * RARITY_MULTIPLIER[rarity] * countryCostMultiplierFor(countryId));
+export const ROLE_UPGRADE_FACTOR: Record<string, number> = {
+  tank: 1.0,
+  brawler: 1.0,
+  marksman: 1.1,
+  support: 1.15,
+  mage: 1.25,
+  assassin: 1.3,
+};
+
+export function heroUpgradeCost(hero: HeroDef, heroLevel: number): number {
+  return Math.round(40 * Math.pow(1.42, heroLevel - 1) * (ROLE_UPGRADE_FACTOR[hero.role] ?? 1) * countryCostMultiplierFor(hero.country));
 }
 
-export function heroRecruitCost(hero: HeroDef): number {
-    return Math.round(hero.baseCost * countryCostMultiplierFor(hero.country));
+export const RARITY_PRICE_FACTOR: Record<Rarity, number> = {
+  rare: 1,
+  epic: 1.5,
+  legendary: 2.5,
+  heroic: 4,
+};
+
+export function heroRecruitCost(hero: HeroDef, ownedInCompany = 0): number {
+  return Math.round(hero.baseCost * RARITY_PRICE_FACTOR[hero.rarity] * countryCostMultiplierFor(hero.country) * Math.pow(1.16, ownedInCompany));
 }
 
 export function trapUpgradeCost(def: RoomDef, trapLevel: number, discountRatio = 0, countryId: CountryId = 'global'): number {
@@ -483,7 +516,7 @@ totalLevels < 120 ? 0 : Math.floor(Math.pow(totalLevels / 25, 1.38) * 3);
 
 
 export function xpRequiredForLevel(level: number): number {
-    return Math.round(100 * Math.pow(1.32, level - 1));
+    return Math.round(100 * Math.pow(1.38, level - 1));
 
 }
 
@@ -495,59 +528,78 @@ export function getEnemyStats(
   isElite?: boolean,
   isBoss?: boolean
 ): { hp: number; atk: number } {
-  const full = getEnemyFullStats(null, baseHp, baseAtk, enemyLevel, country, isElite, isBoss);
-  return { hp: full.hp, atk: full.atk };
+  // Single country factor ×1.5^n (Chu chốt); level growth 1.16 HP / 1.12 ATK.
+  const countryMult = COUNTRY_BY_ID[country]?.enemyMultiplier ?? 1;
+  const el = Math.max(1, enemyLevel);
+  const eliteHp = isElite ? 3 : 1;
+  const eliteAtk = isElite ? 1.5 : 1;
+  const bossHp = isBoss ? 4.2 : 1;
+  const bossAtk = isBoss ? 1.7 : 1;
+  const hp = Math.round(baseHp * Math.pow(1.16, el - 1) * countryMult * eliteHp * bossHp);
+  const atk = Math.round(baseAtk * Math.pow(1.12, el - 1) * countryMult * eliteAtk * bossAtk);
+  return { hp, atk };
 }
 
-/**
- * Full enemy stats from the sheet tables. Enemy level EL = stage + 5×country
- * index; growth follows the sheet (HP +9%, ATK/MATK +8%, Armor/MR +5%,
- * Crit +0.5%/lv) times the country factor 1.5^index. ENEMY_SCALE is the
- * global calibration constant tuned by the progression simulation so a
- * free squad clears stage 30 while waves still pressure the formation.
- */
-export const ENEMY_HP_SCALE = 0.6;
-export const ENEMY_ATK_SCALE = 0.34;
-export const ENEMY_SCALE = ENEMY_HP_SCALE;
-
-export function getEnemyFullStats(
-  enemyType: string | null,
-  fallbackHp: number,
-  fallbackAtk: number,
+export function getEnemyGold(
+  baseGold: number,
   enemyLevel: number,
   country: CountryId,
   isElite?: boolean,
   isBoss?: boolean
-): CharStats {
-  const el = Math.max(1, enemyLevel + 5 * getCountryOrder(country));
-  const sheet = enemyType ? SHEET_ENEMIES[enemyType] : undefined;
-  const base: CharStats = sheet
-    ? sheet.stats
-    : {
-        hp: fallbackHp * 8, atk: fallbackAtk * 4, matk: 0, armor: 10, mr: 8, crit: 0.05,
-        pen: 0, mpen: 0, manaCap: 30, aspd: 1, range: 1, moveSpeed: 3, hpGrowth: GROWTH.hp,
-      };
-  const grown = statsAtLevel(base, el);
-  const countryFactor = Math.pow(1.5, getCountryOrder(country));
-  const eliteMult = isElite ? 1.85 : 1;
-  const bossMult = isBoss ? 1.0 : 1; // sheet boss table is already boss-scale
-  return {
-    ...grown,
-    hp: Math.round(grown.hp * countryFactor * eliteMult * bossMult * ENEMY_HP_SCALE),
-    atk: Math.round(grown.atk * countryFactor * (isBoss ? 1.0 : isElite ? 1.3 : 1) * ENEMY_ATK_SCALE),
-    matk: Math.round(grown.matk * countryFactor * ENEMY_ATK_SCALE),
-    armor: Math.round(grown.armor * (0.7 + 0.3 * countryFactor)),
-    mr: Math.round(grown.mr * (0.7 + 0.3 * countryFactor)),
-  };
+): number {
+  const countryMult = COUNTRY_BY_ID[country]?.incomeMultiplier ?? 1;
+  const gold = baseGold * Math.pow(1.15, Math.max(0, enemyLevel - 1)) * countryMult * (isElite ? 5 : 1) * (isBoss ? 3 : 1);
+  return Math.max(1, Math.round(gold));
 }
 
-export function getArenaRank(cups: number): ArenaRank {
-  if (cups >= 2500) return 'Legend';
-  if (cups >= 1800) return 'Diamond';
-  if (cups >= 1200) return 'Platinum';
-  if (cups >= 700) return 'Gold';
-  if (cups >= 300) return 'Silver';
-  return 'Bronze';
+// Stage XP (balance.md §4.1): base from kills + enemy HP pool, scaled by difficulty.
+// The 5%-of-level floor is applied by the caller on victory.
+export function stageXpReward(kills: number, totalEnemyHp: number, difficulty: 'normal' | 'hard' | 'elite' | 'boss'): number {
+  const diffFactor = difficulty === 'boss' ? 2.3 : difficulty === 'elite' ? 1.7 : difficulty === 'hard' ? 1.3 : 1.0;
+  return Math.max(1, Math.round((10 + kills * 1.5 + totalEnemyHp / 60) * diffFactor));
+}
+
+export function stageWinBonusGold(playerLevel: number, country: CountryId, isElite: boolean, isBoss: boolean): number {
+  const countryMult = COUNTRY_BY_ID[country]?.incomeMultiplier ?? 1;
+  return Math.round(30 * Math.pow(1.18, Math.max(0, playerLevel - 1)) * countryMult * (isBoss ? 3 : isElite ? 1.8 : 1));
+}
+
+// Arena (SERVER-PVP): cups +30/−20; winner steals 10% of loser's accumulating cash.
+export const ARENA_CUP_WIN = 30;
+export const ARENA_CUP_LOSS = 20;
+export const ARENA_STEAL_PCT = 0.1;
+
+// Idle audit cadence: first wave at 60s, then every 150s (balance.md §3.5).
+export const AUDIT_FIRST_DELAY_SEC = 60;
+export const AUDIT_INTERVAL_SEC = 150;
+
+export type { ArenaRankDef } from '../types/game';
+
+/** Arena rank ladder: 10 office titles (Chu, 3/12) replacing Bronze→Legend. */
+export const ARENA_RANKS: ArenaRankDef[] = [
+  { id: 'intern', index: 1, cupsRequired: 0, nameEn: 'Intern', nameVi: 'Thực Tập Sinh', material: 'bronze', icon: '🪪' },
+  { id: 'junior', index: 2, cupsRequired: 100, nameEn: 'Junior Staff', nameVi: 'Nhân Viên Mới', material: 'bronze', icon: '📎' },
+  { id: 'staff', index: 3, cupsRequired: 300, nameEn: 'Staff', nameVi: 'Nhân Viên Chính Thức', material: 'silver', icon: '🖊️' },
+  { id: 'team-leader', index: 4, cupsRequired: 600, nameEn: 'Team Leader', nameVi: 'Tổ Trưởng', material: 'silver', icon: '📋' },
+  { id: 'dept-manager', index: 5, cupsRequired: 1000, nameEn: 'Department Manager', nameVi: 'Trưởng Phòng', material: 'gold', icon: '🗂️' },
+  { id: 'deputy-director', index: 6, cupsRequired: 1500, nameEn: 'Deputy Director', nameVi: 'Phó Giám Đốc', material: 'gold', icon: '💼' },
+  { id: 'director', index: 7, cupsRequired: 2100, nameEn: 'Director', nameVi: 'Giám Đốc', material: 'platinum', icon: '🏢' },
+  { id: 'ceo', index: 8, cupsRequired: 2800, nameEn: 'CEO', nameVi: 'Tổng Giám Đốc', material: 'diamond', icon: '👔' },
+  { id: 'chairman', index: 9, cupsRequired: 3600, nameEn: 'Chairman', nameVi: 'Chủ Tịch', material: 'royal', icon: '👑' },
+  { id: 'overlord', index: 10, cupsRequired: 4500, nameEn: 'Office Overlord', nameVi: 'Ông Trùm Công Sở', material: 'legendary', icon: '🔥' },
+];
+
+export function getArenaRank(cups: number): ArenaRankDef {
+  let current = ARENA_RANKS[0];
+  for (const rank of ARENA_RANKS) {
+    if (cups >= rank.cupsRequired) current = rank;
+  }
+  return current;
+}
+
+/** Art slot for final rank shield icons: /rank-icons/rank-01.png … rank-10.png. */
+export function rankIconPath(index: number): string {
+  return `/rank-icons/rank-${String(index).padStart(2, '0')}.png`;
 }
 
 const SUFFIXES = ['', 'K', 'M', 'B', 'T', 'AA', 'BB', 'CC', 'DD', 'EE', 'FF', 'GG', 'HH', 'XX'];
@@ -592,9 +644,10 @@ export function formatCycleTimer(seconds: number): string {
 }
 
 export function createDefaultRooms(): RoomState[] {
-  return ROOMS.map((r, idx) => ({
+  return ROOMS.map((r) => ({
     id: r.id,
-    unlocked: idx === 0, // Fresh Career starts ONLY with Room #1 Security Gate open
+    // Fresh company: outdoor Gate + Security room open (rooms-redesign first minute).
+    unlocked: r.id === 'gate' || r.id === 'security',
     level: 1,
     cycleProgressSec: 0,
     trapLevel: 1,
@@ -602,7 +655,9 @@ export function createDefaultRooms(): RoomState[] {
     vaultMult: 1,
   }));
 }
-;export function countryCostMultiplierFor(countryId: CountryId): number { return (COUNTRY_BY_ID[countryId] as any)?.costMultiplier ?? 1; } export function countryFocusMultipliers(countryId: CountryId): {income:number;atk:number;def:number} { return countryId==='global'?{income:1,atk:1,def:1}:{income:1.1,atk:1.1,def:1.05}; } export function roomUnlockCost(def: RoomDef, state: GameState): number { return Math.round(def.unlockCost * countryCostMultiplierFor(state.activeCountry)); }
+;export function countryCostMultiplierFor(countryId: CountryId): number { return (COUNTRY_BY_ID[countryId] as any)?.costMultiplier ?? 1; } export function roomUnlockCost(def: RoomDef, state: GameState): number { return Math.round(def.unlockCost * countryCostMultiplierFor(state.activeCountry)); }
+// Branch opening price: round(50,000 × CTF of the CURRENT company) = 50,000 × 1.5^(order-1).
+export function branchOpenCost(countryId: CountryId): number { const order = getCountryOrder(countryId); return order <= 0 ? 0 : Math.round(50000 * Math.pow(1.5, order - 1)); }
 export const ADVENTURE_UNLOCK_STAGE = 30; export interface CountryUnlockProgress { previousCountryId: CountryId | null; requiredStage: number; clearedStage: number; canUnlock: boolean; } export function getPreviousCountryId(countryId: CountryId): CountryId | null { const order = getCountryOrder(countryId); const prev = Object.values(COUNTRY_BY_ID).find((c) => c.order === order - 1); return prev ? prev.id : null; } export function getCountryUnlockProgress(state: GameState, countryId: CountryId): CountryUnlockProgress { const previousCountryId = getPreviousCountryId(countryId); if (!previousCountryId) return { previousCountryId: null, requiredStage: ADVENTURE_UNLOCK_STAGE, clearedStage: ADVENTURE_UNLOCK_STAGE, canUnlock: true }; const clearedStage = Math.min(ADVENTURE_UNLOCK_STAGE, state.branches[previousCountryId]?.highestStageCleared ?? 0); const alreadyUnlocked = !!state.branches[countryId]?.unlocked; return { previousCountryId, requiredStage: ADVENTURE_UNLOCK_STAGE, clearedStage, canUnlock: alreadyUnlocked || clearedStage >= ADVENTURE_UNLOCK_STAGE }; } export function isCountryGateOpen(state: GameState, countryId: CountryId): boolean { return getCountryUnlockProgress(state, countryId).canUnlock; }
 export function getCountryUnlockProgressForBranches(branches: GameState['branches'], countryId: CountryId): CountryUnlockProgress { return getCountryUnlockProgress({ branches } as GameState, countryId); }
 // Hard gate for OPENING a new branch: previous country must be cleared 30/30.
@@ -621,8 +676,16 @@ export const UNLOCK_GEMS: Record<Rarity, number> = { rare: 20, epic: 60, legenda
 export const LEVEL_SHARD_FACTOR: Record<Rarity, number> = { rare: 1, epic: 2, legendary: 4, heroic: 8 };
 export const STAR_SHARDS: number[] = [10, 20, 40, 80];
 export const STAR_CASH_MULT: number[] = [5, 10, 20, 40];
-export const EVENT_PACK_GEMS = 300;
-export const EVENT_PACK_CARDS = 10;
+export const EVENT_PACK_GEMS = 400;
+export const EVENT_PACK_CARDS = 5;
+export const STANDARD_PACK_GEMS = 100;
+export const STANDARD_PACK_CARDS = 5;
+export const STANDARD_X10_GEMS = 900;
+export const PREMIUM_PACK_GEMS = 300;
+export const PREMIUM_PACK_CARDS = 5;
+export const COUNTRY_PACK_GEMS = 250;
+export const COUNTRY_PACK_CARDS = 5;
+export const FREE_DAILY_CARDS = 3;
 export const EVENT_SEASON_MS = 30 * 24 * 60 * 60 * 1000;
 export const EVENT_MILESTONES: number[] = [20, 50, 100];
 
@@ -646,33 +709,75 @@ export function heroUnlockCash(rarity: Rarity, countryId: CountryId): number {
           return Math.ceil(cash / (50 * countryCostMultiplierFor(countryId)));
           }
 
-          // Regular pack: weights Rare 69 / Epic 22 / Legendary 9 (normalized).
-          // Soft pity +3%/card from card 35; Legendary guaranteed on card 45.
-          // (Raised from L7/pity50 after 2026-12-03 balance simulation: F2P
-          // median time to first Legendary unlock was ~80 days — too slow.)
+          // Regular pack: weights Rare 70 / Epic 22 / Legendary 7 (normalized).
+          // Soft pity +3%/card from card 40; Legendary guaranteed on card 50.
+          // The regular pity counter is shared by Standard, Premium, Country and
+          // Free Daily packs (monetization §2.1). Heroic never appears here.
           export function rollRegularRarity(pity: number): { rarity: Rarity; pity: number } {
             const cardNo = pity + 1;
-              if (cardNo >= 45) return { rarity: 'legendary', pity: 0 };
-                let pLeg = 9 / 100;
-                  if (cardNo >= 35) pLeg += 0.03 * (cardNo - 34);
+              if (cardNo >= 50) return { rarity: 'legendary', pity: 0 };
+                let pLeg = 7 / 99;
+                  if (cardNo >= 40) pLeg += 0.03 * (cardNo - 39);
                     const roll = Math.random();
                       if (roll < pLeg) return { rarity: 'legendary', pity: 0 };
                         const rest = (roll - pLeg) / (1 - pLeg);
-                          return { rarity: rest < 22 / 91 ? 'epic' : 'rare', pity: pity + 1 };
+                          return { rarity: rest < 22 / 92 ? 'epic' : 'rare', pity: pity + 1 };
                           }
 
-                          // Event Pack: limited Heroic 2% / Legendary 12% / Epic 26% / Rare 60%.
-                          // Soft pity +2%/card from card 60; limited Heroic guaranteed on card 80.
+          // Premium Pack: slot 1 guaranteed Epic 60 / Legendary 40; other slots
+          // Rare 50 / Epic 32 / Legendary 18. No Heroic (Chu chốt 2/12).
+          export function rollPremiumRarity(pity: number, guaranteedSlot: boolean): { rarity: Rarity; pity: number } {
+            const cardNo = pity + 1;
+            if (cardNo >= 50) return { rarity: 'legendary', pity: 0 };
+            const roll = Math.random();
+            if (guaranteedSlot) {
+              return roll < 0.4 ? { rarity: 'legendary', pity: 0 } : { rarity: 'epic', pity: pity + 1 };
+            }
+            let pLeg = 0.18;
+            if (cardNo >= 40) pLeg += 0.03 * (cardNo - 39);
+            if (roll < pLeg) return { rarity: 'legendary', pity: 0 };
+            const rest = (roll - pLeg) / (1 - pLeg);
+            return { rarity: rest < 32 / 82 ? 'epic' : 'rare', pity: pity + 1 };
+          }
+
+          // Country Pack: Rare 55 / Epic 32 / Legendary 13, pool = that country only,
+          // with a guaranteed Epic-or-better card enforced by the caller.
+          export function rollCountryRarity(pity: number): { rarity: Rarity; pity: number } {
+            const cardNo = pity + 1;
+            if (cardNo >= 50) return { rarity: 'legendary', pity: 0 };
+            let pLeg = 0.13;
+            if (cardNo >= 40) pLeg += 0.03 * (cardNo - 39);
+            const roll = Math.random();
+            if (roll < pLeg) return { rarity: 'legendary', pity: 0 };
+            const rest = (roll - pLeg) / (1 - pLeg);
+            return { rarity: rest < 32 / 87 ? 'epic' : 'rare', pity: pity + 1 };
+          }
+
+          // Free Daily Pack: Rare 85 / Epic 13 / Legendary 2 (Heroic removed per Chu chốt).
+          export function rollFreeDailyRarity(pity: number): { rarity: Rarity; pity: number } {
+            const cardNo = pity + 1;
+            if (cardNo >= 50) return { rarity: 'legendary', pity: 0 };
+            let pLeg = 0.02;
+            if (cardNo >= 40) pLeg += 0.03 * (cardNo - 39);
+            const roll = Math.random();
+            if (roll < pLeg) return { rarity: 'legendary', pity: 0 };
+            const rest = (roll - pLeg) / (1 - pLeg);
+            return { rarity: rest < 13 / 98 ? 'epic' : 'rare', pity: pity + 1 };
+          }
+
+                          // Event Pack: Rare 40 / Epic 35 / Legendary 20 / Heroic 5.
+                          // Soft pity +2%/card from card 60; Heroic guaranteed on card 80.
+                          // A Heroic card is the season's limited Heroic with 50% chance.
                           export function rollEventRarity(pity: number): { rarity: Rarity; pity: number } {
                             const cardNo = pity + 1;
                               if (cardNo >= 80) return { rarity: 'heroic', pity: 0 };
-                                let pHero = 0.02;
+                                let pHero = 0.05;
                                   if (cardNo >= 60) pHero += 0.02 * (cardNo - 59);
                                     const roll = Math.random();
                                       if (roll < pHero) return { rarity: 'heroic', pity: 0 };
                                         const rest = (roll - pHero) / (1 - pHero);
-                                          if (rest < 12 / 98) return { rarity: 'legendary', pity: pity + 1 };
-                                            if (rest < 38 / 98) return { rarity: 'epic', pity: pity + 1 };
+                                          if (rest < 20 / 95) return { rarity: 'legendary', pity: pity + 1 };
+                                            if (rest < 55 / 95) return { rarity: 'epic', pity: pity + 1 };
                                               return { rarity: 'rare', pity: pity + 1 };
                                               }
 
@@ -736,17 +841,22 @@ export function openedRoomCount(rooms: RoomState[]): number {
 }
 
 // Income $/s of an arbitrary company (used for passive accrual + sale math).
-export function getBranchIncomePerSec(state: GameState, branch: { country: CountryId; rooms: RoomState[]; inheritedSpeedPerRoom: number }): number {
+// Uses that branch's own hero levels (per-company progression).
+export function getBranchIncomePerSec(state: GameState, branch: { country: CountryId; rooms: RoomState[]; inheritedSpeedPerRoom: number; heroLevels?: Record<string, number> }, passiveIncomeMult = 1): number {
   const speedBoost = state.motivationSpeedUntil > Date.now();
   const branchState = { ...state, activeCountry: branch.country } as GameState;
-  let sum = 1;
+  const effectiveOwned: Record<string, OwnedHero> = {};
+  for (const [id, o] of Object.entries(state.ownedHeroes)) {
+    effectiveOwned[id] = { ...o, level: branch.heroLevels?.[id] ?? o.level };
+  }
+  let sum = bossIncomePerSec(branch.country);
   for (const r of branch.rooms) {
     if (!r.unlocked) continue;
     const def = ROOM_BY_ID[r.id];
     if (!def) continue;
-    const staff = getAssignedStaffForRoom(r.id, state.ownedHeroes);
+    const staff = getAssignedStaffForRoom(r.id, effectiveOwned);
     const cyc = roomEffectiveCycleSec(def, r, staff, state.relics, speedBoost, state.vipLevel);
-    const pay = roomCyclePayout(def, r, staff, branchState);
+    const pay = roomCyclePayout(def, r, staff, branchState, passiveIncomeMult);
     sum += pay / cyc + (def.id === 'gate' ? 0 : branch.inheritedSpeedPerRoom ?? 0);
   }
   return Number(sum.toFixed(1));

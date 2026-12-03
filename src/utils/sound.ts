@@ -4,6 +4,95 @@ class SoundManager {
   public sfxVolume = 0.8;
   public musicVolume = 0.5;
 
+  // --- Background music: soft looping chord pad (C – Am – F – G) ---
+  private musicGain: GainNode | null = null;
+  private musicTimer: number | null = null;
+  private musicStep = 0;
+  private musicOn = false;
+
+  private ensureMusicGraph(): AudioContext | null {
+    if (!this.ctx && typeof window !== 'undefined') {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext })
+          .webkitAudioContext;
+      if (AudioCtx) this.ctx = new AudioCtx();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    if (this.ctx && !this.musicGain) {
+      this.musicGain = this.ctx.createGain();
+      this.musicGain.connect(this.ctx.destination);
+    }
+    return this.ctx;
+  }
+
+  private applyMusicGain() {
+    if (!this.musicGain || !this.ctx) return;
+    const target = this.enabled && this.musicOn ? Math.max(0, this.musicVolume) * 0.16 : 0;
+    this.musicGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.4);
+  }
+
+  private playChord(freqs: number[], duration: number) {
+    const ctx = this.ensureMusicGraph();
+    if (!ctx || !this.musicGain) return;
+    const now = ctx.currentTime;
+    for (const freq of freqs) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.5, now + 0.6);
+      gain.gain.setValueAtTime(0.5, now + duration - 0.8);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(this.musicGain);
+      osc.start(now);
+      osc.stop(now + duration + 0.1);
+    }
+  }
+
+  startMusic() {
+    if (this.musicOn) return;
+    this.musicOn = true;
+    const CHORDS: number[][] = [
+      [261.6, 329.6, 392.0], // C
+      [220.0, 261.6, 329.6], // Am
+      [174.6, 220.0, 261.6], // F
+      [196.0, 246.9, 293.7], // G
+    ];
+    const CHORD_SEC = 3.2;
+    const tick = () => {
+      if (!this.musicOn) return;
+      this.playChord(CHORDS[this.musicStep % CHORDS.length], CHORD_SEC + 0.4);
+      this.musicStep += 1;
+    };
+    tick();
+    this.musicTimer = window.setInterval(tick, CHORD_SEC * 1000);
+    this.applyMusicGain();
+  }
+
+  stopMusic() {
+    this.musicOn = false;
+    if (this.musicTimer !== null) {
+      window.clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
+    this.applyMusicGain();
+  }
+
+  setMusicVolume(v: number) {
+    this.musicVolume = v;
+    this.applyMusicGain();
+  }
+
+  setEnabled(on: boolean) {
+    this.enabled = on;
+    this.applyMusicGain();
+  }
+
   private ensureContext(): AudioContext | null {
     if (!this.enabled || this.sfxVolume <= 0.01) return null;
     if (!this.ctx && typeof window !== 'undefined') {

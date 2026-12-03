@@ -83,52 +83,59 @@ export const RELIC_BY_ID: Record<RelicId, RelicDef> = RELICS.reduce(
   {} as Record<RelicId, RelicDef>
 );
 
+// Gem packs (monetization §3.1): base gems 80/450/1000/2200/6000/13000.
+// First purchase of each pack doubles the gems (bonus gems do not count for VIP).
 export const GEM_PACKS: BillingProduct[] = [
   { id: 'gems_80', title: 'Pouch of 80 Gems', desc: 'First-buy double gems!', priceUsd: 0.99, gems: 80, baseGems: 80, vipPoints: 10, kind: 'gems' },
-  { id: 'gems_500', title: 'Satchel of 500 Gems', desc: '+50 Bonus Gems', priceUsd: 4.99, gems: 550, baseGems: 500, vipPoints: 50, kind: 'gems' },
-  { id: 'gems_1200', title: 'Coffer of 1,200 Gems', desc: '+200 Bonus Gems', priceUsd: 9.99, gems: 1400, baseGems: 1200, vipPoints: 100, kind: 'gems' },
-  { id: 'gems_2500', title: 'Treasury of 2,500 Gems', desc: '+500 Bonus Gems', priceUsd: 19.99, gems: 3000, baseGems: 2500, vipPoints: 200, kind: 'gems' },
-  { id: 'gems_6500', title: 'Vault of 6,500 Gems', desc: '+1,500 Bonus Gems', priceUsd: 49.99, gems: 8000, baseGems: 6500, vipPoints: 500, kind: 'gems' },
-  { id: 'gems_14000', title: 'Imperial 14,000 Gems', desc: '+4,000 Bonus Gems', priceUsd: 99.99, gems: 18000, baseGems: 14000, vipPoints: 1000, kind: 'gems' },
+  { id: 'gems_450', title: 'Satchel of 450 Gems', desc: 'First-buy double gems!', priceUsd: 4.99, gems: 450, baseGems: 450, vipPoints: 50, kind: 'gems' },
+  { id: 'gems_1000', title: 'Coffer of 1,000 Gems', desc: 'First-buy double gems!', priceUsd: 9.99, gems: 1000, baseGems: 1000, vipPoints: 100, kind: 'gems' },
+  { id: 'gems_2200', title: 'Treasury of 2,200 Gems', desc: 'First-buy double gems!', priceUsd: 19.99, gems: 2200, baseGems: 2200, vipPoints: 200, kind: 'gems' },
+  { id: 'gems_6000', title: 'Vault of 6,000 Gems', desc: 'First-buy double gems!', priceUsd: 49.99, gems: 6000, baseGems: 6000, vipPoints: 500, kind: 'gems' },
+  { id: 'gems_13000', title: 'Imperial 13,000 Gems', desc: 'First-buy double gems!', priceUsd: 99.99, gems: 13000, baseGems: 13000, vipPoints: 1000, kind: 'gems' },
 ];
 
+// Starter Pack $0.99 (Chu chốt): 300 Gems + 15 minutes of income (min $500)
+// + 10 Inkjet Lady shards + 1 free Standard Pack + 2 Metallic Keys.
+// Offered for 48h after the first audit win.
 export const SPECIAL_OFFERS: BillingProduct[] = [
   {
     id: 'starter_pack',
     title: 'Starter Guard Pack',
-    desc: '500 Gems + $2,500 Cash + 2 Metallic Keys',
+    desc: '300 Gems + 15m Income + Inkjet Lady ×10 shards + Standard Pack + 2 Metallic Keys',
     priceUsd: 0.99,
-    gems: 500,
-    baseGems: 500,
+    gems: 300,
+    baseGems: 300,
     vipPoints: 15,
     kind: 'starter',
   },
   {
     id: 'monthly_card',
     title: 'Executive Monthly Card',
-    desc: '1,200 Gems + 75% / 24h Offline Vault + +10% All Income',
+    desc: '300 Gems now + 60/day × 30 days + 75% / 24h Offline + +20% All Income',
     priceUsd: 4.99,
-    gems: 1200,
-    baseGems: 1200,
+    gems: 300,
+    baseGems: 300,
     vipPoints: 60,
     kind: 'monthly',
   },
 ];
 
+// Battle Pass (monetization §3.4): 50 tiers × 100 points, 30-day seasons.
+// Premium $7.99 (Chu chốt), Plus $15.99 grants +1000 points (10 tiers).
 export const BATTLE_PASS_OFFERS: BillingProduct[] = [
   {
     id: 'bp_premium',
     title: 'Guild Battle Pass',
-    desc: 'Unlocks all 20 Premium Reward Tiers + Super Chest Key',
-    priceUsd: 9.99,
+    desc: 'Unlocks all 50 Premium Reward Tiers',
+    priceUsd: 7.99,
     vipPoints: 120,
     kind: 'pass_premium',
   },
   {
     id: 'bp_premium_plus',
     title: 'Battle Pass + 10 Tiers',
-    desc: 'Unlocks Premium + Instant +500 Pass XP (Lv.+5)',
-    priceUsd: 19.99,
+    desc: 'Unlocks Premium + Instant +1000 Pass Points (10 tiers)',
+    priceUsd: 15.99,
     vipPoints: 250,
     kind: 'pass_premium_plus',
   },
@@ -141,63 +148,109 @@ export interface BattlePassTier {
   freeGems?: number;
   freeCash?: number;
   freeKey?: AuditChestTier;
+  freePack?: 'standard';
   premiumLabel: string;
   premiumGems?: number;
   premiumKey?: AuditChestTier;
-  premiumHeroId?: string;
+  premiumPack?: 'premium' | 'event2';
   premiumShards?: { heroId: string; shards: number };
+  premiumFrame?: 'gold' | 'silver';
 }
 
-export const BATTLE_PASS_TIERS: BattlePassTier[] = Array.from({ length: 20 }, (_, i) => {
+// Free track totals: 200 Gems + 2 Standard Packs (tiers 15/35) + cash + frame.
+// Premium totals: 800 Gems + 3 Premium Packs (10/25/40) + 2 Event Packs (50) + shards.
+export const BATTLE_PASS_TIERS: BattlePassTier[] = Array.from({ length: 50 }, (_, i) => {
   const lv = i + 1;
-  return {
+  const tier: BattlePassTier = {
     level: lv,
     pointsNeeded: lv * 100,
-    freeLabel: lv % 5 === 0 ? '1 Metallic Key' : lv % 2 === 0 ? '60 Gems' : `$${lv * 400}`,
-    freeKey: lv % 5 === 0 ? 'metallic' : undefined,
-    freeGems: lv % 5 !== 0 && lv % 2 === 0 ? 60 : undefined,
-    freeCash: lv % 5 !== 0 && lv % 2 !== 0 ? lv * 400 : undefined,
-    premiumLabel:
-      lv === 20
-        ? '50 Shadow Executive Shards'
-        : lv === 10
-        ? '1 Super Chest Key'
-        : lv % 3 === 0
-        ? '1 Golden Key'
-        : `${120 + lv * 15} Gems`,
-    premiumShards: lv === 20 ? { heroId: 'aegis_director', shards: 50 } : undefined,
-    premiumKey: lv === 10 ? 'super' : lv % 3 === 0 && lv !== 20 ? 'golden' : undefined,
-    premiumGems: lv !== 20 && lv !== 10 && lv % 3 !== 0 ? 120 + lv * 15 : undefined,
+    freeLabel: '',
+    premiumLabel: '',
   };
+  // Free track
+  if (lv === 15 || lv === 35) {
+    tier.freeLabel = '1 Standard Pack';
+    tier.freePack = 'standard';
+  } else if (lv === 50) {
+    tier.freeLabel = 'Silver Profile Frame';
+    tier.freeGems = 20;
+  } else if (lv % 5 === 0) {
+    tier.freeLabel = '20 Gems';
+    tier.freeGems = 20;
+  } else if (lv % 2 === 0) {
+    tier.freeLabel = '10 Gems';
+    tier.freeGems = 10;
+  } else {
+    tier.freeLabel = `$${lv * 200}`;
+    tier.freeCash = lv * 200;
+  }
+  // Premium track
+  if (lv === 10 || lv === 25 || lv === 40) {
+    tier.premiumLabel = '1 Premium Pack';
+    tier.premiumPack = 'premium';
+  } else if (lv === 50) {
+    tier.premiumLabel = '2 Event Packs + Gold Frame';
+    tier.premiumPack = 'event2';
+    tier.premiumFrame = 'gold';
+  } else if (lv === 20) {
+    tier.premiumLabel = '25 Shadow Executive Shards';
+    tier.premiumShards = { heroId: 'aegis_director', shards: 25 };
+  } else if (lv === 30) {
+    tier.premiumLabel = '25 Shadow Executive Shards';
+    tier.premiumShards = { heroId: 'aegis_director', shards: 25 };
+  } else if (lv % 5 === 0) {
+    tier.premiumLabel = '1 Golden Key';
+    tier.premiumKey = 'golden';
+  } else if (lv % 2 === 0) {
+    tier.premiumLabel = '30 Gems';
+    tier.premiumGems = 30;
+  } else {
+    tier.premiumLabel = '20 Gems';
+    tier.premiumGems = 20;
+  }
+  return tier;
 });
 
-export const BATTLE_PASS_MISSIONS = [
-{ id: 'm_collect', label: 'Collect Room Cash 8 Times', target: 8, points: 120 },
-{ id: 'm_upgrade', label: 'Upgrade Rooms 25 Levels', target: 25, points: 160 },
-{ id: 'm_audit', label: 'Repel 3 Tax Audits', target: 3, points: 180 },
-{ id: 'm_stage', label: 'Win 3 Campaign / Arena Fights', target: 3, points: 200 },
-{ id: 'm_wheel', label: 'Spin Motivation Wheel 3 Times', target: 3, points: 140 },
+// Daily Battle Pass missions: 100 points/day total. Weekly: 300 points.
+export const BATTLE_PASS_DAILY_MISSIONS = [
+  { id: 'bp_collect', label: 'Collect room cash 3 times', labelVi: 'Thu tiền phòng 3 lần', target: 3, points: 20, counter: 'collect' },
+  { id: 'bp_upgrade', label: 'Upgrade rooms 5 levels', labelVi: 'Nâng cấp phòng 5 cấp', target: 5, points: 20, counter: 'upgrade' },
+  { id: 'bp_audit', label: 'Repel 1 tax audit', labelVi: 'Đánh lui 1 đợt thanh tra', target: 1, points: 20, counter: 'auditWin' },
+  { id: 'bp_stage', label: 'Win 1 Campaign stage', labelVi: 'Thắng 1 màn Chiến Dịch', target: 1, points: 20, counter: 'stageWin' },
+  { id: 'bp_wheel', label: 'Spin the wheel 1 time', labelVi: 'Quay vòng may mắn 1 lần', target: 1, points: 20, counter: 'wheel' },
+];
+export const BATTLE_PASS_WEEKLY_POINTS = 300;
+export const BATTLE_PASS_WEEKLY_TARGET = 15; // total daily-mission completions in the week
+
+// Daily gem missions (monetization §3.8): 3 gems each, auto-granted on completion.
+export const DAILY_GEM_MISSIONS = [
+  { id: 'dm_waves', label: 'Win 3 audit waves', labelVi: 'Thắng 3 đợt thanh tra', target: 3, gems: 3, counter: 'auditWin' },
+  { id: 'dm_kills', label: 'Defeat 20 inspectors', labelVi: 'Hạ 20 thanh tra', target: 20, gems: 3, counter: 'kills' },
+  { id: 'dm_upgrade', label: 'Upgrade 2 room levels', labelVi: 'Nâng cấp phòng 2 cấp', target: 2, gems: 3, counter: 'upgrade' },
+  { id: 'dm_pack', label: 'Open 1 card pack', labelVi: 'Mở 1 gói thẻ', target: 1, gems: 3, counter: 'pack' },
+  { id: 'dm_arena', label: 'Play 2 Arena battles', labelVi: 'Đấu 2 trận Arena', target: 2, gems: 3, counter: 'arena' },
 ];
 
-// VIP levels unlock by cumulative BASE purchased gems (nạp kim cương gốc):
-// pack bonus gems and first-buy double gems are spendable but do NOT count toward VIP.
-// Thresholds are calibrated to lifetime-spend benchmarks at the mid-pack rate of
-// 120 base gems/$ (the $9.99 pack: 1,200 base gems): VIP1 ≈ $5, VIP5 ≈ $120,
-// VIP9 ≈ $1,000 (whale), VIP10 ≈ $1,400 (whale). Bigger packs give a better
-// gems/$ rate, so whale-path spend lands ~14% under the nominal figure.
-export const VIP_GEM_THRESHOLDS = [500, 1800, 3600, 7200, 14400, 30000, 54000, 84000, 120000, 168000];
+// 7-day login cycle (monetization §3.8).
+export const LOGIN_REWARDS = [5, 10, 15, 20, 25, 30, 50];
 
+// VIP by cumulative BASE purchased gems (bonus/double gems excluded).
+// Calibrated to Chu's benchmarks: VIP1 = first small pack, VIP5 ≈ $120 real
+// spend, VIP10 ≈ $1,200–1,400 (at spec gem-pack rates).
+export const VIP_GEM_THRESHOLDS = [80, 1500, 3000, 6000, 12000, 20000, 33000, 55000, 88000, 140000];
+
+// Perks per monetization §3.9 — labels match implemented effects.
 export const VIP_PERKS = [
-  { level: 1, minGems: 500, label: '+5% Room Income · +1 Wheel Spin/day', labelVi: '+5% Tiền Phòng · +1 Lượt Quay/ngày' },
-  { level: 2, minGems: 1800, label: '+10% Room Income · +10% Offline Rate', labelVi: '+10% Tiền Phòng · +10% Thu Nhập Ngoại Tuyến' },
-  { level: 3, minGems: 3600, label: '+15% Room Income · +10% Staff ATK', labelVi: '+15% Tiền Phòng · +10% Sát Thương Nhân Viên' },
-  { level: 4, minGems: 7200, label: '+22% Room Income · +1 Daily Chest Key', labelVi: '+22% Tiền Phòng · +1 Chìa Rương/ngày' },
-  { level: 5, minGems: 14400, label: '+30% Room Income · +20% Audit Bounty', labelVi: '+30% Tiền Phòng · +20% Thưởng Kiểm Toán' },
-  { level: 6, minGems: 30000, label: '+40% Room Income · -10% Upgrade Cost', labelVi: '+40% Tiền Phòng · -10% Giá Nâng Cấp' },
-  { level: 7, minGems: 54000, label: '+55% Room Income · +15% Cycle Speed', labelVi: '+55% Tiền Phòng · +15% Tốc Độ Chu Kỳ' },
-  { level: 8, minGems: 84000, label: '+75% Room Income · +25% Staff HP/ATK', labelVi: '+75% Tiền Phòng · +25% Máu/Sát Thương Nhân Viên' },
-  { level: 9, minGems: 120000, label: '+100% Room Income · +30% Arena Loot', labelVi: '+100% Tiền Phòng · +30% Chiến Lợi Phẩm Arena' },
-  { level: 10, minGems: 168000, label: '+150% Room Income · Executive Aura', labelVi: '+150% Tiền Phòng · Hào Quang Ông Trùm' },
+  { level: 1, minGems: 80, label: '+5 Gems/day login bonus', labelVi: '+5 Ngọc/ngày khi đăng nhập' },
+  { level: 2, minGems: 1500, label: '+4% All Income', labelVi: '+4% Thu nhập' },
+  { level: 3, minGems: 3000, label: '+10 Gems/day · Skip pack animation', labelVi: '+10 Ngọc/ngày · Bỏ qua hoạt ảnh mở gói' },
+  { level: 4, minGems: 6000, label: '+8% All Income · Audit wait −5%', labelVi: '+8% Thu nhập · Chờ thanh tra −5%' },
+  { level: 5, minGems: 12000, label: '+1 Pet slot (3 total)', labelVi: '+1 Ô thú cưng (tổng 3)' },
+  { level: 6, minGems: 20000, label: '+12% All Income · Offline cap 16h', labelVi: '+12% Thu nhập · Offline tối đa 16h' },
+  { level: 7, minGems: 33000, label: 'Audit wait −10% · Free Arena Revenge', labelVi: 'Chờ thanh tra −10% · Phục thù Arena miễn phí' },
+  { level: 8, minGems: 55000, label: '+16% All Income · +20 Gems/day', labelVi: '+16% Thu nhập · +20 Ngọc/ngày' },
+  { level: 9, minGems: 88000, label: 'Offline cap 24h', labelVi: 'Offline tối đa 24h' },
+  { level: 10, minGems: 140000, label: '+20% All Income · "Office Tycoon" title', labelVi: '+20% Thu nhập · Danh hiệu "Ông Trùm Công Sở"' },
 ];
 
 // Base gems a purchase contributes toward VIP progress (bonus/double gems excluded).
@@ -214,9 +267,34 @@ export function computeVipLevelFromGems(purchasedGemsTotal: number): number {
 }
 
 export function computeVipLevel(totalSpentUsd: number): number {
-  // Legacy USD-based estimate, kept only for save migration seeding (120 base gems/$).
-  return computeVipLevelFromGems(Math.round(totalSpentUsd * 120));
+  // Legacy USD-based estimate, kept only for save migration seeding (100 base gems/$).
+  return computeVipLevelFromGems(Math.round(totalSpentUsd * 100));
 }
+
+// Boosts (monetization §3.6): 2× income timers + offline doubler.
+export const BOOSTS = [
+  { id: 'boost_2h', label: '2× Income · 2h', labelVi: 'Thu nhập ×2 · 2h', gems: 30, durationSec: 2 * 3600, kind: 'income2x' as const },
+  { id: 'boost_8h', label: '2× Income · 8h', labelVi: 'Thu nhập ×2 · 8h', gems: 80, durationSec: 8 * 3600, kind: 'income2x' as const },
+  { id: 'boost_24h', label: '2× Income · 24h', labelVi: 'Thu nhập ×2 · 24h', gems: 150, durationSec: 24 * 3600, kind: 'income2x' as const },
+  { id: 'boost_offline', label: 'Offline ×2 (next claim)', labelVi: 'Offline ×2 (lần nhận tới)', gems: 20, durationSec: 0, kind: 'offline2x' as const },
+];
+
+// Shard Shop (monetization §2.4): 5 shards per buy, max 3 buys/hero/week.
+export const SHARD_SHOP_PRICES: Record<string, number> = { rare: 20, epic: 40, legendary: 100, heroic: 250 };
+export const SHARD_SHOP_PER_BUY = 5;
+export const SHARD_SHOP_WEEKLY_LIMIT = 3;
+
+// Daily Deals rotation pools (monetization §4.3): slot 1 fixed, slots 2–3 rotate by day.
+export const DAILY_DEAL_SLOT2 = [
+  { id: 'deal_premium', kind: 'pack' as const, pack: 'premium' as const, gems: 210, label: 'Premium Pack −30%', labelVi: 'Gói Cao Cấp −30%' },
+  { id: 'deal_country', kind: 'pack' as const, pack: 'country' as const, gems: 175, label: 'Country Pack −30%', labelVi: 'Gói Quốc Gia −30%' },
+  { id: 'deal_event', kind: 'pack' as const, pack: 'event' as const, gems: 280, label: 'Event Pack −30%', labelVi: 'Gói Sự Kiện −30%' },
+];
+export const DAILY_DEAL_SLOT3 = [
+  { id: 'deal_boost', kind: 'boost' as const, gems: 75, label: '2× Income 24h −50%', labelVi: 'Thu nhập ×2 24h −50%' },
+  { id: 'deal_cash', kind: 'cash' as const, gems: 40, label: '30m Income Cash', labelVi: 'Tiền mặt 30 phút thu nhập' },
+  { id: 'deal_shards', kind: 'shards' as const, gems: 32, label: '5 Shards −20%', labelVi: '5 Mảnh −20%' },
+];
 
 export interface WheelSlice {
   id: string;
@@ -224,15 +302,26 @@ export interface WheelSlice {
   color: string;
   kind: 'income_2x' | 'speed_2x' | 'cash_burst' | 'gems' | 'key_metallic' | 'key_golden';
   value: number;
+  weight: number;
 }
 
 export const WHEEL_SLICES: WheelSlice[] = [
-  { id: 'w1', label: '2× PROFIT (5M)', color: '#FFB703', kind: 'income_2x', value: 300 },
-  { id: 'w2', label: '+40 GEMS', color: '#E11D74', kind: 'gems', value: 40 },
-  { id: 'w3', label: '2× SPEED (5M)', color: '#1CCAD8', kind: 'speed_2x', value: 300 },
-  { id: 'w4', label: 'METALLIC KEY', color: '#9333EA', kind: 'key_metallic', value: 1 },
-  { id: 'w5', label: '30M CASH BURST', color: '#34C759', kind: 'cash_burst', value: 1800 },
-  { id: 'w6', label: '+85 GEMS', color: '#EC4899', kind: 'gems', value: 85 },
-  { id: 'w7', label: 'GOLDEN KEY', color: '#D97706', kind: 'key_golden', value: 1 },
-  { id: 'w8', label: '2× PROFIT (12M)', color: '#FF7A00', kind: 'income_2x', value: 720 },
+  { id: 'w1', label: '2× PROFIT (5M)', color: '#FFB703', kind: 'income_2x', value: 300, weight: 15 },
+  { id: 'w2', label: '+40 GEMS', color: '#E11D74', kind: 'gems', value: 40, weight: 20 },
+  { id: 'w3', label: '2× SPEED (5M)', color: '#1CCAD8', kind: 'speed_2x', value: 300, weight: 15 },
+  { id: 'w4', label: 'METALLIC KEY', color: '#9333EA', kind: 'key_metallic', value: 1, weight: 10 },
+  { id: 'w5', label: '30M CASH BURST', color: '#34C759', kind: 'cash_burst', value: 1800, weight: 12 },
+  { id: 'w6', label: '+85 GEMS', color: '#EC4899', kind: 'gems', value: 85, weight: 12 },
+  { id: 'w7', label: 'GOLDEN KEY', color: '#D97706', kind: 'key_golden', value: 1, weight: 6 },
+  { id: 'w8', label: '2× PROFIT (12M)', color: '#FF7A00', kind: 'income_2x', value: 720, weight: 10 },
 ];
+
+export function rollWheelSlice(): WheelSlice {
+  const total = WHEEL_SLICES.reduce((a, s) => a + s.weight, 0);
+  let roll = Math.random() * total;
+  for (const s of WHEEL_SLICES) {
+    roll -= s.weight;
+    if (roll <= 0) return s;
+  }
+  return WHEEL_SLICES[0];
+}
