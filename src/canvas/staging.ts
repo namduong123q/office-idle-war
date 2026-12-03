@@ -59,7 +59,92 @@ function rolePriority(role: RoleKey | undefined): number {
 }
 
 /** Enemy entry lanes (depth), staggered so a queue stays partly visible. */
-export const ENEMY_LANES = [0.16, 0.36, 0.56, 0.76];
+export const ENEMY_LANES = [0.12, 0.38, 0.62, 0.86];
+
+/** Center-to-center distance at melee contact (large characters). */
+export const CONTACT_GAP = 96;
+/** Same-side separation targets: screen overlap stays under ~30%. */
+export const SEP_MIN_DX = 118;
+export const SEP_MIN_DDEPTH = 0.44;
+
+export interface EnemySlot {
+  x: number;
+  depth: number;
+  /** Staff uid this enemy is paired against (front layer only). */
+  targetUid: string | null;
+  front: boolean;
+}
+
+/**
+ * Pick a depth lane for front-layer enemy `i`: stepped away from the
+ * paired staff member's depth (pair reads as two bodies) AND from the
+ * frontmost staff member's depth, so the inspector can slip past the
+ * front defender on a different lane instead of being body-blocked
+ * short of its target.
+ */
+function frontLane(i: number, staffDepth: number, frontStaffDepth: number): number {
+  for (let k = 0; k < ENEMY_LANES.length; k++) {
+    const cand = ENEMY_LANES[(i + k) % ENEMY_LANES.length];
+    if (Math.abs(cand - frontStaffDepth) >= 0.34 && Math.abs(cand - staffDepth) >= 0.22) return cand;
+  }
+  let best = ENEMY_LANES[i % ENEMY_LANES.length];
+  let bestScore = -1;
+  for (const cand of ENEMY_LANES) {
+    const score = Math.min(Math.abs(cand - frontStaffDepth), Math.abs(cand - staffDepth));
+    if (score > bestScore) { bestScore = score; best = cand; }
+  }
+  return best;
+}
+
+/**
+ * Combat slots for one room's inspectors. The front layer (up to `cap`)
+ * pairs each inspector with a distinct staff member (frontmost staff
+ * first): slot x sits CONTACT_GAP left of that staff member on a depth
+ * lane stepped away from the staff depth. Inspectors beyond the staff
+ * count stagger further back. Everyone else queues behind the front
+ * layer on staggered lanes, heads visible, and steps up when a front
+ * slot frees. `staff` is sorted frontmost-first (smallest x first),
+ * `foes` frontmost-first (largest x first).
+ */
+export function enemyCombatSlots(
+  staff: { uid: string; x: number; depth: number }[],
+  foes: { uid: string }[],
+  cap: number
+): Map<string, EnemySlot> {
+  const slots = new Map<string, EnemySlot>();
+  if (staff.length === 0) return slots;
+  const frontBackX = staff[0].x - CONTACT_GAP - Math.max(0, cap - staff.length) * 56;
+  foes.forEach((u, i) => {
+    if (i < cap) {
+      const ti = Math.min(i, staff.length - 1);
+      const tgt = staff[ti];
+      const extra = Math.max(0, i - (staff.length - 1));
+      slots.set(u.uid, {
+        x: tgt.x - CONTACT_GAP - extra * 56,
+        depth: frontLane(i, tgt.depth, staff[0].depth),
+        targetUid: tgt.uid,
+        front: true,
+      });
+    } else {
+      // Queue: two staggered rows (back lane / front lane) so every
+      // waiting inspector's head and shoulders stay visible. Column
+      // spacing shrinks when the queue is long so nobody is pushed
+      // off the left edge.
+      const qi = i - cap;
+      const row = qi % 2;
+      const col = Math.floor(qi / 2);
+      const queueCols = Math.max(1, Math.ceil((foes.length - cap) / 2));
+      const step = Math.max(46, Math.min(88, (frontBackX - 70) / queueCols));
+      slots.set(u.uid, {
+        x: Math.max(64, frontBackX - (col + 1) * step - row * Math.min(44, step * 0.45)),
+        depth: row === 0 ? 0.16 : 0.76,
+        targetUid: null,
+        front: false,
+      });
+    }
+  });
+  return slots;
+}
 
 export interface FormationSlot {
   x: number;
@@ -129,8 +214,8 @@ export function floorY(depth: number, backY: number, span: number): number {
 export function separation(
   a: { x: number; depth: number },
   b: { x: number; depth: number },
-  minDx = 104,
-  minDDepth = 0.2
+  minDx = SEP_MIN_DX,
+  minDDepth = SEP_MIN_DDEPTH
 ): { pushX: number; depthTarget: number | null } {
   const dx = b.x - a.x;
   const dd = Math.abs(b.depth - a.depth);

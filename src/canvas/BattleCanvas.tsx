@@ -63,7 +63,7 @@ import { battleRigState, drawDirectionalCharacter, preloadRigs, RIG_ENABLED_FOLD
 import { drawEnemySpriteAt, drawHeroStandingAt, drawPetSpriteAt } from './pixelSprites';
 import { getSpriteImage, preloadSprites, SPRITE_FEET_Y, SPRITE_CANVAS_H } from './artManifest';
 import { VfxSystem, drawStunRing, drawShieldBubble, signatureColor, easeOutBack } from './vfx';
-import { ENEMY_LANES, approachDepth, assignFormation, clampDepth, floorY, separation } from './staging';
+import { CONTACT_GAP, ENEMY_LANES, SEP_MIN_DDEPTH, SEP_MIN_DX, approachDepth, assignFormation, clampDepth, enemyCombatSlots, floorY } from './staging';
 import { sfx } from '../utils/sound';
 
 // ---------------------------------------------------------------------------
@@ -87,8 +87,10 @@ const FLOOR_SPAN = 182; // feet y at depth 1 = 432
 const TILE_PX = 78;
 const DESK_X = 884;
 const SHREDDER_LINE_X = 792;
-const PLAYER_LEASH_X = 430; // staff advance no further left than this
-const ENEMY_LEASH_X = 530; // inspectors advance no further right than this
+const PLAYER_LEASH_X = 430; // Arena only: staff advance no further left than this
+const ENEMY_LEASH_X = 530; // Arena only: inspectors advance no further right than this
+const STAFF_MIN_X = 150; // Campaign: melee staff may step out to meet inspectors, never past this
+const STAFF_RANGED_STEP = 150; // Campaign: ranged/support may step this far left of home to engage
 const ENEMY_ENGAGED_CAP = 4; // front layer size; the rest queue behind
 // Character draw heights (stage px). `?cs=` overrides for scale comparison.
 const CHAR_SCALE =
@@ -173,6 +175,8 @@ interface BattleUnit {
   spawnAt: number;
   prevX: number;
   walkDustAt: number;
+  /** Last time the unit moved, attacked or cast — drives the no-standstill guarantee. */
+  lastActionAt: number;
   // Cutout puppet animation bookkeeping (presentation only)
   walkPhase?: number;
   walkBlend?: number;
@@ -266,6 +270,10 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
   onShredderCharges,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  /** Per-unit HP-bar lift (px) so neighbouring bars never overlap. */
+  const barLiftRef = useRef<Map<string, number>>(new Map());
+  /** Prerendered 7-layer room backdrops, keyed by room|lang|country. */
+  const backdropCacheHolder = useRef<Map<string, HTMLCanvasElement>>(new Map());
   const stateRef = useRef<{
     units: BattleUnit[];
     floats: FloatText[];
@@ -370,6 +378,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
       spawnAt: 0,
       prevX: x,
       walkDustAt: 0,
+      lastActionAt: 0,
     };
   };
 
@@ -525,6 +534,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
         spawnAt: 0,
         prevX: x,
         walkDustAt: 0,
+        lastActionAt: 0,
       });
     });
 
@@ -712,6 +722,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     const skill = getHeroSkill(hero);
     u.mana = 0;
     u.castUntil = st.time + 0.45;
+    u.lastActionAt = st.time;
     const name = lang === 'vi' ? hero.skillNameVi : hero.skillName;
     addFloat(st, u.x, groundY(u) - u.charH - 34, name.toUpperCase(), '#FFD23F', true);
     u.squashUntil = st.time + 0.3;
@@ -911,6 +922,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
       spawnAt: st.time,
       prevX: -50,
       walkDustAt: 0,
+      lastActionAt: 0,
     });
   };
 
@@ -998,6 +1010,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
       else u.hpGhost = u.hp;
       u.recoilX *= Math.pow(0.0001, rawDt);
       const moved = Math.abs(u.x - u.prevX);
+      if (moved > 2.5) u.lastActionAt = time;
       if (moved > 14 * rawDt && alive(u) && time >= u.walkDustAt) {
         u.walkDustAt = time + 0.22;
         st.vfx.dust(u.x, groundY(u), 2);
@@ -1066,50 +1079,34 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     const robotRooms = new Set(st.units.filter((u) => u.enemyType === 'audit_robot' && alive(u)).map((u) => u.roomIdx));
     const leaderAlive = st.units.filter((u) => u.enemyType === 'team_leader' && alive(u));
 
-    // ---- floor staging: enemy queue layers + separation (Campaign) ----
-    // Enemies advance in layers: the front ENEMY_ENGAGED_CAP fight; the rest
-    // hold queue slots behind on staggered lanes (heads/shoulders visible)
-    // and step forward when a front slot frees. Same-side units separate so
-    // nobody is fully hidden behind a teammate.
-    const queueAnchorX = new Map<string, number>();
+    // ---- floor staging: combat slots per room (Campaign) ----
+    // Inspectors fight from assigned slots: the front layer (up to
+    // ENEMY_ENGAGED_CAP) pairs each inspector with a distinct staff
+    // member at CONTACT_GAP on a stepped depth lane; the rest queue
+    // behind on staggered lanes and step up when a front slot frees.
+    // Melee staff get matching contact slots so both sides spread out
+    // instead of converging on one point. A hard separation pass after
+    // movement guarantees no two same-side bodies overlap heavily.
+    const enemySlots = new Map<string, { x: number; depth: number; targetUid: string | null; front: boolean }>();
+    const staffContactX = new Map<string, number>();
     if (!isArena) {
-      // Queue layers are per room: only the front layer fights the room's
-      // staff; the rest wait staggered behind inside the same room.
       for (let r = 0; r < st.rooms.length; r++) {
+        const staff = st.units
+          .filter((u) => u.side === 'player' && alive(u) && u.roomIdx === r)
+          .sort((a, b) => a.x - b.x);
         const roomFoes = st.units
           .filter((u) => u.enemyType && alive(u) && u.roomIdx === r && !(u.mech && u.mech.undergroundUntil > time))
           .sort((a, b) => b.x - a.x);
-        const frontEdgeX = roomFoes[Math.min(ENEMY_ENGAGED_CAP - 1, roomFoes.length - 1)]?.x ?? 0;
-        roomFoes.forEach((u, i) => {
-          if (i >= ENEMY_ENGAGED_CAP) {
-            queueAnchorX.set(u.uid, frontEdgeX - (i - ENEMY_ENGAGED_CAP + 1) * 84);
-          }
-        });
-      }
-      // Separation within each side and room (rear unit yields).
-      for (const side of ['player', 'enemy'] as const) {
-        const list = st.units.filter((u) => u.side === side && alive(u));
-        for (let i = 0; i < list.length; i++) {
-          for (let j = i + 1; j < list.length; j++) {
-            const a = list[i];
-            const b = list[j];
-            if (a.roomIdx !== b.roomIdx) continue;
-            const rear = side === 'enemy' ? (a.x < b.x ? a : b) : a.x > b.x ? a : b;
-            const front = rear === a ? b : a;
-            const sep = separation(front, rear);
-            // Queue anchors only hold while the room is defended; in an
-            // empty room the column marches with normal separation.
-            const roomDefended = st.units.some((p) => p.side === 'player' && alive(p) && p.roomIdx === rear.roomIdx);
-            const rearQueued = side === 'enemy' && queueAnchorX.has(rear.uid) && roomDefended;
-            if (sep.pushX !== 0 && !rearQueued) rear.x += sep.pushX * Math.min(1, dt * 12);
-            if (sep.depthTarget !== null) {
-              const lane = ENEMY_LANES[rear.lane] ?? rear.depth;
-              const target = side === 'enemy' ? Math.max(lane - 0.16, Math.min(lane + 0.16, sep.depthTarget)) : sep.depthTarget;
-              rear.depth = approachDepth(rear.depth, target, 1.4, dt);
-            }
-            rear.x = Math.max(-70, Math.min(STAGE_W + 70, rear.x));
-          }
-        }
+        if (staff.length === 0 || roomFoes.length === 0) continue;
+        const slots = enemyCombatSlots(staff, roomFoes, ENEMY_ENGAGED_CAP);
+        for (const [uid, s] of slots) enemySlots.set(uid, s);
+        // Melee staff contact slots: staggered right of the front inspector.
+        const frontFoe = roomFoes[0];
+        staff
+          .filter((u) => u.rangePx <= 1.6 * TILE_PX && u.role !== 'support')
+          .forEach((u, j) => {
+            staffContactX.set(u.uid, Math.max(STAFF_MIN_X, Math.min(u.homeX + 30, frontFoe.x + CONTACT_GAP + j * 46)));
+          });
       }
     }
 
@@ -1185,31 +1182,44 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
         const buffMult = time < u.buffUntil ? 1 + u.buffAspdPct / 100 : 1;
         u.cooldown -= dt * buffMult;
         if (target) {
-          // Always face the opponent being fought; melee units step onto
-          // the target's floor lane so contact reads clearly.
+          // Always face the opponent being fought.
           u.faceDir = target.x >= u.x ? 1 : -1;
           const dist = Math.abs(target.x - u.x);
           const holdsFormation = u.rangePx > 1.6 * TILE_PX || u.role === 'support';
+          // No-standstill guarantee: a unit with a living foe in the room
+          // that has neither moved nor attacked for 1.4s pushes in hard.
+          const stalled = !isArena && time - u.lastActionAt > 1.4 && time - u.spawnAt > 1.4;
           if (!isArena) {
-            // Ranged/support hold their formation slot (depth + near homeX)
-            // so the team stays spread; melee step toward the target's lane
-            // but keep most of their own depth offset.
-            const wantDepth = holdsFormation ? u.homeDepth : clampDepth(target.depth * 0.4 + u.homeDepth * 0.6);
+            // Formation depth stays distinct per staff member (tank front,
+            // support back); melee blends slightly toward the foe's lane.
+            const wantDepth = holdsFormation ? u.homeDepth : clampDepth(u.homeDepth * 0.75 + target.depth * 0.25);
             u.depth = approachDepth(u.depth, wantDepth, 0.9, dt);
           }
-          if (dist > u.rangePx) {
-            // Advance (melee), leashed to own half. Formation holders only
-            // step a short way from home — the enemy comes to them.
+          const reach = isArena ? u.rangePx : u.rangePx + (holdsFormation ? 20 : 42);
+          if (dist > reach) {
             const dir = target.x > u.x ? 1 : -1;
-            const leash = u.side === 'player' ? PLAYER_LEASH_X : ENEMY_LEASH_X;
-            const next = u.x + dir * u.speed * slowMult * dt;
-            u.x = u.side === 'player' ? Math.max(next, leash) : Math.min(next, leash);
-            if (holdsFormation && !isArena) {
-              u.x = u.side === 'player' ? Math.max(u.x, u.homeX - 72) : Math.min(u.x, u.homeX + 72);
+            if (isArena) {
+              const leash = u.side === 'player' ? PLAYER_LEASH_X : ENEMY_LEASH_X;
+              const next = u.x + dir * u.speed * slowMult * dt;
+              u.x = u.side === 'player' ? Math.max(next, leash) : Math.min(next, leash);
+            } else if (holdsFormation && !stalled) {
+              // Ranged/support step out of formation only as far as needed
+              // to bring the foe into range — then they shoot.
+              const wantX = Math.max(u.homeX - STAFF_RANGED_STEP, target.x + u.rangePx * 0.82);
+              const step = u.speed * slowMult * dt;
+              u.x += Math.sign(wantX - u.x) * Math.min(Math.abs(wantX - u.x), step);
+            } else {
+              // Melee step to their contact slot (staggered per staff
+              // member) instead of all converging on the same point.
+              const slotX = staffContactX.get(u.uid) ?? target.x + CONTACT_GAP;
+              const wantX = Math.max(STAFF_MIN_X, Math.min(u.homeX + 30, slotX));
+              const step = u.speed * slowMult * (stalled ? 1.35 : 1) * dt;
+              u.x += Math.sign(wantX - u.x) * Math.min(Math.abs(wantX - u.x), step);
             }
           } else if (u.cooldown <= 0) {
             u.cooldown = 1 / Math.max(0.2, u.aspd);
             u.attackAnimUntil = time + 0.25;
+            u.lastActionAt = time;
             const isCrit = Math.random() < u.crit || u.empowered;
             // Register the hit first: returns true when this attack is empowered.
             let wasEmpowered = u.empowered;
@@ -1352,9 +1362,12 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
           }
         }
 
-        // Target selection
+        // Target selection: the combat slot pairs each front inspector
+        // with a distinct staff member; taunt and tank aggro override.
+        const slot = enemySlots.get(u.uid);
         let target: BattleUnit | null = null;
         if (u.tauntedBy) target = st.units.find((x) => x.uid === u.tauntedBy && alive(x) && x.roomIdx === u.roomIdx) ?? null;
+        if (!target && slot?.targetUid) target = st.units.find((x) => x.uid === slot.targetUid && alive(x)) ?? null;
         if (!target) {
           const players = st.units.filter((x) => x.side === 'player' && alive(x) && x.roomIdx === u.roomIdx);
           if (players.length > 0) {
@@ -1372,23 +1385,38 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
         if (target) {
           u.faceDir = target.x >= u.x ? 1 : -1;
           const dist = Math.abs(target.x - u.x);
-          // Step onto the defender's lane when closing in; queued enemies
-          // hold their slot behind the front layer instead of piling in.
-          const anchor = queueAnchorX.get(u.uid);
-          const queued = anchor !== undefined && u.x < anchor;
-          const stopRange = u.rangePx + (u.lane % 2) * 42;
-          if (dist > stopRange) {
-            if (queued) {
-              const step = u.speed * slowMult * auraSpeed * burstMult * dt;
-              u.x = Math.min(anchor!, u.x + step);
-              u.depth = approachDepth(u.depth, ENEMY_LANES[u.lane], 0.6, dt);
-            } else {
-              u.x += u.speed * slowMult * auraSpeed * burstMult * dt;
-              u.depth = approachDepth(u.depth, clampDepth(target.depth * 0.6 + ENEMY_LANES[u.lane] * 0.4 + (u.lane - 1.5) * 0.06), 0.8, dt);
-            }
-          } else if (u.cooldown <= 0) {
+          const stalled = time - u.lastActionAt > 1.4 && time - u.spawnAt > 1.4;
+          const rangedFoe = u.rangePx > 1.6 * TILE_PX;
+          const canStrike = slot ? slot.front || rangedFoe : true;
+          const reach = u.rangePx + 52;
+          // If the paired target is out of reach but another defender is
+          // closer, fight that one — nobody stands at a slot swinging
+          // at air while a foe is in range.
+          if (dist > reach + 30) {
+            const nearer = st.units
+              .filter((x) => x.side === 'player' && alive(x) && x.roomIdx === u.roomIdx)
+              .sort((a, b) => Math.abs(a.x - u.x) - Math.abs(b.x - u.x))[0];
+            if (nearer && Math.abs(nearer.x - u.x) < dist - 20) target = nearer;
+          }
+          const dist2 = Math.abs(target.x - u.x);
+          // Move to the assigned slot (x + depth lane); slots keep the
+          // front layer spread across the staff line instead of piling
+          // onto one defender. At the slot but still out of reach: step
+          // out toward the target. Without a slot (taunt/aggro
+          // override), close straight to striking distance.
+          let wantX = slot ? slot.x : target.x - CONTACT_GAP;
+          if (slot && Math.abs(wantX - u.x) <= 14 && dist2 > reach) wantX = target.x - CONTACT_GAP;
+          const wantDepth = slot ? slot.depth : clampDepth(target.depth * 0.5 + ENEMY_LANES[u.lane] * 0.5);
+          const slotGap = Math.abs(wantX - u.x);
+          if (dist2 > reach || slotGap > 14) {
+            const step = u.speed * slowMult * auraSpeed * burstMult * (stalled ? 1.35 : 1) * dt;
+            u.x += Math.sign(wantX - u.x) * Math.min(slotGap, step);
+            u.depth = approachDepth(u.depth, wantDepth, 0.85, dt);
+            if (stalled && dist <= reach + 70) u.cooldown = Math.min(u.cooldown, 0);
+          } else if (canStrike && u.cooldown <= 0) {
             u.cooldown = 1 / Math.max(0.2, u.aspd);
             u.attackAnimUntil = time + 0.25;
+            u.lastActionAt = time;
             // Tax Officer Stamp Slam / boss P3 slam
             const slamReady =
               mech &&
@@ -1461,6 +1489,52 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
       }
     }
 
+    // ---- hard separation pass (Campaign): no two bodies pile up ----
+    // Positional constraint: same-side screen overlap stays under ~30%
+    // (push along x and depth, rear unit yields most so chains
+    // converge); opposing centers stay at least 80px apart so nobody
+    // walks through a foe.
+    if (!isArena) {
+      const live = st.units.filter((u) => alive(u) && !(u.mech && u.mech.undergroundUntil > time));
+      for (let iter = 0; iter < 6; iter++) {
+        for (let i = 0; i < live.length; i++) {
+          for (let j = i + 1; j < live.length; j++) {
+            const a = live[i];
+            const b = live[j];
+            if (a.roomIdx !== b.roomIdx) continue;
+            const dx = b.x - a.x;
+            const dd = b.depth - a.depth;
+            if (a.side === b.side) {
+              const horiz = Math.max(0, 1 - Math.abs(dx) / 124);
+              const vert = Math.max(0, 1 - (Math.abs(dd) * FLOOR_SPAN) / 248);
+              if (horiz * vert <= 0.3) continue;
+              const dirX = dx !== 0 ? Math.sign(dx) : a.depth <= b.depth ? 1 : -1;
+              const needDx = Math.min(SEP_MIN_DX, 124 * (1 - 0.3 / Math.max(0.05, vert)));
+              const pushTotal = Math.max(0, needDx - Math.abs(dx));
+              const aIsRear = a.side === 'enemy' ? a.x <= b.x : a.x >= b.x;
+              const shareA = aIsRear ? 0.75 : 0.25;
+              a.x -= dirX * pushTotal * shareA;
+              b.x += dirX * pushTotal * (1 - shareA);
+              const dDir = dd !== 0 ? Math.sign(dd) : 1;
+              const needDd = Math.min(SEP_MIN_DDEPTH, (248 / FLOOR_SPAN) * (1 - 0.3 / Math.max(0.05, horiz)));
+              const dPush = Math.max(0, (needDd - Math.abs(dd)) / 2);
+              a.depth = clampDepth(a.depth - dDir * dPush * 0.6);
+              b.depth = clampDepth(b.depth + dDir * dPush * 0.6);
+            } else {
+              if (Math.abs(dx) >= 80 || Math.abs(dd) >= 0.34) continue;
+              const dirX = dx !== 0 ? Math.sign(dx) : a.side === 'enemy' ? -1 : 1;
+              const push = 80 - Math.abs(dx);
+              const shareA = a.side === 'enemy' ? 0.65 : 0.35;
+              a.x -= dirX * push * shareA;
+              b.x += dirX * push * (1 - shareA);
+            }
+            a.x = Math.max(-70, Math.min(STAGE_W + 70, a.x));
+            b.x = Math.max(-70, Math.min(STAGE_W + 70, b.x));
+          }
+        }
+      }
+    }
+
     // Projectiles
     st.projectiles = st.projectiles.filter((p) => {
       const target = st.units.find((x) => x.uid === p.targetUid);
@@ -1499,6 +1573,26 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
   const drawBars = (ctx: CanvasRenderingContext2D, u: BattleUnit, cx: number, topY: number) => {
     const bw = Math.round(u.charH * 0.36);
     const time = stateRef.current?.time ?? 0;
+    // Bars appear only when they carry information: HP once damaged
+    // (bosses always), mana with the HP bar or when full. Undamaged
+    // units stay clean so a crowd never becomes a wall of bars.
+    const showHp = u.hp < u.maxHp || u.isBoss || u.shield > 0;
+    const showMana = Boolean(u.heroId) && (showHp || u.mana >= 100);
+    if (!showHp && !showMana && u.stacks <= 0) return;
+    if (!showHp) {
+      // No HP bar: show only the mana-full flash and/or stack pips.
+      if (showMana) {
+        ctx.fillStyle = '#09040F';
+        ctx.fillRect(cx - bw / 2 - 1, topY + 9, bw + 2, 8);
+        ctx.fillStyle = Math.sin(time * 14) > 0 ? '#FDE68A' : '#1CCAD8';
+        ctx.fillRect(cx - bw / 2, topY + 10, bw, 5);
+      }
+      for (let i = 0; i < Math.min(5, u.stacks); i++) {
+        ctx.fillStyle = u.empowered ? '#FF7A00' : '#FFD23F';
+        ctx.fillRect(cx - 24 + i * 10, topY - 11, 8, 6);
+      }
+      return;
+    }
     ctx.fillStyle = '#09040F';
     ctx.fillRect(cx - bw / 2 - 1, topY - 1, bw + 2, 11);
     // Ghost segment: recently lost HP drains slowly in white.
@@ -1813,7 +1907,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
         drewSprite = true;
       }
     }
-    drawBars(ctx, u, drawX, drawY - h - 8);
+    drawBars(ctx, u, drawX, Math.max(46, drawY - h - 8 - (barLiftRef.current.get(u.uid) ?? 0)));
 
     // Skill name pill above the caster's head (who casts what, at a glance).
     if (casting && alive(u) && u.heroId) {
@@ -1839,7 +1933,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     // Overlays: shield bubble, stun stars, mana-ready glow.
     if (alive(u) && u.shield > 0 && time < u.shieldUntil) {
       const ripple = time < u.shieldRippleUntil ? (u.shieldRippleUntil - time) / 0.18 : 0;
-      drawShieldBubble(ctx, drawX, drawY - h * 0.5, h * 0.62, ripple, time);
+      drawShieldBubble(ctx, drawX, drawY - h * 0.5, h * 0.44, ripple, time);
     }
     if (stunned && alive(u)) {
       drawStunRing(ctx, drawX, drawY - h - 2, time, seed);
@@ -1880,183 +1974,407 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     };
     const drawnRooms = sliding ? [st.slideFrom, st.camRoom] : [effRoom];
 
-    const drawRoomBackdrop = (roomIdx: number, offsetX: number) => {
-      ctx.save();
-      ctx.translate(offsetX, 0);
-      const def = isArena ? undefined : ROOM_BY_ID[st.rooms[roomIdx]?.roomId];
-      const isFinalRoom = !isArena && roomIdx === st.rooms.length - 1;
-      // Wall + floor (high diagonal view), tinted per room.
-      const wallGrad = ctx.createLinearGradient(0, 0, 0, FLOOR_TOP);
+    // ---- 7-layer room backdrop (prerendered per room, animated bits live) ----
+    // Layers: 1 wall+wainscot, 2 windows/skyline, 3 clock/poster/plaque,
+    // 4 doors+lamps, 5 per-room identity props (7-8 per room), 6 floor
+    // (planks, rug, paper scraps, edge props), 7 warm light + vignette.
+    const paintBackdrop = (g: CanvasRenderingContext2D, def: (typeof ROOM_BY_ID)[RoomId] | undefined, isFinalRoom: boolean) => {
+      const accent = def?.accentColor ?? '#E8B03E';
+      // 1) Wall + wainscot
+      const wallGrad = g.createLinearGradient(0, 0, 0, FLOOR_TOP);
       wallGrad.addColorStop(0, def?.wallColorTop ?? '#2B1B45');
       wallGrad.addColorStop(1, def?.wallColorBottom ?? '#1B1030');
-      ctx.fillStyle = wallGrad;
-      ctx.fillRect(0, 0, STAGE_W, FLOOR_TOP);
-      const floorGrad = ctx.createLinearGradient(0, FLOOR_TOP, 0, STAGE_H);
+      g.fillStyle = wallGrad;
+      g.fillRect(0, 0, STAGE_W, FLOOR_TOP);
+      g.fillStyle = 'rgba(9,4,15,0.34)';
+      g.fillRect(0, 152, STAGE_W, FLOOR_TOP - 152);
+      g.strokeStyle = 'rgba(255,244,214,0.10)';
+      g.lineWidth = 2;
+      for (let x = 60; x < STAGE_W; x += 120) {
+        g.beginPath(); g.moveTo(x, 156); g.lineTo(x, FLOOR_TOP - 8); g.stroke();
+      }
+      g.fillStyle = accent;
+      g.fillRect(0, 150, STAGE_W, 3);
+      g.fillRect(0, FLOOR_TOP - 7, STAGE_W, 3);
+      // 2) Windows with skyline
+      const drawWindow = (wx: number) => {
+        g.fillStyle = '#0B1220';
+        g.fillRect(wx, 52, 124, 96);
+        const sky = g.createLinearGradient(0, 56, 0, 144);
+        sky.addColorStop(0, '#1E3A5C');
+        sky.addColorStop(1, '#0F2238');
+        g.fillStyle = sky;
+        g.fillRect(wx + 5, 57, 114, 86);
+        g.fillStyle = '#FDE68A';
+        g.beginPath(); g.arc(wx + 96, 74, 8, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#0A1626';
+        const heights = [38, 56, 30, 64, 44, 52];
+        heights.forEach((hh, i) => g.fillRect(wx + 8 + i * 19, 143 - hh, 16, hh));
+        g.fillStyle = 'rgba(253,230,138,0.9)';
+        for (let i = 0; i < 14; i++) {
+          const lx = wx + 12 + ((i * 37) % 100);
+          const ly = 96 + ((i * 23) % 40);
+          g.fillRect(lx, ly, 3, 4);
+        }
+        g.strokeStyle = '#334155';
+        g.lineWidth = 4;
+        g.strokeRect(wx, 52, 124, 96);
+        g.beginPath(); g.moveTo(wx + 62, 52); g.lineTo(wx + 62, 148); g.stroke();
+      };
+      if (def?.id !== 'vice_director') { drawWindow(88); drawWindow(748); }
+      // 3) Clock + poster + plaque
+      g.fillStyle = '#F8FAFC';
+      g.beginPath(); g.arc(252, 82, 19, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#111827'; g.lineWidth = 3; g.stroke();
+      g.beginPath(); g.moveTo(252, 82); g.lineTo(252, 70); g.moveTo(252, 82); g.lineTo(261, 87); g.stroke();
+      g.fillStyle = '#F8FAFC';
+      g.fillRect(694, 58, 40, 56);
+      g.fillStyle = accent;
+      g.fillRect(699, 64, 30, 26);
+      g.fillStyle = '#111827';
+      g.font = 'bold 11px sans-serif';
+      g.textAlign = 'center';
+      g.fillText('Q3!', 714, 82);
+      g.fillStyle = '#E5E7EB';
+      g.fillRect(699, 96, 30, 5); g.fillRect(699, 104, 22, 5);
+      if (isArena || !def) {
+        g.fillStyle = '#FFD23F';
+        g.font = 'bold 26px sans-serif';
+        const cDef = COUNTRY_BY_ID[country];
+        g.fillText(`${cDef?.flag ?? ''} ${lang === 'vi' ? cDef?.nameVi ?? '' : cDef?.name ?? ''}`, STAGE_W / 2, 84);
+      } else {
+        g.fillStyle = 'rgba(9,4,15,0.62)';
+        g.beginPath();
+        g.roundRect(STAGE_W / 2 - 190, 46, 380, 58, 8);
+        g.fill();
+        g.strokeStyle = accent;
+        g.lineWidth = 3;
+        g.stroke();
+        g.fillStyle = '#FFD23F';
+        g.font = 'bold 27px sans-serif';
+        g.fillText(t(lang, def.nameKey).toUpperCase(), STAGE_W / 2, 74);
+        g.fillStyle = '#E9D5FF';
+        g.font = 'bold 13.5px sans-serif';
+        g.fillText(`${def.signText} · ${def.subSignText}`, STAGE_W / 2, 95);
+      }
+      // 4) Doors + lamps
+      if (!isArena && def) {
+        const drawDoor = (x: number, label: string) => {
+          const glow = g.createRadialGradient(x + 26, FLOOR_TOP - 132, 2, x + 26, FLOOR_TOP - 132, 44);
+          glow.addColorStop(0, 'rgba(232,176,62,0.5)');
+          glow.addColorStop(1, 'rgba(232,176,62,0)');
+          g.fillStyle = glow;
+          g.fillRect(x - 18, FLOOR_TOP - 176, 88, 88);
+          g.fillStyle = '#FFD23F';
+          g.beginPath(); g.arc(x + 26, FLOOR_TOP - 132, 5, 0, Math.PI * 2); g.fill();
+          g.fillStyle = '#0F172A';
+          g.fillRect(x, FLOOR_TOP - 118, 52, 118);
+          g.strokeStyle = accent;
+          g.lineWidth = 3;
+          g.strokeRect(x, FLOOR_TOP - 118, 52, 118);
+          g.fillStyle = '#FFD23F';
+          g.beginPath(); g.arc(x + 42, FLOOR_TOP - 58, 4, 0, Math.PI * 2); g.fill();
+          g.font = 'bold 13px sans-serif';
+          g.fillText(label, x + 26, FLOOR_TOP - 126);
+        };
+        drawDoor(10, '◀ IN');
+        if (!isFinalRoom) drawDoor(STAGE_W - 62, 'OUT ▶');
+      }
+      // 5) Per-room identity props (large, sitting on the wainscot/floor line)
+      if (def) {
+        const plant = (px: number, s = 1) => {
+          g.fillStyle = '#7C2D12';
+          g.fillRect(px, FLOOR_TOP - 30 * s, 34 * s, 30 * s);
+          g.fillStyle = '#16A34A';
+          g.beginPath(); g.arc(px + 17 * s, FLOOR_TOP - 52 * s, 20 * s, 0, Math.PI * 2); g.fill();
+          g.fillStyle = '#22C55E';
+          g.beginPath(); g.arc(px + 4 * s, FLOOR_TOP - 40 * s, 13 * s, 0, Math.PI * 2); g.fill();
+          g.beginPath(); g.arc(px + 30 * s, FLOOR_TOP - 42 * s, 12 * s, 0, Math.PI * 2); g.fill();
+        };
+        if (def.id === 'security') {
+          for (let i = 0; i < 4; i++) {
+            const mx = 104 + i * 192;
+            g.fillStyle = '#0B1220'; g.fillRect(mx, 108, 160, 88);
+            g.fillStyle = '#14532D'; g.fillRect(mx + 7, 115, 146, 74);
+            g.strokeStyle = 'rgba(74,222,128,0.75)'; g.lineWidth = 2.5;
+            g.beginPath();
+            g.moveTo(mx + 12, 152 + ((i * 13) % 17));
+            g.lineTo(mx + 80, 140 + ((i * 7) % 13));
+            g.lineTo(mx + 148, 156 - ((i * 11) % 15));
+            g.stroke();
+            g.fillStyle = '#E2E8F0';
+            g.font = 'bold 12px sans-serif';
+            g.fillText(`CAM ${i + 1}`, mx + 30, 130);
+            g.fillStyle = '#334155'; g.fillRect(mx + 66, 196, 28, 14); g.fillRect(mx + 44, 210, 72, 8);
+          }
+          // Barrier arm + badge reader + camera sign
+          g.fillStyle = '#1F2937'; g.fillRect(66, FLOOR_TOP - 46, 16, 46);
+          g.save();
+          g.translate(74, FLOOR_TOP - 44);
+          g.rotate(-0.32);
+          for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? '#F8FAFC' : '#DC2626'; g.fillRect(i * 26, -5, 26, 10); }
+          g.restore();
+          g.fillStyle = '#0F172A'; g.fillRect(226, FLOOR_TOP - 58, 14, 58);
+          g.fillStyle = '#4ADE80'; g.fillRect(229, FLOOR_TOP - 52, 8, 8);
+          plant(856);
+        } else if (def.id === 'reception') {
+          g.fillStyle = '#5B3A1E'; g.fillRect(252, FLOOR_TOP - 66, 456, 66);
+          g.fillStyle = '#7C4A24'; g.fillRect(240, FLOOR_TOP - 78, 480, 14);
+          g.fillStyle = '#3B2A17'; g.fillRect(252, FLOOR_TOP - 20, 456, 6);
+          g.fillStyle = '#FFD23F'; g.beginPath(); g.arc(480, FLOOR_TOP - 86, 9, Math.PI, 0); g.fill();
+          g.fillStyle = '#F8FAFC'; g.fillRect(430, FLOOR_TOP - 92, 34, 12);
+          // Queue rope posts + sagging rope
+          for (const px of [300, 640]) {
+            g.fillStyle = '#B45309'; g.fillRect(px, FLOOR_TOP - 44, 7, 44);
+            g.beginPath(); g.arc(px + 3.5, FLOOR_TOP - 46, 6, 0, Math.PI * 2); g.fill();
+          }
+          g.strokeStyle = '#B91C1C'; g.lineWidth = 5;
+          g.beginPath(); g.moveTo(307, FLOOR_TOP - 44); g.quadraticCurveTo(480, FLOOR_TOP - 22, 647, FLOOR_TOP - 44); g.stroke();
+          // Ticket machine + plants
+          g.fillStyle = '#1F2937'; g.fillRect(140, FLOOR_TOP - 84, 44, 84);
+          g.fillStyle = '#38BDF8'; g.fillRect(148, FLOOR_TOP - 76, 28, 20);
+          g.fillStyle = '#F8FAFC'; g.fillRect(152, FLOOR_TOP - 44, 20, 14);
+          plant(120); plant(820);
+        } else if (def.id === 'accounting') {
+          for (const sx of [96, 700]) {
+            g.fillStyle = '#3B2A17'; g.fillRect(sx, 96, 164, 126);
+            for (let r2 = 0; r2 < 4; r2++) {
+              g.fillStyle = '#241708'; g.fillRect(sx + 6, 104 + r2 * 30, 152, 24);
+              for (let b = 0; b < 4; b++) {
+                g.fillStyle = ['#B45309', '#1D4ED8', '#047857', '#B91C1C'][(r2 + b) % 4];
+                g.fillRect(sx + 10 + b * 38, 107 + r2 * 30, 30, 19);
+              }
+            }
+          }
+          // Abacus + safe + coin stacks
+          g.strokeStyle = '#D6A94A'; g.lineWidth = 5; g.strokeRect(428, 118, 104, 72);
+          g.fillStyle = '#FDE68A';
+          for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(446 + i * 14, 140 + (i % 2) * 24, 6, 0, Math.PI * 2); g.fill(); }
+          g.fillStyle = '#1F2937'; g.fillRect(806, FLOOR_TOP - 62, 62, 62);
+          g.strokeStyle = '#9CA3AF'; g.lineWidth = 3; g.strokeRect(812, FLOOR_TOP - 56, 50, 50);
+          g.beginPath(); g.arc(837, FLOOR_TOP - 31, 10, 0, Math.PI * 2); g.stroke();
+          g.fillStyle = '#FFD23F';
+          for (const cx2 of [150, 168, 186]) { g.beginPath(); g.ellipse(cx2, FLOOR_TOP - 6, 10, 4, 0, 0, Math.PI * 2); g.fill(); }
+        } else if (def.id === 'hr') {
+          g.fillStyle = '#8A5A2B'; g.fillRect(300, 100, 360, 116);
+          g.strokeStyle = '#5B3A1E'; g.lineWidth = 4; g.strokeRect(300, 100, 360, 116);
+          const noteCols = ['#FDE68A', '#FBCFE8', '#BFDBFE', '#BBF7D0'];
+          for (let i = 0; i < 10; i++) {
+            g.fillStyle = noteCols[i % 4];
+            g.fillRect(314 + (i % 5) * 68, 112 + Math.floor(i / 5) * 52, 54, 42);
+            g.fillStyle = '#B91C1C';
+            g.beginPath(); g.arc(341 + (i % 5) * 68, 117 + Math.floor(i / 5) * 52, 3.5, 0, Math.PI * 2); g.fill();
+          }
+          // Water cooler + employee-of-month frame + plant
+          g.fillStyle = '#38BDF8'; g.fillRect(128, FLOOR_TOP - 92, 34, 48);
+          g.fillStyle = '#E2E8F0'; g.fillRect(122, FLOOR_TOP - 46, 46, 46);
+          g.fillStyle = '#0EA5E9'; g.fillRect(140, FLOOR_TOP - 36, 8, 8);
+          g.fillStyle = '#3B2A17'; g.fillRect(776, 104, 84, 104);
+          g.fillStyle = '#FDE68A'; g.fillRect(784, 112, 68, 62);
+          g.fillStyle = '#B45309';
+          g.beginPath(); g.arc(818, 140, 15, 0, Math.PI * 2); g.fill();
+          g.fillRect(800, 156, 36, 16);
+          plant(716);
+        } else if (def.id === 'sales') {
+          g.fillStyle = '#F8FAFC'; g.fillRect(330, 98, 300, 112);
+          g.strokeStyle = '#94A3B8'; g.lineWidth = 4; g.strokeRect(330, 98, 300, 112);
+          g.strokeStyle = '#16A34A'; g.lineWidth = 6;
+          g.beginPath(); g.moveTo(350, 192); g.lineTo(430, 158); g.lineTo(500, 170); g.lineTo(606, 116); g.stroke();
+          g.fillStyle = '#16A34A';
+          g.beginPath(); g.moveTo(606, 116); g.lineTo(588, 118); g.lineTo(600, 132); g.closePath(); g.fill();
+          g.strokeStyle = '#CBD5E1'; g.lineWidth = 2;
+          for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(350, 130 + i * 24); g.lineTo(610, 130 + i * 24); g.stroke(); }
+          for (const dx of [116, 240, 664, 788]) {
+            g.fillStyle = '#4A2C14'; g.fillRect(dx, FLOOR_TOP - 34, 96, 34);
+            g.fillStyle = '#6B4220'; g.fillRect(dx - 4, FLOOR_TOP - 40, 104, 8);
+            g.fillStyle = '#111827'; g.fillRect(dx + 30, FLOOR_TOP - 58, 36, 18);
+            g.fillStyle = '#FACC15'; g.beginPath(); g.arc(dx + 48, FLOOR_TOP - 49, 4.5, 0, Math.PI * 2); g.fill();
+            g.fillStyle = '#DC2626'; g.fillRect(dx + 72, FLOOR_TOP - 52, 14, 10);
+          }
+        } else if (def.id === 'it') {
+          for (const rx of [104, 742]) {
+            g.fillStyle = '#0B1220'; g.fillRect(rx, 92, 118, 130);
+            for (let r2 = 0; r2 < 6; r2++) {
+              g.fillStyle = '#1E293B'; g.fillRect(rx + 8, 100 + r2 * 21, 102, 16);
+              g.fillStyle = '#4ADE80';
+              g.beginPath(); g.arc(rx + 19, 108 + r2 * 21, 3.6, 0, Math.PI * 2); g.fill();
+              g.fillStyle = '#38BDF8'; g.fillRect(rx + 32, 105 + r2 * 21, 52, 4);
+              g.fillStyle = '#F59E0B'; g.fillRect(rx + 90, 105 + r2 * 21, 12, 4);
+            }
+          }
+          // Sticky-note wall + cable bundle + plant
+          const cols = ['#FDE68A', '#FBCFE8', '#BFDBFE', '#BBF7D0', '#FED7AA'];
+          for (let i = 0; i < 12; i++) {
+            g.fillStyle = cols[i % 5];
+            g.fillRect(348 + (i % 6) * 44, 112 + Math.floor(i / 6) * 44, 36, 36);
+          }
+          g.strokeStyle = '#111827'; g.lineWidth = 5;
+          g.beginPath(); g.moveTo(222, FLOOR_TOP - 8); g.bezierCurveTo(340, FLOOR_TOP - 26, 560, FLOOR_TOP + 2, 742, FLOOR_TOP - 10); g.stroke();
+          plant(880, 0.9);
+        } else if (def.id === 'marketing') {
+          const cols = ['#F472B6', '#38BDF8', '#FACC15'];
+          const words = ['SALE!', 'WOW', 'NEW'];
+          for (let i = 0; i < 3; i++) {
+            const px = 128 + i * 252;
+            g.fillStyle = '#F8FAFC'; g.fillRect(px, 98, 176, 118);
+            g.fillStyle = cols[i]; g.fillRect(px + 12, 110, 152, 70);
+            g.fillStyle = '#111827'; g.font = 'bold 26px sans-serif';
+            g.fillText(words[i], px + 88, 156);
+            g.fillStyle = '#E5E7EB'; g.fillRect(px + 12, 190, 152, 8); g.fillRect(px + 12, 202, 104, 8);
+          }
+          // Ring light + plant
+          g.strokeStyle = '#F8FAFC'; g.lineWidth = 7;
+          g.beginPath(); g.arc(872, FLOOR_TOP - 84, 26, 0, Math.PI * 2); g.stroke();
+          g.fillStyle = '#1F2937'; g.fillRect(868, FLOOR_TOP - 58, 8, 58);
+          plant(84);
+        } else if (def.id === 'vice_director') {
+          g.fillStyle = '#16283F'; g.fillRect(316, 50, 328, 152);
+          g.fillStyle = '#1E3A5C'; g.fillRect(324, 58, 312, 136);
+          g.fillStyle = '#FDE68A';
+          g.beginPath(); g.arc(576, 86, 11, 0, Math.PI * 2); g.fill();
+          g.fillStyle = '#0A1626';
+          const hh2 = [52, 74, 40, 84, 60, 70, 46];
+          hh2.forEach((hh, i) => g.fillRect(330 + i * 44, 194 - hh, 38, hh));
+          g.strokeStyle = '#0B1220'; g.lineWidth = 7;
+          g.beginPath(); g.moveTo(480, 50); g.lineTo(480, 202); g.stroke();
+          g.strokeRect(316, 50, 328, 152);
+          for (const tx of [120, 752]) {
+            g.fillStyle = '#3B2A17'; g.fillRect(tx, 142, 96, 10); g.fillRect(tx, 192, 96, 10);
+            g.fillStyle = '#FFD23F';
+            for (const [gx, gy] of [[tx + 26, 142], [tx + 66, 142], [tx + 46, 192]] as const) {
+              g.beginPath(); g.arc(gx, gy - 12, 10, Math.PI, 0); g.fill();
+              g.fillRect(gx - 3, gy - 12, 6, 12);
+            }
+          }
+          plant(700);
+          // Boss desk (the inspectors' target)
+          g.fillStyle = '#4A2C14';
+          g.fillRect(DESK_X - 72, BASELINE_Y - 82, 144, 82);
+          g.fillStyle = '#6B4220';
+          g.fillRect(DESK_X - 80, BASELINE_Y - 94, 160, 16);
+          g.fillStyle = '#FFD23F';
+          g.font = 'bold 28px sans-serif';
+          g.fillText('👑', DESK_X, BASELINE_Y - 108);
+        }
+      }
+      // 6) Floor: planks, rug, paper scraps, edge props (no bare grid)
+      const floorGrad = g.createLinearGradient(0, FLOOR_TOP, 0, STAGE_H);
       floorGrad.addColorStop(0, def?.floorColorA ?? '#4A3319');
       floorGrad.addColorStop(1, def?.floorColorB ?? '#2E1F0E');
-      ctx.fillStyle = floorGrad;
-      ctx.fillRect(0, FLOOR_TOP, STAGE_W, STAGE_H - FLOOR_TOP);
-      ctx.fillStyle = def?.accentColor ?? '#6B4A26';
-      ctx.fillRect(0, FLOOR_TOP, STAGE_W, 5);
-      ctx.strokeStyle = 'rgba(10,6,2,0.45)';
-      ctx.lineWidth = 2;
-      for (let i = 1; i <= 5; i++) {
-        const tt = i / 6;
-        const y = FLOOR_TOP + (STAGE_H - FLOOR_TOP) * tt * tt * 0.4 + (STAGE_H - FLOOR_TOP) * tt * 0.6;
-        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(STAGE_W, y); ctx.stroke();
+      g.fillStyle = floorGrad;
+      g.fillRect(0, FLOOR_TOP, STAGE_W, STAGE_H - FLOOR_TOP);
+      g.strokeStyle = 'rgba(10,6,2,0.32)';
+      g.lineWidth = 2;
+      for (let i = 1; i <= 4; i++) {
+        const tt = i / 5;
+        const y = FLOOR_TOP + (STAGE_H - FLOOR_TOP) * (tt * tt * 0.35 + tt * 0.65);
+        g.beginPath(); g.moveTo(0, y); g.lineTo(STAGE_W, y); g.stroke();
       }
-      ctx.strokeStyle = 'rgba(10,6,2,0.3)';
+      g.strokeStyle = 'rgba(10,6,2,0.13)';
       for (let i = 0; i <= 8; i++) {
         const xTop = 60 + i * 105;
-        ctx.beginPath(); ctx.moveTo(xTop, FLOOR_TOP + 4); ctx.lineTo(xTop + (i - 4) * 14, STAGE_H); ctx.stroke();
+        g.beginPath(); g.moveTo(xTop, FLOOR_TOP + 4); g.lineTo(xTop + (i - 4) * 14, STAGE_H); g.stroke();
       }
+      // Rug with accent border + diamond pattern
+      g.fillStyle = 'rgba(9,4,15,0.30)';
+      g.beginPath(); g.roundRect(296, FLOOR_TOP + 34, 368, STAGE_H - FLOOR_TOP - 52, 14); g.fill();
+      g.strokeStyle = accent; g.lineWidth = 3;
+      g.beginPath(); g.roundRect(296, FLOOR_TOP + 34, 368, STAGE_H - FLOOR_TOP - 52, 14); g.stroke();
+      g.strokeStyle = 'rgba(255,244,214,0.20)'; g.lineWidth = 2;
+      g.beginPath(); g.roundRect(312, FLOOR_TOP + 46, 336, STAGE_H - FLOOR_TOP - 76, 10); g.stroke();
+      g.fillStyle = 'rgba(255,244,214,0.16)';
+      for (let i = 0; i < 8; i++) {
+        const dx = 344 + i * 40;
+        const dy = FLOOR_TOP + 96 + (i % 2) * 44;
+        g.beginPath();
+        g.moveTo(dx, dy - 9); g.lineTo(dx + 9, dy); g.lineTo(dx, dy + 9); g.lineTo(dx - 9, dy);
+        g.closePath(); g.fill();
+      }
+      if (def?.id === 'vice_director') {
+        g.fillStyle = 'rgba(185,28,28,0.42)';
+        g.fillRect(420, FLOOR_TOP + 40, 540, 30);
+      }
+      // Scattered paper scraps (deterministic)
+      g.fillStyle = 'rgba(248,250,252,0.5)';
+      const scraps: [number, number, number][] = [[180, 300, 0.4], [250, 360, -0.3], [700, 330, 0.2], [760, 390, -0.5], [140, 390, 0.1], [820, 300, 0.6], [420, 404, -0.2], [560, 290, 0.3]];
+      for (const [sx, sy, rot] of scraps) {
+        g.save();
+        g.translate(sx, sy);
+        g.rotate(rot);
+        g.fillRect(-11, -7, 22, 14);
+        g.restore();
+      }
+      // Edge props: file boxes left, bin right
+      g.fillStyle = '#8A5A2B';
+      g.fillRect(16, FLOOR_TOP + 58, 56, 40);
+      g.fillStyle = '#A06A35';
+      g.fillRect(24, FLOOR_TOP + 26, 44, 34);
+      g.strokeStyle = 'rgba(9,4,15,0.4)'; g.lineWidth = 2;
+      g.strokeRect(16, FLOOR_TOP + 58, 56, 40);
+      g.fillStyle = '#334155';
+      g.fillRect(884, FLOOR_TOP + 52, 34, 46);
+      g.fillStyle = '#475569';
+      g.fillRect(880, FLOOR_TOP + 46, 42, 8);
+      // 7) Warm light cones + glow + vignette
+      for (const lx of [240, 720]) {
+        const cone = g.createLinearGradient(0, 0, 0, FLOOR_TOP + 90);
+        cone.addColorStop(0, 'rgba(232,176,62,0.16)');
+        cone.addColorStop(1, 'rgba(232,176,62,0)');
+        g.fillStyle = cone;
+        g.beginPath();
+        g.moveTo(lx - 14, 0); g.lineTo(lx + 14, 0); g.lineTo(lx + 120, FLOOR_TOP + 90); g.lineTo(lx - 120, FLOOR_TOP + 90);
+        g.closePath(); g.fill();
+        g.fillStyle = '#FFD23F';
+        g.beginPath(); g.arc(lx, 8, 7, 0, Math.PI * 2); g.fill();
+      }
+      const vg = g.createRadialGradient(STAGE_W / 2, STAGE_H / 2, STAGE_H * 0.42, STAGE_W / 2, STAGE_H / 2, STAGE_W * 0.62);
+      vg.addColorStop(0, 'rgba(9,4,15,0)');
+      vg.addColorStop(1, 'rgba(9,4,15,0.38)');
+      g.fillStyle = vg;
+      g.fillRect(0, 0, STAGE_W, STAGE_H);
+    };
+
+    const backdropCacheRef = backdropCacheHolder;
+    const drawRoomBackdrop = (roomIdx: number, offsetX: number) => {
+      const def = isArena ? undefined : ROOM_BY_ID[st.rooms[roomIdx]?.roomId];
+      const isFinalRoom = !isArena && roomIdx === st.rooms.length - 1;
+      const key = `${def?.id ?? 'arena'}|${lang}|${country}`;
+      let img = backdropCacheRef.current.get(key);
+      if (!img) {
+        img = document.createElement('canvas');
+        img.width = STAGE_W;
+        img.height = STAGE_H;
+        const g = img.getContext('2d');
+        if (g) paintBackdrop(g, def, isFinalRoom);
+        backdropCacheRef.current.set(key, img);
+      }
+      ctx.save();
+      ctx.translate(offsetX, 0);
+      ctx.drawImage(img, 0, 0);
       if (!isArena) {
+        // Live overlays: lane hints, staff-side tint, animated prop lights.
         ctx.strokeStyle = 'rgba(255,210,63,0.07)';
         ctx.lineWidth = 2;
         for (const d of ENEMY_LANES) {
           const y = floorY(d, FLOOR_BACK_Y, FLOOR_SPAN) + 6;
           ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(STAGE_W, y); ctx.stroke();
         }
-        // Staff-side floor tint (soft wash, no hard line)
         const tint = ctx.createLinearGradient(440, 0, STAGE_W, 0);
         tint.addColorStop(0, 'rgba(52,199,89,0)');
         tint.addColorStop(1, 'rgba(52,199,89,0.07)');
         ctx.fillStyle = tint;
         ctx.fillRect(440, FLOOR_TOP, STAGE_W - 440, STAGE_H - FLOOR_TOP);
-      }
-      if (isArena || !def) {
-        // Arena / legacy backdrop: windows + country sign.
-        ctx.fillStyle = '#16283F';
-        for (let i = 0; i < 5; i++) ctx.fillRect(140 + i * 170, 60, 110, 130);
-        ctx.fillStyle = '#1E3A5C';
-        for (let i = 0; i < 5; i++) ctx.fillRect(146 + i * 170, 66, 98, 118);
-        ctx.fillStyle = '#FFD23F';
-        ctx.font = 'bold 26px sans-serif';
-        ctx.textAlign = 'center';
-        const cDef = COUNTRY_BY_ID[country];
-        ctx.fillText(`${cDef?.flag ?? ''} ${lang === 'vi' ? cDef?.nameVi ?? '' : cDef?.name ?? ''}`, STAGE_W / 2, 40);
-      } else {
-        // Room sign plaque: room name + the room's humor sign.
-        ctx.fillStyle = 'rgba(9,4,15,0.55)';
-        ctx.fillRect(STAGE_W / 2 - 190, 34, 380, 62);
-        ctx.strokeStyle = def.accentColor;
-        ctx.lineWidth = 3;
-        ctx.strokeRect(STAGE_W / 2 - 190, 34, 380, 62);
-        ctx.fillStyle = '#FFD23F';
-        ctx.font = 'bold 30px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(t(lang, def.nameKey).toUpperCase(), STAGE_W / 2, 66);
-        ctx.fillStyle = '#E9D5FF';
-        ctx.font = 'bold 15px sans-serif';
-        ctx.fillText(`${def.signText} · ${def.subSignText}`, STAGE_W / 2, 88);
-        // Entry door (left, inspectors come through here) + exit door (right).
-        const drawDoor = (x: number, label: string) => {
-          ctx.fillStyle = '#0F172A';
-          ctx.fillRect(x, FLOOR_TOP - 118, 52, 118);
-          ctx.strokeStyle = def.accentColor;
-          ctx.lineWidth = 3;
-          ctx.strokeRect(x, FLOOR_TOP - 118, 52, 118);
-          ctx.fillStyle = '#FFD23F';
-          ctx.beginPath(); ctx.arc(x + 42, FLOOR_TOP - 58, 4, 0, Math.PI * 2); ctx.fill();
-          ctx.font = 'bold 13px sans-serif';
-          ctx.fillText(label, x + 26, FLOOR_TOP - 126);
-        };
-        drawDoor(10, '◀ IN');
-        if (!isFinalRoom) drawDoor(STAGE_W - 62, 'OUT ▶');
-        // Per-room identity props (wall band + floor edges, center stays clear).
         const time = st.time;
-        ctx.save();
-        if (def.id === 'security') {
-          for (let i = 0; i < 3; i++) {
-            const mx = 120 + i * 92;
-            ctx.fillStyle = '#0B1220'; ctx.fillRect(mx, 108, 80, 56);
-            ctx.fillStyle = i === 1 && Math.sin(time * 5) > 0 ? '#7F1D1D' : '#14532D';
-            ctx.fillRect(mx + 5, 113, 70, 46);
-            ctx.strokeStyle = 'rgba(74,222,128,0.7)'; ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.moveTo(mx + 8, 140 + Math.sin(time * 3 + i) * 8); ctx.lineTo(mx + 72, 132 + Math.cos(time * 2.4 + i) * 8); ctx.stroke();
-          }
-          ctx.fillStyle = '#334155'; ctx.fillRect(70, FLOOR_TOP - 34, 54, 10);
-          ctx.fillRect(92, FLOOR_TOP - 24, 8, 24);
-        } else if (def.id === 'reception') {
-          ctx.fillStyle = '#5B3A1E'; ctx.fillRect(300, FLOOR_TOP - 52, 360, 52);
-          ctx.fillStyle = '#7C4A24'; ctx.fillRect(290, FLOOR_TOP - 62, 380, 12);
-          ctx.fillStyle = '#FFD23F'; ctx.beginPath(); ctx.arc(480, FLOOR_TOP - 68, 7, Math.PI, 0); ctx.fill();
-          for (const px of [120, 800]) {
-            ctx.fillStyle = '#7C2D12'; ctx.fillRect(px, FLOOR_TOP - 26, 30, 26);
-            ctx.fillStyle = '#22C55E';
-            ctx.beginPath(); ctx.arc(px + 15, FLOOR_TOP - 44, 17, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.arc(px + 2, FLOOR_TOP - 34, 11, 0, Math.PI * 2); ctx.fill();
-          }
-        } else if (def.id === 'accounting') {
-          for (const sx of [110, 690]) {
-            ctx.fillStyle = '#3B2A17'; ctx.fillRect(sx, 104, 160, 118);
-            for (let r2 = 0; r2 < 3; r2++) for (let b = 0; b < 4; b++) {
-              ctx.fillStyle = ['#B45309', '#1D4ED8', '#047857', '#B91C1C'][(r2 + b) % 4];
-              ctx.fillRect(sx + 8 + b * 38, 112 + r2 * 38, 28, 30);
-            }
-          }
-          ctx.strokeStyle = '#D6A94A'; ctx.lineWidth = 4; ctx.strokeRect(440, 116, 80, 60);
-          ctx.fillStyle = '#FDE68A';
-          for (let i = 0; i < 5; i++) ctx.beginPath(), ctx.arc(456 + i * 12, 136 + (i % 2) * 18, 5, 0, Math.PI * 2), ctx.fill();
-        } else if (def.id === 'hr') {
-          ctx.fillStyle = '#8A5A2B'; ctx.fillRect(320, 104, 320, 104);
-          ctx.fillStyle = '#F8FAFC';
-          for (let i = 0; i < 8; i++) ctx.fillRect(332 + (i % 4) * 76, 114 + Math.floor(i / 4) * 48, 56, 38);
-          ctx.fillStyle = '#38BDF8'; ctx.fillRect(118, FLOOR_TOP - 66, 26, 40);
-          ctx.fillStyle = '#E2E8F0'; ctx.fillRect(114, FLOOR_TOP - 28, 34, 28);
-        } else if (def.id === 'sales') {
-          ctx.fillStyle = '#F8FAFC'; ctx.fillRect(360, 100, 240, 96);
-          ctx.strokeStyle = '#16A34A'; ctx.lineWidth = 5;
-          ctx.beginPath(); ctx.moveTo(376, 178); ctx.lineTo(440, 150); ctx.lineTo(500, 160); ctx.lineTo(580, 112); ctx.stroke();
-          for (const dx of [130, 250, 660]) {
-            ctx.fillStyle = '#4A2C14'; ctx.fillRect(dx, FLOOR_TOP - 30, 84, 30);
-            ctx.fillStyle = '#111827'; ctx.fillRect(dx + 26, FLOOR_TOP - 44, 30, 16);
-            ctx.fillStyle = '#FACC15'; ctx.beginPath(); ctx.arc(dx + 41, FLOOR_TOP - 36, 4, 0, Math.PI * 2); ctx.fill();
-          }
-        } else if (def.id === 'it') {
-          for (const rx of [120, 730]) {
-            ctx.fillStyle = '#0B1220'; ctx.fillRect(rx, 100, 110, 122);
-            for (let r2 = 0; r2 < 5; r2++) {
-              ctx.fillStyle = '#1E293B'; ctx.fillRect(rx + 8, 108 + r2 * 23, 94, 17);
+        if (def?.id === 'security') {
+          ctx.fillStyle = Math.sin(time * 5) > 0 ? '#EF4444' : '#7F1D1D';
+          ctx.beginPath(); ctx.arc(104 + 192 + 138, 128, 5, 0, Math.PI * 2); ctx.fill();
+        } else if (def?.id === 'it') {
+          for (const rx of [104, 742]) {
+            for (let r2 = 0; r2 < 6; r2++) {
               ctx.fillStyle = Math.sin(time * 4 + r2 * 1.7 + rx) > 0 ? '#4ADE80' : '#166534';
-              ctx.beginPath(); ctx.arc(rx + 18, 116 + r2 * 23, 3.4, 0, Math.PI * 2); ctx.fill();
-              ctx.fillStyle = '#38BDF8'; ctx.fillRect(rx + 30, 113 + r2 * 23, 44, 4);
+              ctx.beginPath(); ctx.arc(rx + 19, 108 + r2 * 21, 3.6, 0, Math.PI * 2); ctx.fill();
             }
           }
-        } else if (def.id === 'marketing') {
-          const cols = ['#F472B6', '#38BDF8', '#FACC15'];
-          for (let i = 0; i < 3; i++) {
-            const px = 150 + i * 240;
-            ctx.fillStyle = '#F8FAFC'; ctx.fillRect(px, 102, 150, 104);
-            ctx.fillStyle = cols[i]; ctx.fillRect(px + 10, 112, 130, 62);
-            ctx.fillStyle = '#111827'; ctx.font = 'bold 20px sans-serif';
-            ctx.fillText(['SALE!', 'WOW', 'NEW'][i], px + 75, 152);
-            ctx.fillStyle = '#E5E7EB'; ctx.fillRect(px + 10, 182, 130, 8); ctx.fillRect(px + 10, 194, 90, 8);
-          }
-        } else if (def.id === 'vice_director') {
-          ctx.fillStyle = '#16283F'; ctx.fillRect(330, 56, 300, 140);
-          ctx.fillStyle = '#1E3A5C'; ctx.fillRect(338, 64, 284, 124);
-          ctx.strokeStyle = '#0B1220'; ctx.lineWidth = 6;
-          ctx.beginPath(); ctx.moveTo(480, 56); ctx.lineTo(480, 196); ctx.stroke();
-          for (const tx of [130, 760]) {
-            ctx.fillStyle = '#3B2A17'; ctx.fillRect(tx, 150, 90, 10); ctx.fillRect(tx, 196, 90, 10);
-            ctx.fillStyle = '#FFD23F';
-            ctx.beginPath(); ctx.arc(tx + 24, 140, 9, Math.PI, 0); ctx.fill(); ctx.fillRect(tx + 20, 140, 8, 10);
-            ctx.beginPath(); ctx.arc(tx + 62, 186, 9, Math.PI, 0); ctx.fill(); ctx.fillRect(tx + 58, 186, 8, 10);
-          }
-          ctx.fillStyle = 'rgba(185,28,28,0.5)';
-          ctx.fillRect(430, FLOOR_TOP + 40, 530, 26);
-        }
-        ctx.restore();
-        // Boss desk in the final room (the inspectors' target).
-        if (isFinalRoom) {
-          ctx.fillStyle = '#4A2C14';
-          ctx.fillRect(DESK_X - 72, BASELINE_Y - 82, 144, 82);
-          ctx.fillStyle = '#6B4220';
-          ctx.fillRect(DESK_X - 80, BASELINE_Y - 94, 160, 16);
-          ctx.fillStyle = '#FFD23F';
-          ctx.font = 'bold 28px sans-serif';
-          ctx.fillText('👑', DESK_X, BASELINE_Y - 108);
         }
         // Shredder zone wash in the camera room.
         if (roomIdx === st.camRoom && !inPrepare) {
@@ -2069,6 +2387,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
           ctx.fillRect(SHREDDER_LINE_X - 46, FLOOR_TOP, 92, STAGE_H - FLOOR_TOP);
           ctx.fillStyle = '#FFD23F';
           ctx.font = 'bold 16px sans-serif';
+          ctx.textAlign = 'center';
           ctx.fillText('🗑️', SHREDDER_LINE_X, FLOOR_TOP - 8);
         }
       }
@@ -2076,43 +2395,6 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     };
 
     for (const r of drawnRooms) drawRoomBackdrop(r, roomOffset(r));
-
-    // Room progress bar: how far the inspectors have broken in.
-    if (!isArena && st.rooms.length > 0) {
-      const segW = (STAGE_W - 16) / st.rooms.length;
-      ctx.save();
-      ctx.textAlign = 'center';
-      st.rooms.forEach((room, i) => {
-        const x = 8 + i * segW;
-        const staffHere = st.units.filter((u) => u.side === 'player' && u.roomIdx === i);
-        const aliveHere = staffHere.filter((u) => alive(u)).length;
-        const breached = i < st.deepestRoom || (i === st.deepestRoom && staffHere.length > 0 && aliveHere === 0 && st.units.some((u) => u.side === 'enemy' && alive(u) && u.roomIdx > i));
-        const isCam = i === effRoom;
-        ctx.fillStyle = breached ? '#7F1D1D' : isCam ? '#92400E' : aliveHere > 0 ? '#14532D' : '#1F2937';
-        ctx.fillRect(x + 1, 6, segW - 2, 30);
-        ctx.strokeStyle = isCam ? (Math.sin(st.time * 6) > 0 ? '#FFD23F' : '#B45309') : '#09040F';
-        ctx.lineWidth = isCam ? 3 : 2;
-        ctx.strokeRect(x + 1, 6, segW - 2, 30);
-        const def = ROOM_BY_ID[room.roomId];
-        ctx.fillStyle = '#FFF4D6';
-        ctx.font = 'bold 13px sans-serif';
-        ctx.fillText(def ? t(lang, def.nameKey) : '', x + segW / 2, 20, segW - 8);
-        // Staff dots
-        staffHere.forEach((u, di) => {
-          ctx.fillStyle = alive(u) ? '#4ADE80' : '#450A0A';
-          ctx.beginPath();
-          ctx.arc(x + segW / 2 + (di - (staffHere.length - 1) / 2) * 13, 30, 4, 0, Math.PI * 2);
-          ctx.fill();
-        });
-        // Enemy front marker
-        if (st.units.some((u) => u.side === 'enemy' && alive(u) && u.roomIdx === i)) {
-          ctx.fillStyle = '#F87171';
-          ctx.font = 'bold 14px sans-serif';
-          ctx.fillText('▼', x + segW / 2, 50);
-        }
-      });
-      ctx.restore();
-    }
 
     // Prepare-phase formation markers for the previewed room.
     if (inPrepare && !isArena) {
@@ -2149,6 +2431,30 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     st.vfx.drawBehind(ctx);
     ctx.restore();
 
+    // HP-bar layout: visible bars are staggered upward so neighbouring
+    // bars never sit on top of each other, and clamped below the room
+    // progress bar (y >= 46).
+    {
+      const lifts = new Map<string, number>();
+      for (const r of drawnRooms) {
+        const us = st.units
+          .filter((u) => u.roomIdx === r && alive(u) && (u.hp < u.maxHp || u.isBoss || u.shield > 0 || (u.heroId && u.mana >= 100) || u.stacks > 0))
+          .sort((a, b) => a.depth - b.depth || a.x - b.x);
+        const placed: { x: number; y: number }[] = [];
+        for (const u of us) {
+          const flying = u.enemyType ? isFlying(u.enemyType) : false;
+          const headY = (flying ? groundY(u) - 88 : groundY(u)) - u.charH - 8;
+          let y = Math.max(46, headY);
+          for (const p of placed) {
+            if (Math.abs(p.x - u.x) < 112 && Math.abs(p.y - y) < 20) y = Math.max(46, Math.min(y, p.y - 20));
+          }
+          lifts.set(u.uid, headY - y);
+          placed.push({ x: u.x, y });
+        }
+      }
+      barLiftRef.current = lifts;
+    }
+
     // Painter's algorithm per room: back of the floor first, front last —
     // a unit in front occludes the one behind it.
     for (const r of drawnRooms) {
@@ -2156,6 +2462,43 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
       ctx.translate(roomOffset(r), 0);
       const sorted = st.units.filter((u) => u.roomIdx === r).sort((a, b) => a.depth - b.depth || a.x - b.x);
       for (const u of sorted) drawUnit(ctx, st, u);
+      ctx.restore();
+    }
+
+    // Room progress bar: how far the inspectors have broken in.
+    if (!isArena && st.rooms.length > 0) {
+      const segW = (STAGE_W - 16) / st.rooms.length;
+      ctx.save();
+      ctx.textAlign = 'center';
+      st.rooms.forEach((room, i) => {
+        const x = 8 + i * segW;
+        const staffHere = st.units.filter((u) => u.side === 'player' && u.roomIdx === i);
+        const aliveHere = staffHere.filter((u) => alive(u)).length;
+        const breached = i < st.deepestRoom || (i === st.deepestRoom && staffHere.length > 0 && aliveHere === 0 && st.units.some((u) => u.side === 'enemy' && alive(u) && u.roomIdx > i));
+        const isCam = i === effRoom;
+        ctx.fillStyle = breached ? '#7F1D1D' : isCam ? '#92400E' : aliveHere > 0 ? '#14532D' : '#1F2937';
+        ctx.fillRect(x + 1, 6, segW - 2, 30);
+        ctx.strokeStyle = isCam ? (Math.sin(st.time * 6) > 0 ? '#FFD23F' : '#B45309') : '#09040F';
+        ctx.lineWidth = isCam ? 3 : 2;
+        ctx.strokeRect(x + 1, 6, segW - 2, 30);
+        const def = ROOM_BY_ID[room.roomId];
+        ctx.fillStyle = '#FFF4D6';
+        ctx.font = 'bold 13px sans-serif';
+        ctx.fillText(def ? t(lang, def.nameKey) : '', x + segW / 2, 20, segW - 8);
+        // Staff dots
+        staffHere.forEach((u, di) => {
+          ctx.fillStyle = alive(u) ? '#4ADE80' : '#450A0A';
+          ctx.beginPath();
+          ctx.arc(x + segW / 2 + (di - (staffHere.length - 1) / 2) * 13, 30, 4, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        // Enemy front marker (inside the segment, clear of the plaque)
+        if (st.units.some((u) => u.side === 'enemy' && alive(u) && u.roomIdx === i)) {
+          ctx.fillStyle = '#F87171';
+          ctx.font = 'bold 10px sans-serif';
+          ctx.fillText('▼', x + segW / 2 + segW / 2 - 12, 34);
+        }
+      });
       ctx.restore();
     }
 
@@ -2228,22 +2571,39 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
       ctx.globalAlpha = Math.max(0, 1 - f.age / 0.95);
       ctx.lineWidth = 6;
       ctx.strokeStyle = 'rgba(9,4,15,0.85)';
-      ctx.strokeText(f.text, f.x, f.y);
+      const fy = Math.max(48, f.y);
+      ctx.strokeText(f.text, f.x, fy);
       ctx.fillStyle = f.color;
-      ctx.fillText(f.text, f.x, f.y);
+      ctx.fillText(f.text, f.x, fy);
     }
     ctx.restore();
     ctx.globalAlpha = 1;
     st.vfx.drawFlash(ctx, STAGE_W, STAGE_H);
 
-    // Banner
+    // Banner: backed ribbon below the room plaque (y 108..156), drawn
+    // last with a solid backing so the text is never clipped by the
+    // progress bar, the plaque, or passing units.
     if (st.banner && st.time < st.bannerUntil) {
-      ctx.font = 'bold 52px "SVN-SchoolBackyard", sans-serif';
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, (st.bannerUntil - st.time) / 0.25);
+      ctx.font = 'bold 34px "SVN-SchoolBackyard", sans-serif';
+      ctx.textAlign = 'center';
+      const tw = ctx.measureText(st.banner).width;
+      const bw2 = Math.min(STAGE_W - 80, tw + 64);
+      const bx = STAGE_W / 2 - bw2 / 2;
+      ctx.fillStyle = 'rgba(9,4,15,0.88)';
+      ctx.beginPath();
+      ctx.roundRect(bx, 108, bw2, 48, 10);
+      ctx.fill();
+      ctx.strokeStyle = '#E8B03E';
+      ctx.lineWidth = 3;
+      ctx.stroke();
       ctx.fillStyle = '#FFD23F';
+      ctx.lineWidth = 5;
       ctx.strokeStyle = '#09040F';
-      ctx.lineWidth = 6;
-      ctx.strokeText(st.banner, STAGE_W / 2, 150);
-      ctx.fillText(st.banner, STAGE_W / 2, 150);
+      ctx.strokeText(st.banner, STAGE_W / 2, 143, bw2 - 24);
+      ctx.fillText(st.banner, STAGE_W / 2, 143, bw2 - 24);
+      ctx.restore();
     }
 
     ctx.restore();
