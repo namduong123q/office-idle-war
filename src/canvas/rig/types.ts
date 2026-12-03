@@ -73,6 +73,14 @@ export interface RigDef {
   parts: RigPartDef[];
   sockets: Record<string, string>;
   qa: { coverage: number; enabled: boolean };
+  /** Quadruped rigs (office cat) carry their own keyframed clips. */
+  clips?: Record<string, {
+    duration: number;
+    loop?: boolean;
+    hitFrame?: number;
+    tracks: Record<string, Array<[number, number]>>;
+    rootDy?: Array<[number, number]>;
+  }>;
 }
 
 // Hit frames live here (not in animations.ts) so expressions.ts can read
