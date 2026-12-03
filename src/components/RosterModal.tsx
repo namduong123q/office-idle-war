@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { ShardIcon } from './ShardIcon';
+import { RichText } from './RichText';
 import {
   CountryBranchState,
   CountryId,
@@ -53,6 +55,7 @@ interface RosterModalProps {
   gems: number;
   activeCountry: CountryId;
   heroShards: Record<string, number>;
+  universalShards?: number;
   playerLevel: number;
   activeRoomId: RoomId;
   activeRoomLevel: number;
@@ -77,6 +80,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
   gems,
   activeCountry,
   heroShards,
+  universalShards,
   playerLevel,
   activeRoomId,
   activeRoomLevel,
@@ -198,10 +202,10 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                           </span>
                         </div>
                         <div className="text-[#E9D5FF]">
-                          {t(lang, 'skillLabel')}: <strong>{hLoc.skillName}</strong> — {hLoc.skillDesc}
+                          {t(lang, 'skillLabel')}: <strong>{hLoc.skillName}</strong> — <RichText text={hLoc.skillDesc} />
                         </div>
                         <div className="text-[#FFE89E]">
-                          {hLoc.econPassive} · {hLoc.combatPassive}
+                          {hLoc.econPassive} · <RichText text={hLoc.combatPassive} />
                         </div>
                       </div>
                     </div>
@@ -238,7 +242,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                       </div>
                       {!isOwned && (
                         <div className="text-[20px] font-display font-extrabold text-[#1CCAD8]">
-                          {heroShards[h.id] ?? 0}/{UNLOCK_SHARDS[h.rarity]} {t(lang, 'shardsLabel')}
+                          <ShardIcon heroId={h.id} rarity={h.rarity} count={heroShards[h.id] ?? 0} size={30} /> {heroShards[h.id] ?? 0}/{UNLOCK_SHARDS[h.rarity]}
                         </div>
                       )}
                     </div>
@@ -367,7 +371,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
               {visibleHeroes.map((hero) => {
                 const owned = ownedHeroes[hero.id];
                 const stats = owned ? getHeroCombatStats(hero, owned) : null;
-                const shardsOwned = heroShards[hero.id] ?? 0;
+                const shardsOwned = (heroShards[hero.id] ?? 0) + (universalShards ?? 0);
                 const unlockShardsNeeded = UNLOCK_SHARDS[hero.rarity];
                 const unlockCashCost = heroUnlockCash(hero.rarity, activeCountry);
                 const unlockGemCost = UNLOCK_GEMS[hero.rarity];
@@ -436,13 +440,13 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                             heightClass="h-1.5"
                           />
                           <div className="text-[20px] font-display font-extrabold text-[#1CCAD8]">
-                            {shardsOwned}/{unlockShardsNeeded} {t(lang, 'shardsLabel')} · {t(lang, 'unlockProgressLabel')}
+                            <ShardIcon heroId={hero.id} rarity={hero.rarity} count={shardsOwned} size={34} /> {shardsOwned}/{unlockShardsNeeded} · {t(lang, 'unlockProgressLabel')}
                           </div>
                         </div>
                       )}
                       {owned && (
                         <div className="text-[20px] font-display font-extrabold text-[#1CCAD8]">
-                          {shardsOwned} {t(lang, 'shardsLabel')}
+                          <ShardIcon heroId={hero.id} rarity={hero.rarity} count={shardsOwned} size={34} /> {shardsOwned}
                         </div>
                       )}
                       {stats ? (

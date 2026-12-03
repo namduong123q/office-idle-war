@@ -34,6 +34,7 @@ import {
 } from './ChunkyUI';
 import { sfx } from '../utils/sound';
 import { VipAvatar } from './VipFrames';
+import { ShardIcon } from './ShardIcon';
 import { Crown, ShieldCheck, Sparkles, Tag } from 'lucide-react';
 
 interface ShopModalProps {
@@ -360,9 +361,20 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                               >
                                 {currentCard.rarity === 'heroic' ? '★ ' : ''}{RARITY_LABELS[currentCard.rarity][lang === 'vi' ? 'vi' : 'en']}{currentCard.rarity === 'heroic' ? ' ★' : ''}
                               </span>
-                              <div className="font-display font-extrabold text-[28px] text-[#1CCAD8] leading-tight">
-                                +{currentCard.shardsGained} {t(lang, 'shardsLabel')}
+                              <div className="flex items-center gap-2">
+                                <ShardIcon heroId={currentCard.heroId} rarity={currentCard.rarity} count={currentCard.shardsGained} size={52} />
+                                <span className="font-display font-extrabold text-[28px] text-[#1CCAD8] leading-tight">
+                                  +{currentCard.shardsGained} {t(lang, 'shardsLabel')}
+                                </span>
                               </div>
+                              {(currentCard.universalShardsGained ?? 0) > 0 && (
+                                <div className="flex items-center gap-2">
+                                  <ShardIcon count={currentCard.universalShardsGained} size={40} />
+                                  <span className="text-[20px] font-bold text-[#E5E7EB]">
+                                    +{currentCard.universalShardsGained} {t(lang, 'universalShards')} ({t(lang, 'shardConverted')})
+                                  </span>
+                                </div>
+                              )}
                               <div className="w-full">
                                 <SegmentedBar
                                   percent={Math.min(100, Math.round((currentCard.shardsTotal / Math.max(1, currentCard.shardsNeeded)) * 100))}
@@ -399,9 +411,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                                   className="w-16 p-1 flex flex-col items-center gap-0.5 border-[3px] bg-[#12081F]"
                                 >
                                   <HeroPixelPortrait hero={h} size={32} isNew={!card.owned} goldGlow={card.rarity === 'legendary' || card.rarity === 'heroic'} />
-                                  <span className="text-[20px] font-display font-extrabold text-[#1CCAD8] leading-tight tabular-nums">
-                                    +{card.shardsGained}🧩
-                                  </span>
+                                  <ShardIcon heroId={card.heroId} rarity={card.rarity} count={card.shardsGained} size={34} />
                                 </div>
                               );
                             }
@@ -449,7 +459,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                 {t(lang, 'gachaOddsHeader')}
               </span>
               <span className="font-display font-extrabold text-[#1CCAD8]">
-                {t(lang, 'legendaryGuaranteedIn')} {Math.max(0, 50 - state.pityLegendary)} {t(lang, 'cardsLabel')}
+                {t(lang, 'legendaryGuaranteedIn')} {Math.max(0, 45 - state.pityLegendary)} {t(lang, 'cardsLabel')}
               </span>
             </div>
 
@@ -521,19 +531,19 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                 </div>
                 <TactileButton
                   variant="blue"
-                  disabled={state.gems < 120}
-                  onClick={() => triggerPull(120, 1)}
+                  disabled={state.gems < 90}
+                  onClick={() => triggerPull(90, 1)}
                 >
                   <span className="flex items-center gap-1.5">
                     <PinkGemIcon className="w-4 h-4" />
-                    120
+                    90
                   </span>
                 </TactileButton>
               </div>
 
               <div className="relative card-gold-glow p-4 pt-7 flex flex-wrap items-center justify-between gap-3">
                 <span className="absolute -top-3 left-3 px-2 py-1 text-[20px] leading-tight font-display font-extrabold tag-new">
-                  HOT! -17%
+                  HOT! -22%
                 </span>
                 <div>
                   <h4 className="font-display font-extrabold text-lg text-[#FFD23F] text-stroke-sm">
@@ -543,12 +553,12 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                 </div>
                 <TactileButton
                   variant="gold"
-                  disabled={state.gems < 1000}
-                  onClick={() => triggerPull(1000, 10)}
+                  disabled={state.gems < 700}
+                  onClick={() => triggerPull(700, 10)}
                 >
                   <span className="flex items-center gap-1.5">
                     <PinkGemIcon className="w-4 h-4" />
-                    1,000
+                    700
                   </span>
                 </TactileButton>
               </div>

@@ -234,10 +234,3 @@ button, input, select, textarea { line-height: 1.2; }
 .vip-twinkle { transform-origin: center; transform-box: fill-box; animation: vipTwinkle 1.6s ease-in-out infinite; }
 @keyframes vipGlowPulse { 0%, 100% { filter: drop-shadow(0 0 2px rgba(255,210,63,0.55)); } 50% { filter: drop-shadow(0 0 9px rgba(255,210,63,0.95)); } }
 .vip-glow-pulse { animation: vipGlowPulse 1.8s ease-in-out infinite; }
-.rank-mat-bronze { background: linear-gradient(160deg, #D89A5B 0%, #A96A33 55%, #7C4A21 100%); }
-.rank-mat-silver { background: linear-gradient(160deg, #F2F5F9 0%, #C3CDD9 55%, #8D99A8 100%); }
-.rank-mat-gold { background: linear-gradient(160deg, #FFE873 0%, #FFD23F 55%, #C9930A 100%); }
-.rank-mat-platinum { background: linear-gradient(160deg, #FFFFFF 0%, #DCEEFF 55%, #9FC3E8 100%); }
-.rank-mat-diamond { background: linear-gradient(160deg, #E3FBFF 0%, #8FE3FF 55%, #3FA9D9 100%); box-shadow: 0 0 10px rgba(96,200,255,0.65), 0 2px 0 #09040F; }
-.rank-mat-royal { background: linear-gradient(160deg, #E4D2FF 0%, #B18CFF 55%, #7B4FD0 100%); box-shadow: 0 0 10px rgba(160,110,255,0.6), 0 2px 0 #09040F; }
-.rank-mat-legendary { background: linear-gradient(160deg, #FFC46B 0%, #FF7A45 55%, #D63C2F 100%); box-shadow: 0 0 14px rgba(255,120,60,0.8), 0 2px 0 #09040F; }

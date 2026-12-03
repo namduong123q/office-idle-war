@@ -150,6 +150,16 @@ export const COUNTRY_BY_ID: Record<CountryId, CountryDef> = COUNTRIES.reduce(
 
 export const PETS: PetDef[] = [
   {
+    id: 'office_cat',
+    name: 'Office Cat',
+    role: 'Coin Collector',
+    bonusDesc: 'Joins battles: collects coins to heal allies, revives once per wave',
+    bonusDescVi: 'Vào trận nhặt xu hồi máu cho đồng đội, hồi sinh 1 lần mỗi đợt',
+    incomeBonusPct: 6,
+    atkBonusPct: 4,
+    color: '#F5C542',
+  },
+  {
     id: 'biscuit',
     name: 'Biscuit',
     role: 'Office Pup',

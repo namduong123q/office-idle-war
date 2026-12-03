@@ -1,5 +1,5 @@
 import {
-  ArenaRankDef,
+  ArenaRank,
   CountryId,
   GameState,
   HeroDef,
@@ -17,6 +17,8 @@ import {
 import { EQUIP_BY_ID, HEROES, HERO_BY_ID } from '../data/heroes';
 import { COUNTRY_BY_ID } from '../data/countries';
 import { ROOMS, ROOM_BY_ID } from '../data/rooms';
+import { CharStats, GROWTH, SHEET_ENEMIES, SHEET_STAFF, genericStats, statsAtLevel } from '../data/combatStats';
+import { powerFromStats } from './combat';
 
 export const RARITY_MULTIPLIER: Record<Rarity, number> = {
   rare: 1.0,
@@ -176,13 +178,15 @@ export function getAssignedStaffForRoom(
   const assigned = Object.values(ownedHeroes).filter((o) => o.assignedRoomId === roomId); const person = pickRoomPerson(roomId, assigned, ownedHeroes); return person ? [person] : [];
 }
 
-export function getHeroCombatStats(
-  hero: HeroDef,
-  owned?: Partial<OwnedHero>,
-  relics?: Record<RelicId, number>
-): {
+export interface HeroCombatStats {
   hp: number;
   atk: number;
+  matk: number;
+  armor: number;
+  mr: number;
+  pen: number;
+  mpen: number;
+  manaCap: number;
   income: number;
   crit: number;
   range: number;
@@ -190,7 +194,14 @@ export function getHeroCombatStats(
   moveSpeed: number;
   power: number;
   specialtyMatch: boolean;
-} {
+  full: CharStats;
+}
+
+export function getHeroCombatStats(
+  hero: HeroDef,
+  owned?: Partial<OwnedHero>,
+  relics?: Record<RelicId, number>
+): HeroCombatStats {
   const lv = owned?.level ?? 1;
   const stars = owned?.stars ?? 1;
   const rarityMult = RARITY_MULTIPLIER[hero.rarity];
@@ -216,12 +227,30 @@ export function getHeroCombatStats(
     }
   }
 
-  const hp = Math.round(
-    hero.baseHp * Math.pow(1.12, lv - 1) * rarityMult * starMult * homeMult * (1 + eqHp) * tierMult * focus.def * (relics ? relicHpMult(relics) : 1)
-  );
-  const atk = Math.round(
-    hero.baseAtk * Math.pow(1.11, lv - 1) * rarityMult * starMult * homeMult * (1 + eqAtk) * tierMult * focus.atk * (relics ? relicAtkMult(relics) : 1)
-  );
+  // Base stats: sheet characters use the owner's exact tables; other heroes
+  // derive from role templates calibrated to the same scale. Per-level growth
+  // follows the sheet (HP +9%, ATK/MATK +8%, Armor/MR +5%, Crit +0.5%/lv).
+  const sheet = SHEET_STAFF[hero.id];
+  const base: CharStats = sheet
+    ? sheet.stats
+    : genericStats(
+        hero.role,
+        hero.rarity,
+        Math.max(0.6, Math.min(1.6, hero.baseHp / 150)),
+        Math.max(0.6, Math.min(1.6, hero.baseAtk / 24))
+      );
+  const grown = statsAtLevel(base, lv);
+  const combatMult = starMult * homeMult * tierMult;
+  const full: CharStats = {
+    ...grown,
+    hp: Math.round(grown.hp * combatMult * (1 + eqHp) * focus.def * (relics ? relicHpMult(relics) : 1)),
+    atk: Math.round(grown.atk * combatMult * (1 + eqAtk) * focus.atk * (relics ? relicAtkMult(relics) : 1)),
+    matk: Math.round(grown.matk * combatMult * (1 + eqAtk) * focus.atk * (relics ? relicAtkMult(relics) : 1)),
+    armor: Math.round(grown.armor * (0.85 + 0.15 * starMult) * focus.def),
+    mr: Math.round(grown.mr * (0.85 + 0.15 * starMult) * focus.def),
+    crit: Math.min(GROWTH.critCap, grown.crit + (stars - 1) * 0.02 + eqCrit + (relics ? relicCritBonus(relics) : 0)),
+  };
+
   const income = Number(
     (
       hero.baseIncome *
@@ -232,20 +261,25 @@ export function getHeroCombatStats(
       (1 + eqInc)
     ).toFixed(1)
   );
-  const crit = Math.min(0.6, hero.critChance + (stars - 1) * 0.02 + (lv - 1) * 0.003 + eqCrit + (relics ? relicCritBonus(relics) : 0));
-  const aspd = Number((hero.attackSpeed * (1 + Math.min(0.25, (lv - 1) * 0.01))).toFixed(2));
-  const power = Math.round(hp * 0.35 + atk * 4.5 + aspd * 40 + stars * 35);
+  const power = powerFromStats(full) + stars * 35;
 
   return {
-    hp,
-    atk,
+    hp: full.hp,
+    atk: full.atk,
+    matk: full.matk,
+    armor: full.armor,
+    mr: full.mr,
+    pen: full.pen,
+    mpen: full.mpen,
+    manaCap: full.manaCap,
     income,
-    crit,
-    range: hero.range,
-    aspd,
-    moveSpeed: hero.moveSpeed,
+    crit: full.crit,
+    range: full.range,
+    aspd: full.aspd,
+    moveSpeed: full.moveSpeed,
     power,
     specialtyMatch,
+    full,
   };
 }
 
@@ -338,6 +372,29 @@ export function roomCyclePayout(
   return Math.max(1, Math.round(total));
 }
 
+export const VAULT_MULT_OPTIONS = [2, 5, 50, 100] as const;
+
+export function roomBaseVaultThreshold(def: RoomDef): number {
+  if (def.order === 0) return 300;
+    return Math.max(300, Math.round(def.basePayout * 26));
+}
+
+export function roomVaultThreshold(def: RoomDef, roomState: Pick<RoomState, 'vaultMult'>): number {
+      return Math.max(300, Math.round(roomBaseVaultThreshold(def) * Math.max(1, roomState.vaultMult ?? 1)));
+      
+
+}
+export function roomVaultUpgradeCost(
+  def: RoomDef,
+  roomState: Pick<RoomState, 'vaultMult'>,
+  multFactor: number,
+  discountRatio = 0
+): number {
+  const curThresh = roomVaultThreshold(def, roomState);
+  const raw = curThresh * (multFactor === 2 ? 1.2 : multFactor === 5 ? 2.6 : multFactor === 50 ? 18 : 34);
+  return Math.max(20, Math.round(raw * (1 - discountRatio)));
+}
+
 export function roomEffectiveIncomePerSec(
   def: RoomDef,
   roomState: RoomState,
@@ -426,7 +483,7 @@ totalLevels < 120 ? 0 : Math.floor(Math.pow(totalLevels / 25, 1.38) * 3);
 
 
 export function xpRequiredForLevel(level: number): number {
-    return Math.round(100 * Math.pow(1.38, level - 1));
+    return Math.round(100 * Math.pow(1.32, level - 1));
 
 }
 
@@ -438,47 +495,59 @@ export function getEnemyStats(
   isElite?: boolean,
   isBoss?: boolean
 ): { hp: number; atk: number } {
-  const countryMult = COUNTRY_BY_ID[country]?.enemyMultiplier ?? 1;
-  // EL = stage level + 5 per country tier
-  const el = enemyLevel + 5 * getCountryOrder(country);
+  const full = getEnemyFullStats(null, baseHp, baseAtk, enemyLevel, country, isElite, isBoss);
+  return { hp: full.hp, atk: full.atk };
+}
+
+/**
+ * Full enemy stats from the sheet tables. Enemy level EL = stage + 5×country
+ * index; growth follows the sheet (HP +9%, ATK/MATK +8%, Armor/MR +5%,
+ * Crit +0.5%/lv) times the country factor 1.5^index. ENEMY_SCALE is the
+ * global calibration constant tuned by the progression simulation so a
+ * free squad clears stage 30 while waves still pressure the formation.
+ */
+export const ENEMY_HP_SCALE = 0.6;
+export const ENEMY_ATK_SCALE = 0.34;
+export const ENEMY_SCALE = ENEMY_HP_SCALE;
+
+export function getEnemyFullStats(
+  enemyType: string | null,
+  fallbackHp: number,
+  fallbackAtk: number,
+  enemyLevel: number,
+  country: CountryId,
+  isElite?: boolean,
+  isBoss?: boolean
+): CharStats {
+  const el = Math.max(1, enemyLevel + 5 * getCountryOrder(country));
+  const sheet = enemyType ? SHEET_ENEMIES[enemyType] : undefined;
+  const base: CharStats = sheet
+    ? sheet.stats
+    : {
+        hp: fallbackHp * 8, atk: fallbackAtk * 4, matk: 0, armor: 10, mr: 8, crit: 0.05,
+        pen: 0, mpen: 0, manaCap: 30, aspd: 1, range: 1, moveSpeed: 3, hpGrowth: GROWTH.hp,
+      };
+  const grown = statsAtLevel(base, el);
+  const countryFactor = Math.pow(1.5, getCountryOrder(country));
   const eliteMult = isElite ? 1.85 : 1;
-  const bossMult = isBoss ? 4.2 : 1;
-  const hp = Math.round(
-    baseHp * Math.pow(1.16, el - 1) * countryMult * eliteMult * bossMult
-  );
-  const atk = Math.round(
-    baseAtk * Math.pow(1.12, el - 1) * countryMult * (isBoss ? 1.7 : isElite ? 1.3 : 1)
-  );
-  return { hp, atk };
+  const bossMult = isBoss ? 1.0 : 1; // sheet boss table is already boss-scale
+  return {
+    ...grown,
+    hp: Math.round(grown.hp * countryFactor * eliteMult * bossMult * ENEMY_HP_SCALE),
+    atk: Math.round(grown.atk * countryFactor * (isBoss ? 1.0 : isElite ? 1.3 : 1) * ENEMY_ATK_SCALE),
+    matk: Math.round(grown.matk * countryFactor * ENEMY_ATK_SCALE),
+    armor: Math.round(grown.armor * (0.7 + 0.3 * countryFactor)),
+    mr: Math.round(grown.mr * (0.7 + 0.3 * countryFactor)),
+  };
 }
 
-export type { ArenaRankDef } from '../types/game';
-
-/** Arena rank ladder: 10 office titles (Chu, 3/12) replacing Bronze→Legend. */
-export const ARENA_RANKS: ArenaRankDef[] = [
-  { id: 'intern', index: 1, cupsRequired: 0, nameEn: 'Intern', nameVi: 'Thực Tập Sinh', material: 'bronze', icon: '🪪' },
-  { id: 'junior', index: 2, cupsRequired: 100, nameEn: 'Junior Staff', nameVi: 'Nhân Viên Mới', material: 'bronze', icon: '📎' },
-  { id: 'staff', index: 3, cupsRequired: 300, nameEn: 'Staff', nameVi: 'Nhân Viên Chính Thức', material: 'silver', icon: '🖊️' },
-  { id: 'team-leader', index: 4, cupsRequired: 600, nameEn: 'Team Leader', nameVi: 'Tổ Trưởng', material: 'silver', icon: '📋' },
-  { id: 'dept-manager', index: 5, cupsRequired: 1000, nameEn: 'Department Manager', nameVi: 'Trưởng Phòng', material: 'gold', icon: '🗂️' },
-  { id: 'deputy-director', index: 6, cupsRequired: 1500, nameEn: 'Deputy Director', nameVi: 'Phó Giám Đốc', material: 'gold', icon: '💼' },
-  { id: 'director', index: 7, cupsRequired: 2100, nameEn: 'Director', nameVi: 'Giám Đốc', material: 'platinum', icon: '🏢' },
-  { id: 'ceo', index: 8, cupsRequired: 2800, nameEn: 'CEO', nameVi: 'Tổng Giám Đốc', material: 'diamond', icon: '👔' },
-  { id: 'chairman', index: 9, cupsRequired: 3600, nameEn: 'Chairman', nameVi: 'Chủ Tịch', material: 'royal', icon: '👑' },
-  { id: 'overlord', index: 10, cupsRequired: 4500, nameEn: 'Office Overlord', nameVi: 'Ông Trùm Công Sở', material: 'legendary', icon: '🔥' },
-];
-
-export function getArenaRank(cups: number): ArenaRankDef {
-  let current = ARENA_RANKS[0];
-  for (const rank of ARENA_RANKS) {
-    if (cups >= rank.cupsRequired) current = rank;
-  }
-  return current;
-}
-
-/** Art slot for final rank shield icons: /rank-icons/rank-01.png … rank-10.png. */
-export function rankIconPath(index: number): string {
-  return `/rank-icons/rank-${String(index).padStart(2, '0')}.png`;
+export function getArenaRank(cups: number): ArenaRank {
+  if (cups >= 2500) return 'Legend';
+  if (cups >= 1800) return 'Diamond';
+  if (cups >= 1200) return 'Platinum';
+  if (cups >= 700) return 'Gold';
+  if (cups >= 300) return 'Silver';
+  return 'Bronze';
 }
 
 const SUFFIXES = ['', 'K', 'M', 'B', 'T', 'AA', 'BB', 'CC', 'DD', 'EE', 'FF', 'GG', 'HH', 'XX'];
@@ -577,17 +646,19 @@ export function heroUnlockCash(rarity: Rarity, countryId: CountryId): number {
           return Math.ceil(cash / (50 * countryCostMultiplierFor(countryId)));
           }
 
-          // Regular pack: weights Rare 70 / Epic 22 / Legendary 7 (normalized).
-          // Soft pity +3%/card from card 40; Legendary guaranteed on card 50.
+          // Regular pack: weights Rare 69 / Epic 22 / Legendary 9 (normalized).
+          // Soft pity +3%/card from card 35; Legendary guaranteed on card 45.
+          // (Raised from L7/pity50 after 2026-12-03 balance simulation: F2P
+          // median time to first Legendary unlock was ~80 days — too slow.)
           export function rollRegularRarity(pity: number): { rarity: Rarity; pity: number } {
             const cardNo = pity + 1;
-              if (cardNo >= 50) return { rarity: 'legendary', pity: 0 };
-                let pLeg = 7 / 99;
-                  if (cardNo >= 40) pLeg += 0.03 * (cardNo - 39);
+              if (cardNo >= 45) return { rarity: 'legendary', pity: 0 };
+                let pLeg = 9 / 100;
+                  if (cardNo >= 35) pLeg += 0.03 * (cardNo - 34);
                     const roll = Math.random();
                       if (roll < pLeg) return { rarity: 'legendary', pity: 0 };
                         const rest = (roll - pLeg) / (1 - pLeg);
-                          return { rarity: rest < 22 / 92 ? 'epic' : 'rare', pity: pity + 1 };
+                          return { rarity: rest < 22 / 91 ? 'epic' : 'rare', pity: pity + 1 };
                           }
 
                           // Event Pack: limited Heroic 2% / Legendary 12% / Epic 26% / Rare 60%.

@@ -20,6 +20,10 @@ import {
 } from './ChunkyUI';
 import { Swords, FastForward, Scissors, Flag, Check } from 'lucide-react';
 import { VipAvatar } from './VipFrames';
+import { WarningBoardModal } from './WarningBoardModal';
+import { pendingWarnings } from '../utils/combat';
+import { WARNING_ENEMIES } from '../data/combatStats';
+import { EnemyType } from '../types/game';
 
 export interface BattleLaunchConfig {
   mode: 'campaign' | 'arena' | 'bot';
@@ -46,6 +50,9 @@ interface BattleScreenProps {
   vipFrameId?: number;
   avatarId?: string;
   avatarImage?: string;
+  petCatLevel?: number;
+  seenEnemyWarnings?: Record<string, boolean>;
+  onWarningSeen?: (enemyType: EnemyType) => void;
   onFinishAndExit: (result: {
     won: boolean;
     goldEarned: number;
@@ -64,6 +71,9 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
   avatarImage,
   onFinishAndExit,
   onCancel,
+  seenEnemyWarnings,
+  onWarningSeen,
+  petCatLevel,
 }) => {
   const unlockedHeroes = HEROES.filter((h) => Boolean(ownedHeroes[h.id]));
 
@@ -90,6 +100,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
   const [selectedHero, setSelectedHero] = useState<string | null>(
     unlockedHeroes[0]?.id ?? null
   );
+  const [warningQueue, setWarningQueue] = useState<EnemyType[]>([]);
   const [phase, setPhase] = useState<'prepare' | 'fighting' | 'victory' | 'defeat'>(
     'prepare'
   );
@@ -229,6 +240,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
           shredderSignal={shredderSignal}
           onTileClickPrepare={handleTileClickPrepare}
           onSkillBanner={handleSkillBanner}
+          petCatLevel={petCatLevel}
           onWaveProgress={(cur, total) => setWaveProgress({ cur, total })}
           onBattleEnd={(won, goldEarned, bossHpPct) => {
             setPhase(won ? 'victory' : 'defeat');
@@ -335,6 +347,18 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
       </div>
 
       {/* Bottom Team Select & Placement Bar (Dungeon Inc Choose Attack Party Style) */}
+      {warningQueue.length > 0 && (
+        <WarningBoardModal
+          lang={lang}
+          enemyType={warningQueue[0]}
+          onClose={() => {
+            onWarningSeen?.(warningQueue[0]);
+            const rest = warningQueue.slice(1);
+            setWarningQueue(rest);
+            if (rest.length === 0) setPhase('fighting');
+          }}
+        />
+      )}
       {phase === 'prepare' && (
         <div className="shrink-0 max-h-[46dvh] overflow-y-auto parchment-scroll bg-gradient-to-b from-[#28173F] to-[#130820] border-t-[3px] border-[#09040F] p-3 space-y-2.5">
           <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -350,7 +374,15 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
             <TactileButton
               variant="green"
               disabled={placements.length === 0}
-              onClick={() => setPhase('fighting')}
+              onClick={() => {
+                const waveTypes = config.waves.flatMap((w) => w.enemies.map((e) => e.type));
+                const pending = (config.mode === 'campaign' ? pendingWarnings(waveTypes, WARNING_ENEMIES, seenEnemyWarnings ?? {}) : []) as EnemyType[];
+                if (pending.length > 0) {
+                  setWarningQueue(pending);
+                } else {
+                  setPhase('fighting');
+                }
+              }}
               className="px-6 py-3 text-[32px]"
             >
               <span className="flex items-center gap-2">

@@ -43,6 +43,8 @@ import {
   roomBatchUpgradePlan,
   roomCyclePayout,
   roomEffectiveCycleSec,
+  roomVaultThreshold,
+  roomVaultUpgradeCost,
   trapDamage,
   trapUpgradeCost,
   xpRequiredForLevel,
@@ -75,6 +77,7 @@ import {
   relicUpgradeCost,
   weeklyRewardForRank,
 } from './utils/balance';
+import { convertOverflowShards, isHeroMaxed, spendShards } from './utils/combat';
 import { detectDeviceLanguage, formatLocaleNumber, getCountryName, t } from './utils/i18n';
 import { sfx } from './utils/sound';
 import {
@@ -239,6 +242,8 @@ function createInitialState(testMode: boolean, lang: Language = detectDeviceLang
     pityLegendary: 0,
     pityHeroic: 0,
     heroShards: {},
+    universalShards: 0,
+    seenEnemyWarnings: {},
     levelShardsSpent: {},
     eventPity: 0,
     eventPacksOpened: 0,
@@ -461,9 +466,6 @@ const recomputedVipLevel = computeVipLevelFromGems(basePurchasedGems);
 const migratedState: GameState = {
   ...freshState,
   ...parsed,
-  // Legacy accumulatedCash was folded into the gate room above; zero it so
-  // the fold does not repeat (and multiply money) on every load.
-  accumulatedCash: 0,
   wheelSpinsToday: (parsed.wheelLastDay ?? '') === new Date(nowTs).toISOString().slice(0, 10) ? parsed.wheelSpinsToday ?? 0 : 0,
   wheelLastDay: new Date(nowTs).toISOString().slice(0, 10),
   rooms: relockedActive ? branches.global.rooms : migratedRooms,
@@ -474,6 +476,8 @@ const migratedState: GameState = {
   ownedHeroes: migratedOwned,
   heroShards,
   levelShardsSpent: parsed.levelShardsSpent ?? {},
+  universalShards: parsed.universalShards ?? 0,
+  seenEnemyWarnings: parsed.seenEnemyWarnings ?? {},
   eventPity,
   eventPacksOpened,
   eventSeasonStart,
@@ -569,10 +573,6 @@ export default function App() {
   const lang = state.language;
   const branch = state.branches[state.activeCountry];
   const incomePerSec = useMemo(() => getCompanyIncomePerSec(state), [state]);
-  const totalStoredCash = useMemo(
-    () => state.rooms.reduce((sum, r) => sum + (r.unlocked ? Math.floor(r.storedCash ?? 0) : 0), 0),
-    [state.rooms]
-  );
 
   useEffect(() => {
     sfx.enabled = state.soundEnabled;
@@ -1195,10 +1195,10 @@ for (const s of staffSimsRef.current) {
     const rIdx = state.rooms.findIndex((r) => r.id === roomId);
     if (rIdx < 0) return;
     const room = state.rooms[rIdx];
-    // Money accrues uncapped and can be collected at any time (Chu: capacity
-    // cap and its upgrades were cancelled — no threshold gate).
+    const def = ROOM_BY_ID[roomId];
+    const threshold = roomVaultThreshold(def, room);
     const collectable = Math.floor(room.storedCash ?? 0);
-    if (collectable < 1) return;
+    if (collectable < 1 || (room.storedCash ?? 0) < threshold) return;
     sfx.coin();
     floatsRef.current.push({
       worldX: rIdx * ROOM_STRIDE + ROOM_W * 0.5,
@@ -1221,31 +1221,27 @@ for (const s of staffSimsRef.current) {
     });
   };
 
-  const handleCollectAllCash = () => {
-    const total = state.rooms.reduce((sum, r) => sum + (r.unlocked ? Math.floor(r.storedCash ?? 0) : 0), 0);
-    if (total < 1) return;
-    sfx.coin();
-    setState((prev) => {
-      let collected = 0;
-      let roomsCollected = 0;
-      const rooms = prev.rooms.map((r) => {
-        if (!r.unlocked) return r;
-        const amt = Math.floor(r.storedCash ?? 0);
-        if (amt < 1) return r;
-        collected += amt;
-        roomsCollected += 1;
-        return { ...r, storedCash: Math.max(0, (r.storedCash ?? 0) - amt) };
-      });
-      if (collected < 1) return prev;
-      let next: GameState = {
-        ...prev,
-        cash: prev.cash + collected,
-        tutorialStep: prev.tutorialStep === 1 ? 2 : prev.tutorialStep,
-        rooms,
-      };
-      next = bumpMission(next, 'm_collect', roomsCollected);
-      return next;
+  const handleUpgradeVaultMult = (roomId: RoomId, multFactor: number) => {
+    const def = ROOM_BY_ID[roomId];
+    const roomState = state.rooms.find((r) => r.id === roomId);
+    if (!def || !roomState) return;
+    const discount = getCostDiscountRatio(state);
+    const cost = roomVaultUpgradeCost(def, roomState, multFactor, discount);
+    if (state.cash < cost) return;
+    sfx.place();
+    const newThresh = roomVaultThreshold(def, {
+      vaultMult: Math.max(1, (roomState.vaultMult ?? 1) * multFactor),
     });
+    setState((prev) => ({
+      ...prev,
+      cash: prev.cash - cost,
+      rooms: prev.rooms.map((r) =>
+        r.id === roomId
+          ? { ...r, vaultMult: Math.max(1, (r.vaultMult ?? 1) * multFactor) }
+          : r
+      ),
+    }));
+    showToast(`${def.defaultName}: Vault Cap ×${multFactor} → ${formatMoney(newThresh)}!`);
   };
 
   const handleUpgradeRoom = (roomId: RoomId) => {
@@ -1267,7 +1263,7 @@ for (const s of staffSimsRef.current) {
           r.id === roomId ? { ...r, level: r.level + plan.levelsBought } : r
         ),
       };
-      next = grantXp(next, Math.max(10, plan.levelsBought * 10));
+      next = grantXp(next, Math.max(15, plan.levelsBought * 15));
       next = bumpMission(next, 'm_upgrade', plan.levelsBought);
       return next;
     });
@@ -1333,19 +1329,21 @@ for (const s of staffSimsRef.current) {
     const hero = HERO_BY_ID[heroId];
     if (!hero || state.ownedHeroes[heroId]) return;
     const shardsNeeded = UNLOCK_SHARDS[hero.rarity];
-    const shardsOwned = state.heroShards[heroId] ?? 0;
+    const shardsOwned = (state.heroShards[heroId] ?? 0) + (state.universalShards ?? 0);
     if (shardsOwned < shardsNeeded) return;
     const cashCost = heroUnlockCash(hero.rarity, state.activeCountry);
     const gemCost = UNLOCK_GEMS[hero.rarity];
     if (payWith === 'cash' ? state.cash < cashCost : state.gems < gemCost) return;
     sfx.victory();
     setState((prev) => {
-      const wallet = { ...prev.heroShards, [heroId]: (prev.heroShards[heroId] ?? 0) - shardsNeeded };
+      const spend = spendShards(prev.heroShards[heroId] ?? 0, prev.universalShards ?? 0, shardsNeeded) ?? { heroSpent: shardsNeeded, universalSpent: 0 };
+      const wallet = { ...prev.heroShards, [heroId]: (prev.heroShards[heroId] ?? 0) - spend.heroSpent };
       return {
         ...prev,
         cash: payWith === 'cash' ? prev.cash - cashCost : prev.cash,
         gems: payWith === 'gems' ? prev.gems - gemCost : prev.gems,
         tutorialStep: prev.tutorialStep === 0 ? 1 : prev.tutorialStep,
+        universalShards: (prev.universalShards ?? 0) - spend.universalSpent,
         heroShards: wallet,
         ownedHeroes: {
           ...prev.ownedHeroes,
@@ -1367,7 +1365,7 @@ for (const s of staffSimsRef.current) {
     const owned = state.ownedHeroes[heroId];
     if (!hero || !owned || owned.level >= 20) return;
     const shardsNeeded = heroLevelUpShards(owned.level, hero.rarity);
-    const shardsOwned = state.heroShards[heroId] ?? 0;
+    const shardsOwned = (state.heroShards[heroId] ?? 0) + (state.universalShards ?? 0);
     if (shardsOwned < shardsNeeded) return;
     const cashCost = heroUpgradeCost(owned.level, hero.rarity, state.activeCountry);
     const gemCost = gemsForCash(cashCost, state.activeCountry);
@@ -1376,11 +1374,13 @@ for (const s of staffSimsRef.current) {
     setState((prev) => {
       const cur = prev.ownedHeroes[heroId];
       if (!cur) return prev;
-      const wallet = { ...prev.heroShards, [heroId]: (prev.heroShards[heroId] ?? 0) - shardsNeeded };
+      const spend = spendShards(prev.heroShards[heroId] ?? 0, prev.universalShards ?? 0, shardsNeeded) ?? { heroSpent: shardsNeeded, universalSpent: 0 };
+      const wallet = { ...prev.heroShards, [heroId]: (prev.heroShards[heroId] ?? 0) - spend.heroSpent };
       return {
         ...prev,
         cash: payWith === 'cash' ? prev.cash - cashCost : prev.cash,
         gems: payWith === 'gems' ? prev.gems - gemCost : prev.gems,
+        universalShards: (prev.universalShards ?? 0) - spend.universalSpent,
         heroShards: wallet,
         levelShardsSpent: {
           ...prev.levelShardsSpent,
@@ -1399,7 +1399,7 @@ for (const s of staffSimsRef.current) {
     const owned = state.ownedHeroes[heroId];
     if (!hero || !owned || owned.stars >= 5) return;
     const shardsNeeded = heroStarUpShards(owned.stars);
-    const shardsOwned = state.heroShards[heroId] ?? 0;
+    const shardsOwned = (state.heroShards[heroId] ?? 0) + (state.universalShards ?? 0);
     if (shardsOwned < shardsNeeded) return;
     const cashCost = heroStarUpCash(hero.rarity, owned.stars, state.activeCountry);
     const gemCost = gemsForCash(cashCost, state.activeCountry);
@@ -1408,11 +1408,13 @@ for (const s of staffSimsRef.current) {
     setState((prev) => {
       const cur = prev.ownedHeroes[heroId];
       if (!cur) return prev;
-      const wallet = { ...prev.heroShards, [heroId]: (prev.heroShards[heroId] ?? 0) - shardsNeeded };
+      const spend = spendShards(prev.heroShards[heroId] ?? 0, prev.universalShards ?? 0, shardsNeeded) ?? { heroSpent: shardsNeeded, universalSpent: 0 };
+      const wallet = { ...prev.heroShards, [heroId]: (prev.heroShards[heroId] ?? 0) - spend.heroSpent };
       return {
         ...prev,
         cash: payWith === 'cash' ? prev.cash - cashCost : prev.cash,
         gems: payWith === 'gems' ? prev.gems - gemCost : prev.gems,
+        universalShards: (prev.universalShards ?? 0) - spend.universalSpent,
         heroShards: wallet,
         ownedHeroes: {
           ...prev.ownedHeroes,
@@ -1514,8 +1516,10 @@ for (const s of staffSimsRef.current) {
         ? EQUIPMENT_CATALOG[Math.floor(Math.random() * EQUIPMENT_CATALOG.length)].id
         : undefined;
 
+    const chestOwned = state.ownedHeroes[picked.id];
+    const chestConv = convertOverflowShards(shardsGained, chestOwned ? isHeroMaxed(chestOwned.level, chestOwned.stars) : false);
     setState((prev) => {
-      const wallet = { ...prev.heroShards, [picked.id]: (prev.heroShards[picked.id] ?? 0) + shardsGained };
+      const wallet = { ...prev.heroShards, [picked.id]: (prev.heroShards[picked.id] ?? 0) + chestConv.heroShards };
       const nextOwned = { ...prev.ownedHeroes };
       if (nextOwned[picked.id]) nextOwned[picked.id] = { ...nextOwned[picked.id], shards: wallet[picked.id] };
       return {
@@ -1523,6 +1527,7 @@ for (const s of staffSimsRef.current) {
         cash: prev.cash + cashGain,
         keys: { ...prev.keys, [tier]: prev.keys[tier] - 1 },
         ownedHeroes: nextOwned,
+        universalShards: (prev.universalShards ?? 0) + chestConv.universalShards,
         heroShards: wallet,
         pityLegendary: picked.rarity === 'legendary' ? 0 : pLeg + 1,
         unlockedEquipment: equipDrop
@@ -1531,23 +1536,28 @@ for (const s of staffSimsRef.current) {
       };
     });
 
-    setChestResult({ tier, cash: cashGain, heroId: picked.id, equipId: equipDrop, shardsGained });
+    setChestResult({ tier, cash: cashGain, heroId: picked.id, equipId: equipDrop, shardsGained: chestConv.heroShards });
   };
 
   // Cards always yield shards of the drawn hero — never the hero itself.
   const applyCardShards = (
     wallet: Record<string, number>,
     ownedHeroes: Record<string, OwnedHero>,
-    hero: HeroDef
+    hero: HeroDef,
+    universalBox: { value: number }
   ): PackCardResult => {
     const gained = bonusShards(SHARD_PER_CARD[hero.rarity], state.relics);
-    wallet[hero.id] = (wallet[hero.id] ?? 0) + gained;
     const owned = ownedHeroes[hero.id];
+    const maxed = owned ? isHeroMaxed(owned.level, owned.stars) : false;
+    const conv = convertOverflowShards(gained, maxed);
+    wallet[hero.id] = (wallet[hero.id] ?? 0) + conv.heroShards;
+    universalBox.value += conv.universalShards;
     if (owned) ownedHeroes[hero.id] = { ...owned, shards: wallet[hero.id] };
     return {
       heroId: hero.id,
       rarity: hero.rarity,
-      shardsGained: gained,
+      shardsGained: conv.heroShards,
+      universalShardsGained: conv.universalShards,
       shardsTotal: wallet[hero.id],
       shardsNeeded: UNLOCK_SHARDS[hero.rarity],
       owned: Boolean(owned),
@@ -1565,11 +1575,12 @@ for (const s of staffSimsRef.current) {
     let pity = state.pityLegendary;
     const wallet = { ...state.heroShards };
     const nextOwned = { ...state.ownedHeroes };
+    const universalBox = { value: 0 };
 
     for (let i = 0; i < count; i++) {
       const roll = rollRegularRarity(pity);
       pity = roll.pity;
-      results.push(applyCardShards(wallet, nextOwned, pickHeroByRarity(roll.rarity)));
+      results.push(applyCardShards(wallet, nextOwned, pickHeroByRarity(roll.rarity), universalBox));
     }
 
     setState((prev) => ({
@@ -1577,6 +1588,7 @@ for (const s of staffSimsRef.current) {
       gems: prev.gems - packCostGems,
       pityLegendary: pity,
       heroShards: wallet,
+      universalShards: (prev.universalShards ?? 0) + universalBox.value,
       ownedHeroes: nextOwned,
     }));
 
@@ -1607,6 +1619,7 @@ for (const s of staffSimsRef.current) {
     const limitedId = getLimitedHeroicId(seasonIndex);
     const wallet = { ...state.heroShards };
     const nextOwned = { ...state.ownedHeroes };
+    const universalBox = { value: 0 };
     const results: PackCardResult[] = [];
     for (let i = 0; i < EVENT_PACK_CARDS; i++) {
       const roll = rollEventRarity(pity);
@@ -1615,7 +1628,7 @@ for (const s of staffSimsRef.current) {
         roll.rarity === 'heroic' && HERO_BY_ID[limitedId]
           ? HERO_BY_ID[limitedId]
           : pickHeroByRarity(roll.rarity);
-      results.push(applyCardShards(wallet, nextOwned, hero));
+      results.push(applyCardShards(wallet, nextOwned, hero, universalBox));
     }
 
     packsOpened += 1;
@@ -1636,6 +1649,7 @@ for (const s of staffSimsRef.current) {
     setState((prev) => ({
       ...prev,
       gems: useFree ? prev.gems : prev.gems - EVENT_PACK_GEMS,
+      universalShards: (prev.universalShards ?? 0) + universalBox.value,
       heroShards: wallet,
       ownedHeroes: nextOwned,
       eventPity: pity,
@@ -1741,6 +1755,7 @@ for (const s of staffSimsRef.current) {
 
         if (config.mode === 'campaign' && config.stageNum) {
           const curB = next.branches[config.country];
+          const isFirstClear = config.stageNum > curB.highestStageCleared;
           next = {
             ...next,
             branches: {
@@ -1751,6 +1766,26 @@ for (const s of staffSimsRef.current) {
               },
             },
           };
+          // First-clear shard grant: steady F2P hero growth without packs.
+          // 10 shards of a random hero of this country (boss stages: 25).
+          if (isFirstClear) {
+            const pool = HEROES.filter((h) => h.country === config.country && h.rarity !== 'heroic');
+            const pick = pool[Math.floor(Math.random() * pool.length)];
+            if (pick) {
+              const grant = config.stageNum === 30 ? 25 : 10;
+              const ownedPick = next.ownedHeroes[pick.id];
+              const conv = convertOverflowShards(grant, ownedPick ? isHeroMaxed(ownedPick.level, ownedPick.stars) : false);
+              const wallet = { ...next.heroShards, [pick.id]: (next.heroShards[pick.id] ?? 0) + conv.heroShards };
+              next = {
+                ...next,
+                heroShards: wallet,
+                universalShards: (next.universalShards ?? 0) + conv.universalShards,
+                ownedHeroes: ownedPick
+                  ? { ...next.ownedHeroes, [pick.id]: { ...ownedPick, shards: wallet[pick.id] } }
+                  : next.ownedHeroes,
+              };
+            }
+          }
           if (config.unlockHeroId && !next.ownedHeroes[config.unlockHeroId]) {
             next = {
               ...next,
@@ -1985,20 +2020,6 @@ for (const s of staffSimsRef.current) {
             <span>{formatMoney(state.cash)}</span>
           </div>
 
-          {/* Collect-all: total cash waiting in room vaults (uncapped accrual) */}
-          {totalStoredCash >= 1 && (
-            <TactileButton
-              variant="green"
-              onClick={handleCollectAllCash}
-              className={`!px-3 !py-1.5 text-[20px] ${state.tutorialStep === 1 ? 'ring-2 ring-[#FFD23F] animate-pulse' : ''}`}
-            >
-              <span className="flex items-center gap-1 tabular-nums">
-                <BanknoteIcon className="w-4 h-4" />
-                {t(lang, 'collectAll')} {formatMoney(totalStoredCash)}
-              </span>
-            </TactileButton>
-          )}
-
           {/* Simple Ruby Display */}
           <div className="flex shrink-0 items-center gap-1.5 font-display font-extrabold text-[24px] sm:text-[28px] text-[#7DD3FC] text-stroke-sm tabular-nums">
             <DiamondIcon className="w-7 h-7 sm:w-8 sm:h-8" />
@@ -2148,7 +2169,6 @@ for (const s of staffSimsRef.current) {
         projectilesRef={projectilesRef}
 
         onSelectRoom={(idx) => setState((p) => ({ ...p, activeRoomIndex: idx }))}
-        onCollectRoomCash={handleCollectRoomCash}
         onUpgradeRoom={handleUpgradeRoom}
         onUnlockNextRoom={handleUnlockNextRoom}
         onSetUpgradeBatch={(batch: UpgradeBatch) => setState((p) => ({ ...p, upgradeBatch: batch }))}
@@ -2192,6 +2212,7 @@ for (const s of staffSimsRef.current) {
           gems={state.gems}
           activeCountry={state.activeCountry}
           heroShards={state.heroShards}
+          universalShards={state.universalShards ?? 0}
           playerLevel={state.playerLevel}
           activeRoomId={activeRoom.id}
           activeRoomLevel={activeRoom.level}
@@ -2571,6 +2592,14 @@ for (const s of staffSimsRef.current) {
           avatarImage={state.account.avatarImage}
           onFinishAndExit={handleFinishBattle}
           onCancel={() => setActiveBattle(null)}
+          petCatLevel={state.branches[state.activeCountry]?.equippedPets?.includes('office_cat') ? Math.min(20, state.playerLevel) : 0}
+          seenEnemyWarnings={state.seenEnemyWarnings}
+          onWarningSeen={(enemyType) =>
+            setState((prev) => ({
+              ...prev,
+              seenEnemyWarnings: { ...(prev.seenEnemyWarnings ?? {}), [enemyType]: true },
+            }))
+          }
         />
       )}
 

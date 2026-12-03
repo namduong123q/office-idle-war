@@ -125,6 +125,7 @@ export interface OwnedHero {
 
 // One card drawn from a pack: cards always yield shards, never a full hero.
 export interface PackCardResult {
+  universalShardsGained?: number;
   heroId: string;
   rarity: Rarity;
   shardsGained: number;
@@ -178,7 +179,7 @@ export interface RoomState {
   vaultMult: number; // multiplier on room threshold (starts 1 -> x2, x5, x50, x100)
 }
 
-export type PetId = 'biscuit' | 'pepper' | 'pico' | 'husky' | 'peacock' | 'meerkat';
+export type PetId = 'biscuit' | 'pepper' | 'pico' | 'husky' | 'peacock' | 'meerkat' | 'office_cat';
 
 export interface PetDef {
   id: PetId;
@@ -198,6 +199,7 @@ export type EnemyType =
   | 'team_leader'
   | 'stamp_officer'
   | 'audit_drone'
+  | 'shredder_golem'
   | 'undercover_auditor'
   | 'red_tape_officer'
   | 'tunnel_auditor'
@@ -290,29 +292,13 @@ export interface BattlePlacement {
   gy: number;
 }
 
-export type ArenaRankId =
-  | 'intern'
-  | 'junior'
-  | 'staff'
-  | 'team-leader'
-  | 'dept-manager'
-  | 'deputy-director'
-  | 'director'
-  | 'ceo'
-  | 'chairman'
-  | 'overlord';
-
-export interface ArenaRankDef {
-  id: ArenaRankId;
-  /** 1..10 — also the /rank-icons/rank-XX.png slot index. */
-  index: number;
-  cupsRequired: number;
-  nameEn: string;
-  nameVi: string;
-  material: 'bronze' | 'silver' | 'gold' | 'platinum' | 'diamond' | 'royal' | 'legendary';
-  /** Emoji fallback shown until final rank icon artwork lands. */
-  icon: string;
-}
+export type ArenaRank =
+  | 'Bronze'
+  | 'Silver'
+  | 'Gold'
+  | 'Platinum'
+  | 'Diamond'
+  | 'Legend';
 
 export type RelicId =
   | 'golden_charter'
@@ -447,6 +433,8 @@ export interface GameState {
   pityHeroic: number;
   // Shard economy
   heroShards: Record<string, number>;
+  universalShards: number;
+  seenEnemyWarnings: Record<string, boolean>;
   levelShardsSpent: Record<string, number>;
   // Seasonal Event Pack
   eventPity: number;

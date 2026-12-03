@@ -37,6 +37,7 @@ function buildStageWaves(stageNum: number, isElite: boolean, isBoss: boolean): S
   if (stageNum >= 6) pool.push('team_leader');
   if (stageNum >= 8) pool.push('stamp_officer');
   if (stageNum >= 10) pool.push('audit_drone');
+  if (stageNum >= 12) pool.push('shredder_golem');
   if (stageNum >= 13) pool.push('undercover_auditor');
   if (stageNum >= 15) pool.push('red_tape_officer');
   if (stageNum >= 17) pool.push('tunnel_auditor');
@@ -109,7 +110,7 @@ export const STAGES_BY_COUNTRY: Record<CountryId, StageDef[]> = COUNTRIES.reduce
         slotsAvailable,
         waves: buildStageWaves(s, isElite, isBoss),
         rewardGold: Math.round((80 + s * 35) * c.incomeMultiplier * (isBoss ? 3 : isElite ? 1.8 : 1)),
-        rewardXp: Math.round((45 + s * 18) * (isBoss ? 2.5 : isElite ? 1.6 : 1)),
+        rewardXp: Math.round((110 + s * 45) * (isBoss ? 2.5 : isElite ? 1.6 : 1)),
         difficultyLabel,
       });
     }

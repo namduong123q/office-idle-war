@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { RichText } from './RichText';
 import { HeroDef, Language, OwnedHero } from '../types/game';
 import { HEROES } from '../data/heroes';
 import { ENEMIES } from '../data/enemies';
@@ -117,10 +118,10 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
                           </span>
                         </div>
                         <div className="text-[#E9D5FF]">
-                          {t(lang, 'skillLabel')}: <strong>{hLoc.skillName}</strong> — {hLoc.skillDesc}
+                          {t(lang, 'skillLabel')}: <strong>{hLoc.skillName}</strong> — <RichText text={hLoc.skillDesc} />
                         </div>
                         <div className="text-[#FFE89E]">
-                          {t(lang, 'passivesLabel')}: {hLoc.econPassive} | {hLoc.combatPassive}
+                          {t(lang, 'passivesLabel')}: {hLoc.econPassive} | <RichText text={hLoc.combatPassive} />
                         </div>
                       </div>
                     </div>

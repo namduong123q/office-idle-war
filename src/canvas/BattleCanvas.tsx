@@ -7,9 +7,12 @@ import {
   OwnedHero,
   StageWave,
 } from '../types/game';
-import { getEnemyStats, getHeroCombatStats } from '../utils/balance';
+import { getEnemyFullStats, getHeroCombatStats } from '../utils/balance';
 import { HERO_BY_ID } from '../data/heroes';
 import { ENEMY_BY_ID } from '../data/enemies';
+import { CharStats, MANA_ON_HIT_DEALT, MANA_ON_HIT_TAKEN, MANA_REGEN_PER_SEC, PassiveDef, ROLE_SKILL, SHEET_ENEMIES, SHEET_PET, SHEET_STAFF, SkillDef, statsAtLevel } from '../data/combatStats';
+import { applyDamage, gainMana, healAmount, magicDamage, physicalDamage, pickEnemyTarget, pickStaffTarget, shieldAmount } from '../utils/combat';
+import { skillName } from '../data/descriptions';
 import { COUNTRY_BY_ID } from '../data/countries';
 import { gridToScreen, screenToGrid, TILE_H, TILE_W } from './isoMath';
 import {
@@ -30,20 +33,40 @@ import { sfx } from '../utils/sound';
 interface BattleUnit {
   uid: string;
   heroId: string;
+  role: string;
   gx: number;
   gy: number;
   hp: number;
   maxHp: number;
-  atk: number;
-  range: number;
-  aspd: number;
-  crit: number;
+  baseHp: number;
+  stats: CharStats;
+  skill: SkillDef;
+  passive: PassiveDef;
   mana: number;
+  manaCap: number;
   stacks: number;
   cooldown: number;
   shield: number;
+  shieldUntil: number;
   boundUntil: number;
   isAttackingUntil: number;
+  stunUntil: number;
+  slowUntil: number;
+  slowPct: number;
+  aspdBuffUntil: number;
+  aspdBuffPct: number;
+  roomDmgBuffPct: number;
+  roomDmgBuffUntil: number;
+  roomDmgStacks: number;
+  hitStacks: number;
+  hitCount: number;
+  passiveTimer: number;
+  empoweredNext: boolean;
+  stealthUntil: number;
+  reviveUsed: boolean;
+  reviveAt: number;
+  killDmgBonusPct: number;
+  targetUid: string;
 }
 
 interface BattleEnemy {
@@ -53,14 +76,49 @@ interface BattleEnemy {
   gy: number;
   hp: number;
   maxHp: number;
-  atk: number;
-  speed: number;
-  range: number;
+  stats: CharStats;
+  skill: SkillDef;
+  passive: PassiveDef;
+  mana: number;
+  manaCap: number;
   cooldown: number;
   buffed: boolean;
   slowUntil: number;
+  slowPct: number;
+  stunUntil: number;
   isBoss: boolean;
   bossPhase: number;
+  phaseDmgPct: number;
+  marks: number;
+  bugs: number;
+  coinHits: number;
+  markUntil: number;
+  markPct: number;
+  shredUntil: number;
+  shredPct: number;
+  stealthUntil: number;
+  firstHitDone: boolean;
+  hitCount: number;
+  stunImmuneUntil: number;
+}
+
+interface BattleZone {
+  gx: number;
+  gy: number;
+  radius: number;
+  until: number;
+  tickSec: number;
+  nextTick: number;
+  side: 'staff' | 'enemy';
+  tickPctAtk: number;
+  tickPctMatk: number;
+  slowPct: number;
+  shredPct: number;
+  pull: boolean;
+  sourceStats: CharStats;
+  sourceUid: string;
+  allyDmgBuffPct: number;
+  allyCritBuffPct: number;
 }
 
 interface BattleCanvasProps {
@@ -81,6 +139,7 @@ interface BattleCanvasProps {
   onBattleEnd: (won: boolean, goldEarned: number, bossHpPct: number) => void;
   onSkillBanner: (text: string) => void;
   onWaveProgress: (currentWave: number, totalWaves: number) => void;
+  petCatLevel?: number;
 }
 
 export const PLACEABLE_TILES: { gx: number; gy: number }[] = [
@@ -118,6 +177,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
   onBattleEnd,
   onSkillBanner,
   onWaveProgress,
+  petCatLevel,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stateRef = useRef<{
@@ -134,6 +194,8 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     projectiles: { x: number; y: number; tx: number; ty: number; p: number; color: string }[];
     floats: { x: number; y: number; text: string; color: string; age: number }[];
     rings: { x: number; y: number; r: number; color: string; age: number }[];
+    zones: BattleZone[];
+    coins: { gx: number; gy: number; value: number }[];
   }>({
     units: [],
     enemies: [],
@@ -148,6 +210,8 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     projectiles: [],
     floats: [],
     rings: [],
+    zones: [],
+    coins: [],
   });
 
   useEffect(() => {
@@ -157,26 +221,60 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
       const def = HERO_BY_ID[pl.heroId];
       const owned = ownedHeroes[pl.heroId];
       const stats = getHeroCombatStats(def, owned, relics as any);
+      const sheet = SHEET_STAFF[pl.heroId];
       return {
         uid: `u_${idx}_${pl.heroId}`,
         heroId: pl.heroId,
+        role: def.role,
         gx: pl.gx,
         gy: pl.gy,
         hp: stats.hp,
         maxHp: stats.hp,
-        atk: stats.atk,
-        range: def.range,
-        aspd: def.attackSpeed,
-        crit: stats.crit,
+        baseHp: sheet ? sheet.stats.hp : stats.hp,
+        stats: stats.full,
+        skill: sheet ? sheet.skill : ROLE_SKILL[def.role],
+        passive: sheet ? sheet.passive : { id: 'none' },
         mana: 0,
+        manaCap: stats.manaCap,
         stacks: 0,
         cooldown: 0.2,
         shield: 0,
+        shieldUntil: 0,
         boundUntil: 0,
         isAttackingUntil: 0,
+        stunUntil: 0,
+        slowUntil: 0,
+        slowPct: 0,
+        aspdBuffUntil: 0,
+        aspdBuffPct: 0,
+        roomDmgBuffPct: 0,
+        roomDmgBuffUntil: 0,
+        roomDmgStacks: 0,
+        hitStacks: 0,
+        hitCount: 0,
+        passiveTimer: 0,
+        empoweredNext: false,
+        stealthUntil: 0,
+        reviveUsed: false,
+        reviveAt: 0,
+        killDmgBonusPct: 0,
+        targetUid: '',
       };
     });
 
+    if (propsRef.current.petCatLevel && propsRef.current.petCatLevel > 0) {
+      const catStats = statsAtLevel(SHEET_PET.stats, Math.min(20, propsRef.current.petCatLevel));
+      units.push({
+        uid: 'u_pet_cat', heroId: 'office_cat', role: 'support',
+        gx: -1.5, gy: 2.2, hp: catStats.hp, maxHp: catStats.hp, baseHp: SHEET_PET.stats.hp,
+        stats: catStats, skill: SHEET_PET.skill, passive: SHEET_PET.passive,
+        mana: 0, manaCap: catStats.manaCap, stacks: 0, cooldown: 0.2, shield: 0, shieldUntil: 0,
+        boundUntil: 0, isAttackingUntil: 0, stunUntil: 0, slowUntil: 0, slowPct: 0,
+        aspdBuffUntil: 0, aspdBuffPct: 0, roomDmgBuffPct: 0, roomDmgBuffUntil: 0, roomDmgStacks: 0,
+        hitStacks: 0, hitCount: 0, passiveTimer: 0, empoweredNext: false, stealthUntil: 0,
+        reviveUsed: false, reviveAt: 0, killDmgBonusPct: 0, targetUid: '',
+      });
+    }
     const initialEnemies: BattleEnemy[] = [];
     if (isArena && arenaEnemyTeam) {
       arenaEnemyTeam.forEach((op, idx) => {
@@ -187,26 +285,40 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
           stars: 1,
           shards: 0,
         });
+        const arenaType: EnemyType =
+          def.role === 'tank' ? 'senior_inspector' : def.role === 'mage' ? 'audit_drone' : 'tax_officer';
+        const sheetE = SHEET_ENEMIES[arenaType];
         initialEnemies.push({
           uid: `ae_${idx}`,
-          type:
-            def.role === 'tank'
-              ? 'senior_inspector'
-              : def.role === 'mage'
-              ? 'audit_drone'
-              : 'tax_officer',
+          type: arenaType,
           gx: 2.8 - (idx % 2) * 0.7,
           gy: -1.5 + idx * 0.75,
           hp: stats.hp,
           maxHp: stats.hp,
-          atk: stats.atk,
-          speed: 0.68,
-          range: def.range,
+          stats: stats.full,
+          skill: { id: 'none' },
+          passive: sheetE ? sheetE.passive : { id: 'none' },
+          mana: 0,
+          manaCap: stats.manaCap,
           cooldown: 0.4,
           buffed: false,
           slowUntil: 0,
+          slowPct: 0,
+          stunUntil: 0,
           isBoss: false,
           bossPhase: 1,
+          phaseDmgPct: 0,
+          marks: 0,
+          bugs: 0,
+          coinHits: 0,
+          markUntil: 0,
+          markPct: 0,
+          shredUntil: 0,
+          shredPct: 0,
+          stealthUntil: 0,
+          firstHitDone: true,
+          hitCount: 0,
+          stunImmuneUntil: 0,
         });
       });
     }
@@ -225,6 +337,8 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
       projectiles: [],
       floats: [],
       rings: [],
+      zones: [],
+      coins: [],
     };
     onWaveProgress(isArena ? 1 : 0, isArena ? 1 : waves.length);
   }, [phase]);
@@ -257,6 +371,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     onBattleEnd,
     onSkillBanner,
     onWaveProgress,
+    petCatLevel,
   });
   propsRef.current = {
     country,
@@ -271,6 +386,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     onBattleEnd,
     onSkillBanner,
     onWaveProgress,
+    petCatLevel,
   };
 
   useEffect(() => {
@@ -316,7 +432,233 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
 
       if (curPhase === 'fighting' && !st.finished) {
         st.elapsed += dt;
+        const now = st.elapsed;
+        const cLang = propsRef.current.lang;
 
+        const floatAt = (gx: number, gy: number, text: string, color: string, dy = -30) => {
+          const pt = gridToScreen(gx, gy);
+          st.floats.push({ x: pt.x, y: pt.y + dy, text, color, age: 0 });
+        };
+        const effArmor = (e: BattleEnemy) => Math.max(0, e.stats.armor * (1 - (now < e.shredUntil ? e.shredPct / 100 : 0)));
+        const effMr = (e: BattleEnemy) => e.stats.mr;
+        const markMult = (e: BattleEnemy) => 1 + (now < e.markUntil ? e.markPct / 100 : 0);
+        const unitDmgMult = (u: BattleUnit) => {
+          let m = 1 + u.killDmgBonusPct / 100;
+          if (now < u.roomDmgBuffUntil) m *= 1 + (u.roomDmgBuffPct * u.roomDmgStacks) / 100;
+          const ps = u.passive;
+          if (ps.lowHpDmgBuffPct && u.hp / u.maxHp < (ps.lowHpThresholdPct ?? 40) / 100) m *= 1 + ps.lowHpDmgBuffPct / 100;
+          for (const z of st.zones) {
+            if (z.side === 'staff' && now < z.until && Math.hypot(z.gx - u.gx, z.gy - u.gy) <= z.radius) m *= 1 + z.allyDmgBuffPct / 100;
+          }
+          return m;
+        };
+        const unitCrit = (u: BattleUnit) => {
+          let c = u.stats.crit;
+          for (const z of st.zones) {
+            if (z.side === 'staff' && now < z.until && Math.hypot(z.gx - u.gx, z.gy - u.gy) <= z.radius) c += z.allyCritBuffPct / 100;
+          }
+          return Math.min(0.6, c);
+        };
+        const unitAspd = (u: BattleUnit) => {
+          let a = u.stats.aspd;
+          if (now < u.aspdBuffUntil) a *= 1 + u.aspdBuffPct / 100;
+          if (u.passive.hitAspdStackPct) a *= 1 + (u.passive.hitAspdStackPct * u.hitStacks) / 100;
+          if (now < u.slowUntil) a *= 1 - u.slowPct / 100;
+          if (now < u.boundUntil) a *= 0.55;
+          return a;
+        };
+
+        const damageEnemy = (src: BattleUnit, e: BattleEnemy, pct: number, kind: 'physical' | 'magic', guaranteedCrit = false): number => {
+          if (e.hp <= 0) return 0;
+          const mult = unitDmgMult(src) * markMult(e);
+          const res = kind === 'physical'
+            ? physicalDamage(src.stats.atk * mult, pct, effArmor(e), src.stats.pen, unitCrit(src), Math.random, guaranteedCrit)
+            : magicDamage(src.stats.matk * mult, pct, effMr(e), src.stats.mpen, unitCrit(src), Math.random, guaranteedCrit);
+          e.hp -= res.amount;
+          floatAt(e.gx, e.gy, `-${res.amount}${res.isCrit ? '!' : ''}`, res.isCrit ? '#FB923C' : '#FACC15', res.isCrit ? -36 : -30);
+          gainMana(src, MANA_ON_HIT_DEALT);
+          if (src.passive.lifestealPct && src.hp / src.maxHp < (src.passive.lowHpThresholdPct ?? 40) / 100) {
+            const heal = Math.round(res.amount * (src.passive.lifestealPct / 100));
+            src.hp = Math.min(src.maxHp, src.hp + heal);
+            if (heal > 0) floatAt(src.gx, src.gy, `+${heal}`, '#4ADE80');
+          }
+          if (e.hp <= 0) onEnemyKilled(src, e);
+          return res.amount;
+        };
+
+        const damageUnit = (e: BattleEnemy, u: BattleUnit, pct: number, kind: 'physical' | 'magic', multOverride?: number): number => {
+          if (u.hp <= 0) return 0;
+          let mult = (multOverride ?? 1) * (1 + e.phaseDmgPct / 100) * (e.buffed ? 1 + (e.passive.auraDmgPct ?? 10) / 100 : 1);
+          if (e.passive.firstHitMult && !e.firstHitDone) { mult *= e.passive.firstHitMult; e.firstHitDone = true; }
+          if (e.passive.bossBurnPct && e.hp / e.maxHp < (e.passive.bossBurnThresholdPct ?? 30) / 100 && kind === 'physical') {
+            const burn = magicDamage(e.stats.matk, e.passive.bossBurnPct * 4, u.stats.mr, e.stats.mpen, 0);
+            applyDamage(u, burn.amount);
+          }
+          const res = kind === 'physical'
+            ? physicalDamage(e.stats.atk * mult, pct, u.stats.armor, e.stats.pen, e.stats.crit)
+            : magicDamage(e.stats.matk * mult, pct, u.stats.mr, e.stats.mpen, e.stats.crit);
+          const dealt = applyDamage(u, res.amount);
+          floatAt(u.gx, u.gy, `-${res.amount}`, '#EF4444', -26);
+          gainMana(u, MANA_ON_HIT_TAKEN);
+          if (u.hp <= 0) onUnitDown(u);
+          return dealt;
+        };
+
+        const healUnit = (healer: BattleUnit, target: BattleUnit, pctMatk: number, pctMaxHp = 0, pctMissing = 0) => {
+          if (target.hp <= 0) return;
+          const heal = healAmount(healer.stats.matk, pctMatk, target.maxHp, target.hp, pctMaxHp, pctMissing);
+          target.hp = Math.min(target.maxHp, target.hp + heal);
+          if (heal > 0) floatAt(target.gx, target.gy, `+${heal}`, '#4ADE80', -32);
+        };
+
+        const onEnemyKilled = (src: BattleUnit | null, e: BattleEnemy) => {
+          st.goldEarned += ENEMY_BY_ID[e.type].goldReward;
+          if (e.passive.deathStunAlliesSec) {
+            for (const o of st.enemies) {
+              if (o !== e && o.hp > 0 && Math.hypot(o.gx - e.gx, o.gy - e.gy) <= (e.passive.auraRadius ?? 3)) {
+                o.stunUntil = now + (e.passive.deathStunAlliesSec ?? 0.5);
+              }
+            }
+          }
+          if (src) {
+            const ps = src.passive;
+            if (ps.killHealPctMaxHp) healUnit(src, src, 0, ps.killHealPctMaxHp);
+            if (ps.killMoveBuffPct) { src.aspdBuffPct = Math.max(src.aspdBuffPct, ps.killMoveBuffPct); src.aspdBuffUntil = now + (ps.killMoveBuffSec ?? 2); }
+            if (ps.stealthSec) src.stealthUntil = now + ps.stealthSec;
+            if (ps.killDmgStackPct) src.killDmgBonusPct = Math.min(ps.killDmgStackMaxPct ?? 20, src.killDmgBonusPct + ps.killDmgStackPct);
+            if (ps.coinDropChance && Math.random() * 100 < ps.coinDropChance) {
+              st.coins.push({ gx: e.gx, gy: e.gy, value: 3 });
+            }
+          }
+          // Team Spirit room morale: any ally kill buffs the room
+          for (const u of st.units) {
+            if (u.hp > 0 && u.passive.killRoomDmgBuffPct) {
+              u.roomDmgBuffPct = u.passive.killRoomDmgBuffPct;
+              u.roomDmgStacks = Math.min(u.passive.killRoomDmgBuffStacks ?? 5, u.roomDmgStacks + 1);
+              u.roomDmgBuffUntil = now + (u.passive.killRoomDmgBuffSec ?? 5);
+            }
+          }
+        };
+
+        const onUnitDown = (u: BattleUnit) => {
+          if (u.passive.reviveOnce && !u.reviveUsed) {
+            u.reviveUsed = true;
+            u.hp = 1;
+            u.reviveAt = now + 3;
+            u.stealthUntil = now + 3;
+            floatAt(u.gx, u.gy, cLang === 'vi' ? 'CHÍN MẠNG!' : 'NINE LIVES!', '#4ADE80', -36);
+          }
+        };
+
+        const castSkill = (u: BattleUnit, target: BattleEnemy | null) => {
+          const sk = u.skill;
+          u.mana = 0;
+          u.stacks = 0;
+          sfx.skill();
+          const def = HERO_BY_ID[u.heroId];
+          const hName = u.heroId === 'office_cat' ? (cLang === 'vi' ? SHEET_PET.nameVi : SHEET_PET.nameEn) : cLang === 'vi' && def.nameVi ? def.nameVi : def.name;
+          const sName = SHEET_STAFF[u.heroId] || u.heroId === 'office_cat' ? skillName(sk.id, cLang) : (cLang === 'vi' ? def.skillNameVi : def.skillName);
+          propsRef.current.onSkillBanner(`${hName}: ${sName}!`);
+          const sp = gridToScreen(u.gx, u.gy);
+          st.rings.push({ x: sp.x, y: sp.y, r: 10, color: '#FACC15', age: 0 });
+          if (u.passive.empoweredNextPct) u.empoweredNext = true;
+
+          const aliveEnemies = st.enemies.filter((e) => e.hp > 0);
+          const aliveUnits = st.units.filter((x) => x.hp > 0);
+          const lowestAlly = [...aliveUnits].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+
+          if (sk.coins && sk.dmgPctAtk) {
+            for (let i = 0; i < sk.coins && aliveEnemies.length > 0; i++) {
+              const e = aliveEnemies[Math.floor(Math.random() * aliveEnemies.length)];
+              if (e.hp <= 0) continue;
+              e.coinHits += 1;
+              damageEnemy(u, e, sk.dmgPctAtk, 'physical');
+              if (sk.stunCoinThreshold && e.coinHits >= sk.stunCoinThreshold && sk.stunSec) {
+                e.stunUntil = now + sk.stunSec;
+                e.coinHits = 0;
+              }
+            }
+            return;
+          }
+          if (sk.healPctMatk || sk.healPctMaxHp || sk.healPctMissingHp) {
+            if (sk.radius) {
+              for (const a of aliveUnits) healUnit(u, a, sk.healPctMatk ?? 0, sk.healPctMaxHp ?? 0, sk.healPctMissingHp ?? 0);
+            } else if (lowestAlly) {
+              healUnit(u, lowestAlly, sk.healPctMatk ?? 0, sk.healPctMaxHp ?? 0, sk.healPctMissingHp ?? 0);
+            }
+          }
+          if (sk.shieldFlatBase || sk.shieldPctMaxHp) {
+            u.shield = Math.max(u.shield, shieldAmount(u.maxHp, u.baseHp, sk.shieldFlatBase ?? 0, sk.shieldPctMaxHp ?? 0));
+            u.shieldUntil = now + (sk.shieldSec ?? 4);
+            floatAt(u.gx, u.gy, cLang === 'vi' ? 'LÁ CHẮN!' : 'SHIELD!', '#E5E7EB', -34);
+          }
+          if (sk.selfAspdBuffPct) { u.aspdBuffPct = sk.selfAspdBuffPct; u.aspdBuffUntil = now + (sk.selfAspdBuffSec ?? 3); }
+          if (sk.durationSec && (sk.tickPctAtk || sk.tickPctMatk || sk.allyDmgBuffPct || sk.slowPct)) {
+            st.zones.push({
+              gx: target ? target.gx : u.gx, gy: target ? target.gy : u.gy,
+              radius: sk.radius ?? 2.2, until: now + sk.durationSec,
+              tickSec: sk.tickSec ?? 0.5, nextTick: now + (sk.tickSec ?? 0.5),
+              side: 'staff', tickPctAtk: sk.tickPctAtk ?? 0, tickPctMatk: sk.tickPctMatk ?? 0,
+              slowPct: sk.slowPct ?? 0, shredPct: sk.enemyArmorShredPct ?? 0,
+              pull: sk.id === 'paper_storm', sourceStats: u.stats, sourceUid: u.uid,
+              allyDmgBuffPct: sk.allyDmgBuffPct ?? 0, allyCritBuffPct: sk.allyCritBuffPct ?? 0,
+            });
+          }
+          if (sk.dmgPctAtk || sk.dmgPctMatk) {
+            const kind: 'physical' | 'magic' = sk.dmgPctMatk ? 'magic' : 'physical';
+            const pct = sk.dmgPctMatk ?? sk.dmgPctAtk ?? 100;
+            const hits = sk.hits ?? 1;
+            const targets = sk.radius && target
+              ? aliveEnemies.filter((e) => Math.hypot(e.gx - target.gx, e.gy - target.gy) <= (sk.radius ?? 0))
+              : target ? [target] : [];
+            for (const e of targets) {
+              for (let h = 0; h < hits; h++) {
+                if (e.hp <= 0) break;
+                const hpBefore = e.hp;
+                damageEnemy(u, e, pct * (h === hits - 1 && sk.lastHitMult ? sk.lastHitMult : 1), kind, sk.guaranteedCrit);
+                if (sk.stunSec && e.hp > 0) e.stunUntil = now + sk.stunSec;
+                if (sk.markDmgTakenPct && e.hp > 0) { e.markPct = sk.markDmgTakenPct; e.markUntil = now + (sk.markSec ?? 3); }
+                if (hpBefore > 0 && e.hp <= 0 && sk.manaRefundPctOnKill) {
+                  u.mana = Math.min(u.manaCap, u.mana + (u.manaCap * sk.manaRefundPctOnKill) / 100);
+                }
+              }
+            }
+          }
+        };
+
+        const castEnemySkill = (e: BattleEnemy) => {
+          const sk = e.skill;
+          e.mana = 0;
+          sfx.skill();
+          const targets = st.units.filter((u) => u.hp > 0);
+          if (targets.length === 0) return;
+          // densest cluster center
+          let cx = targets[0].gx, cy = targets[0].gy, best = -1;
+          for (const t of targets) {
+            const n = targets.filter((o) => Math.hypot(o.gx - t.gx, o.gy - t.gy) <= (sk.radius ?? 2)).length;
+            if (n > best) { best = n; cx = t.gx; cy = t.gy; }
+          }
+          if (sk.dmgPctAtk) {
+            for (const u of targets) {
+              if (Math.hypot(u.gx - cx, u.gy - cy) <= (sk.radius ?? 2)) {
+                damageUnit(e, u, sk.dmgPctAtk, 'physical');
+                if (sk.stunSec && u.hp > 0) u.stunUntil = now + sk.stunSec;
+              }
+            }
+          }
+          if (sk.durationSec) {
+            st.zones.push({
+              gx: cx, gy: cy, radius: sk.radius ?? 1.8, until: now + sk.durationSec,
+              tickSec: sk.tickSec ?? 0.5, nextTick: now + (sk.tickSec ?? 0.5),
+              side: 'enemy', tickPctAtk: sk.tickPctAtk ?? 0, tickPctMatk: sk.tickPctMatk ?? 0,
+              slowPct: 0, shredPct: 0, pull: sk.id === 'shredder_vortex',
+              sourceStats: e.stats, sourceUid: e.uid, allyDmgBuffPct: 0, allyCritBuffPct: 0,
+            });
+          }
+          floatAt(cx, cy, cLang === 'vi' ? 'ĐẶC KỸ!' : 'SPECIAL!', '#F87171', -40);
+        };
+
+        // --- waves ---
         if (!arenaMode && st.waveIdx < curWaves.length) {
           st.waveTimer -= dt;
           if (st.waveTimer <= 0) {
@@ -324,43 +666,29 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
             st.waveIdx += 1;
             propsRef.current.onWaveProgress(st.waveIdx, curWaves.length);
             st.waveTimer = wave.delaySec;
-
-            // Reset mana & stacks at wave start
-            for (const u of st.units) {
-              u.mana = 0;
-              u.stacks = 0;
-            }
-
+            for (const u of st.units) { u.mana = 0; u.stacks = 0; u.hitStacks = 0; }
             let idx = 0;
             for (const group of wave.enemies) {
               const def = ENEMY_BY_ID[group.type];
-              const eStats = getEnemyStats(
-                def.baseHp,
-                def.baseAtk,
-                curLv,
-                curCountry,
-                def.isElite,
-                def.isBoss
-              );
+              const eStats = getEnemyFullStats(group.type, def.baseHp, def.baseAtk, curLv, curCountry, def.isElite, def.isBoss);
+              const sheetE = SHEET_ENEMIES[group.type];
               for (let c = 0; c < group.count; c++) {
                 const isTunnel = group.type === 'tunnel_auditor';
                 const sx = isTunnel ? 1.8 : 3.2;
                 const sy = isTunnel ? (idx % 2 === 0 ? 1 : -1) * 1.1 : -2.2 + (idx % 5) * 1.1;
                 st.enemies.push({
                   uid: `e_${st.waveIdx}_${idx}_${Math.random()}`,
-                  type: group.type,
-                  gx: sx,
-                  gy: sy,
-                  hp: eStats.hp,
-                  maxHp: eStats.hp,
-                  atk: eStats.atk,
-                  speed: def.speed,
-                  range: def.range,
-                  cooldown: 0.3,
-                  buffed: false,
-                  slowUntil: 0,
-                  isBoss: Boolean(def.isBoss),
-                  bossPhase: 1,
+                  type: group.type, gx: sx, gy: sy,
+                  hp: eStats.hp, maxHp: eStats.hp, stats: eStats,
+                  skill: sheetE ? sheetE.skill : { id: 'none' },
+                  passive: sheetE ? sheetE.passive : { id: 'none' },
+                  mana: 0, manaCap: eStats.manaCap, cooldown: 0.3, buffed: false,
+                  slowUntil: 0, slowPct: 0, stunUntil: 0,
+                  isBoss: Boolean(def.isBoss), bossPhase: 1, phaseDmgPct: 0,
+                  marks: 0, bugs: 0, coinHits: 0, markUntil: 0, markPct: 0,
+                  shredUntil: 0, shredPct: 0,
+                  stealthUntil: sheetE?.passive.stealthEntrySec ? now + sheetE.passive.stealthEntrySec : 0,
+                  firstHitDone: !sheetE?.passive.firstHitMult, hitCount: 0, stunImmuneUntil: 0,
                 });
                 idx++;
               }
@@ -368,233 +696,249 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
           }
         }
 
+        // --- zones tick ---
+        for (const z of st.zones) {
+          if (now >= z.until) continue;
+          if (z.pull) {
+            const victims = z.side === 'staff' ? st.enemies.filter((e) => e.hp > 0) : st.units.filter((u) => u.hp > 0);
+            for (const v of victims) {
+              const d = Math.hypot(z.gx - v.gx, z.gy - v.gy);
+              if (d > 0.3 && d <= z.radius + 0.6) {
+                v.gx += ((z.gx - v.gx) / d) * 1.1 * dt;
+                v.gy += ((z.gy - v.gy) / d) * 1.1 * dt;
+              }
+            }
+          }
+          if (now >= z.nextTick) {
+            z.nextTick = now + z.tickSec;
+            if (z.side === 'staff') {
+              const src = st.units.find((u) => u.uid === z.sourceUid);
+              for (const e of st.enemies) {
+                if (e.hp <= 0 || Math.hypot(z.gx - e.gx, z.gy - e.gy) > z.radius) continue;
+                if (z.shredPct) { e.shredPct = z.shredPct; e.shredUntil = now + z.tickSec + 0.1; }
+                if (src && z.tickPctAtk) damageEnemy(src, e, z.tickPctAtk, 'physical');
+                if (src && z.tickPctMatk) damageEnemy(src, e, z.tickPctMatk, 'magic');
+                if (z.slowPct) { e.slowPct = z.slowPct; e.slowUntil = now + z.tickSec + 0.1; }
+                if (src && src.passive.markStacks) {
+                  e.marks = Math.min(src.passive.markStacks, e.marks + 1);
+                }
+              }
+            } else {
+              const srcE = st.enemies.find((e) => e.uid === z.sourceUid);
+              for (const u of st.units) {
+                if (u.hp <= 0 || Math.hypot(z.gx - u.gx, z.gy - u.gy) > z.radius) continue;
+                if (srcE && z.tickPctAtk) damageUnit(srcE, u, z.tickPctAtk, 'physical');
+                if (srcE && z.tickPctMatk) damageUnit(srcE, u, z.tickPctMatk, 'magic');
+              }
+            }
+          }
+        }
+        st.zones = st.zones.filter((z) => now < z.until);
+
+        // --- enemies act ---
         const robots = st.enemies.filter((e) => e.type === 'audit_robot' && e.hp > 0);
         for (const e of st.enemies) {
           if (e.hp <= 0) continue;
-          e.buffed = robots.some((r) => Math.hypot(r.gx - e.gx, r.gy - e.gy) <= 3.0);
+          e.buffed = robots.some((r) => r !== e && Math.hypot(r.gx - e.gx, r.gy - e.gy) <= (r.passive.auraRadius ?? 3));
+          gainMana(e, MANA_REGEN_PER_SEC * dt);
+          if (e.skill.id !== 'none' && e.mana >= e.stats.manaCap) castEnemySkill(e);
 
-          if (e.isBoss && e.hp / e.maxHp < 0.66 && e.bossPhase === 1) {
-            e.bossPhase = 2;
-            propsRef.current.onSkillBanner(
-              propsRef.current.lang === 'vi'
-                ? 'TRÙM GIAI ĐOẠN 2: THANH TRA TOÀN DIỆN!'
-                : 'BOSS PHASE 2: AUDIT SURGE!'
-            );
-          } else if (e.isBoss && e.hp / e.maxHp < 0.33 && e.bossPhase === 2) {
-            e.bossPhase = 3;
-            propsRef.current.onSkillBanner(
-              propsRef.current.lang === 'vi'
-                ? 'TRÙM GIAI ĐOẠN 3: ĐÁNH GIÁ CHUNG CUỘC!'
-                : 'BOSS PHASE 3: FINAL ASSESSMENT!'
-            );
-          }
-
-          let nearestUnit: BattleUnit | null = null;
-          let minD = 999;
-          for (const u of st.units) {
-            if (u.hp <= 0) continue;
-            const d = Math.hypot(u.gx - e.gx, u.gy - e.gy);
-            if (d < minD) {
-              minD = d;
-              nearestUnit = u;
+          if (e.isBoss && e.passive.bossPhaseHpStepPct) {
+            const lostSteps = Math.floor((1 - e.hp / e.maxHp) / ((e.passive.bossPhaseHpStepPct ?? 20) / 100));
+            if (lostSteps > e.bossPhase - 1) {
+              e.bossPhase = lostSteps + 1;
+              e.phaseDmgPct = lostSteps * (e.passive.bossPhaseDmgPct ?? 10);
+              propsRef.current.onSkillBanner(cLang === 'vi' ? 'UY QUYỀN: GỌI THÊM LÍNH!' : 'AUTHORITY: REINFORCEMENTS!');
+              const def = ENEMY_BY_ID['tax_officer'];
+              const eStats = getEnemyFullStats('tax_officer', def.baseHp, def.baseAtk, curLv, curCountry, false, false);
+              for (let i = 0; i < (e.passive.bossSummonCount ?? 2); i++) {
+                st.enemies.push({
+                  uid: `sum_${now}_${i}_${Math.random()}`, type: 'tax_officer', gx: e.gx + 0.4, gy: e.gy + (i === 0 ? 0.5 : -0.5),
+                  hp: eStats.hp, maxHp: eStats.hp, stats: eStats,
+                  skill: { id: 'none' }, passive: { id: 'none' },
+                  mana: 0, manaCap: eStats.manaCap, cooldown: 0.3, buffed: false, slowUntil: 0, slowPct: 0, stunUntil: 0,
+                  isBoss: false, bossPhase: 1, phaseDmgPct: 0, marks: 0, bugs: 0, coinHits: 0,
+                  markUntil: 0, markPct: 0, shredUntil: 0, shredPct: 0, stealthUntil: 0,
+                  firstHitDone: true, hitCount: 0, stunImmuneUntil: 0,
+                });
+              }
             }
           }
 
-          const targetGx = nearestUnit ? nearestUnit.gx : -2.5;
-          const targetGy = nearestUnit ? nearestUnit.gy : 0;
+          if (now < e.stunUntil) continue;
+          const targetUnit = pickEnemyTarget(st.units, e.gx, e.gy, now);
+          const targetGx = targetUnit ? targetUnit.gx : -2.5;
+          const targetGy = targetUnit ? targetUnit.gy : 0;
           const dist = Math.hypot(targetGx - e.gx, targetGy - e.gy);
-          const slowMult = st.elapsed < e.slowUntil ? 0.65 : 1;
-          const effSpeed = e.speed * (e.buffed ? 1.3 : 1) * slowMult;
-
-          if (dist > e.range) {
+          const slowMult = now < e.slowUntil ? 1 - e.slowPct / 100 : 1;
+          const effSpeed = e.stats.moveSpeed * 0.3 * (e.buffed ? 1 + (e.passive.auraAspdPct ?? 15) / 100 : 1) * slowMult;
+          if (dist > e.stats.range * 0.55) {
             e.gx += ((targetGx - e.gx) / dist) * effSpeed * dt;
             e.gy += ((targetGy - e.gy) / dist) * effSpeed * dt;
           } else {
-            e.cooldown -= dt;
+            e.cooldown -= dt * (e.buffed ? 1 + (e.passive.auraAspdPct ?? 15) / 100 : 1);
             if (e.cooldown <= 0) {
-              e.cooldown = e.buffed ? 0.85 : 1.15;
-              const dmg = Math.round(e.atk * (e.buffed ? 1.25 : 1));
-              if (nearestUnit) {
-                let rem = dmg;
-                if (nearestUnit.shield > 0) {
-                  const absorbed = Math.min(nearestUnit.shield, rem);
-                  nearestUnit.shield -= absorbed;
-                  rem -= absorbed;
+              e.cooldown = 1 / e.stats.aspd;
+              e.hitCount += 1;
+              if (targetUnit) {
+                const kind: 'physical' | 'magic' = e.stats.matk > e.stats.atk ? 'magic' : 'physical';
+                damageUnit(e, targetUnit, 100, kind);
+                if (e.passive.basicSlowPct && targetUnit.hp > 0) {
+                  targetUnit.slowPct = e.passive.basicSlowPct;
+                  targetUnit.slowUntil = now + (e.passive.basicSlowSec ?? 1);
                 }
-                nearestUnit.hp -= rem;
-                nearestUnit.mana = Math.min(100, nearestUnit.mana + 10);
-                if (e.type === 'red_tape_officer') {
-                  nearestUnit.boundUntil = st.elapsed + 2.5;
-                }
-                const up = gridToScreen(nearestUnit.gx, nearestUnit.gy);
-                st.floats.push({ x: up.x, y: up.y - 26, text: `-${dmg}`, color: '#EF4444', age: 0 });
+                if (e.type === 'red_tape_officer') targetUnit.boundUntil = now + 2.5;
               } else {
+                const dmg = Math.round(e.stats.atk * (1 + e.phaseDmgPct / 100));
                 st.bossHp -= dmg;
-                const bp = gridToScreen(-2.5, 0);
-                st.floats.push({ x: bp.x, y: bp.y - 36, text: `-${dmg}`, color: '#EF4444', age: 0 });
+                floatAt(-2.5, 0, `-${dmg}`, '#EF4444', -36);
               }
             }
           }
         }
 
+        // --- units act ---
         for (const u of st.units) {
           if (u.hp <= 0) continue;
-          const def = HERO_BY_ID[u.heroId];
-          u.mana = Math.min(100, u.mana + dt * 6);
+          if (u.reviveAt > 0 && now >= u.reviveAt) { u.hp = u.maxHp; u.reviveAt = 0; }
+          if (u.shield > 0 && now >= u.shieldUntil) u.shield = 0;
+          gainMana(u, MANA_REGEN_PER_SEC * dt);
+          const ps = u.passive;
 
-          let target: BattleEnemy | null = null;
-          let bestDist = 999;
-          for (const e of st.enemies) {
-            if (e.hp <= 0) continue;
-            const d = Math.hypot(e.gx - u.gx, e.gy - u.gy);
-            if (def.role === 'assassin') {
-              if (!target || e.hp < target.hp) {
-                target = e;
-                bestDist = d;
+          // interval passives
+          if (ps.intervalSec) {
+            u.passiveTimer += dt;
+            if (u.passiveTimer >= ps.intervalSec) {
+              u.passiveTimer = 0;
+              if (ps.shieldPctMaxHp) {
+                u.shield = Math.max(u.shield, shieldAmount(u.maxHp, u.baseHp, 0, ps.shieldPctMaxHp));
+                u.shieldUntil = now + ps.intervalSec;
               }
-            } else if (d < bestDist) {
-              bestDist = d;
-              target = e;
+              if (ps.aspdBuffPct) { u.aspdBuffPct = ps.aspdBuffPct; u.aspdBuffUntil = now + (ps.aspdBuffSec ?? 3); }
+              if (ps.healPctMaxHp) healUnit(u, u, 0, ps.healPctMaxHp);
+              if (ps.armorShredPct) {
+                const top = st.enemies.filter((e) => e.hp > 0).sort((a, b) => b.hp - a.hp)[0];
+                if (top) { top.shredPct = ps.armorShredPct; top.shredUntil = now + (ps.armorShredSec ?? 3); }
+              }
             }
           }
+          if (ps.allyRegenPctMaxHpPerSec) {
+            for (const a of st.units) {
+              if (a.hp > 0 && a.hp < a.maxHp) a.hp = Math.min(a.maxHp, a.hp + (a.maxHp * ps.allyRegenPctMaxHpPerSec * dt) / 100);
+            }
+          }
+          if (now < u.stunUntil) continue;
+
+          const target = pickStaffTarget(st.enemies, u.role, u.gx, u.gy, now);
+          if (target && u.targetUid && target.uid !== u.targetUid && ps.hitAspdStackPct) u.hitStacks = 0;
+          if (target) u.targetUid = target.uid;
 
           if (target) {
-            if (def.role === 'tank' && bestDist > u.range && bestDist < 2.8) {
-              u.gx += ((target.gx - u.gx) / bestDist) * 0.9 * dt;
-              u.gy += ((target.gy - u.gy) / bestDist) * 0.9 * dt;
-            } else if (
-              (def.role === 'assassin' || def.role === 'brawler') &&
-              bestDist > u.range &&
-              bestDist < 3.6
-            ) {
-              const spd = def.role === 'assassin' ? 1.5 : 1.0;
+            const bestDist = Math.hypot(target.gx - u.gx, target.gy - u.gy);
+            const reach = u.stats.range * 0.55;
+            if ((u.role === 'tank' || u.role === 'assassin' || u.role === 'brawler') && bestDist > reach && bestDist < 3.6) {
+              const spd = u.stats.moveSpeed * 0.3;
               u.gx += ((target.gx - u.gx) / bestDist) * spd * dt;
               u.gy += ((target.gy - u.gy) / bestDist) * spd * dt;
             }
           }
 
-          const bindFactor = st.elapsed < u.boundUntil ? 0.55 : 1;
-          u.cooldown -= dt * bindFactor;
+          u.cooldown -= dt;
+          const manaFull = u.mana >= u.manaCap;
+          const stackReady = u.skill.stacksToCast ? u.stacks >= u.skill.stacksToCast : false;
+          if ((manaFull || stackReady) && target) {
+            castSkill(u, target);
+            u.cooldown = 1 / unitAspd(u);
+            continue;
+          }
+          if (!target) continue;
+          const distNow = Math.hypot(target.gx - u.gx, target.gy - u.gy);
+          if (distNow > u.stats.range * 0.55 + 0.35 || u.cooldown > 0) continue;
+          u.cooldown = 1 / unitAspd(u);
+          u.isAttackingUntil = now + 0.18;
+          u.hitCount += 1;
+          u.stacks += 1;
 
-          if (target && bestDist <= u.range + 0.35 && u.cooldown <= 0) {
-            u.cooldown = 1 / u.aspd;
-            u.isAttackingUntil = st.elapsed + 0.18;
+          // support basic: heal most-wounded ally when someone is hurt
+          const hurtAlly = st.units.filter((x) => x.hp > 0 && x.hp < x.maxHp * 0.92).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+          if (ps.basicHealPctMatk && hurtAlly) {
+            healUnit(u, hurtAlly, ps.basicHealPctMatk);
+            gainMana(u, MANA_ON_HIT_DEALT);
+            continue;
+          }
 
-            if (u.mana >= 100) {
-              u.mana = 0;
-              sfx.skill();
-              const cLang = propsRef.current.lang;
-              const anyDef = def as any;
-              const hName = cLang === 'vi' && anyDef.nameVi ? anyDef.nameVi : def.name;
-              const sName = cLang === 'vi' && anyDef.skillNameVi ? anyDef.skillNameVi : anyDef.skillName;
-              propsRef.current.onSkillBanner(`${hName}: ${sName}!`);
-              const sp = gridToScreen(u.gx, u.gy);
-              st.rings.push({ x: sp.x, y: sp.y, r: 10, color: '#FACC15', age: 0 });
+          let pct = 100;
+          let kind: 'physical' | 'magic' = u.stats.matk > u.stats.atk && (u.role === 'mage' || ps.basicMagic) ? 'magic' : 'physical';
+          if (ps.basicDmgPctMatk && u.role === 'support') { kind = 'magic'; pct = ps.basicDmgPctMatk; }
+          let guaranteedCrit = false;
+          if (ps.everyNthHitN && u.hitCount % ps.everyNthHitN === 0) {
+            pct *= ps.everyNthHitMult ?? 2;
+            target.gx = Math.min(3.4, target.gx + 0.35);
+          }
+          if (ps.executeBonusPct && target.hp / target.maxHp < (ps.executeThresholdPct ?? 30) / 100) pct *= 1 + ps.executeBonusPct / 100;
+          if (ps.stackDmgPct) pct *= 1 + (ps.stackDmgPct * Math.min(ps.stackMax ?? 5, u.stacks - 1)) / 100;
+          if (ps.stackDashPctAtk && u.stacks > (ps.stackMax ?? 5)) { pct = ps.stackDashPctAtk; u.stacks = 0; }
+          if (u.empoweredNext) { pct *= 1 + (ps.empoweredNextPct ?? 80) / 100; u.empoweredNext = false; healUnit(u, u, 0, ps.empoweredHealPctMaxHp ?? 0); }
+          if (ps.behindBonusPct) pct *= 1 + ps.behindBonusPct / 100;
+          if (u.stacks >= 5 && !u.skill.stacksToCast && !ps.stackDmgPct) { pct *= 2; guaranteedCrit = true; u.stacks = 0; }
 
-              if (def.role === 'support') {
-                const hurt = [...st.units]
-                  .filter((x) => x.hp > 0)
-                  .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
-                if (hurt) {
-                  const heal = Math.round(hurt.maxHp * 0.24);
-                  hurt.hp = Math.min(hurt.maxHp, hurt.hp + heal);
-                  const hpP = gridToScreen(hurt.gx, hurt.gy);
-                  st.floats.push({ x: hpP.x, y: hpP.y - 32, text: `+${heal}`, color: '#38B24D', age: 0 });
-                }
-                for (const e of st.enemies) {
-                  if (Math.hypot(e.gx - u.gx, e.gy - u.gy) <= 3.2) {
-                    e.slowUntil = st.elapsed + 3.0;
-                  }
-                }
-              } else if (def.role === 'tank') {
-                u.shield = Math.round(u.maxHp * 0.4);
-                const tp = gridToScreen(u.gx, u.gy);
-                st.floats.push({
-                  x: tp.x,
-                  y: tp.y - 34,
-                  text: cLang === 'vi' ? 'LÁ CHẮN!' : 'SHIELD!',
-                  color: '#38BDF8',
-                  age: 0,
-                });
-              } else if (def.role === 'mage') {
-                for (const e of st.enemies) {
-                  if (Math.hypot(e.gx - target.gx, e.gy - target.gy) <= 2.2) {
-                    const dmg = Math.round(u.atk * 1.9);
-                    e.hp -= dmg;
-                    const ep = gridToScreen(e.gx, e.gy);
-                    st.floats.push({ x: ep.x, y: ep.y - 32, text: `-${dmg}`, color: '#A855F7', age: 0 });
-                  }
-                }
-              } else {
-                const mult = def.role === 'assassin' ? 2.6 : 2.1;
-                const dmg = Math.round(u.atk * mult);
-                target.hp -= dmg;
-                const ep = gridToScreen(target.gx, target.gy);
-                st.floats.push({ x: ep.x, y: ep.y - 34, text: `-${dmg}!`, color: '#FACC15', age: 0 });
-              }
-            } else {
-              u.stacks += 1;
-              let empowered = false;
-              if (u.stacks >= 5) {
-                empowered = true;
-                u.stacks = 0;
-              }
-              const isCrit = empowered || Math.random() < u.crit;
-              let dmg = Math.round(u.atk * (empowered ? 2.0 : isCrit ? 1.65 : 1));
-              if (target.type === 'copycat_auditor' && def.role === 'marksman') {
-                const refl = Math.round(dmg * 0.35);
-                u.hp -= refl;
-                dmg = Math.round(dmg * 0.65);
-              }
-              target.hp -= dmg;
-              u.mana = Math.min(100, u.mana + 16);
-              sfx.hit();
-
-              const sp = gridToScreen(u.gx, u.gy);
-              const ep = gridToScreen(target.gx, target.gy);
-              if (def.role === 'marksman' || def.role === 'mage' || def.role === 'support') {
-                st.projectiles.push({
-                  x: sp.x,
-                  y: sp.y - 18,
-                  tx: ep.x,
-                  ty: ep.y - 16,
-                  p: 0,
-                  color: def.role === 'mage' ? '#A855F7' : def.role === 'support' ? '#38B24D' : '#F8FAFC',
-                });
-              }
-              st.floats.push({
-                x: ep.x,
-                y: ep.y - 30,
-                text: empowered ? `-${dmg}★` : isCrit ? `-${dmg}!` : `-${dmg}`,
-                color: empowered ? '#F97316' : isCrit ? '#FACC15' : '#FFFFFF',
-                age: 0,
-              });
+          const hpBefore = target.hp;
+          if (target.type === 'copycat_auditor' && u.role === 'marksman') {
+            const refl = Math.round(u.stats.atk * 0.35);
+            applyDamage(u, refl);
+            pct *= 0.65;
+          }
+          damageEnemy(u, target, pct, kind, guaranteedCrit);
+          sfx.hit();
+          if (ps.hitAspdStackPct) u.hitStacks = Math.min(ps.hitAspdStackMax ?? 5, u.hitStacks + 1);
+          if (ps.bouncePct && target.hp >= 0) {
+            const other = st.enemies.filter((e) => e.hp > 0 && e !== target).sort((a, b) => Math.hypot(a.gx - target.gx, a.gy - target.gy) - Math.hypot(b.gx - target.gx, b.gy - target.gy))[0];
+            if (other) damageEnemy(u, other, ps.bouncePct, 'physical');
+          }
+          if (ps.markStacks && target.hp > 0) {
+            target.marks += 1;
+            if (target.marks >= ps.markStacks) {
+              target.marks = 0;
+              damageEnemy(u, target, ps.markDetonatePctAtk ?? 120, 'physical');
+              if (target.hp > 0) { target.slowPct = ps.markSlowPct ?? 20; target.slowUntil = now + (ps.markSlowSec ?? 1); }
             }
           }
+          if (ps.bugStacks && target.hp > 0) {
+            target.bugs += 1;
+            if (target.bugs >= ps.bugStacks) {
+              target.bugs = 0;
+              target.stunUntil = now + (ps.bugStunSec ?? 0.4);
+              damageEnemy(u, target, ps.bugDmgPctMatk ?? 100, 'magic');
+            }
+          }
+          if (ps.markDmgTakenPct && target.hp > 0) { target.markPct = ps.markDmgTakenPct; target.markUntil = now + (ps.markSec ?? 3); }
+          if (ps.basicStunSec && target.hp > 0 && now >= target.stunImmuneUntil) {
+            target.stunUntil = now + ps.basicStunSec;
+            target.stunImmuneUntil = now + 2;
+          }
+          if (u.role === 'marksman' || u.role === 'mage' || u.role === 'support') {
+            const sp = gridToScreen(u.gx, u.gy);
+            const ep = gridToScreen(target.gx, target.gy);
+            st.projectiles.push({ x: sp.x, y: sp.y - 18, tx: ep.x, ty: ep.y - 16, p: 0, color: kind === 'magic' ? '#C084FC' : u.role === 'support' ? '#4ADE80' : '#F8FAFC' });
+          }
+          void hpBefore;
         }
 
-        st.enemies = st.enemies.filter((e) => {
-          if (e.hp <= 0) {
-            st.goldEarned += ENEMY_BY_ID[e.type].goldReward;
-            return false;
+        // coins on the field: cat collects, others auto-collect slowly
+        for (const c of st.coins) {
+          const cat = st.units.find((u) => u.heroId === 'office_cat' && u.hp > 0);
+          if (cat) {
+            const low = st.units.filter((x) => x.hp > 0).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+            if (low) healUnit(cat, low, 0, 1);
           }
-          return true;
-        });
+          st.goldEarned += c.value;
+        }
+        st.coins = [];
 
-        st.projectiles = st.projectiles.filter((pr) => {
-          pr.p += dt * 5;
-          return pr.p < 1;
-        });
-        st.floats = st.floats.filter((ft) => {
-          ft.age += dt;
-          ft.y -= dt * 24;
-          return ft.age < 0.85;
-        });
-        st.rings = st.rings.filter((rg) => {
-          rg.age += dt;
-          rg.r += dt * 75;
-          return rg.age < 0.45;
-        });
+        st.enemies = st.enemies.filter((e) => e.hp > 0);
+        st.projectiles = st.projectiles.filter((pr) => { pr.p += dt * 5; return pr.p < 1; });
+        st.floats = st.floats.filter((ft) => { ft.age += dt; ft.y -= dt * 24; return ft.age < 0.85; });
+        st.rings = st.rings.filter((rg) => { rg.age += dt; rg.r += dt * 75; return rg.age < 0.45; });
 
         const aliveUnits = st.units.some((u) => u.hp > 0);
         const wavesDone = arenaMode || st.waveIdx >= curWaves.length;
@@ -693,12 +1037,13 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
         for (const u of st.units) {
           if (u.hp <= 0) continue;
           const hero = HERO_BY_ID[u.heroId];
+          const appearance = hero ? hero.appearance : { skin: '#F5C542', hair: '#F5C542', hairStyle: 'cat', shirt: '#F5C542', pants: '#F5C542', accessory: 'none' };
           drawList.push({
             depth: u.gx + u.gy,
             draw: () =>
-              drawHeroStanding(ctx, u.gx, u.gy, hero.appearance, timeSec, {
+              drawHeroStanding(ctx, u.gx, u.gy, appearance as any, timeSec, {
                 hpRatio: u.hp / u.maxHp,
-                manaRatio: u.mana / 100,
+                manaRatio: u.manaCap > 0 ? u.mana / u.manaCap : 0,
                 stacks: u.stacks,
                 isAttacking: st.elapsed < u.isAttackingUntil,
                 dir: resolveArenaFacing(u.heroId).dir,
