@@ -460,7 +460,16 @@ function rotatedPart(
     w, h
   );
   // Crop to content bbox so blits don't pay for transparent corners.
-  const data = cctx.getImageData(0, 0, diag, diag).data;
+  // file:// demos taint the canvas (getImageData throws) — skip the
+  // crop there and blit the full rotated canvas instead.
+  let data: Uint8ClampedArray;
+  try {
+    data = cctx.getImageData(0, 0, diag, diag).data;
+  } catch {
+    const entry = { canvas: c, cx: diag / 2, cy: diag / 2 };
+    rotatedCache.set(key, entry);
+    return entry;
+  }
   let minX = diag, minY = diag, maxX = -1, maxY = -1;
   for (let yy = 0; yy < diag; yy++) {
     for (let xx = 0; xx < diag; xx++) {

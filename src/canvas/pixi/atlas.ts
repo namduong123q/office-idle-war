@@ -25,6 +25,26 @@ function absorb(sheet: Spritesheet): void {
 }
 
 async function doLoad(): Promise<void> {
+  // Offline demo packaging (file://): fetch is blocked, so the demo
+  // build embeds atlas pages as data URIs on window.__EMBEDDED_ATLAS__.
+  const embedded = (globalThis as unknown as {
+    __EMBEDDED_ATLAS__?: Array<{ json: unknown; image: string }>;
+  }).__EMBEDDED_ATLAS__;
+  if (embedded && embedded.length > 0) {
+    for (const page of embedded) {
+      // Assets.load awaits the image decode; Texture.from would hand
+      // Spritesheet an unloaded texture and parse() would fail.
+      const texture = (await Assets.load(page.image)) as Texture;
+      const sheet = new Spritesheet(
+        texture,
+        page.json as ConstructorParameters<typeof Spritesheet>[1],
+      );
+      await sheet.parse();
+      absorb(sheet);
+    }
+    loaded = true;
+    return;
+  }
   // Load every page explicitly via the build manifest. (Relying on
   // related_multi_packs merging proved build-dependent: the returned
   // Spritesheet exposed page 0 only, silently dropping the rest.)

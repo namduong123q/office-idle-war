@@ -289,7 +289,7 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
   if (step === 'setup') {
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#090410]/95 p-4">
-        <div className="w-full max-w-md max-h-[94dvh] overflow-y-auto parchment-scroll panel-angular p-4 sm:p-5 space-y-4">
+        <div className="w-full max-w-md max-h-[94dvh] overflow-y-auto parchment-scroll panel-angular p-3 sm:p-4 space-y-2.5">
           <h2 className="font-display font-extrabold text-2xl text-[#FFD23F] text-stroke-dark">
             {t(lang, 'managerSetupTitle')}
           </h2>
@@ -303,7 +303,7 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
               maxLength={18}
               value={managerName}
               onChange={(e) => setManagerName(e.target.value)}
-              className="w-full px-3 py-2 bg-[#0C0514] border-[2.5px] border-[#09040F] text-[#FFD23F] font-display font-extrabold text-[36px] outline-none focus:border-[#FFB703]"
+              className="w-full px-3 py-1.5 bg-[#0C0514] border-[2.5px] border-[#09040F] text-[#FFD23F] font-display font-extrabold text-[28px] outline-none focus:border-[#FFB703]"
             />
           </div>
 
@@ -333,7 +333,7 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
               if (!state.introSeen) setStep('intro');
               else onReadyToPlay();
             }}
-            className="w-full py-3 text-[36px]"
+            className="w-full py-2 text-[28px] sticky bottom-0"
           >
             {t(lang, 'startCareerBtn')}
           </TactileButton>

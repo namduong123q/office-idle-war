@@ -857,6 +857,37 @@ for (const c of COUNTRIES) {
   b.heroLevels = b.heroLevels ?? {};
   b.levelShardsSpent = b.levelShardsSpent ?? {};
 }
+// --- Roster sanitize: drop owned heroes whose id no longer exists in
+// HERO_BY_ID (old saves from before roster renames, beyond the id
+// migration map above). Without this, battle prep / arena renderers
+// read .appearance of undefined and black-screen.
+const sanitizeOwned = (rec: Record<string, OwnedHero> | undefined) => {
+  if (!rec) return rec;
+  const out: Record<string, OwnedHero> = {};
+  for (const [id, o] of Object.entries(rec)) {
+    if (HERO_BY_ID[id] && o && HERO_BY_ID[o.heroId]) out[id] = o;
+  }
+  return out;
+};
+const sanitizeLevels = (rec: Record<string, number> | undefined) => {
+  if (!rec) return rec;
+  const out: Record<string, number> = {};
+  for (const [id, v] of Object.entries(rec)) if (HERO_BY_ID[id]) out[id] = v;
+  return out;
+};
+parsed.ownedHeroes = sanitizeOwned(parsed.ownedHeroes) ?? parsed.ownedHeroes;
+for (const c of COUNTRIES) {
+  const b = branches[c.id] as CountryBranchState;
+  b.heroLevels = sanitizeLevels(b.heroLevels) ?? b.heroLevels;
+  b.levelShardsSpent = sanitizeLevels(b.levelShardsSpent) ?? b.levelShardsSpent;
+  const snap = (b as unknown as { snap?: { ownedHeroes?: Record<string, OwnedHero> } }).snap;
+  if (snap?.ownedHeroes) {
+    snap.ownedHeroes = sanitizeOwned(snap.ownedHeroes) ?? snap.ownedHeroes;
+  }
+}
+if (parsed.heroShards) {
+  parsed.heroShards = sanitizeLevels(parsed.heroShards) ?? parsed.heroShards;
+}
 // --- Prestige weekly rollover: last week's reward arrives by mail ---
 let prestigeWeekly = parsed.prestigeWeekly ?? 0;
 let prestigeWeekKey = parsed.prestigeWeekKey ?? mondayWeekKey(nowTs);

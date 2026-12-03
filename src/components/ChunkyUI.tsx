@@ -830,6 +830,17 @@ export const HeroPixelPortrait: React.FC<{
   isNew?: boolean;
   goldGlow?: boolean;
 }> = ({ hero, size = 56, locked = false, isNew = false, goldGlow = false }) => {
+  // Defensive: stale saves / data gaps must never black-screen the UI.
+  if (!hero || !hero.appearance) {
+    return (
+      <div
+        style={{ width: size, height: size }}
+        className="relative border-[2.5px] border-[#09040F] rounded-[12px] bg-[#160D24] flex items-center justify-center shrink-0"
+      >
+        <span className="font-display font-extrabold text-[#8B7BB8]" style={{ fontSize: size * 0.4 }}>?</span>
+      </div>
+    );
+  }
   const a = hero.appearance;
   const rar = RARITY_LABELS[hero.rarity];
   const isHighTier = goldGlow || hero.rarity === 'legendary' || hero.rarity === 'heroic';
