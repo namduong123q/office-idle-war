@@ -459,7 +459,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                     { icon: 'power', label: t(lang, 'powerWord'), val: stats.power, col: 'text-[#C084FC]' },
                   ];
                   return cells.map((s) => (
-                    <div key={s.label} className="bg-[#12081F] border border-[#09040F] rounded-[8px] p-2 flex flex-col items-center gap-0.5" title={s.label} aria-label={s.label}>
+                    <div key={s.label} className="bg-[#12081F] border border-[#09040F] p-2 flex flex-col items-center gap-0.5" title={s.label} aria-label={s.label}>
                       <GameIcon name={s.icon} className="w-7 h-7" />
                       <div className={`font-display font-extrabold text-[26px] leading-none ${s.col} tabular-nums`}>
                         {s.val}
@@ -471,7 +471,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
 
               {/* Skill & Dual Passives */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[24px]">
-                <div className="bg-[#12081F] border border-[#09040F] rounded-[8px] p-2.5 space-y-1">
+                <div className="bg-[#12081F] border border-[#09040F] p-2.5 space-y-1">
                   <div className="font-display font-extrabold text-[#FFD23F] flex items-center gap-1">
                     <Swords className="w-3.5 h-3.5" />
                     {t(lang, 'activeSkillLabel')}: {lang === 'vi' ? selectedHero.skillNameVi : selectedHero.skillName}
@@ -494,7 +494,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                   <p className="text-[22px] text-[#38BDF8]">{t(lang, 'manaAutoCastNote')}</p>
                 </div>
 
-                <div className="bg-[#12081F] border border-[#09040F] rounded-[8px] p-2.5 space-y-1">
+                <div className="bg-[#12081F] border border-[#09040F] p-2.5 space-y-1">
                   <div className="font-display font-extrabold text-[#34D399] flex items-center gap-1">
                     <Shield className="w-3.5 h-3.5" />
                     {t(lang, 'dualPassivesLabel')} ({t(lang, 'tierWord')} {passiveTier}/3 · Lv.1/5/10)

@@ -97,32 +97,27 @@
   text-shadow: 0 2px 0 #09040F;
 }
 
-/* Clean gold-trim panel (Chu 3 Dec 2026, vs CHUAN-PHONG-CACH.png):
-   smooth rounded corners, bold black edge + inner gold line,
-   hard shadow with a clean edge. No wobble, no skew. */
+/* Sharp skewed Dungeon-Inc panel edge */
 .panel-angular {
-  background: linear-gradient(180deg, #2E1B4A 0%, #1D102F 100%);
+  background: linear-gradient(180deg, #28173F 0%, #170C26 100%);
   border: 3px solid #09040F;
-  border-radius: 14px;
   box-shadow:
-    inset 0 0 0 2px #B8862B,
-    inset 0 2px 0 rgba(255, 255, 255, 0.08),
-    inset 0 -4px 0 rgba(0, 0, 0, 0.35),
+    inset 0 2px 0 #5C3A8B,
+    inset 0 -3px 0 #10071C,
     0 8px 0 #09040F,
     0 18px 36px rgba(0, 0, 0, 0.72);
+  clip-path: polygon(0% 1px, 99.4% 0%, 100% 99%, 0.4% 100%);
 }
 
 .card-plum {
   background: linear-gradient(180deg, #2D1B46 0%, #1D102F 100%);
   border: 2.5px solid #09040F;
-  border-radius: 12px;
-  box-shadow: inset 0 0 0 2px rgba(184, 134, 43, 0.4), inset 0 1px 0 #563782, 0 4px 0 #09040F;
+  box-shadow: inset 0 1px 0 #563782, 0 4px 0 #09040F;
 }
 
 .card-gold-glow {
   background: linear-gradient(180deg, #3D2514 0%, #241326 100%);
   border: 2.5px solid #FFB703;
-  border-radius: 12px;
   box-shadow:
     0 0 14px rgba(255, 183, 3, 0.45),
     inset 0 1px 0 #FFE066,
@@ -133,24 +128,17 @@
   background: #D92B2B;
   color: #FFFFFF;
   border: 2px solid #09040F;
-  border-radius: 6px;
   box-shadow: 0 2px 0 #09040F;
   transform: rotate(-7deg);
 }
 
-/* Chunky 3D buttons: smooth rounded corners, springy press.
-   Three states kept: rest / hover lift / pressed sink. */
+/* Angular metal-plate 3D buttons */
 .btn-3d {
-  border-radius: 10px;
-  transition: transform 140ms cubic-bezier(0.34, 1.56, 0.64, 1), filter 120ms ease;
-}
-.btn-3d:hover:not(:disabled) {
-  transform: translateY(-1px);
-  filter: brightness(1.07);
+  transition: transform 80ms cubic-bezier(0.16, 1, 0.3, 1), filter 80ms ease;
+  clip-path: polygon(2px 0%, 100% 0%, calc(100% - 2px) 100%, 0% 100%);
 }
 .btn-3d:active:not(:disabled) {
-  transform: translateY(3px) scale(0.98);
-  filter: brightness(0.97);
+  transform: translateY(3px);
 }
 
 /* Dark plum scrollbars */
@@ -164,7 +152,6 @@
 .parchment-scroll::-webkit-scrollbar-thumb {
   background: #5E3A8E;
   border: 2px solid #09040F;
-  border-radius: 4px;
 }
 
 @keyframes packShake {
@@ -212,50 +199,45 @@ button, input, select, textarea { line-height: 1.2; }
 }
 .rarity-frame-rare {
   background: linear-gradient(145deg, #7DD3FC 0%, #2563EB 55%, #1E3A8A 100%);
-  border: 3px solid #09040F;
-  border-radius: 14px;
-  box-shadow: 0 0 14px rgba(56,189,248,0.55), 0 6px 0 #09040F;
+  clip-path: polygon(3% 0%, 96% 2%, 100% 9%, 97.5% 30%, 100% 54%, 97% 79%, 100% 95%, 94% 100%, 61% 97.5%, 36% 100%, 8% 96.5%, 0% 100%, 2% 74%, 0% 49%, 3% 24%, 0% 6%);
+  filter: drop-shadow(0 0 10px rgba(56,189,248,0.55)) drop-shadow(0 6px 0 #09040F);
 }
 .rarity-frame-rare-inner {
   background: linear-gradient(180deg, #12233F 0%, #0C1626 100%);
-  border-radius: 7px;
+  clip-path: polygon(3% 0%, 96% 2%, 100% 9%, 97.5% 30%, 100% 54%, 97% 79%, 100% 95%, 94% 100%, 61% 97.5%, 36% 100%, 8% 96.5%, 0% 100%, 2% 74%, 0% 49%, 3% 24%, 0% 6%);
 }
 .rarity-frame-epic {
   background: linear-gradient(160deg, #FDBA74 0%, #F97316 55%, #9A3412 100%);
-  border: 3px solid #09040F; border-radius: 14px; box-shadow: 0 0 20px rgba(249,115,22,0.65), 0 6px 0 #09040F;
+  border: 3px solid #09040F; box-shadow: 0 0 20px rgba(249,115,22,0.65), 0 6px 0 #09040F;
 }
 .rarity-frame-legendary {
   background: linear-gradient(145deg, #FFF3B0 0%, #FFD23F 28%, #B8860B 52%, #FFE066 74%, #8A5A00 100%);
-  border: 3px solid #09040F; border-radius: 14px; box-shadow: 0 0 30px rgba(255,210,63,0.8), 0 0 64px rgba(255,183,3,0.4), 0 6px 0 #09040F;
+  border: 3px solid #09040F; box-shadow: 0 0 30px rgba(255,210,63,0.8), 0 0 64px rgba(255,183,3,0.4), 0 6px 0 #09040F;
 }
 .rarity-frame-heroic {
   background: linear-gradient(150deg, #FCA5A5 0%, #EF4444 38%, #991B1B 68%, #450A0A 100%);
-  border: 3px solid #09040F; border-radius: 14px; animation: packHeroicPulse 900ms ease-in-out infinite;
+  border: 3px solid #09040F; animation: packHeroicPulse 900ms ease-in-out infinite;
 }
-/* In-game rarity card frames — owner palette: R blue, E orange, L metallic gold, H red glow.
-   Clean smooth edges (Chu 3 Dec 2026): solid borders, rounded corners. */
+/* In-game rarity card frames — owner palette: R blue (torn), E orange, L metallic gold, H red glow */
 .rarity-card-rare {
   background: linear-gradient(180deg, #16283F 0%, #101A2E 100%);
   border: 3px solid #38BDF8;
-  border-radius: 12px;
-  box-shadow: inset 0 0 0 2px rgba(56,189,248,0.35), 0 0 8px rgba(56,189,248,0.35), 0 4px 0 #09040F;
+  outline: 2px dashed rgba(56,189,248,0.55); outline-offset: -7px;
+  box-shadow: 0 0 8px rgba(56,189,248,0.35), 0 4px 0 #09040F;
 }
 .rarity-card-epic {
   background: linear-gradient(180deg, #2E1A08 0%, #1D0F2E 100%);
   border: 3px solid #F97316;
-  border-radius: 12px;
   box-shadow: 0 0 14px rgba(249,115,22,0.5), 0 4px 0 #09040F;
 }
 .rarity-card-legendary {
   background: linear-gradient(180deg, #33240A 0%, #241326 100%);
   border: 3px solid #FFD23F;
-  border-radius: 12px;
   box-shadow: 0 0 20px rgba(255,210,63,0.65), 0 0 44px rgba(255,183,3,0.3), 0 4px 0 #09040F;
 }
 .rarity-card-heroic {
   background: linear-gradient(180deg, #3A0E16 0%, #2A0A12 100%);
   border: 3px solid #EF4444;
-  border-radius: 12px;
   animation: packHeroicPulse 1200ms ease-in-out infinite;
 }
 .rarity-portrait-heroic { animation: packHeroicPulse 1200ms ease-in-out infinite; }
@@ -263,7 +245,7 @@ button, input, select, textarea { line-height: 1.2; }
   background:
     radial-gradient(circle at 50% 38%, rgba(255,210,63,0.32), transparent 34%),
     repeating-linear-gradient(45deg, #2A1644 0 10px, #1D1030 10px 20px);
-  border: 3px solid #09040F; border-radius: 12px; box-shadow: inset 0 0 0 2px #5C3A8B, 0 4px 0 #09040F;
+  border: 3px solid #09040F; box-shadow: inset 0 0 0 2px #5C3A8B, 0 4px 0 #09040F;
 }
 
 /* VIP avatar frames + Arena rank materials */

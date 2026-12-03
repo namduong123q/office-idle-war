@@ -76,24 +76,18 @@ export interface EnemySlot {
 }
 
 /**
- * Pick a depth lane for front-layer enemy `i`: stepped away from the
- * paired staff member's depth (pair reads as two bodies) AND from the
- * frontmost staff member's depth, so the inspector can slip past the
- * front defender on a different lane instead of being body-blocked
- * short of its target.
+ * Pick a depth lane for front-layer enemy `i` that differs from the paired
+ * staff member's depth by a clear step, so the pair reads as two bodies
+ * side by side instead of one blob.
  */
-function frontLane(i: number, staffDepth: number, frontStaffDepth: number): number {
-  for (let k = 0; k < ENEMY_LANES.length; k++) {
+function frontLane(i: number, staffDepth: number): number {
+  const base = ENEMY_LANES[i % ENEMY_LANES.length];
+  if (Math.abs(base - staffDepth) >= 0.22) return base;
+  for (let k = 1; k < ENEMY_LANES.length; k++) {
     const cand = ENEMY_LANES[(i + k) % ENEMY_LANES.length];
-    if (Math.abs(cand - frontStaffDepth) >= 0.34 && Math.abs(cand - staffDepth) >= 0.22) return cand;
+    if (Math.abs(cand - staffDepth) >= 0.22) return cand;
   }
-  let best = ENEMY_LANES[i % ENEMY_LANES.length];
-  let bestScore = -1;
-  for (const cand of ENEMY_LANES) {
-    const score = Math.min(Math.abs(cand - frontStaffDepth), Math.abs(cand - staffDepth));
-    if (score > bestScore) { bestScore = score; best = cand; }
-  }
-  return best;
+  return base;
 }
 
 /**
@@ -121,22 +115,18 @@ export function enemyCombatSlots(
       const extra = Math.max(0, i - (staff.length - 1));
       slots.set(u.uid, {
         x: tgt.x - CONTACT_GAP - extra * 56,
-        depth: frontLane(i, tgt.depth, staff[0].depth),
+        depth: frontLane(i, tgt.depth),
         targetUid: tgt.uid,
         front: true,
       });
     } else {
       // Queue: two staggered rows (back lane / front lane) so every
-      // waiting inspector's head and shoulders stay visible. Column
-      // spacing shrinks when the queue is long so nobody is pushed
-      // off the left edge.
+      // waiting inspector's head and shoulders stay visible.
       const qi = i - cap;
       const row = qi % 2;
       const col = Math.floor(qi / 2);
-      const queueCols = Math.max(1, Math.ceil((foes.length - cap) / 2));
-      const step = Math.max(46, Math.min(88, (frontBackX - 70) / queueCols));
       slots.set(u.uid, {
-        x: Math.max(64, frontBackX - (col + 1) * step - row * Math.min(44, step * 0.45)),
+        x: Math.max(40, frontBackX - (col + 1) * 88 - row * 44),
         depth: row === 0 ? 0.16 : 0.76,
         targetUid: null,
         front: false,

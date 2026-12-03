@@ -6,6 +6,7 @@
 // Falls back cleanly (returns false) until rig data + images are loaded, so
 // callers keep the static-sprite path as the safety net.
 
+import { assetUrl } from '../artManifest';
 import { samplePose } from './animations';
 import { expressionForState } from './expressions';
 import {
@@ -27,7 +28,7 @@ function rigKey(folder: string, facing: RigFacing): string {
 }
 
 export function rigUrl(folder: string, facing: RigFacing): string {
-  return `/rigs/${folder}/${facing}/rig.json`;
+  return assetUrl(`/rigs/${folder}/${facing}/rig.json`);
 }
 
 function loadRig(folder: string, facing: RigFacing): LoadedRig | null {
@@ -37,11 +38,15 @@ function loadRig(folder: string, facing: RigFacing): LoadedRig | null {
   if (entry) return entry.ready ? entry : null;
   entry = { def: null as unknown as RigDef, images: new Map(), white: new Map(), ready: false };
   cache.set(key, entry);
-  fetch(rigUrl(folder, facing))
-    .then((r) => {
-      if (!r.ok) throw new Error(`rig ${r.status}`);
-      return r.json();
-    })
+  // Offline demo embeds rig JSONs on window (fetch is blocked on file://).
+  const embedded = (globalThis as any).__EMBEDDED_RIGS__?.[`rigs/${folder}/${facing}`];
+  const defPromise: Promise<RigDef> = embedded
+    ? Promise.resolve(embedded as RigDef)
+    : fetch(rigUrl(folder, facing)).then((r) => {
+        if (!r.ok) throw new Error(`rig ${r.status}`);
+        return r.json();
+      });
+  defPromise
     .then((def: RigDef) => {
       entry!.def = def;
       const jobs: Array<[string, string]> = [];
@@ -69,7 +74,7 @@ function loadRig(folder: string, facing: RigFacing): LoadedRig | null {
           pending -= 1;
           if (pending <= 0) entry!.ready = entry!.images.size > 0;
         };
-        img.src = `/rigs/${folder}/${facing}/${file}`;
+        img.src = assetUrl(`/rigs/${folder}/${facing}/${file}`);
       }
     })
     .catch(() => {
@@ -306,7 +311,7 @@ export function drawRiggedCharacter(
       if (wc) {
         const m = mul(base, world);
         ctx.save();
-        ctx.globalAlpha = alpha * 0.82;
+        ctx.globalAlpha = alpha * 0.45;
         ctx.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
         ctx.drawImage(wc, part.box[0], part.box[1], part.box[2], part.box[3]);
         ctx.restore();

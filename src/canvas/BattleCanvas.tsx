@@ -58,7 +58,7 @@ import {
   selectPose,
   spritePath,
 } from './artManifest';
-import { drawPuppet } from './puppet';
+import { drawPuppet, preloadPuppets } from './puppet';
 import { battleRigState, drawDirectionalCharacter, preloadRigs, RIG_ENABLED_FOLDERS } from './rig';
 import { drawEnemySpriteAt, drawHeroStandingAt, drawPetSpriteAt } from './pixelSprites';
 import { getSpriteImage, preloadSprites, SPRITE_FEET_Y, SPRITE_CANVAS_H } from './artManifest';
@@ -95,7 +95,7 @@ const ENEMY_ENGAGED_CAP = 4; // front layer size; the rest queue behind
 // Character draw heights (stage px). `?cs=` overrides for scale comparison.
 const CHAR_SCALE =
   typeof window !== 'undefined'
-    ? Math.max(0.6, Math.min(1.5, Number(new URLSearchParams(window.location.search).get('cs')) || 1))
+    ? Math.max(0.6, Math.min(1.5, Number(new URLSearchParams(window.location?.search ?? '').get('cs')) || 1))
     : 1;
 const HERO_H = Math.round(248 * CHAR_SCALE);
 const ENEMY_H = Math.round(238 * CHAR_SCALE);
@@ -432,6 +432,18 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
 
   const initBattle = () => {
     preloadSprites(); // warm the pose cache so casts never flash placeholders
+    // Warm only this battle's puppet rigs (staff + stage enemies): loading
+    // all 46 rigs at once spikes memory on weak devices.
+    {
+      const slugs = new Set<string>();
+      const staffIds = (roomStaffing ?? []).flatMap((r) => r.heroIds);
+      for (const id of [...staffIds, ...placements.map((p) => p.heroId)]) {
+        const f = HERO_SPRITE_FOLDER[id];
+        if (f) slugs.add(f);
+      }
+      for (const f of Object.values(ENEMY_SPRITE_FOLDER)) slugs.add(f);
+      preloadPuppets([...slugs]);
+    }
     // Campaign: the defense is the company's rooms in order, each held by
     // its own staff (max 3). Arena keeps the legacy placement team.
     const rooms: { roomId: RoomId; heroIds: string[] }[] =
@@ -1389,26 +1401,14 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
           const rangedFoe = u.rangePx > 1.6 * TILE_PX;
           const canStrike = slot ? slot.front || rangedFoe : true;
           const reach = u.rangePx + 52;
-          // If the paired target is out of reach but another defender is
-          // closer, fight that one — nobody stands at a slot swinging
-          // at air while a foe is in range.
-          if (dist > reach + 30) {
-            const nearer = st.units
-              .filter((x) => x.side === 'player' && alive(x) && x.roomIdx === u.roomIdx)
-              .sort((a, b) => Math.abs(a.x - u.x) - Math.abs(b.x - u.x))[0];
-            if (nearer && Math.abs(nearer.x - u.x) < dist - 20) target = nearer;
-          }
-          const dist2 = Math.abs(target.x - u.x);
           // Move to the assigned slot (x + depth lane); slots keep the
           // front layer spread across the staff line instead of piling
-          // onto one defender. At the slot but still out of reach: step
-          // out toward the target. Without a slot (taunt/aggro
-          // override), close straight to striking distance.
-          let wantX = slot ? slot.x : target.x - CONTACT_GAP;
-          if (slot && Math.abs(wantX - u.x) <= 14 && dist2 > reach) wantX = target.x - CONTACT_GAP;
+          // onto one defender. Without a slot (taunt/aggro override),
+          // close straight to striking distance.
+          const wantX = slot ? slot.x : target.x - CONTACT_GAP;
           const wantDepth = slot ? slot.depth : clampDepth(target.depth * 0.5 + ENEMY_LANES[u.lane] * 0.5);
           const slotGap = Math.abs(wantX - u.x);
-          if (dist2 > reach || slotGap > 14) {
+          if (dist > reach || slotGap > 14) {
             const step = u.speed * slowMult * auraSpeed * burstMult * (stalled ? 1.35 : 1) * dt;
             u.x += Math.sign(wantX - u.x) * Math.min(slotGap, step);
             u.depth = approachDepth(u.depth, wantDepth, 0.85, dt);
@@ -1671,7 +1671,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     ctx.drawImage(img, -w / 2, -feet, w, h);
     if (flash) {
       const wc = whiteVersion(path);
-      if (wc) { ctx.globalAlpha = Math.min(1, alpha) * 0.85; ctx.drawImage(wc, -w / 2, -feet, w, h); }
+      if (wc) { ctx.globalAlpha = Math.min(1, alpha) * 0.45; ctx.drawImage(wc, -w / 2, -feet, w, h); }
     }
     ctx.restore();
     return true;

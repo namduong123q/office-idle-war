@@ -7,7 +7,7 @@
 // without a rig keep the pose-sprite path — this module returns false and
 // the caller falls back.
 
-import { getSpriteImage } from './artManifest';
+import { assetUrl, getSpriteImage } from './artManifest';
 
 export type PuppetRole = 'melee' | 'shooter' | 'mage';
 
@@ -90,7 +90,15 @@ export function loadPuppetRig(slug: string, side: 'left' | 'right'): PuppetRig |
   if (!PUPPET_RIGS[slug]?.[side]) return null;
   if (!rigLoading.has(key)) {
     rigLoading.add(key);
-    fetch(`/parts/${slug}/${side}/rig.json`)
+    // Offline demo (file://) embeds rig JSONs on window; fetch is blocked
+    // there, so prefer the embedded copy when present.
+    const embedded = (globalThis as any).__EMBEDDED_RIGS__?.[`parts/${slug}/${side}`];
+    if (embedded) {
+      rigCache.set(key, embedded as PuppetRig);
+      for (const p of (embedded as PuppetRig).parts) getSpriteImage(`/parts/${slug}/${side}/${p.file}`);
+      return embedded as PuppetRig;
+    }
+    fetch(assetUrl(`/parts/${slug}/${side}/rig.json`))
       .then((r) => (r.ok ? r.json() : null))
       .then((rig: PuppetRig | null) => {
         rigCache.set(key, rig);
@@ -103,8 +111,10 @@ export function loadPuppetRig(slug: string, side: 'left' | 'right'): PuppetRig |
   return null;
 }
 
-export function preloadPuppets(): void {
-  for (const slug of Object.keys(PUPPET_RIGS)) {
+export function preloadPuppets(slugs?: string[]): void {
+  // Default: every rig. Callers in battle pass only the participants'
+  // slugs — loading all 46 rigs at once spikes memory on weak devices.
+  for (const slug of slugs ?? Object.keys(PUPPET_RIGS)) {
     loadPuppetRig(slug, 'left');
     loadPuppetRig(slug, 'right');
   }
@@ -624,7 +634,10 @@ export function drawPuppet(
   sctx.fillStyle = '#FFFFFF';
   sctx.fillRect(0, 0, OFF_W, OFF_H);
   sctx.globalCompositeOperation = 'source-over';
-  ctx.globalAlpha = 0.75 * (st.alpha ?? 1);
+  // Hit-flash silhouette fades with the remaining flash time and never
+  // covers the character fully — a tank hit repeatedly must not read as a
+  // white cutout.
+  ctx.globalAlpha = 0.45 * Math.min(1, st.hit ?? 1) * (st.alpha ?? 1);
   ctx.drawImage(silCanvas!, -OFF_ANCHOR_X, -OFF_ANCHOR_Y);
   ctx.restore();
   return true;

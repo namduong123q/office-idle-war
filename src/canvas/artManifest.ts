@@ -71,8 +71,16 @@ export const PET_SPRITE_FOLDER: Record<string, string> = {
   biscuit: 'office-cat',
 };
 
+// Asset base: '/' in the hosted build, './' in the offline demo build
+// (vite --base=./) so textures also resolve when index.html is opened
+// straight from disk.
+export const ASSET_BASE: string = (import.meta as any).env?.BASE_URL ?? '/';
+export function assetUrl(path: string): string {
+  return path.startsWith('/') ? ASSET_BASE + path.slice(1) : path;
+}
+
 export function spritePath(folder: string, pose: SpritePose): string {
-  return `/sprites/${folder}/${pose}.webp`;
+  return assetUrl(`/sprites/${folder}/${pose}.webp`);
 }
 
 export function heroSpritePath(heroId: string, pose: SpritePose): string | null {
@@ -105,7 +113,7 @@ export function getSpriteImage(path: string): HTMLImageElement | null {
   let img = imageCache.get(path);
   if (!img) {
     img = new Image();
-    img.src = path;
+    img.src = assetUrl(path);
     img.onerror = () => failedPaths.add(path);
     imageCache.set(path, img);
   }

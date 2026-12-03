@@ -301,23 +301,8 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
           className="w-full h-full block pixelated cursor-grab active:cursor-grabbing touch-pan-y"
         />
 
-        {/* GATE OVERLAY: Campaign + Arena entry on the outdoor gate scene */}
-        {activeDef.id === 'gate' && (
-          <div className="absolute left-1/2 -translate-x-1/2 bottom-3 z-10 flex items-center gap-2">
-            <button
-              onClick={() => { sfx.click(); onOpenCampaign?.(); }}
-              className="px-4 py-2 rounded-[10px] border-2 border-[#09040F] shadow-[0_3px_0_#09040F] font-display font-extrabold text-[22px] bg-[#2E7D32] text-white cursor-pointer btn-3d"
-            >
-              <span className="inline-flex items-center gap-1.5"><GameIcon name="globe" className="w-6 h-6" />{t(lang, 'navCampaign')}</span>
-            </button>
-            <button
-              onClick={() => { sfx.click(); onOpenArena?.(); }}
-              className="px-4 py-2 rounded-[10px] border-2 border-[#09040F] shadow-[0_3px_0_#09040F] font-display font-extrabold text-[22px] bg-[#B71C1C] text-white cursor-pointer btn-3d"
-            >
-              <span className="inline-flex items-center gap-1.5"><GameIcon name="arena" className="w-6 h-6" />{t(lang, 'navArena')}</span>
-            </button>
-          </div>
-        )}
+        {/* Campaign/Arena entry lives ONLY in the App bottom bar below the
+            main frame — no duplicate set on the gate scene. */}
 
         {/* LEFT / RIGHT CAMERA SLIDE BUTTONS */}
         <button
@@ -382,7 +367,7 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
                     <span className="flex items-center gap-1 font-extrabold tabular-nums"><GameIcon name="coin" className="w-5 h-5" />{formatMoney(Math.floor(activeState.storedCash ?? 0))}</span>
                   </TactileButton>
                   {([1, 10, 'MAX'] as UpgradeBatch[]).map((b) => (
-                    <button key={String(b)} onClick={() => { sfx.click(); onSetUpgradeBatch(b); }} className={`px-2 py-1.5 border border-[#09040F] rounded-[8px] font-display font-extrabold text-[20px] leading-tight cursor-pointer btn-3d ${state.upgradeBatch === b ? 'bg-[#FFB703] text-[#09040F]' : 'bg-[#28173F] text-[#B8A6D9]'}`}>{b === 'MAX' ? 'MAX' : `×${b}`}</button>
+                    <button key={String(b)} onClick={() => { sfx.click(); onSetUpgradeBatch(b); }} className={`px-2 py-1.5 border border-[#09040F] font-display font-extrabold text-[20px] leading-tight cursor-pointer ${state.upgradeBatch === b ? 'bg-[#FFB703] text-[#09040F]' : 'bg-[#28173F] text-[#B8A6D9]'}`}>{b === 'MAX' ? 'MAX' : `×${b}`}</button>
                   ))}
                   <TactileButton variant={canAffordUpgrade ? 'blue' : 'gray'} disabled={!canAffordUpgrade} onClick={() => onUpgradeRoom(activeDef.id)} className={`!px-2.5 !py-1.5 text-[22px] ${isHighlightedTutorial && canAffordUpgrade ? 'ring-2 ring-[#FFD23F] animate-pulse' : ''}`}>
                     <span className="flex items-center gap-1 font-extrabold tabular-nums"><BanknoteIcon className="w-4 h-4" />{formatMoney(plan.totalCost)}{plan.levelsBought > 0 ? ` ×${plan.levelsBought}` : ''}</span>

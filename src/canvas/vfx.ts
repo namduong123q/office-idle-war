@@ -64,7 +64,7 @@ export function getVfxTex(name: string): HTMLImageElement | null {
   let img = texCache.get(name);
   if (!img) {
     img = new Image();
-    img.src = `/vfx/${name}.png`;
+    img.src = `${(import.meta as any).env?.BASE_URL ?? '/'}vfx/${name}.png`;
     img.onerror = () => texFailed.add(name);
     texCache.set(name, img);
   }

@@ -130,7 +130,7 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
               </span>
               <span className="text-[#FB7185]">{t(lang, 'eliteBossNote')}</span>
             </div>
-            <p className="text-[20px] text-[#8B7BB8] font-semibold mb-2">{t(lang, 'campaign_locked')}</p>
+            <p className="text-[20px] text-[#8B7BB8] font-semibold mb-2">{t(lang, 'campaign_locked').replace('{done}', String(cleared))}</p>
 
             <div className="space-y-2.5 relative">
               {rows.map((rowStages, rIdx) => {
