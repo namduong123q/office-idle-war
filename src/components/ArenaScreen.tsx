@@ -1,0 +1,878 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArenaDefenseLog, ArenaTeamPreset, GameState } from '../types/game';
+import { HERO_BY_ID } from '../data/heroes';
+import {
+  ARENA_BOT_CHAT_KEYS,
+  BoardSize,
+  PREP_PACK_BY_ID,
+  PrepPackId,
+  SUPPORT_BUTTONS,
+  SupportId,
+  arenaTeamPower,
+  boardForMainCount,
+  computeSynergies,
+  maxHeroesForRank,
+} from '../data/arena';
+import { ArenaOpponent, buildBotOpponent, remapCells } from '../utils/arenaBot';
+import { ArenaEvent, ArenaSideSetup, ArenaSim } from '../utils/arenaSim';
+import { ARENA_RANKS, formatMoney, getArenaRank } from '../utils/balance';
+import { getHeroLocalized, t } from '../utils/i18n';
+import { sfx } from '../utils/sound';
+import { HeroPixelPortrait, TactileButton } from './ChunkyUI';
+import { RankBadge, RankIcon } from './RankBadge';
+import { VipAvatar } from './VipFrames';
+import { RichText } from './RichText';
+import { ArenaChat, ArenaChatMessage } from './ArenaChat';
+import { ArenaTeamBuilder, mainsOf, normalizePreset } from './ArenaTeamBuilder';
+import { ArenaBattleCanvas, ArenaBattleHandle } from '../canvas/ArenaBattleCanvas';
+import { Bot, FastForward, Flag, Heart, Search, Shield, Swords, Trophy } from 'lucide-react';
+
+export interface ArenaResultInput {
+  won: boolean;
+  mode: 'quick' | 'run';
+  opponentName: string;
+  opponentPower: number;
+  myPower: number;
+}
+
+export interface ArenaResultOutput {
+  cupsDelta: number;
+  stolenCash: number;
+  rankUp: boolean;
+  runRewardCups: number;
+  runRewardGems: number;
+}
+
+interface Props {
+  state: GameState;
+  onClose: () => void;
+  onSaveTeam: (idx: number, preset: ArenaTeamPreset) => void;
+  onSelectTeam: (idx: number) => void;
+  onArenaResult: (r: ArenaResultInput) => ArenaResultOutput;
+  onClaimDefenseRewards: () => void;
+  revengeTarget: { name: string; power: number } | null;
+  onClearRevenge: () => void;
+  onToggleChat: (enabled: boolean) => void;
+}
+
+type Phase = 'home' | 'builder' | 'matching' | 'scout' | 'battle' | 'result';
+
+const SCOUT_SEC = 10;
+const AUTO_START_SEC = 5;
+
+function remapEnemyCells(
+  cells: Record<string, { col: number; row: number }>,
+  from: BoardSize,
+  to: BoardSize
+): Record<string, { col: number; row: number }> {
+  const colShift = Math.round((to.cols - from.cols) / 2);
+  const out: Record<string, { col: number; row: number }> = {};
+  const used = new Set<string>();
+  for (const [id, c] of Object.entries(cells)) {
+    let col = Math.max(0, Math.min(to.cols - 1, c.col + colShift));
+    let row = c.row;
+    let guard = 0;
+    while (used.has(`${col},${row}`) && guard++ < 200) {
+      col += 1;
+      if (col >= to.cols) {
+        col = 0;
+        row = Math.min(to.rows / 2 - 1, row + 1);
+      }
+    }
+    used.add(`${col},${row}`);
+    out[id] = { col, row };
+  }
+  return out;
+}
+
+export const ArenaScreen: React.FC<Props> = ({
+  state,
+  onClose,
+  onSaveTeam,
+  onSelectTeam,
+  onArenaResult,
+  onClaimDefenseRewards,
+  revengeTarget,
+  onClearRevenge,
+  onToggleChat,
+}) => {
+  const lang = state.language;
+  const rank = getArenaRank(state.arenaCups);
+  const nextRank = ARENA_RANKS[rank.index] ?? null;
+  const preset = useMemo(
+    () => normalizePreset(state.arenaTeams[state.arenaTeamIdx] ?? { heroIds: [], mainCells: {}, benchOrder: [], packs: [] }, rank.index),
+    [state.arenaTeams, state.arenaTeamIdx, rank.index]
+  );
+  const myPower = arenaTeamPower(preset.heroIds, state.ownedHeroes, state.relics);
+  const canMatch = preset.heroIds.length >= 3;
+
+  const [phase, setPhase] = useState<Phase>('home');
+  const [draft, setDraft] = useState<ArenaTeamPreset>(preset);
+  const [matchMode, setMatchMode] = useState<'quick' | 'run'>('quick');
+  const [opponent, setOpponent] = useState<ArenaOpponent | null>(null);
+  const [scoutLeft, setScoutLeft] = useState(SCOUT_SEC);
+  const [chienReady, setChienReady] = useState(false);
+  const [autoLeft, setAutoLeft] = useState(AUTO_START_SEC);
+  const [arranging, setArranging] = useState(false);
+  const [messages, setMessages] = useState<ArenaChatMessage[]>([]);
+  const [bubble, setBubble] = useState<string | null>(null);
+  const [speedMult, setSpeedMult] = useState<1 | 2>(1);
+  const [result, setResult] = useState<{
+    won: boolean;
+    out: ArenaResultOutput;
+    stats: ReturnType<ArenaSim['resultStats']>;
+    enemyPacks: PrepPackId[];
+  } | null>(null);
+  const [uiTick, setUiTick] = useState(0);
+  const handleRef = useRef<ArenaBattleHandle>({ sim: null });
+  const timersRef = useRef<number[]>([]);
+  const botChatAtRef = useRef(0);
+
+  const later = useCallback((fn: () => void, ms: number) => {
+    const id = window.setTimeout(fn, ms);
+    timersRef.current.push(id);
+  }, []);
+
+  useEffect(() => () => timersRef.current.forEach((id) => window.clearTimeout(id)), []);
+
+  const pushBotChat = useCallback(
+    (keyPool: string[]) => {
+      if (!state.arenaChatEnabled) return;
+      const now = Date.now();
+      if (now - botChatAtRef.current < 6000) return;
+      botChatAtRef.current = now;
+      const text = t(lang, keyPool[Math.floor(Math.random() * keyPool.length)]);
+      setMessages((m) => [...m.slice(-29), { from: 'opp', text, ts: now }]);
+      setBubble(text);
+      later(() => setBubble(null), 3500);
+    },
+    [lang, later, state.arenaChatEnabled]
+  );
+
+  const startMatch = useCallback(
+    (mode: 'quick' | 'run', fixedOpponent?: ArenaOpponent) => {
+      if (!canMatch) return;
+      sfx.click();
+      setMatchMode(mode);
+      setOpponent(null);
+      setMessages([]);
+      setBubble(null);
+      setChienReady(false);
+      setScoutLeft(SCOUT_SEC);
+      setAutoLeft(AUTO_START_SEC);
+      setResult(null);
+      setPhase('matching');
+      const waitMs = fixedOpponent ? 1500 : 3000 + Math.random() * 5000;
+      later(() => {
+        const opp =
+          fixedOpponent ??
+          buildBotOpponent({
+            playerPower: Math.max(1, myPower),
+            playerCups: state.arenaCups,
+            playerRankIndex: rank.index,
+            playerChosenCount: preset.heroIds.length,
+          });
+        setOpponent(opp);
+        setPhase('scout');
+        later(() => pushBotChat(ARENA_BOT_CHAT_KEYS.scout), 1200);
+      }, waitMs);
+    },
+    [canMatch, later, myPower, preset.heroIds.length, pushBotChat, rank.index, state.arenaCups]
+  );
+
+  // Revenge: jump straight into a match against the attacker.
+  useEffect(() => {
+    if (revengeTarget && phase === 'home') {
+      const opp = buildBotOpponent({
+        playerPower: Math.max(1, revengeTarget.power),
+        playerCups: state.arenaCups,
+        playerRankIndex: rank.index,
+        playerChosenCount: preset.heroIds.length,
+      });
+      opp.name = revengeTarget.name;
+      opp.power = revengeTarget.power;
+      onClearRevenge();
+      startMatch('quick', opp);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revengeTarget]);
+
+  // Scout countdown → CHIẾN → auto-start.
+  useEffect(() => {
+    if (phase !== 'scout') return;
+    const iv = window.setInterval(() => {
+      setScoutLeft((s) => {
+        if (s <= 1) {
+          window.clearInterval(iv);
+          setChienReady(true);
+          setArranging(false);
+          return 0;
+        }
+        return s - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(iv);
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase !== 'scout' || !chienReady) return;
+    const iv = window.setInterval(() => {
+      setAutoLeft((s) => {
+        if (s <= 1) {
+          window.clearInterval(iv);
+          setPhase('battle');
+          return 0;
+        }
+        return s - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(iv);
+  }, [phase, chienReady]);
+
+  // Battle UI poll (support cooldowns, bench, timer).
+  useEffect(() => {
+    if (phase !== 'battle') return;
+    const iv = window.setInterval(() => setUiTick((x) => x + 1), 200);
+    return () => window.clearInterval(iv);
+  }, [phase]);
+
+  const battleSetups = useMemo(() => {
+    if (!opponent) return null;
+    const myMains = mainsOf(preset);
+    const board = boardForMainCount(Math.max(myMains.length, opponent.setup.mains.length, 1));
+    const myBoard = boardForMainCount(Math.max(1, myMains.length));
+    const myCells = remapCells(preset.mainCells, myBoard, board);
+    const player: ArenaSideSetup = {
+      mains: myMains
+        .filter((id) => state.ownedHeroes[id])
+        .map((id) => ({ heroId: id, owned: state.ownedHeroes[id], cell: myCells[id] })),
+      bench: preset.benchOrder
+        .filter((id) => state.ownedHeroes[id])
+        .map((id) => ({ heroId: id, owned: state.ownedHeroes[id] })),
+      packs: preset.packs as PrepPackId[],
+      gearHeroId: preset.gearHeroId,
+      gearKind: preset.gearKind,
+    };
+    const oppBoard = boardForMainCount(Math.max(1, opponent.setup.mains.length));
+    const oppCells = remapEnemyCells(
+      Object.fromEntries(opponent.setup.mains.map((m) => [m.heroId, m.cell])),
+      oppBoard,
+      board
+    );
+    const enemy: ArenaSideSetup = {
+      ...opponent.setup,
+      mains: opponent.setup.mains.map((m) => ({ ...m, cell: oppCells[m.heroId] })),
+    };
+    return { board, player, enemy };
+  }, [opponent, preset, state.ownedHeroes]);
+
+  const handleBattleEvent = useCallback(
+    (ev: ArenaEvent) => {
+      if (ev.type === 'firstBlood') {
+        pushBotChat(ev.side === 'enemy' ? ARENA_BOT_CHAT_KEYS.winning : ARENA_BOT_CHAT_KEYS.losing);
+      } else if (ev.type === 'skill' && ev.side === 'enemy' && Math.random() < 0.35) {
+        pushBotChat(ARENA_BOT_CHAT_KEYS.winning);
+      } else if (ev.type === 'benchIn' && ev.side === 'player' && Math.random() < 0.5) {
+        pushBotChat(ARENA_BOT_CHAT_KEYS.losing);
+      }
+    },
+    [pushBotChat]
+  );
+
+  const handleFinish = useCallback(
+    (winner: 'player' | 'enemy', sim: ArenaSim) => {
+      const won = winner === 'player';
+      const out = onArenaResult({
+        won,
+        mode: matchMode,
+        opponentName: opponent?.name ?? '???',
+        opponentPower: opponent?.power ?? 0,
+        myPower,
+      });
+      setResult({ won, out, stats: sim.resultStats(), enemyPacks: opponent?.setup.packs ?? [] });
+      setPhase('result');
+      later(() => pushBotChat(won ? ARENA_BOT_CHAT_KEYS.endLose : ARENA_BOT_CHAT_KEYS.endWin), 600);
+    },
+    [later, matchMode, myPower, onArenaResult, opponent, pushBotChat]
+  );
+
+  const sendChat = (text: string) => {
+    setMessages((m) => [...m.slice(-29), { from: 'me', text, ts: Date.now() }]);
+    if (Math.random() < 0.45) later(() => pushBotChat(ARENA_BOT_CHAT_KEYS.scout), 1500 + Math.random() * 1500);
+  };
+
+  // -------------------------------------------------------------------------
+  // Shared bits
+  // -------------------------------------------------------------------------
+
+  const teamFrame = (opts: {
+    title: string;
+    cups: number;
+    power: number;
+    heroIds: string[] | null; // null = searching
+    mine?: boolean;
+  }) => (
+    <div className="card-plum p-2.5 flex-1 min-w-0">
+      <div className="flex items-center gap-2">
+        {opts.mine ? (
+          <VipAvatar avatar={state.account.avatarId} image={state.account.avatarImage} frameLevel={state.vipFrameId} size={40} />
+        ) : (
+          <span className="w-10 h-10 flex items-center justify-center bg-[#2E1B4E] border-2 border-[#09040F] text-[20px]">⚔️</span>
+        )}
+        <div className="min-w-0">
+          <div className="font-display font-extrabold text-[20px] text-white leading-tight break-words">{opts.title}</div>
+          {opts.heroIds !== null && (
+            <div className="text-[16px] text-[#B8A6D9] leading-tight">
+              {opts.cups} {t(lang, 'cupsWord')} · {t(lang, 'powerWord')}: {opts.power}P
+            </div>
+          )}
+        </div>
+        {opts.heroIds !== null && (
+          <span className="ml-auto">
+            <RankIcon rank={getArenaRank(opts.cups)} size={36} />
+          </span>
+        )}
+      </div>
+      {opts.heroIds === null ? (
+        <div className="mt-3 flex flex-col items-center gap-2 py-6">
+          <Search className="w-8 h-8 text-[#FFD23F] animate-pulse" />
+          <div className="text-[19px] font-bold text-[#B8A6D9]">{t(lang, 'arenaSearching')}</div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-5 gap-1.5 mt-2">
+          {opts.heroIds.map((id) => {
+            const h = HERO_BY_ID[id];
+            if (!h) return null;
+            return (
+              <div key={id} className="flex flex-col items-center" title={getHeroLocalized(lang, h).name}>
+                <HeroPixelPortrait hero={h} size={46} />
+                <span className="text-[11px] font-bold text-[#E9D5FF] leading-tight text-center break-words w-full">
+                  {getHeroLocalized(lang, h).name}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+
+  const chatDock = (opponent !== null && (phase === 'scout' || phase === 'battle' || phase === 'result')) && (
+    <div className="fixed bottom-4 right-4 z-[80]">
+      <ArenaChat lang={lang} messages={messages} onSend={sendChat} chatEnabled={state.arenaChatEnabled} onToggleEnabled={onToggleChat} />
+    </div>
+  );
+
+  // -------------------------------------------------------------------------
+  // Screens
+  // -------------------------------------------------------------------------
+
+  if (phase === 'builder') {
+    return (
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {[0, 1, 2].map((i) => (
+            <TactileButton
+              key={i}
+              variant={state.arenaTeamIdx === i ? 'gold' : 'blue'}
+              onClick={() => {
+                onSelectTeam(i);
+                setDraft(normalizePreset(state.arenaTeams[i] ?? { heroIds: [], mainCells: {}, benchOrder: [], packs: [] }, rank.index));
+              }}
+              className="!px-3 !py-1 text-[18px]"
+            >
+              {t(lang, 'arenaTeamSlot')} {i + 1}
+            </TactileButton>
+          ))}
+          <span className="text-[16px] text-[#B8A6D9]">
+            {t(lang, 'arenaMaxHeroesByRank')}: {maxHeroesForRank(rank.index)}
+          </span>
+        </div>
+        <ArenaTeamBuilder lang={lang} state={state} rankIndex={rank.index} preset={draft} onChange={setDraft} />
+        <div className="flex flex-wrap gap-2">
+          <TactileButton
+            variant="gold"
+            disabled={draft.heroIds.length < 3}
+            onClick={() => {
+              onSaveTeam(state.arenaTeamIdx, draft);
+              sfx.click();
+              setPhase('home');
+            }}
+            className="flex-1 min-w-[160px]"
+          >
+            {t(lang, 'arenaSaveTeam')}
+          </TactileButton>
+          <TactileButton variant="blue" onClick={() => setPhase('home')} className="min-w-[120px]">
+            {t(lang, 'backBtn')}
+          </TactileButton>
+        </div>
+        {draft.heroIds.length < 3 && <div className="text-[16px] text-[#FCA5A5]">{t(lang, 'arenaNeedHeroes')}</div>}
+      </div>
+    );
+  }
+
+  if (phase === 'matching' || phase === 'scout') {
+    return (
+      <div className="relative space-y-2">
+        <div className="flex gap-2 items-stretch">
+          {teamFrame({
+            title: state.account.managerName || t(lang, 'arenaYourTeam'),
+            cups: state.arenaCups,
+            power: myPower,
+            heroIds: preset.heroIds,
+            mine: true,
+          })}
+          <div className="flex flex-col items-center justify-center px-1">
+            <span className="font-display font-extrabold text-[26px] text-[#FFD23F] text-stroke-sm">VS</span>
+            {phase === 'scout' && !chienReady && (
+              <span className="font-display font-extrabold text-[34px] text-white tabular-nums">{scoutLeft}</span>
+            )}
+            {phase === 'scout' && chienReady && (
+              <span className="text-[15px] font-bold text-[#B8A6D9] tabular-nums">
+                {t(lang, 'arenaAutoStartIn')} {autoLeft}s
+              </span>
+            )}
+          </div>
+          {teamFrame({
+            title: opponent ? opponent.name : t(lang, 'arenaOpponent'),
+            cups: opponent?.cups ?? 0,
+            power: opponent?.power ?? 0,
+            heroIds: opponent ? opponent.heroIds : null,
+          })}
+        </div>
+
+        {phase === 'scout' && (
+          <div className="card-plum p-2.5 space-y-2">
+            <div className="text-[18px] font-bold text-[#E9D5FF]">
+              {chienReady ? t(lang, 'arenaChienReady') : t(lang, 'arenaScoutHint')}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {!chienReady && (
+                <TactileButton variant="blue" onClick={() => setArranging(true)} className="flex-1 min-w-[150px]">
+                  {t(lang, 'arenaArrangeTeam')}
+                </TactileButton>
+              )}
+              {chienReady && (
+                <TactileButton
+                  variant="gold"
+                  onClick={() => setPhase('battle')}
+                  className="flex-1 min-w-[180px] !text-[26px]"
+                >
+                  ⚔️ {t(lang, 'arenaChienBtn')}
+                </TactileButton>
+              )}
+              <TactileButton
+                variant="red"
+                onClick={() => {
+                  setOpponent(null);
+                  setPhase('home');
+                }}
+                className="min-w-[110px]"
+              >
+                {t(lang, 'arenaLeaveMatch')}
+              </TactileButton>
+            </div>
+            {bubble && <div className="text-[16px] text-[#FDE68A]">💬 {bubble}</div>}
+          </div>
+        )}
+        {phase === 'matching' && (
+          <div className="text-center text-[17px] text-[#B8A6D9]">{t(lang, 'arenaFairMatchNote')}</div>
+        )}
+
+        {arranging && (
+          <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#07030D]/85 p-2" onClick={() => setArranging(false)}>
+            <div
+              className="w-full max-w-6xl max-h-[94dvh] overflow-y-auto parchment-scroll panel-angular border-[3px] border-[#09040F] p-3"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <div className="font-display font-extrabold text-[22px] text-[#FFD23F]">
+                  {t(lang, 'arenaArrangeTeam')} · {scoutLeft}s
+                </div>
+                <TactileButton variant="gold" onClick={() => setArranging(false)} className="!px-3 !py-1 text-[18px]">
+                  {t(lang, 'arenaArrangeDone')}
+                </TactileButton>
+              </div>
+              <ArenaTeamBuilder
+                lang={lang}
+                state={state}
+                rankIndex={rank.index}
+                preset={preset}
+                arrangeMode
+                onChange={(p) => onSaveTeam(state.arenaTeamIdx, p)}
+              />
+            </div>
+          </div>
+        )}
+        {chatDock}
+      </div>
+    );
+  }
+
+  if (phase === 'battle' && battleSetups && opponent) {
+    const sim = handleRef.current.sim;
+    void uiTick;
+    const benchStrip = (side: 'player' | 'enemy') => {
+      const bs = sim?.benchState(side) ?? { waiting: [], fallen: [] };
+      return (
+        <div className="flex flex-col gap-1 items-center">
+          <div className="text-[13px] font-extrabold text-[#B8A6D9]">{t(lang, 'arenaBenchWord')}</div>
+          {bs.waiting.map((id) => (
+            <HeroPixelPortrait key={`w-${id}`} hero={HERO_BY_ID[id]} size={34} />
+          ))}
+          {bs.fallen.map((id) => (
+            <span key={`f-${id}`} className="relative opacity-50 grayscale">
+              <HeroPixelPortrait hero={HERO_BY_ID[id]} size={34} />
+              <span className="absolute inset-0 flex items-center justify-center text-[#F87171] font-extrabold text-[18px]">✕</span>
+            </span>
+          ))}
+          {bs.waiting.length === 0 && bs.fallen.length === 0 && <span className="text-[13px] text-[#8B7BB5]">—</span>}
+        </div>
+      );
+    };
+    return (
+      <div className="relative space-y-1.5">
+        <div className="flex items-center gap-2">
+          <span className="font-display font-extrabold text-[19px] text-white">
+            {state.account.managerName || t(lang, 'arenaYourTeam')} vs {opponent.name}
+          </span>
+          <span className="ml-auto text-[17px] font-bold text-[#B8A6D9] tabular-nums">
+            {sim ? `${Math.max(0, Math.ceil(90 - sim.time))}s` : ''}
+          </span>
+          <TactileButton variant="blue" onClick={() => setSpeedMult(speedMult === 1 ? 2 : 1)} className="!px-2 !py-0.5 text-[16px]">
+            <FastForward className="w-4 h-4 inline" /> {speedMult}×
+          </TactileButton>
+          <TactileButton
+            variant="red"
+            onClick={() => {
+              const s = handleRef.current.sim;
+              if (s && !s.ended) {
+                s.ended = true;
+                s.winner = 'enemy';
+              }
+            }}
+            className="!px-2 !py-0.5 text-[16px]"
+          >
+            <Flag className="w-4 h-4 inline" /> {t(lang, 'arenaForfeit')}
+          </TactileButton>
+        </div>
+        {bubble && (
+          <div className="absolute top-10 right-3 z-20 max-w-[240px] px-2 py-1 bg-[#2E1B4E] border-2 border-[#09040F] text-[15px] font-bold text-[#E9D5FF]">
+            💬 {bubble}
+          </div>
+        )}
+        <div className="grid grid-cols-[52px_1fr_52px] gap-1.5 items-start">
+          {benchStrip('player')}
+          <div className="relative h-[218px] border-2 border-[#09040F] bg-[#241533] overflow-hidden">
+            <ArenaBattleCanvas
+              lang={lang}
+              board={battleSetups.board}
+              player={battleSetups.player}
+              enemy={battleSetups.enemy}
+              relics={state.relics}
+              speedMult={speedMult}
+              handleRef={handleRef}
+              onEvent={handleBattleEvent}
+              onFinish={handleFinish}
+            />
+          </div>
+          {benchStrip('enemy')}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {SUPPORT_BUTTONS.map((s) => {
+            const st = sim?.supportState('player')[s.id];
+            const ready = st && st.chargesLeft > 0 && sim && sim.time >= st.readyAt;
+            const cdLeft = st && sim ? Math.max(0, Math.ceil(st.readyAt - sim.time)) : 0;
+            return (
+              <button
+                key={s.id}
+                disabled={!ready}
+                onClick={() => handleRef.current.sim?.useSupport('player', s.id)}
+                className={`relative px-2 py-1 border-2 border-[#09040F] text-[15px] font-extrabold btn-3d ${
+                  ready ? 'bg-gradient-to-b from-[#FFD23F] to-[#D97706] text-[#241533] cursor-pointer' : 'bg-[#2E1B4E] text-[#8B7BB5]'
+                }`}
+              >
+                {s.icon} {t(lang, s.nameKey)}
+                {st && <span className="ml-1">{'●'.repeat(st.chargesLeft)}</span>}
+                {!ready && cdLeft > 0 && <span className="ml-1 tabular-nums">{cdLeft}s</span>}
+              </button>
+            );
+          })}
+          <span className="ml-auto text-[14px] text-[#8B7BB5]">{t(lang, 'arenaSupportHint')}</span>
+        </div>
+        {chatDock}
+      </div>
+    );
+  }
+
+  if (phase === 'result' && result && opponent) {
+    const myStats = result.stats.filter((s) => s.side === 'player');
+    const packLine = (packs: PrepPackId[]) =>
+      packs.length === 0
+        ? '—'
+        : packs.map((p) => `${PREP_PACK_BY_ID[p]?.icon ?? ''} ${t(lang, PREP_PACK_BY_ID[p]?.nameKey ?? p)}`).join(' · ');
+    return (
+      <div className="relative space-y-2">
+        <div className={`card-plum p-3 text-center ${result.won ? 'card-gold-glow' : ''}`}>
+          <div className={`font-display font-extrabold text-[34px] ${result.won ? 'text-[#FFD23F]' : 'text-[#F87171]'}`}>
+            {result.won ? `🏆 ${t(lang, 'arenaVictory')}` : t(lang, 'arenaDefeat')}
+          </div>
+          <div className="text-[20px] font-bold text-[#E9D5FF]">
+            {result.out.cupsDelta >= 0 ? `+${result.out.cupsDelta}` : result.out.cupsDelta} {t(lang, 'cupsWord')}
+            {result.out.stolenCash > 0 && ` · +${formatMoney(result.out.stolenCash)}`}
+            {result.out.rankUp && ` · 🎉 ${t(lang, 'arenaRankUp')}: ${getArenaRank(state.arenaCups).nameVi}`}
+          </div>
+          {result.out.runRewardCups > 0 && (
+            <div className="text-[18px] font-bold text-[#A7F3D0]">
+              {t(lang, 'arenaRunReward')}: +{result.out.runRewardCups} {t(lang, 'cupsWord')} · +{result.out.runRewardGems} 💎
+            </div>
+          )}
+          <div className="text-[16px] text-[#B8A6D9] mt-1">
+            {t(lang, 'arenaPacksRevealed')}: {t(lang, 'arenaYourTeam')}: {packLine(preset.packs as PrepPackId[])} · {opponent.name}: {packLine(result.enemyPacks)}
+          </div>
+        </div>
+        <div className="card-plum p-2">
+          <div className="font-display font-extrabold text-[19px] text-[#FFD23F]">{t(lang, 'arenaDamageTable')}</div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1 mt-1 max-h-[150px] overflow-y-auto parchment-scroll pr-1">
+            {myStats
+              .sort((a, b) => b.dmgDealt - a.dmgDealt)
+              .map((s) => {
+                const h = HERO_BY_ID[s.heroId];
+                if (!h) return null;
+                return (
+                  <div key={s.heroId} className="flex items-center gap-1.5 bg-[#12081F] border border-[#09040F] px-1.5 py-1">
+                    <HeroPixelPortrait hero={h} size={30} />
+                    <div className="text-[13px] leading-tight text-[#E9D5FF]">
+                      <div className="font-bold">
+                        {getHeroLocalized(lang, h).name} {s.died ? '✕' : ''}
+                      </div>
+                      <div>
+                        <span className="text-[#F87171]">⚔ {s.dmgDealt}</span> · <span className="text-[#4ADE80]">✚ {s.healDone}</span> · 💀 {s.kills}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {matchMode === 'run' && state.arenaRun.active ? (
+            <TactileButton variant="gold" onClick={() => startMatch('run')} className="flex-1 min-w-[160px]">
+              {t(lang, 'arenaRunNext')} (❤️ {state.arenaRun.hearts} · 🏆 {state.arenaRun.trophies}/10)
+            </TactileButton>
+          ) : (
+            <TactileButton variant="gold" onClick={() => startMatch('quick')} className="flex-1 min-w-[160px]">
+              {t(lang, 'arenaRematch')}
+            </TactileButton>
+          )}
+          <TactileButton variant="blue" onClick={() => setPhase('home')} className="min-w-[130px]">
+            {t(lang, 'arenaBackHome')}
+          </TactileButton>
+        </div>
+        {chatDock}
+      </div>
+    );
+  }
+
+  // Home
+  const run = state.arenaRun;
+  const progress = nextRank
+    ? Math.min(1, (state.arenaCups - rank.cupsRequired) / Math.max(1, nextRank.cupsRequired - rank.cupsRequired))
+    : 1;
+  const pendingDefenseCash = state.arenaDefenseLogs
+    .filter((l) => l.wonDefense && !l.claimed && l.cashReward > 0)
+    .reduce((acc, l) => acc + l.cashReward, 0);
+  const synergyLines = computeSynergies(mainsOf(preset)).lines.filter((l) => l.tier > 0);
+
+  return (
+    <div className="space-y-2">
+      <div className="card-gold-glow p-3 flex flex-wrap items-center gap-3">
+        <VipAvatar avatar={state.account.avatarId} image={state.account.avatarImage} frameLevel={state.vipFrameId} size={56} />
+        <div className="min-w-0">
+          <RankBadge cups={state.arenaCups} lang={lang} size={40} showCups={false} />
+          <div className="text-[20px] font-bold text-[#E9D5FF] tabular-nums">
+            {state.arenaCups} {t(lang, 'cupsWord')} · {t(lang, 'powerWord')}: {myPower}P
+          </div>
+          {nextRank ? (
+            <div className="w-[220px] max-w-full">
+              <div className="h-3 bg-[#12081F] border-2 border-[#09040F]">
+                <div className="h-full bg-gradient-to-r from-[#FFD23F] to-[#D97706]" style={{ width: `${Math.round(progress * 100)}%` }} />
+              </div>
+              <div className="text-[14px] text-[#B8A6D9]">
+                {t(lang, 'arenaNextRank')}: {lang === 'vi' ? nextRank.nameVi : nextRank.nameEn} ({nextRank.cupsRequired - state.arenaCups} {t(lang, 'cupsWord')})
+              </div>
+            </div>
+          ) : (
+            <div className="text-[15px] font-bold text-[#FFD23F]">{t(lang, 'arenaTopRank')}</div>
+          )}
+        </div>
+        <div className="ml-auto flex flex-col gap-1.5">
+          <TactileButton
+            variant="gold"
+            onClick={() => {
+              setDraft(preset);
+              setPhase('builder');
+            }}
+            className="min-w-[170px]"
+          >
+            <Swords className="w-4 h-4 inline" /> {t(lang, 'arenaBuildTeam')}
+          </TactileButton>
+          <TactileButton variant="blue" disabled={!canMatch} onClick={() => startMatch('quick')} className="min-w-[170px]">
+            <Search className="w-4 h-4 inline" /> {t(lang, 'findMatch')}
+          </TactileButton>
+        </div>
+      </div>
+
+      {/* Current team summary */}
+      <div className="card-plum p-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-display font-extrabold text-[19px] text-[#FFD23F]">
+            {t(lang, 'arenaTeamSlot')} {state.arenaTeamIdx + 1}
+          </span>
+          {[0, 1, 2].map((i) => (
+            <button
+              key={i}
+              onClick={() => onSelectTeam(i)}
+              className={`px-2 py-0.5 border-2 text-[15px] font-extrabold cursor-pointer btn-3d ${
+                state.arenaTeamIdx === i ? 'border-[#FFD23F] bg-[#3A2A10] text-white' : 'border-[#09040F] bg-[#1E1233] text-[#B8A6D9]'
+              }`}
+            >
+              {i + 1}
+            </button>
+          ))}
+          {!canMatch && <span className="text-[15px] text-[#FCA5A5]">{t(lang, 'arenaNeedHeroes')}</span>}
+        </div>
+        {preset.heroIds.length > 0 ? (
+          <div className="flex flex-wrap gap-1.5 mt-1.5">
+            {preset.heroIds.map((id) => {
+              const h = HERO_BY_ID[id];
+              if (!h) return null;
+              const isBench = preset.benchOrder.includes(id);
+              return (
+                <span key={id} className="relative" title={`${getHeroLocalized(lang, h).name} · ${isBench ? t(lang, 'arenaBenchWord') : t(lang, 'arenaMainWord')}`}>
+                  <HeroPixelPortrait hero={h} size={40} />
+                  <span className={`absolute -bottom-1 -right-1 text-[10px] font-extrabold px-0.5 border border-[#09040F] ${isBench ? 'bg-[#334155] text-white' : 'bg-[#B45309] text-white'}`}>
+                    {isBench ? t(lang, 'arenaBenchShort') : t(lang, 'arenaMainShort')}
+                  </span>
+                </span>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="text-[16px] text-[#8B7BB5] mt-1">{t(lang, 'arenaNoTeamYet')}</div>
+        )}
+        {synergyLines.length > 0 && (
+          <div className="text-[15px] text-[#A7F3D0] mt-1">
+            {synergyLines.map((l) => `${t(lang, l.nameKey)} ${l.count}`).join(' · ')}
+          </div>
+        )}
+      </div>
+
+      {/* Tournament run */}
+      <div className="card-plum p-2.5 flex flex-wrap items-center gap-3">
+        <div>
+          <div className="font-display font-extrabold text-[19px] text-[#1CCAD8] flex items-center gap-1.5">
+            <Trophy className="w-5 h-5" /> {t(lang, 'arenaRunTitle')}
+          </div>
+          <div className="text-[16px] text-[#B8A6D9]">{t(lang, 'arenaRunDesc')}</div>
+          {run.active && (
+            <div className="text-[17px] font-bold text-white flex items-center gap-2">
+              <span className="flex items-center gap-1">
+                <Heart className="w-4 h-4 text-[#F87171]" /> {run.hearts}
+              </span>
+              <span>🏆 {run.trophies}/10</span>
+              <span className="text-[#B8A6D9]">
+                {run.wins}W · {run.losses}L
+              </span>
+            </div>
+          )}
+        </div>
+        <TactileButton variant="blue" disabled={!canMatch} onClick={() => startMatch('run')} className="ml-auto min-w-[160px]">
+          <Bot className="w-4 h-4 inline" /> {run.active ? t(lang, 'arenaRunContinue') : t(lang, 'arenaRunStart')}
+        </TactileButton>
+      </div>
+
+      {/* Recent matches */}
+      <div className="card-plum p-2.5">
+        <div className="font-display font-extrabold text-[19px] text-[#34D399]">{t(lang, 'arenaHistoryTitle')}</div>
+        {state.arenaHistory.length === 0 ? (
+          <div className="text-[16px] text-[#94A3B8]">{t(lang, 'arenaHistoryEmpty')}</div>
+        ) : (
+          <div className="space-y-1 mt-1 max-h-[130px] overflow-y-auto parchment-scroll pr-1">
+            {state.arenaHistory.map((log) => (
+              <div key={log.id} className="flex flex-wrap items-center justify-between gap-2 bg-[#12081F] border border-[#09040F] px-2 py-1 text-[16px]">
+                <span>
+                  <strong className={log.won ? 'text-[#34D399]' : 'text-[#FB7185]'}>
+                    {log.won ? t(lang, 'arenaVictory') : t(lang, 'arenaDefeat')}
+                  </strong>{' '}
+                  vs {log.opponentName} ({log.opponentPower}P)
+                  {log.mode === 'run' && <span className="text-[#1CCAD8]"> · {t(lang, 'arenaRunTitle')}</span>}
+                </span>
+                <span className="font-display font-extrabold text-[#FFD23F]">
+                  {log.cupsDelta >= 0 ? `+${log.cupsDelta}` : log.cupsDelta} {t(lang, 'cupsWord')}
+                  {log.stolenCash > 0 ? ` · +${formatMoney(log.stolenCash)}` : ''}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Defense logs */}
+      <div className="card-plum p-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="font-display font-extrabold text-[19px] text-[#34D399] flex items-center gap-1.5">
+            <Shield className="w-4 h-4" /> {t(lang, 'defenseLogsTitle')}
+          </div>
+          {pendingDefenseCash > 0 && (
+            <TactileButton variant="green" onClick={onClaimDefenseRewards} className="!px-3 !py-1 text-[17px]">
+              {t(lang, 'claim')} +{formatMoney(pendingDefenseCash)}
+            </TactileButton>
+          )}
+        </div>
+        {state.arenaDefenseLogs.length === 0 ? (
+          <div className="text-[16px] text-[#94A3B8]">{t(lang, 'defenseLogsEmpty')}</div>
+        ) : (
+          <div className="space-y-1 mt-1 max-h-[130px] overflow-y-auto parchment-scroll pr-1">
+            {state.arenaDefenseLogs.map((log: ArenaDefenseLog) => (
+              <div key={log.id} className="flex flex-wrap items-center justify-between gap-2 bg-[#12081F] border border-[#09040F] px-2 py-1 text-[16px]">
+                <span>
+                  <strong className={log.wonDefense ? 'text-[#34D399]' : 'text-[#FB7185]'}>
+                    {log.wonDefense ? t(lang, 'defendedWord') : t(lang, 'breachedWord')}
+                  </strong>{' '}
+                  vs {log.attackerName} ({log.attackerPower}P)
+                </span>
+                <span className="flex items-center gap-2">
+                  <span className="font-display font-extrabold text-[#FFD23F]">
+                    {log.cupsDelta >= 0 ? `+${log.cupsDelta}` : log.cupsDelta} {t(lang, 'cupsWord')}
+                    {log.cashReward > 0 && !log.claimed ? ` · +${formatMoney(log.cashReward)}` : ''}
+                    {log.stolenCash > 0 ? ` · −${formatMoney(log.stolenCash)}` : ''}
+                  </span>
+                  {!log.wonDefense && (
+                    <TactileButton
+                      variant="red"
+                      onClick={() => {
+                        const opp = buildBotOpponent({
+                          playerPower: Math.max(1, log.attackerPower),
+                          playerCups: state.arenaCups,
+                          playerRankIndex: rank.index,
+                          playerChosenCount: preset.heroIds.length,
+                        });
+                        opp.name = log.attackerName;
+                        opp.power = log.attackerPower;
+                        startMatch('quick', opp);
+                      }}
+                      className="!px-2 !py-0.5 text-[15px]"
+                    >
+                      <Swords className="w-3.5 h-3.5 inline" /> {t(lang, 'revenge')}
+                    </TactileButton>
+                  )}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

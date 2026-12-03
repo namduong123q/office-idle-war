@@ -399,6 +399,35 @@ export interface BillingProduct {
   dealIndex?: number;
 }
 
+// --- Arena hex-board (specs/arena-tft.md) ---
+export interface ArenaTeamPreset {
+  heroIds: string[]; // every hero brought into the match
+  mainCells: Record<string, { col: number; row: number }>; // mains on own-half hexes
+  benchOrder: string[]; // bench heroes in substitution priority order
+  packs: string[]; // 2 hidden prep pack ids
+  gearHeroId?: string;
+  gearKind?: 'atk' | 'hp';
+}
+
+export interface ArenaMatchLog {
+  id: string;
+  ts: number;
+  opponentName: string;
+  opponentPower: number;
+  won: boolean;
+  cupsDelta: number;
+  stolenCash: number;
+  mode: 'quick' | 'run';
+}
+
+export interface ArenaRunState {
+  active: boolean;
+  hearts: number; // 7 at run start
+  trophies: number; // 10 wins the run
+  wins: number;
+  losses: number;
+}
+
 export interface ArenaDefenseLog {
   id: string;
   attackerName: string;
@@ -501,6 +530,11 @@ export interface GameState {
   // Arena
   arenaCups: number;
   arenaDefenseLogs: ArenaDefenseLog[];
+  arenaTeams: ArenaTeamPreset[];
+  arenaTeamIdx: number;
+  arenaHistory: ArenaMatchLog[];
+  arenaRun: ArenaRunState;
+  arenaChatEnabled: boolean;
 
   lastActiveTimestamp: number;
   activeCountry: CountryId;

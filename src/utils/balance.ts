@@ -602,15 +602,15 @@ export type { ArenaRankDef } from '../types/game';
 /** Arena rank ladder: 10 office titles (Chu, 3/12) replacing Bronze→Legend. */
 export const ARENA_RANKS: ArenaRankDef[] = [
   { id: 'intern', index: 1, cupsRequired: 0, nameEn: 'Intern', nameVi: 'Thực Tập Sinh', material: 'bronze', icon: '🪪' },
-  { id: 'junior', index: 2, cupsRequired: 100, nameEn: 'Junior Staff', nameVi: 'Nhân Viên Mới', material: 'bronze', icon: '📎' },
-  { id: 'staff', index: 3, cupsRequired: 300, nameEn: 'Staff', nameVi: 'Nhân Viên Chính Thức', material: 'silver', icon: '🖊️' },
+  { id: 'junior', index: 2, cupsRequired: 150, nameEn: 'Junior Staff', nameVi: 'Nhân Viên Mới', material: 'bronze', icon: '📎' },
+  { id: 'staff', index: 3, cupsRequired: 350, nameEn: 'Staff', nameVi: 'Nhân Viên Chính Thức', material: 'silver', icon: '🖊️' },
   { id: 'team-leader', index: 4, cupsRequired: 600, nameEn: 'Team Leader', nameVi: 'Tổ Trưởng', material: 'silver', icon: '📋' },
   { id: 'dept-manager', index: 5, cupsRequired: 1000, nameEn: 'Department Manager', nameVi: 'Trưởng Phòng', material: 'gold', icon: '🗂️' },
   { id: 'deputy-director', index: 6, cupsRequired: 1500, nameEn: 'Deputy Director', nameVi: 'Phó Giám Đốc', material: 'gold', icon: '💼' },
-  { id: 'director', index: 7, cupsRequired: 2100, nameEn: 'Director', nameVi: 'Giám Đốc', material: 'platinum', icon: '🏢' },
-  { id: 'ceo', index: 8, cupsRequired: 2800, nameEn: 'CEO', nameVi: 'Tổng Giám Đốc', material: 'diamond', icon: '👔' },
-  { id: 'chairman', index: 9, cupsRequired: 3600, nameEn: 'Chairman', nameVi: 'Chủ Tịch', material: 'royal', icon: '👑' },
-  { id: 'overlord', index: 10, cupsRequired: 4500, nameEn: 'Office Overlord', nameVi: 'Ông Trùm Công Sở', material: 'legendary', icon: '🔥' },
+  { id: 'director', index: 7, cupsRequired: 2200, nameEn: 'Director', nameVi: 'Giám Đốc', material: 'platinum', icon: '🏢' },
+  { id: 'ceo', index: 8, cupsRequired: 3200, nameEn: 'CEO', nameVi: 'Tổng Giám Đốc', material: 'diamond', icon: '👔' },
+  { id: 'chairman', index: 9, cupsRequired: 4600, nameEn: 'Chairman', nameVi: 'Chủ Tịch', material: 'royal', icon: '👑' },
+  { id: 'overlord', index: 10, cupsRequired: 6500, nameEn: 'Office Overlord', nameVi: 'Ông Trùm Công Sở', material: 'legendary', icon: '🔥' },
 ];
 
 export function getArenaRank(cups: number): ArenaRankDef {

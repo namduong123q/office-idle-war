@@ -182,6 +182,9 @@ import { RosterModal } from './components/RosterModal';
 import { CampaignModal } from './components/CampaignModal';
 import { BattleLaunchConfig, BattleScreen } from './components/BattleScreen';
 import { ArenaModal } from './components/ArenaModal';
+import { ArenaResultInput, ArenaResultOutput } from './components/ArenaScreen';
+import { arenaCupDelta } from './data/arena';
+import { ArenaTeamPreset } from './types/game';
 import { ShopModal } from './components/ShopModal';
 import { VipAvatar } from './components/VipFrames';
 import { AlmanacModal } from './components/AlmanacModal';
@@ -382,6 +385,16 @@ export function createInitialState(testMode: boolean, lang: Language = detectDev
           },
         ]
       : [],
+
+    arenaTeams: [
+      { heroIds: [], mainCells: {}, benchOrder: [], packs: [] },
+      { heroIds: [], mainCells: {}, benchOrder: [], packs: [] },
+      { heroIds: [], mainCells: {}, benchOrder: [], packs: [] },
+    ],
+    arenaTeamIdx: 0,
+    arenaHistory: [],
+    arenaRun: { active: false, hearts: 7, trophies: 0, wins: 0, losses: 0 },
+    arenaChatEnabled: true,
 
     lastActiveTimestamp: Date.now(),
     activeCountry: 'global',
@@ -865,6 +878,11 @@ const migratedState: GameState = {
   defenseSimLastAt: parsed.defenseSimLastAt ?? nowTs,
   offlineDoubleArmed: parsed.offlineDoubleArmed ?? false,
   arenaDefenseLogs: (parsed.arenaDefenseLogs ?? []).map((l) => ({ ...l, stolenCash: l.stolenCash ?? 0, claimed: l.claimed ?? (l.cashReward ?? 0) <= 0 })),
+  arenaTeams: Array.isArray(parsed.arenaTeams) && parsed.arenaTeams.length > 0 ? parsed.arenaTeams : freshState.arenaTeams,
+  arenaTeamIdx: Math.min(2, Math.max(0, parsed.arenaTeamIdx ?? 0)),
+  arenaHistory: Array.isArray(parsed.arenaHistory) ? parsed.arenaHistory.slice(0, 20) : [],
+  arenaRun: { ...freshState.arenaRun, ...(parsed.arenaRun ?? {}) },
+  arenaChatEnabled: parsed.arenaChatEnabled ?? true,
   // Legacy accumulatedCash was folded into the gate room above; zero it so
   // the fold does not repeat (and multiply money) on every load.
   accumulatedCash: 0,
@@ -3177,6 +3195,101 @@ if (breachedCompany || winWave) {
     }));
   };
 
+  // --- Arena hex-board (specs/arena-tft.md) ---
+  const [arenaRevenge, setArenaRevenge] = useState<{ name: string; power: number } | null>(null);
+
+  const handleSaveArenaTeam = (idx: number, preset: ArenaTeamPreset) => {
+    setState((p) => {
+      const teams = [...p.arenaTeams];
+      while (teams.length < 3) teams.push({ heroIds: [], mainCells: {}, benchOrder: [], packs: [] });
+      teams[idx] = preset;
+      return { ...p, arenaTeams: teams, arenaTeamIdx: idx };
+    });
+  };
+
+  const handleSelectArenaTeam = (idx: number) => {
+    setState((p) => ({ ...p, arenaTeamIdx: Math.min(2, Math.max(0, idx)) }));
+  };
+
+  const handleToggleArenaChat = (enabled: boolean) => {
+    setState((p) => ({ ...p, arenaChatEnabled: enabled }));
+  };
+
+  const handleArenaResult = (r: ArenaResultInput): ArenaResultOutput => {
+    const rankBefore = getArenaRank(state.arenaCups);
+    let cups = state.arenaCups + arenaCupDelta(r.won, r.myPower, r.opponentPower);
+    // Rank floor holds until Trưởng Phòng (rank 5): no demotion below it.
+    if (!r.won && rankBefore.index < 5) cups = Math.max(rankBefore.cupsRequired, cups);
+    cups = Math.max(0, cups);
+    const cupsDelta = cups - state.arenaCups;
+    const rankAfter = getArenaRank(cups);
+    const ctf = COUNTRY_BY_ID[state.activeCountry]?.costMultiplier ?? 1;
+    let stolenCash = 0;
+    let runRewardCups = 0;
+    let runRewardGems = 0;
+    setState((prev) => {
+      let next: GameState = { ...prev, arenaCups: cups };
+      next = bumpDaily(next, 'arena', 1);
+      next = grantBpActivity(next, 'arena');
+      if (r.won) {
+        // Quick match: steal 10% of the rival's accumulating cash, capped at
+        // 5 minutes of the winner's production (spec §7).
+        const rivalStored = Math.round(r.opponentPower * 25 * ctf);
+        stolenCash = Math.min(Math.round(rivalStored * ARENA_STEAL_PCT), Math.round(incomePerSec * 300));
+        if (stolenCash > 0) next.cash += stolenCash;
+      } else {
+        const totalStored = next.rooms.reduce((a, rm) => a + (rm.unlocked ? Math.floor(rm.storedCash ?? 0) : 0), 0);
+        const stolen = Math.floor(totalStored * ARENA_STEAL_PCT);
+        if (stolen > 0 && totalStored > 0) {
+          next.rooms = next.rooms.map((rm) => {
+            if (!rm.unlocked) return rm;
+            const share = Math.floor(((rm.storedCash ?? 0) / totalStored) * stolen);
+            return { ...rm, storedCash: Math.max(0, (rm.storedCash ?? 0) - share) };
+          });
+        }
+      }
+      // Tournament run progression.
+      if (r.mode === 'run') {
+        const run = next.arenaRun.active
+          ? { ...next.arenaRun }
+          : { active: true, hearts: 7, trophies: 0, wins: 0, losses: 0 };
+        if (r.won) {
+          run.trophies += 1;
+          run.wins += 1;
+        } else {
+          run.losses += 1;
+          if (run.losses > 3) run.hearts -= 1; // first 3 losses are free
+        }
+        if (run.trophies >= 10 || run.hearts <= 0) {
+          run.active = false;
+          runRewardCups = run.trophies >= 10 ? 120 : run.trophies >= 7 ? 70 : run.trophies >= 4 ? 35 : 10;
+          runRewardGems = run.trophies >= 10 ? 120 : run.trophies >= 6 ? 60 : run.trophies >= 3 ? 30 : 0;
+          next.arenaCups = Math.max(0, next.arenaCups + runRewardCups);
+          next.gems += runRewardGems;
+        }
+        next.arenaRun = run;
+      }
+      next.arenaHistory = [
+        {
+          id: `arena_${Date.now()}`,
+          ts: Date.now(),
+          opponentName: r.opponentName,
+          opponentPower: r.opponentPower,
+          won: r.won,
+          cupsDelta,
+          stolenCash,
+          mode: r.mode,
+        },
+        ...prev.arenaHistory,
+      ].slice(0, 20);
+      return next;
+    });
+    if (rankAfter.index > rankBefore.index) {
+      showToast(`🎉 ${t(lang, 'arenaRankUp')}: ${lang === 'vi' ? rankAfter.nameVi : rankAfter.nameEn}!`);
+    }
+    return { cupsDelta, stolenCash, rankUp: rankAfter.index > rankBefore.index, runRewardCups, runRewardGems };
+  };
+
   const handleClaimMail = (mailId: string) => {
     const item = state.mail.find((m) => m.id === mailId);
     if (!item || item.claimed) return;
@@ -3602,33 +3715,13 @@ if (breachedCompany || winWave) {
         <ArenaModal
           state={state}
           onClose={() => setActiveModal(null)}
-          onLaunchBattle={(cfg) => {
-            setActiveModal(null);
-            setActiveBattle(cfg);
-          }}
+          onSaveTeam={handleSaveArenaTeam}
+          onSelectTeam={handleSelectArenaTeam}
+          onArenaResult={handleArenaResult}
           onClaimDefenseRewards={handleClaimDefenseRewards}
-          onRevenge={(log) => {
-            const cost = state.vipLevel >= 7 ? 0 : 10;
-            if (state.gems < cost) {
-              showToast(t(lang, 'err_insufficient_gems'));
-              return;
-            }
-            setState((p) => ({ ...p, gems: p.gems - cost }));
-            setActiveModal(null);
-            setActiveBattle({
-              mode: 'arena',
-              country: state.activeCountry,
-              title: `⚔️ ${t(lang, 'revenge')}: ${log.attackerName}`,
-              slotsAvailable: 8,
-              waves: [],
-              enemyLevel: state.playerLevel,
-              rewardGold: 0,
-              rewardXp: 0,
-              arenaOpponentPower: log.attackerPower,
-              arenaStealAmount: Math.round(log.attackerPower * 2.5),
-              arenaOpponentName: log.attackerName,
-            });
-          }}
+          revengeTarget={arenaRevenge}
+          onClearRevenge={() => setArenaRevenge(null)}
+          onToggleChat={handleToggleArenaChat}
         />
         </div>
       )}
