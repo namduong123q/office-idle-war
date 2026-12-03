@@ -1,0 +1,435 @@
+{
+ "version": 2,
+ "slug": "gate-keeper",
+ "facing": "left",
+ "forwardSign": -1,
+ "canvas": [
+  512,
+  600
+ ],
+ "root": [
+  255.75,
+  576.5
+ ],
+ "characterHeight": 500.5,
+ "legSwing": 1.0,
+ "castArm": "near",
+ "bones": [
+  {
+   "name": "root",
+   "parent": null,
+   "x": 255.75,
+   "y": 576.5
+  },
+  {
+   "name": "pelvis",
+   "parent": "root",
+   "x": 284.0,
+   "y": 409.0
+  },
+  {
+   "name": "torso",
+   "parent": "pelvis",
+   "x": 300.0,
+   "y": 274.0
+  },
+  {
+   "name": "neck",
+   "parent": "torso",
+   "x": 287.5,
+   "y": 256.0
+  },
+  {
+   "name": "head",
+   "parent": "neck",
+   "x": 287.5,
+   "y": 256.0
+  },
+  {
+   "name": "upperArmNear",
+   "parent": "torso",
+   "x": 300.0,
+   "y": 274.0
+  },
+  {
+   "name": "forearmNear",
+   "parent": "upperArmNear",
+   "x": 309.0,
+   "y": 399.0
+  },
+  {
+   "name": "handNear",
+   "parent": "forearmNear",
+   "x": 304.0,
+   "y": 439.0
+  },
+  {
+   "name": "upperArmFar",
+   "parent": "torso",
+   "x": 281.0,
+   "y": 279.0
+  },
+  {
+   "name": "forearmFar",
+   "parent": "upperArmFar",
+   "x": 239.0,
+   "y": 331.0
+  },
+  {
+   "name": "handFar",
+   "parent": "forearmFar",
+   "x": 218.0,
+   "y": 321.0
+  },
+  {
+   "name": "thighNear",
+   "parent": "pelvis",
+   "x": 284.0,
+   "y": 409.0
+  },
+  {
+   "name": "shinNear",
+   "parent": "thighNear",
+   "x": 288.0,
+   "y": 491.0
+  },
+  {
+   "name": "footNear",
+   "parent": "shinNear",
+   "x": 289.0,
+   "y": 566.0
+  },
+  {
+   "name": "thighFar",
+   "parent": "pelvis",
+   "x": 293.0,
+   "y": 409.0
+  },
+  {
+   "name": "shinFar",
+   "parent": "thighFar",
+   "x": 297.0,
+   "y": 491.0
+  },
+  {
+   "name": "footFar",
+   "parent": "shinFar",
+   "x": 298.0,
+   "y": 566.0
+  }
+ ],
+ "parts": [
+  {
+   "name": "head",
+   "bone": "head",
+   "image": "head.webp",
+   "box": [
+    160.5,
+    71.0,
+    196,
+    220
+   ],
+   "pivot": [
+    287.5,
+    256.0
+   ],
+   "z": 40,
+   "variants": {
+    "neutral": "head-neutral.webp",
+    "determined": "head-determined.webp",
+    "happy": "head-happy.webp",
+    "pain": "head-pain.webp",
+    "stunned": "head-stunned.webp",
+    "blink": "head-blink.webp",
+    "yawn": "head-yawn.webp",
+    "exhausted": "head-exhausted.webp",
+    "strained": "head-strained.webp",
+    "fallen": "head-fallen.webp"
+   }
+  },
+  {
+   "name": "torso",
+   "bone": "torso",
+   "image": "torso.webp",
+   "box": [
+    150.5,
+    247.0,
+    210,
+    184
+   ],
+   "pivot": [
+    300.0,
+    274.0
+   ],
+   "z": 31,
+   "mesh": {
+    "cols": 4,
+    "rows": 6,
+    "verts": [
+     150.5,
+     247.0,
+     203.0,
+     247.0,
+     255.5,
+     247.0,
+     308.0,
+     247.0,
+     360.5,
+     247.0,
+     150.5,
+     277.67,
+     203.0,
+     277.67,
+     255.5,
+     277.67,
+     308.0,
+     277.67,
+     360.5,
+     277.67,
+     150.5,
+     308.33,
+     203.0,
+     308.33,
+     255.5,
+     308.33,
+     308.0,
+     308.33,
+     360.5,
+     308.33,
+     150.5,
+     339.0,
+     203.0,
+     339.0,
+     255.5,
+     339.0,
+     308.0,
+     339.0,
+     360.5,
+     339.0,
+     150.5,
+     369.67,
+     203.0,
+     369.67,
+     255.5,
+     369.67,
+     308.0,
+     369.67,
+     360.5,
+     369.67,
+     150.5,
+     400.33,
+     203.0,
+     400.33,
+     255.5,
+     400.33,
+     308.0,
+     400.33,
+     360.5,
+     400.33,
+     150.5,
+     431.0,
+     203.0,
+     431.0,
+     255.5,
+     431.0,
+     308.0,
+     431.0,
+     360.5,
+     431.0
+    ],
+    "weights": [
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     0.973,
+     0.973,
+     0.973,
+     0.973,
+     0.973,
+     0.746,
+     0.746,
+     0.746,
+     0.746,
+     0.746,
+     0.519,
+     0.519,
+     0.519,
+     0.519,
+     0.519,
+     0.291,
+     0.291,
+     0.291,
+     0.291,
+     0.291,
+     0.064,
+     0.064,
+     0.064,
+     0.064,
+     0.064,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "blendBone": "pelvis"
+   }
+  },
+  {
+   "name": "pelvis",
+   "bone": "pelvis",
+   "image": "pelvis.webp",
+   "box": [
+    237.0,
+    389.0,
+    124,
+    170
+   ],
+   "pivot": [
+    284.0,
+    409.0
+   ],
+   "z": 30
+  },
+  {
+   "name": "upperArmNear",
+   "bone": "upperArmNear",
+   "image": "upperArmNear.webp",
+   "box": [
+    269.0,
+    243.0,
+    72,
+    188
+   ],
+   "pivot": [
+    300.0,
+    274.0
+   ],
+   "z": 60
+  },
+  {
+   "name": "forearmNear",
+   "bone": "forearmNear",
+   "image": "forearmNear.webp",
+   "box": [
+    167.5,
+    371.0,
+    188,
+    104
+   ],
+   "pivot": [
+    309.0,
+    399.0
+   ],
+   "z": 61
+  },
+  {
+   "name": "thighNear",
+   "bone": "thighNear",
+   "image": "thighNear.webp",
+   "box": [
+    250.0,
+    375.5,
+    70,
+    147
+   ],
+   "pivot": [
+    284.0,
+    409.0
+   ],
+   "z": 50
+  },
+  {
+   "name": "shinNear",
+   "bone": "shinNear",
+   "image": "shinNear.webp",
+   "box": [
+    244.5,
+    462.0,
+    82,
+    120
+   ],
+   "pivot": [
+    288.0,
+    491.0
+   ],
+   "z": 51
+  },
+  {
+   "name": "upperArmFar",
+   "bone": "upperArmFar",
+   "image": "upperArmFar.webp",
+   "box": [
+    210.5,
+    250.5,
+    76,
+    109
+   ],
+   "pivot": [
+    281.0,
+    279.0
+   ],
+   "z": 10
+  },
+  {
+   "name": "forearmFar",
+   "bone": "forearmFar",
+   "image": "forearmFar.webp",
+   "box": [
+    150.5,
+    280.0,
+    115,
+    76
+   ],
+   "pivot": [
+    239.0,
+    331.0
+   ],
+   "z": 11
+  },
+  {
+   "name": "thighFar",
+   "bone": "thighFar",
+   "image": "thighFar.webp",
+   "box": [
+    259.0,
+    375.0,
+    70,
+    148
+   ],
+   "pivot": [
+    293.0,
+    409.0
+   ],
+   "z": 20
+  },
+  {
+   "name": "shinFar",
+   "bone": "shinFar",
+   "image": "shinFar.webp",
+   "box": [
+    255.0,
+    462.0,
+    80,
+    120
+   ],
+   "pivot": [
+    297.0,
+    491.0
+   ],
+   "z": 21
+  }
+ ],
+ "sockets": {
+  "handNear": "handNear",
+  "handFar": "handFar",
+  "headTop": "head",
+  "chest": "torso"
+ },
+ "qa": {
+  "coverage": 0.9761,
+  "enabled": true
+ }
+}
