@@ -17,6 +17,7 @@ import {
   Rarity,
   RelicId,
   RoomId,
+  RoomState,
   StageDef,
   UpgradeBatch,
 } from './types/game';
@@ -69,6 +70,8 @@ import {
   getEnemyGold,
   getRoomPerson,
   normalizeRoomStaff,
+  REMOVED_ROOM_FALLBACK,
+  countryCostMultiplierFor,
   getCompanyIncomePerSec,
   getCostDiscountRatio,
   getEnemyStats,
@@ -207,10 +210,11 @@ function freshBranchFields() {
 export function createInitialState(testMode: boolean, lang: Language = detectDeviceLanguage()): GameState {
   const ownedHeroes: Record<string, OwnedHero> = {};
   if (testMode) {
+    const indoorRooms = ROOMS.filter((r) => r.id !== 'gate');
     HEROES.forEach((h, idx) => {
-      // Nobody is stationed at the company gate — test assignments use the
-      // 11 indoor rooms only (ROOMS[0] is the gate).
-      const targetRoom = h.id === 'gate_keeper' ? 'security' : idx < 11 ? ROOMS[idx + 1].id : idx < 22 ? ROOMS[idx - 10].id : null;
+      // Nobody is stationed at the company gate — test assignments fill the
+      // 8 indoor rooms, at most 3 staff each (ROOMS[0] is the gate).
+      const targetRoom = h.id === 'gate_keeper' ? 'security' : idx < indoorRooms.length * 3 ? indoorRooms[Math.floor(idx / 3)].id : null;
       ownedHeroes[h.id] = {
         heroId: h.id,
         level: 8,
@@ -671,19 +675,64 @@ function applyDailySystems(state: GameState, now: number): { state: GameState; n
   return { state: next, notices };
 }
 
+// Rooms removed on 3/12 (Chu 17:06): Clerical, Meeting Room, Director's
+// Office. Old saves get the removed rooms' stored cash back plus a full
+// refund of their unlock + room-upgrade + trap investment at the old
+// prices, paid into the company cash pool. Staff assigned there move to
+// the fallback room (REMOVED_ROOM_FALLBACK via normalizeRoomStaff).
+const REMOVED_ROOM_OLD_PRICES: Record<string, { unlockCost: number; upgradeBaseCost: number }> = {
+  admin: { unlockCost: 420, upgradeBaseCost: 240 },
+  meeting: { unlockCost: 2400000, upgradeBaseCost: 920000 },
+  director: { unlockCost: 48000000, upgradeBaseCost: 16000000 },
+};
+
+function migrateRoomList(
+  oldRooms: RoomState[] | undefined,
+  countryId: CountryId
+): { rooms: RoomState[]; refundCash: number } {
+  const ctf = countryCostMultiplierFor(countryId);
+  let refundCash = 0;
+  const rooms = createDefaultRooms().map((d) => {
+    const old = (oldRooms ?? []).find((r) => r.id === d.id);
+    return old ? { ...d, ...old, id: d.id, storedCash: old.storedCash ?? 0, vaultMult: old.vaultMult ?? 1 } : d;
+  });
+  for (const old of oldRooms ?? []) {
+    const prices = REMOVED_ROOM_OLD_PRICES[old.id as string];
+    if (!prices) continue;
+    refundCash += old.storedCash ?? 0;
+    if (old.unlocked) {
+      refundCash += Math.round(prices.unlockCost * ctf);
+      for (let lv = 1; lv < (old.level ?? 1); lv++) {
+        refundCash += Math.max(5, Math.round(prices.upgradeBaseCost * Math.pow(1.16, lv - 1) * ctf));
+      }
+      for (let tl = 1; tl < (old.trapLevel ?? 0); tl++) {
+        refundCash += Math.max(25, Math.round(prices.upgradeBaseCost * 2.4 * Math.pow(1.18, tl - 1) * ctf));
+      }
+    }
+  }
+  return { rooms, refundCash };
+}
+
 export function loadSavedState(): GameState {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return createInitialState(false); // Fresh Career by default!
     const parsed = JSON.parse(raw) as GameState;
-    if (!parsed || !Array.isArray(parsed.rooms) || (parsed.rooms.length !== 11 && parsed.rooms.length !== 12)) {
+    if (!parsed || !Array.isArray(parsed.rooms) || ![9, 11, 12].includes(parsed.rooms.length)) {
       return createInitialState(false);
       }
       const freshState = createInitialState(false);
-      const migratedRooms = freshState.rooms.map((d) => {
-        const old = parsed.rooms.find((r) => r.id === d.id);
-        return old ? { ...d, ...old, storedCash: (old.storedCash ?? 0) + (d.id === 'gate' ? (parsed.accumulatedCash ?? 0) : 0), vaultMult: old.vaultMult ?? 1 } : d;
-        });
+      const activeCountryForRooms = (parsed.activeCountry ?? 'global') as CountryId;
+      const mainMigration = migrateRoomList(parsed.rooms, activeCountryForRooms);
+      const migratedRooms = mainMigration.rooms.map((r) =>
+        r.id === 'gate' ? { ...r, storedCash: (r.storedCash ?? 0) + (parsed.accumulatedCash ?? 0) } : r
+      );
+      const removedRoomRefund = mainMigration.refundCash;
+      // Keep the player looking at the same room: map the old active index
+      // through its room id (removed rooms land on their fallback room).
+      const oldActiveRoomId = parsed.rooms[Math.min(Math.max(0, parsed.activeRoomIndex ?? 0), parsed.rooms.length - 1)]?.id as string | undefined;
+      const newActiveRoomId = oldActiveRoomId ? REMOVED_ROOM_FALLBACK[oldActiveRoomId] ?? oldActiveRoomId : undefined;
+      const migratedActiveRoomIndex = Math.max(0, migratedRooms.findIndex((r) => r.id === newActiveRoomId));
 const branches = { ...freshState.branches, ...(parsed.branches ?? {})
           };
 // --- Branch gate repair: re-lock branches unlocked before 30/30 was earned ---
@@ -722,8 +771,15 @@ if (nowTs - eventSeasonStart >= EVENT_SEASON_MS) {
 const activeCountryId = (relockedActive ? 'global' : parsed.activeCountry ?? 'global') as CountryId;
 for (const c of COUNTRIES) {
   const b = branches[c.id] as CountryBranchState;
-  if (!Array.isArray(b.rooms) || b.rooms.length === 0) {
-    b.rooms = c.id === activeCountryId ? migratedRooms : createDefaultRooms();
+  if (c.id === activeCountryId) {
+    // The active company's rooms are the main migrated list (refund below).
+    b.rooms = migratedRooms;
+  } else if (Array.isArray(b.rooms) && b.rooms.length > 0) {
+    const branchMigration = migrateRoomList(b.rooms, c.id);
+    b.rooms = branchMigration.rooms;
+    b.cash = (typeof b.cash === 'number' ? b.cash : 0) + branchMigration.refundCash;
+  } else {
+    b.rooms = createDefaultRooms();
   }
   if (typeof b.cash !== 'number') b.cash = c.id === activeCountryId ? parsed.cash ?? 0 : 0;
   b.sold = b.sold ?? false;
@@ -815,10 +871,10 @@ const migratedState: GameState = {
   wheelSpinsToday: (parsed.wheelLastDay ?? '') === localDayKey(nowTs) ? parsed.wheelSpinsToday ?? 0 : 0,
   wheelLastDay: localDayKey(nowTs),
   rooms: relockedActive ? branches.global.rooms : migratedRooms,
-  cash: relockedActive ? branches.global.cash ?? 0 : parsed.cash ?? freshState.cash,
+  cash: relockedActive ? branches.global.cash ?? 0 : (parsed.cash ?? freshState.cash) + removedRoomRefund,
   activeCountry: activeCountryId,
   branches,
-  activeRoomIndex: Math.min(Math.max(0, parsed.activeRoomIndex ?? 0), migratedRooms.length - 1),
+  activeRoomIndex: relockedActive ? 0 : migratedActiveRoomIndex,
   ownedHeroes: migratedOwned,
   heroShards,
   levelShardsSpent: parsed.levelShardsSpent ?? {},
@@ -881,8 +937,8 @@ return accruePassiveIncome(finalState, nowTs);
 
 export default function App() {
   const [state, setState] = useState<GameState>(loadSavedState);
-  // One person per room: keep the signature hero as the room's person and
-  // return any extra assigned staff to the roster after hires/assignments.
+  // At most 3 staff per room: keep the signature-led formation and return
+  // any extra assigned staff to the roster after hires/assignments.
   useEffect(() => {
     const normalized = normalizeRoomStaff(state.ownedHeroes);
     const changed = Object.values(state.ownedHeroes).some((o) => normalized[o.heroId]?.assignedRoomId !== o.assignedRoomId);
@@ -1011,8 +1067,10 @@ export default function App() {
 
       const prev = existingMap.get(owned.heroId);
       if (prev && prev.roomId === owned.assignedRoomId) {
+        const slotInRoom = nextList.filter((s) => s.roomId === owned.assignedRoomId).length;
         nextList.push({
           ...prev,
+          patrolHomeX: STAGE_STAFF_X - slotInRoom * 44,
           maxHp,
           hp: Math.min(maxHp, prev.hp > 0 ? prev.hp : maxHp),
           atk,
@@ -1027,10 +1085,13 @@ export default function App() {
           isSacrifice: heroDef.roomRole === 'sacrifice',
         });
       } else {
+        // Formation slot: up to 3 staff stand spread across the room floor
+        // (lead at the front line, the rest stepped back) instead of stacking.
+        const slotInRoom = nextList.filter((s) => s.roomId === owned.assignedRoomId).length;
         nextList.push({
           heroId: owned.heroId,
           roomId: owned.assignedRoomId,
-          x: STAGE_STAFF_X,
+          x: STAGE_STAFF_X - slotInRoom * 44,
           y: STAGE_BASELINE_Y,
           vx: 0,
           dir: -1,
@@ -1062,7 +1123,7 @@ export default function App() {
           dmgTakenMult: stats.dmgTakenMult,
           healMult: stats.healMult,
           skillDmgMult: stats.skillDmgMult,
-          patrolHomeX: STAGE_STAFF_X,
+          patrolHomeX: STAGE_STAFF_X - slotInRoom * 44,
         });
       }
     }

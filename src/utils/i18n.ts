@@ -489,12 +489,9 @@ export const EN_DICT = {
   roleUpper: 'ROLE',
   roomDetail: 'Room details',
   room_accounting: 'Accounting',
-  room_admin: 'Clerical',
-  room_director: 'Director\'s Office',
   room_hr: 'Human Resources',
   room_it: 'IT & Engineering',
   room_marketing: 'Marketing',
-  room_meeting: 'Meeting Room',
   room_reception: 'Reception',
   room_sales: 'Sales',
   room_security: 'Security',
@@ -1205,12 +1202,9 @@ const DICTS: Record<Language, Record<I18nKey, string>> = {
     roleUpper: 'VAI TRÒ',
     roomDetail: 'Chi tiết phòng',
     room_accounting: 'Kế Toán',
-    room_admin: 'Văn Thư',
-    room_director: 'Phòng Giám Đốc',
     room_hr: 'Nhân Sự',
     room_it: 'Kỹ Thuật',
     room_marketing: 'Marketing',
-    room_meeting: 'Phòng Họp',
     room_reception: 'Lễ Tân',
     room_sales: 'Kinh Doanh',
     room_security: 'Bảo Vệ',
@@ -1916,12 +1910,9 @@ const DICTS: Record<Language, Record<I18nKey, string>> = {
     roleUpper: 'ROL',
     roomDetail: 'Detalles de la sala',
     room_accounting: 'Contabilidad',
-    room_admin: 'Administración',
-    room_director: 'Oficina del director',
     room_hr: 'Recursos Humanos',
     room_it: 'Informática e Ingeniería',
     room_marketing: 'Marketing',
-    room_meeting: 'Sala de reuniones',
     room_reception: 'Recepción',
     room_sales: 'Ventas',
     room_security: 'Seguridad',
@@ -2627,12 +2618,9 @@ const DICTS: Record<Language, Record<I18nKey, string>> = {
     roleUpper: 'FUNÇÃO',
     roomDetail: 'Detalhes da sala',
     room_accounting: 'Contabilidade',
-    room_admin: 'Administrativo',
-    room_director: 'Sala do diretor',
     room_hr: 'Recursos Humanos',
     room_it: 'TI e Engenharia',
     room_marketing: 'Marketing',
-    room_meeting: 'Sala de reunião',
     room_reception: 'Recepção',
     room_sales: 'Vendas',
     room_security: 'Segurança',
@@ -3338,12 +3326,9 @@ const DICTS: Record<Language, Record<I18nKey, string>> = {
     roleUpper: '役割',
     roomDetail: '部屋の詳細',
     room_accounting: '経理',
-    room_admin: '事務',
-    room_director: '社長室',
     room_hr: '人事',
     room_it: 'IT＆エンジニアリング',
     room_marketing: 'マーケティング',
-    room_meeting: '会議室',
     room_reception: '受付',
     room_sales: '営業',
     room_security: 'セキュリティ',
@@ -4049,12 +4034,9 @@ const DICTS: Record<Language, Record<I18nKey, string>> = {
     roleUpper: '역할',
     roomDetail: '방 세부 정보',
     room_accounting: '회계',
-    room_admin: '사무',
-    room_director: '사장실',
     room_hr: '인사',
     room_it: 'IT & 엔지니어링',
     room_marketing: '마케팅',
-    room_meeting: '회의실',
     room_reception: '리셉션',
     room_sales: '영업',
     room_security: '보안',
@@ -4760,12 +4742,9 @@ const DICTS: Record<Language, Record<I18nKey, string>> = {
     roleUpper: '角色',
     roomDetail: '房间详情',
     room_accounting: '会计室',
-    room_admin: '文书室',
-    room_director: '总经理办公室',
     room_hr: '人力资源部',
     room_it: '技术工程部',
     room_marketing: '市场营销部',
-    room_meeting: '会议室',
     room_reception: '前台',
     room_sales: '销售部',
     room_security: '保安室',
@@ -5471,12 +5450,9 @@ const DICTS: Record<Language, Record<I18nKey, string>> = {
     roleUpper: 'ROLLE',
     roomDetail: 'Raumdetails',
     room_accounting: 'Buchhaltung',
-    room_admin: 'Sachbearbeitung',
-    room_director: 'Direktorenbüro',
     room_hr: 'Personalabteilung',
     room_it: 'IT & Technik',
     room_marketing: 'Marketing',
-    room_meeting: 'Besprechungsraum',
     room_reception: 'Empfang',
     room_sales: 'Vertrieb',
     room_security: 'Sicherheit',
@@ -6182,12 +6158,9 @@ const DICTS: Record<Language, Record<I18nKey, string>> = {
     roleUpper: 'RÔLE',
     roomDetail: 'Détails de la salle',
     room_accounting: 'Comptabilité',
-    room_admin: 'Administration',
-    room_director: 'Bureau du directeur',
     room_hr: 'Ressources humaines',
     room_it: 'Informatique et Ingénierie',
     room_marketing: 'Marketing',
-    room_meeting: 'Salle de réunion',
     room_reception: 'Réception',
     room_sales: 'Ventes',
     room_security: 'Sécurité',
@@ -6473,8 +6446,6 @@ export function getRoomSignLocalized(
         return { signText: 'BÁO ĐỘNG THUẾ', subSignText: 'CẦN THẺ BẢO VỆ' };
       case 'reception':
         return { signText: 'LẤY SỐ THỨ TỰ', subSignText: 'CHỜ: 999 NĂM' };
-      case 'admin':
-        return { signText: '7 NGÀY LIÊN TỤC', subSignText: 'KHÔNG KẸT GIẤY' };
       case 'accounting':
         return { signText: '2 + 2 = 5', subSignText: 'CẤM KIỂM TOÁN' };
       case 'hr':
@@ -6485,12 +6456,8 @@ export function getRoomSignLocalized(
         return { signText: 'CHẠY TỐT TRÊN', subSignText: 'MÁY CỦA TÔI' };
       case 'marketing':
         return { signText: 'PHÓNG TO LOGO', subSignText: 'THÊM 200%' };
-      case 'meeting':
-        return { signText: 'HỢP TÁC CHIẾN LƯỢC', subSignText: 'HOẶC BỊ ĐÀO THẢI' };
       case 'vice_director':
-        return { signText: 'KÝ HỢP ĐỒNG', subSignText: 'BẰNG MÁU' };
-      case 'director':
-        return { signText: 'VUA CEO', subSignText: 'KÉT SẮT TỐI CAO' };
+        return { signText: 'KÉT SẮT TỐI CAO', subSignText: 'SẾP Ở TRONG' };
     }
   }
   return { signText: defSign, subSignText: defSub };

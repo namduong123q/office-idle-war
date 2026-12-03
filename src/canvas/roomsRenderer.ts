@@ -923,8 +923,43 @@ ctx.fill();
     ctx.lineTo(propX + 10, propY - 28);
     ctx.lineTo(propX + 40, propY - 46);
     ctx.stroke();
-  } else if (def.id === 'director' || def.id === 'vice_director') {
-    // Grand Treasury Vault & Walnut Desk
+  } else if (def.id === 'vice_director') {
+    // Final room: the Boss sits behind the grand desk (background figure,
+    // not playable). The room falls when its guards fall.
+    const bossX = rx + ROOM_W - 90;
+    const bossY = ry + 118;
+    // High-back chair
+    ctx.fillStyle = '#4A1030';
+    ctx.strokeStyle = '#09040F';
+    ctx.lineWidth = 3;
+    ctx.fillRect(bossX - 26, bossY - 58, 52, 66);
+    ctx.strokeRect(bossX - 26, bossY - 58, 52, 66);
+    // Shoulders + suit
+    ctx.fillStyle = '#1F2937';
+    ctx.fillRect(bossX - 20, bossY - 26, 40, 30);
+    ctx.strokeRect(bossX - 20, bossY - 26, 40, 30);
+    ctx.fillStyle = '#E11D48';
+    ctx.fillRect(bossX - 3, bossY - 24, 6, 16);
+    // Head
+    ctx.fillStyle = '#F3C09A';
+    ctx.beginPath();
+    ctx.arc(bossX, bossY - 38, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Crown
+    ctx.fillStyle = '#FFD23F';
+    ctx.beginPath();
+    ctx.moveTo(bossX - 12, bossY - 48);
+    ctx.lineTo(bossX - 12, bossY - 58);
+    ctx.lineTo(bossX - 6, bossY - 51);
+    ctx.lineTo(bossX, bossY - 60);
+    ctx.lineTo(bossX + 6, bossY - 51);
+    ctx.lineTo(bossX + 12, bossY - 58);
+    ctx.lineTo(bossX + 12, bossY - 48);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Grand Treasury Vault & Walnut Desk (in front of the Boss)
     ctx.fillStyle = '#3B1E0D';
     ctx.strokeStyle = '#09040F';
     ctx.lineWidth = 3;

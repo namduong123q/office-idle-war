@@ -80,6 +80,42 @@ store.set('office_idle_war_rooms_v3', JSON.stringify(loaded));
 const reloaded = loadSavedState();
 check('round-trip stable', reloaded.playerLevel === 7 && reloaded.branches.global.heroLevels['iron_gate'] === 5);
 
+// Removed-rooms migration (3/12): a 12-room save with staff in Clerical /
+// Meeting Room / Director's Office must load into 9 rooms, move staff to
+// the fallback rooms (max 3 each) and refund the removed rooms' cash.
+const oldRoomsSave: any = JSON.parse(JSON.stringify(createInitialState(false, 'en')));
+const mkRoom = (id: string, level: number, storedCash: number, trapLevel = 1) => ({
+  id, unlocked: true, level, cycleProgressSec: 0, trapLevel, storedCash, vaultMult: 1,
+});
+oldRoomsSave.rooms = [
+  mkRoom('gate', 1, 0), mkRoom('security', 5, 100), mkRoom('reception', 3, 50),
+  mkRoom('admin', 4, 777, 3), mkRoom('accounting', 2, 0), mkRoom('hr', 1, 0),
+  mkRoom('sales', 1, 0), mkRoom('it', 1, 0), mkRoom('marketing', 1, 0),
+  mkRoom('meeting', 2, 555), mkRoom('vice_director', 1, 0), mkRoom('director', 3, 999, 2),
+];
+oldRoomsSave.cash = 1000;
+oldRoomsSave.activeRoomIndex = 11; // was looking at the Director's Office
+oldRoomsSave.ownedHeroes = {
+  iron_stapler: { heroId: 'iron_stapler', level: 6, stars: 2, assignedRoomId: 'admin', equipment: {} },
+  cold_ruler: { heroId: 'cold_ruler', level: 7, stars: 2, assignedRoomId: 'meeting', equipment: {} },
+  aegis_director: { heroId: 'aegis_director', level: 9, stars: 3, assignedRoomId: 'director', equipment: {} },
+  steel_umbrella: { heroId: 'steel_umbrella', level: 8, stars: 2, assignedRoomId: 'vice_director', equipment: {} },
+};
+store.set('office_idle_war_rooms_v3', JSON.stringify(oldRoomsSave));
+const migrated = loadSavedState();
+check('removed rooms: 9 rooms after migration', migrated.rooms.length === 9, `got ${migrated.rooms.length}`);
+check('removed rooms: no admin/meeting/director left', !migrated.rooms.some((r: any) => ['admin', 'meeting', 'director'].includes(r.id)));
+check('removed rooms: staff moved to fallback rooms',
+  migrated.ownedHeroes['iron_stapler']?.assignedRoomId === 'reception' &&
+  migrated.ownedHeroes['cold_ruler']?.assignedRoomId === 'sales' &&
+  migrated.ownedHeroes['aegis_director']?.assignedRoomId === 'vice_director');
+check('removed rooms: final room holds both guards',
+  migrated.ownedHeroes['steel_umbrella']?.assignedRoomId === 'vice_director' &&
+  migrated.ownedHeroes['aegis_director']?.assignedRoomId === 'vice_director');
+check('removed rooms: stored cash + investment refunded', migrated.cash >= 1000 + 777 + 555 + 999 + 420 + 2400000 + 48000000, `cash=${Math.round(migrated.cash)}`);
+check('removed rooms: active view lands on Vice Director', migrated.rooms[migrated.activeRoomIndex]?.id === 'vice_director');
+check('removed rooms: kept rooms keep progress', migrated.rooms.find((r: any) => r.id === 'security')?.level === 5);
+
 // Corrupt save must fall back to a fresh state, not crash.
 store.set('office_idle_war_rooms_v3', '{not json');
 const recovered = loadSavedState();

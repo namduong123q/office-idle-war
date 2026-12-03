@@ -30,18 +30,17 @@ export type CountryId =
   | 'korea'
   | 'brazil' | 'russia' | 'india' | 'southafrica';
 
+// 8 indoor rooms (Chu 17:06, 3/12: Clerical, Meeting Room and Director's
+// Office removed; Vice Director is the final room, the Boss sits there).
 export type RoomId =
   | 'security'
   | 'reception'
-  | 'admin'
   | 'accounting'
   | 'hr'
   | 'sales'
   | 'it'
   | 'marketing'
-  | 'meeting'
-  | 'vice_director'
-  | 'director' | 'gate';
+  | 'vice_director' | 'gate';
 
 export type RoomRank = 'copper' | 'silver' | 'gold' | 'platinum';
 
@@ -147,7 +146,7 @@ export interface RoomTrapDef {
 
 export interface RoomDef {
   id: RoomId;
-  order: number; // 0..10 (Security -> Director)
+  order: number; // 0..8 (Gate -> Vice Director)
   nameKey: string;
   defaultName: string;
   signatureHeroId: string;
@@ -434,9 +433,9 @@ export interface GameState {
   playerLevel: number;
   playerXp: number;
 
-  // Progression & Rooms (11 horizontal rooms Security -> Director)
+  // Progression & Rooms (gate + 8 horizontal rooms Security -> Vice Director)
   rooms: RoomState[];
-  activeRoomIndex: number; // 0..10
+  activeRoomIndex: number; // 0..8
   upgradeBatch: UpgradeBatch;
 
   // Prestige & Relics

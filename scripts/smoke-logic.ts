@@ -23,7 +23,7 @@ const byId = Object.fromEntries(rooms.map((r) => [r.id, r]));
 check('gate unlocked at start', byId['gate']?.unlocked === true);
 check('security unlocked at start', byId['security']?.unlocked === true);
 check('reception locked at start', byId['reception']?.unlocked === false);
-check('12 rooms total (gate + 11)', rooms.length === 12, `got ${rooms.length}`);
+check('9 rooms total (gate + 8)', rooms.length === 9, `got ${rooms.length}`);
 
 // 2. Legendary pity: 50th card guaranteed.
 let pity = 49;

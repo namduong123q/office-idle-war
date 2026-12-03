@@ -73,12 +73,22 @@ export function roomNotchProgress(level: number): {
   };
 }
 
+export const ROOM_STAFF_CAP = 3;
+
 export function roomStaffCap(def: RoomDef, level: number): number {
   // The company gate is outdoor entrance space — nobody is ever stationed
-  // there (owner rule, 3 Dec). Staff only stand in the 11 indoor rooms.
+  // there (owner rule, 3 Dec). Staff only stand in the 8 indoor rooms,
+  // at most 3 per room (Chu 16:14 + 17:06, 3/12).
   if (def.id === 'gate') return 0;
-  return 1; // One person per room: the room's signature staff member.
+  return ROOM_STAFF_CAP;
 }
+
+// Rooms removed on 3/12 (Chu 17:06) and where their staff land in old saves.
+export const REMOVED_ROOM_FALLBACK: Record<string, RoomId> = {
+  admin: 'reception',
+  meeting: 'sales',
+  director: 'vice_director',
+};
 
 export function getCostDiscountRatio(_state: Pick<GameState, 'relics' | 'vipLevel'>): number {
   // No standing cost discount: VIP perks (monetization §3.9) grant none.
@@ -147,17 +157,23 @@ export function roomBatchUpgradePlan(
   return { levelsBought, totalCost };
 }
 
-// One person per room: the room's signature staff member is its person.
-// Legacy saves may hold several staff in one room: keep the signature hero
-// (or the highest-level assigned hero) as the person and return the rest
-// to the roster (unassigned) without deleting them.
-export function pickRoomPerson(roomId: RoomId, assigned: OwnedHero[], ownedHeroes: Record<string, OwnedHero>): OwnedHero | null {
-  if (roomId === 'gate') return null; // gate never holds staff
+// Up to 3 staff per room (Chu 16:14 + 17:06, 3/12). The room's signature
+// hero leads the formation; the rest rank by level, then stars. Anyone
+// beyond the cap returns to the roster (unassigned) without being deleted.
+// Staff left in removed rooms (old saves) move to their fallback room first.
+export function pickRoomStaff(roomId: RoomId, assigned: OwnedHero[], ownedHeroes: Record<string, OwnedHero>): OwnedHero[] {
+  if (roomId === 'gate') return []; // gate never holds staff
   const def = ROOM_BY_ID[roomId];
-  const sig = def ? ownedHeroes[def.signatureHeroId] : undefined;
-  if (sig && sig.assignedRoomId === roomId) return sig;
-  if (assigned.length === 0) return null;
-  return [...assigned].sort((a, b) => (b.level - a.level) || ((b.stars ?? 0) - (a.stars ?? 0)))[0];
+  const sorted = [...assigned].sort((a, b) => (b.level - a.level) || ((b.stars ?? 0) - (a.stars ?? 0)));
+  const sig = def ? sorted.find((o) => o.heroId === def.signatureHeroId) : undefined;
+  const ordered = sig ? [sig, ...sorted.filter((o) => o.heroId !== sig.heroId)] : sorted;
+  return ordered.slice(0, ROOM_STAFF_CAP);
+}
+
+// The room's lead person (signature hero when present) — used for the
+// room portrait / headline staff display.
+export function pickRoomPerson(roomId: RoomId, assigned: OwnedHero[], ownedHeroes: Record<string, OwnedHero>): OwnedHero | null {
+  return pickRoomStaff(roomId, assigned, ownedHeroes)[0] ?? null;
 }
 
 export function getRoomPerson(roomId: RoomId, ownedHeroes: Record<string, OwnedHero>): OwnedHero | null {
@@ -166,13 +182,17 @@ export function getRoomPerson(roomId: RoomId, ownedHeroes: Record<string, OwnedH
 
 export function normalizeRoomStaff(ownedHeroes: Record<string, OwnedHero>): Record<string, OwnedHero> {
   const next: Record<string, OwnedHero> = { ...ownedHeroes };
+  // Old saves: staff assigned to removed rooms move to the fallback room.
+  for (const o of Object.values(next)) {
+    const fallback = o.assignedRoomId ? REMOVED_ROOM_FALLBACK[o.assignedRoomId as string] : undefined;
+    if (fallback) next[o.heroId] = { ...o, assignedRoomId: fallback };
+  }
   for (const def of ROOMS) {
-        const assigned = Object.values(next).filter((o) => o.assignedRoomId === def.id);
-        const person = pickRoomPerson(def.id, assigned, next);
+    const assigned = Object.values(next).filter((o) => o.assignedRoomId === def.id);
+    const keep = new Set(pickRoomStaff(def.id, assigned, next).map((o) => o.heroId));
     for (const o of assigned) {
-      if (!person || o.heroId !== person.heroId) next[o.heroId] = { ...o, assignedRoomId: null };
+      if (!keep.has(o.heroId)) next[o.heroId] = { ...o, assignedRoomId: null };
     }
-    if (person && next[person.heroId].assignedRoomId !== def.id) next[person.heroId] = { ...next[person.heroId], assignedRoomId: def.id };
   }
   return next;
 }
@@ -181,7 +201,7 @@ export function getAssignedStaffForRoom(
   roomId: RoomId,
   ownedHeroes: Record<string, OwnedHero>
 ): OwnedHero[] {
-  const assigned = Object.values(ownedHeroes).filter((o) => o.assignedRoomId === roomId); const person = pickRoomPerson(roomId, assigned, ownedHeroes); return person ? [person] : [];
+  return pickRoomStaff(roomId, Object.values(ownedHeroes).filter((o) => o.assignedRoomId === roomId), ownedHeroes);
 }
 
 export interface PassiveBonuses {
@@ -806,7 +826,7 @@ export function heroUnlockCash(rarity: Rarity, countryId: CountryId): number {
 //  repeat decay ×1.0/×0.5/×0.25/×0.1; per-chapter Prestige cap = 3× max-scale sale
 //  speed-split: V = sold $/s ÷ opened rooms × repeat-decay, split equally
 //  among remaining companies, added to every room.
-export const MAX_SCALE = 770; // 11 rooms × 50 + 11 staff × 20
+export const MAX_SCALE = 880; // 8 rooms × 50 + 24 staff (3/room) × 20
 export const REPEAT_DECAY = [1.0, 0.5, 0.25, 0.1];
 
 export function chapterOf(countryId: CountryId): number {
@@ -822,8 +842,9 @@ export function companyScale(rooms: RoomState[], ownedHeroes: Record<string, Own
   for (const r of rooms) {
     if (!r.unlocked || r.id === 'gate') continue;
     scale += Math.min(50, r.level);
-    const person = getRoomPerson(r.id, ownedHeroes);
-    if (person) scale += Math.min(20, person.level);
+    for (const person of getAssignedStaffForRoom(r.id, ownedHeroes)) {
+      scale += Math.min(20, person.level);
+    }
   }
   return scale;
 }
