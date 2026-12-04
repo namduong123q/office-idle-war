@@ -49,7 +49,9 @@ function hexWorld(cell: HexCoord): { x: number; z: number } {
 let glbPromise: Promise<{ scene: THREE.Object3D; animations: THREE.AnimationClip[] }> | null = null;
 function loadMannequin(): Promise<{ scene: THREE.Object3D; animations: THREE.AnimationClip[] }> {
   if (!glbPromise) {
-    glbPromise = new GLTFLoader().loadAsync('/models/UAL1.glb').then((g) => ({ scene: g.scene, animations: g.animations }));
+    // UAL1-low: decimated mannequin (scripts/decimate-ual.mjs) —
+    // same rig/clips, 5,990 tris instead of 13,744.
+    glbPromise = new GLTFLoader().loadAsync('/models/UAL1-low.glb').then((g) => ({ scene: g.scene, animations: g.animations }));
   }
   return glbPromise;
 }
@@ -314,7 +316,7 @@ export const Arena3D: React.FC<Props> = ({ lang, board, player, enemy, relics, s
       ring.position.set(c.x, 0.02, c.z);
       scene.add(ring);
       const bubble = new THREE.Mesh(
-        new THREE.SphereGeometry(0.62, 18, 12),
+        new THREE.SphereGeometry(0.62, 12, 8),
         new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.16, depthWrite: false })
       );
       bubble.visible = false;
@@ -363,12 +365,14 @@ export const Arena3D: React.FC<Props> = ({ lang, board, player, enemy, relics, s
       a.play();
     };
 
-    // Projectiles pool.
+    // Projectiles pool (shared geometry; one material per slot for
+    // per-projectile color).
     const projPool: THREE.Mesh[] = [];
+    const projGeo = new THREE.SphereGeometry(0.07, 8, 6);
     const getProj = (i: number): THREE.Mesh => {
       let m = projPool[i];
       if (!m) {
-        m = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        m = new THREE.Mesh(projGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }));
         scene.add(m);
         projPool[i] = m;
       }
@@ -580,10 +584,12 @@ export const Arena3D: React.FC<Props> = ({ lang, board, player, enemy, relics, s
         }
         if (st === 'stun') {
           v.char.root.rotation.z = Math.sin(time * 3.2 + u.uid) * 0.06;
-          v.char.stars.children.forEach((s, i) => {
-            const a = time * 3.4 + i * ((Math.PI * 2) / 3);
-            s.position.set(Math.cos(a) * 0.24, Math.sin(time * 5 + i) * 0.03, Math.sin(a) * 0.24);
-          });
+          // Stars are one merged mesh; spin it around the head.
+          const spin = v.char.stars.children[0];
+          if (spin) {
+            spin.rotation.y = time * 3.4;
+            spin.position.y = Math.sin(time * 5 + u.uid) * 0.02;
+          }
         } else v.char.root.rotation.z = 0;
         // Blink when calm.
         if ((st === 'idle' || st === 'walk') && time > v.blinkAt) {

@@ -32,6 +32,8 @@ function resolveImp(from, spec) {
   const base = path.resolve(path.dirname(from), spec);
   for (const cand of [base + '.ts', base + '.tsx', base + '/index.ts', base + '/index.tsx', base]) {
     if (fileSet.has(cand)) return cand;
+    // Exact-path assets (e.g. ./skins.json) resolve if the file exists.
+    if (cand === base && fs.existsSync(cand) && fs.statSync(cand).isFile()) return cand;
   }
   return 'UNRESOLVED:' + spec;
 }

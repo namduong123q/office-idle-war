@@ -132,12 +132,109 @@ const OVERRIDES = {
     headScale: 2.2,
     armScale: 1.0,
   },
+  // ---- Đợt 1 (Chu 4/12): six canonical skins measured from
+  // gemini-pack/<slug>/full-body.png. Head scale solved from the
+  // art's head:total ratio on the UAL rig (head 0.309 of 1.829,
+  // head bone origin ~1.55): s = f*1.549/(0.309-0.28f); headWidth
+  // from the art's head-width:total ratio; torso/leg scales from
+  // the art's stockiness. Palette sampled from the art (dominant
+  // flat fills, corrected off ink/shadow pixels by eye).
+  // iron-gate (Cổng Thép): riveted teal helmet + side flaps, scowl,
+  // teal short-sleeve shirt, bare thick forearms, giant grey door
+  // shield (4-pane window, gold knob), hip pouches, dark boots.
+  iron_gate: {
+    palette: { skin: '#f6d9a1', torso: '#54857c', sleeves: '#54857c', legs: '#23423e', shoes: '#1d2b2a', hair: '#6f9a94', cap: '#6f9a94' },
+    face: 'angry',
+    props: ['helmet', 'ears', 'doorShield', 'pouches', 'sleevePatch', 'boots'],
+    attackClip: 'Sword_Attack',
+    headScale: 2.46,
+    headWidth: 1.75,
+    armScale: 1.25,
+    torsoScale: 1.3,
+    legScale: 0.78,
+    shortSleeves: true,
+  },
+  // warm-heart (Ấm Lòng): blonde bun + maroon band, closed-eye
+  // smile, pink nose/cheeks, maroon cardigan over beige top, ID
+  // badge, maroon knee skirt, gold hand bell.
+  warm_heart: {
+    palette: { skin: '#f9e7c9', torso: '#9c4453', sleeves: '#9c4453', legs: '#f9e7c9', shoes: '#2b2b2e', hair: '#f1d784', cap: '#7c2d3e', inner: '#c9b18a', skirt: '#9c4453' },
+    face: 'grandma',
+    props: ['bunHair', 'ears', 'cardiganInner', 'idBadgePlain', 'skirtKnee', 'bell'],
+    attackClip: 'Spell_Simple_Shoot',
+    headScale: 2.3,
+    headWidth: 1.6,
+    armScale: 1.05,
+    torsoScale: 1.18,
+    legScale: 0.85,
+  },
+  // team-spirit (Lửa Đội, hero tea_lady): brown top bun, freckles,
+  // gold hoops, coral blazer + top, HR badge, cream pleated skirt,
+  // white socks, green pom-pom.
+  tea_lady: {
+    palette: { skin: '#fadfb6', torso: '#f2736b', sleeves: '#f2736b', legs: '#fadfb6', shoes: '#7a4a3a', hair: '#7a4a2e', cap: '#a05a8a', inner: '#ef6a5e', skirt: '#f9e4be' },
+    face: 'cheer',
+    props: ['bunHair', 'ears', 'earrings', 'lapels', 'blazerTop', 'hrBadge', 'pockets', 'skirtPleat', 'socks', 'pompom'],
+    attackClip: 'Spell_Simple_Shoot',
+    headScale: 1.95,
+    headWidth: 1.6,
+    armScale: 0.95,
+    torsoScale: 1.0,
+    legScale: 1.0,
+    legWidth: 0.9,
+  },
+  // stamp-master (Thần Dấu, hero iron_stapler): huge round glasses,
+  // messy tuft, yellow short-sleeve shirt, ink-splattered green
+  // apron with pocket pens, giant APPROVED stamp dripping purple ink.
+  iron_stapler: {
+    palette: { skin: '#f9dfb9', torso: '#eec44f', sleeves: '#eec44f', legs: '#86664f', shoes: '#4f3c2d', hair: '#2e2438' },
+    face: 'nerd',
+    props: ['messyHair', 'ears', 'apron', 'stampApproved'],
+    attackClip: 'Sword_Attack',
+    headScale: 2.35,
+    headWidth: 1.65,
+    armScale: 1.1,
+    torsoScale: 1.22,
+    legScale: 0.85,
+    shortSleeves: true,
+  },
+  // deal-closer (Thánh Chốt Đơn, hero magma_fist): slicked hair,
+  // sly smirk, navy suit, gold tie + button, gold gloves, black
+  // briefcase with gold clasp.
+  magma_fist: {
+    palette: { skin: '#f3e2c2', torso: '#2b3a5f', sleeves: '#2b3a5f', legs: '#2b3a5f', shoes: '#17181c', hair: '#2a1e1a', gloves: '#d9a83e' },
+    face: 'sly',
+    props: ['slickHair', 'ears', 'lapels', 'shirtV', 'goldTie', 'goldButton', 'briefcase'],
+    attackClip: 'Sword_Attack',
+    headScale: 1.85,
+    headWidth: 1.15,
+    armScale: 1.0,
+    torsoScale: 0.95,
+    legScale: 1.05,
+    legWidth: 0.85,
+  },
+  // ledger-witch (Bà Chúa Sổ Sách): long pointed nose, half-moon
+  // glasses, dark ponytail with pencils stuck in, pointed ears +
+  // pearls, green coat-dress with gold trim/buttons/belt, black
+  // ledger book with gold corners, gold coin.
+  ledger_witch: {
+    palette: { skin: '#f8dfb3', torso: '#1f7a55', sleeves: '#1f7a55', legs: '#f8dfb3', shoes: '#17181c', hair: '#241f2e', trim: '#d9a83e', skirt: '#1f7a55' },
+    face: 'witch',
+    props: ['ponytail', 'pencilHair', 'noseCone', 'pearlEar', 'witchTrim', 'coatSkirt', 'ledgerBook', 'coin', 'boots'],
+    attackClip: 'Spell_Simple_Shoot',
+    headScale: 2.15,
+    headWidth: 1.1,
+    armScale: 0.95,
+    torsoScale: 0.92,
+    legScale: 1.05,
+    legWidth: 0.85,
+  },
 };
 for (const [id, o] of Object.entries(OVERRIDES)) skins[id] = o;
 
 const out = {
   generatedBy: 'scripts/skin-pipeline.mjs',
-  model: '/models/UAL1.glb',
+  model: '/models/UAL1-low.glb',
   clips: { idle: 'Idle_Loop', walk: 'Walk_Loop', hit: 'Hit_Chest', stun: 'Hit_Head', death: 'Death01', win: 'Dance_Loop' },
   skins,
 };
