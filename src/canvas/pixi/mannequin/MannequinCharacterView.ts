@@ -24,6 +24,12 @@ import type { RigClipName } from './types';
 const MANNEQUIN_ATTACK: Record<string, RigClipName> = {
   'gate-keeper': 'attackMelee',
   'code-wizard': 'attackMagic',
+  'iron-gate': 'attackMelee',
+  'warm-heart': 'attackMagic',
+  'team-spirit': 'attackMagic',
+  'stamp-master': 'attackMelee',
+  'deal-closer': 'attackMelee',
+  'ledger-witch': 'attackMagic',
 };
 
 function mixColor(a: number, b: number, k: number): number {
