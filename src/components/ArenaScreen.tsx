@@ -571,7 +571,7 @@ export const ArenaScreen: React.FC<Props> = ({
         )}
         <div className="grid grid-cols-[52px_1fr_52px] gap-1.5 items-start">
           {benchStrip('player')}
-          <div className="relative h-[218px] border-2 border-[#09040F] bg-[#241533] overflow-hidden">
+          <div className="arena-stage relative h-[218px] border-2 border-[#09040F] bg-[#241533] overflow-hidden">
             <ArenaView
               lang={lang}
               board={battleSetups.board}
@@ -596,7 +596,7 @@ export const ArenaScreen: React.FC<Props> = ({
                 key={s.id}
                 disabled={!ready}
                 onClick={() => handleRef.current.sim?.useSupport('player', s.id)}
-                className={`relative px-2 py-1 border-2 border-[#09040F] text-[13px] font-extrabold btn-3d ${
+                className={`arena-support-btn relative px-2 py-1 border-2 border-[#09040F] text-[13px] font-extrabold btn-3d ${
                   ready ? 'bg-gradient-to-b from-[#FFD23F] to-[#D97706] text-[#241533] cursor-pointer' : 'bg-[#2E1B4E] text-[#8B7BB5]'
                 }`}
               >

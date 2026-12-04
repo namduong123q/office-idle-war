@@ -261,12 +261,12 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-[#0D0617]">
       {/* Top Battle HUD */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-4 bg-gradient-to-r from-[#2D1445] via-[#3E1B5C] to-[#26113A] border-b-[3px] border-[#09040F] text-white">
-        <div className="min-w-0 flex-1 basis-[320px]">
-          <div className="font-display font-extrabold text-xl sm:text-2xl text-[#FFD23F] text-stroke-dark break-words leading-tight">
+      <div className="battle-hud flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-4 bg-gradient-to-r from-[#2D1445] via-[#3E1B5C] to-[#26113A] border-b-[3px] border-[#09040F] text-white">
+        <div className="battle-hud-left min-w-0 flex-1 basis-[320px]">
+          <div className="battle-title font-display font-extrabold text-xl sm:text-2xl text-[#FFD23F] text-stroke-dark break-words leading-tight">
             {config.title}
           </div>
-          <div className="text-[21px] text-[#E9D5FF] font-semibold break-words leading-tight">
+          <div className="battle-sub text-[21px] text-[#E9D5FF] font-semibold break-words leading-tight">
             {phase === 'prepare'
               ? `${t(lang, 'enemyPreview')}: ${enemySummary || config.arenaOpponentName || ''}`
               : `${t(lang, 'waveWord')} ${waveProgress.cur}/${waveProgress.total}`}
@@ -291,7 +291,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
               <TactileButton
                 variant="gold"
                 onClick={() => setSpeedMult((s) => (s === 1 ? 2 : 1))}
-                className="!px-3 !py-2 text-[21px]"
+                className="battle-btn !px-3 !py-2 text-[21px]"
               >
                 <span className="flex items-center gap-1">
                   <FastForward className="w-5 h-5" />
@@ -306,7 +306,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                     onSpendGems?.(rebuyCost);
                     setShredderSignal((n) => n + 1);
                   }}
-                  className="!px-3 !py-2 text-[21px]"
+                  className="battle-btn !px-3 !py-2 text-[21px]"
                 >
                   <span className="flex items-center gap-1">
                     <Scissors className="w-5 h-5" />
@@ -332,7 +332,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                 onCancel();
               }
             }}
-            className="!px-3 !py-2 text-[21px]"
+            className="battle-btn !px-3 !py-2 text-[21px]"
           >
             <span className="flex items-center gap-1">
               <Flag className="w-5 h-5" />
@@ -506,7 +506,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
 
       {/* Placement bar: slots + hero strip (tap or drag) */}
       {phase === 'prepare' && (
-        <div className="shrink-0 max-h-[46dvh] overflow-y-auto parchment-scroll bg-gradient-to-b from-[#28173F] to-[#130820] border-t-[3px] border-[#09040F] p-3 space-y-2.5">
+        <div className="battle-prep shrink-0 max-h-[46dvh] overflow-y-auto parchment-scroll bg-gradient-to-b from-[#28173F] to-[#130820] border-t-[3px] border-[#09040F] p-3 space-y-2.5">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="text-[24px] sm:text-[28px] font-display font-extrabold text-[#E9D5FF] leading-tight break-words min-w-0 flex-1 basis-[320px]">
               {isCampaign ? t(lang, 'defenseTitle') : t(lang, 'tapSlotPlace')} ·{' '}

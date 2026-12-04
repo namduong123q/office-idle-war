@@ -3570,21 +3570,21 @@ if (breachedCompany || winWave) {
       )}
 
       {/* SLIM TOP HUD BAR */}
-      <header className="shrink-0 z-20 px-2.5 sm:px-3 py-1 bg-gradient-to-b from-[#1A0D2E] to-[#11081D] border-b-[2px] border-[#09040F] flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+      <header className="hud-header shrink-0 z-20 px-2.5 sm:px-3 py-1 bg-gradient-to-b from-[#1A0D2E] to-[#11081D] border-b-[2px] border-[#09040F] flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         {/* Top-Left: Clickable Avatar + Level/XP Box (Opens Settings) + Simple Cash & Ruby */}
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
+        <div className="hud-left flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
           <button
             onClick={() => {
               sfx.click();
               setActiveModal('settings');
             }}
-            className="flex items-center gap-2.5 px-2.5 py-1 bg-[#12081F] border-[2px] border-[#09040F] rounded-[10px] shadow-[0_2px_0_#09040F] cursor-pointer hover:brightness-120 transition shrink-0 overflow-visible"
+            className="hud-avatar-btn flex items-center gap-2.5 px-2.5 py-1 bg-[#12081F] border-[2px] border-[#09040F] rounded-[10px] shadow-[0_2px_0_#09040F] cursor-pointer hover:brightness-120 transition shrink-0 overflow-visible"
             title={t(lang, 'settings')}
             aria-label={t(lang, 'settings')}
           >
             <VipAvatar avatar={state.account.avatarId} image={state.account.avatarImage} frameLevel={state.vipFrameId} size={46} />
-            <div className="min-w-[140px] sm:min-w-[156px] pl-0.5">
-              <div className="flex flex-wrap items-center justify-between gap-1 text-[20px] font-display font-extrabold leading-tight mb-0.5">
+            <div className="hud-avatar-box min-w-[140px] sm:min-w-[156px] pl-0.5">
+              <div className="hud-level-text flex flex-wrap items-center justify-between gap-1 text-[20px] font-display font-extrabold leading-tight mb-0.5">
                 <span className="text-[#E9D5FF] whitespace-nowrap">{t(lang, 'level')} {state.playerLevel}</span>
                 <span className="text-[#FFD23F]">{xpPct}%</span>
               </div>
@@ -3601,14 +3601,14 @@ if (breachedCompany || winWave) {
           <div className="relative shrink-0">
             <button
               onClick={() => setShowCashBreakdown((v) => !v)}
-              className="flex items-center gap-2 font-display font-extrabold text-[28px] sm:text-[32px] text-[#FFD23F] text-stroke-dark tabular-nums cursor-pointer"
+              className="hud-cash flex items-center gap-2 font-display font-extrabold text-[28px] sm:text-[32px] text-[#FFD23F] text-stroke-dark tabular-nums cursor-pointer"
               title={t(lang, 'incomeBreakdown')}
               aria-label={t(lang, 'incomeBreakdown')}
             >
               <BanknoteIcon className="w-7 h-7 sm:w-8 sm:h-8" />
               <span className="flex flex-col items-start leading-none">
                 <span>{formatMoney(state.cash)}</span>
-                <span className="text-[14px] text-[#34D399]">{formatMoney(incomePerSec)}/s</span>
+                <span className="hud-cash-rate text-[14px] text-[#34D399]">{formatMoney(incomePerSec)}/s</span>
               </span>
             </button>
             {showCashBreakdown && (
@@ -3639,7 +3639,7 @@ if (breachedCompany || winWave) {
             <TactileButton
               variant="green"
               onClick={handleCollectAllCash}
-              className={`!px-3 !py-1.5 text-[18px] ${state.tutorialStep === 1 ? 'ring-2 ring-[#FFD23F] animate-pulse' : ''}`}
+              className={`hud-pill-btn !px-3 !py-1.5 text-[18px] ${state.tutorialStep === 1 ? 'ring-2 ring-[#FFD23F] animate-pulse' : ''}`}
             >
               <span className="flex items-center gap-1 tabular-nums">
                 <GameIcon name="coin" className="w-5 h-5" />
@@ -3649,14 +3649,14 @@ if (breachedCompany || winWave) {
           )}
 
           {/* Simple Ruby Display */}
-          <div className="flex shrink-0 items-center gap-1.5 font-display font-extrabold text-[24px] sm:text-[28px] text-[#7DD3FC] text-stroke-sm tabular-nums">
+          <div className="hud-gems flex shrink-0 items-center gap-1.5 font-display font-extrabold text-[24px] sm:text-[28px] text-[#7DD3FC] text-stroke-sm tabular-nums">
             <DiamondIcon className="w-7 h-7 sm:w-8 sm:h-8" />
             <span>{formatLocaleNumber(state.gems, lang)}</span>
           </div>
 
           {/* Level / Power / Cups / VIP — icon + number */}
-          <div className="hidden min-[760px]:flex shrink-0 items-center gap-3">
-            <StatChip icon="levelUp" value={state.playerLevel} label={lang === 'vi' ? 'Cấp độ' : 'Level'} color="#E9D5FF" iconClass="w-7 h-7" textClass="text-[24px] font-display" />
+          <div className="hud-stats hidden min-[760px]:flex shrink-0 items-center gap-3">
+            <StatChip icon="levelUp" value={state.playerLevel} label={lang === 'vi' ? 'Cấp độ' : 'Level'} color="#E9D5FF" iconClass="w-7 h-7" textClass="hud-chip-text text-[24px] font-display" className="hud-chip-hide" />
             <StatChip
               icon="power"
               value={formatLocaleNumber(
@@ -3669,17 +3669,18 @@ if (breachedCompany || winWave) {
               label={t(lang, 'powerWord')}
               color="#C084FC"
               iconClass="w-7 h-7"
-              textClass="text-[24px] font-display"
+              textClass="hud-chip-text text-[24px] font-display"
+              className="hud-chip-hide"
             />
-            <StatChip icon="trophy" value={formatLocaleNumber(state.arenaCups, lang)} label={t(lang, 'cupsWord')} color="#FFD23F" iconClass="w-7 h-7" textClass="text-[24px] font-display" />
+            <StatChip icon="trophy" value={formatLocaleNumber(state.arenaCups, lang)} label={t(lang, 'cupsWord')} color="#FFD23F" iconClass="w-7 h-7" textClass="hud-chip-text text-[24px] font-display" />
             {state.vipLevel > 0 && (
-              <StatChip icon="crown" value={state.vipLevel} label="VIP" color="#F5CE6B" iconClass="w-7 h-7" textClass="text-[24px] font-display" />
+              <StatChip icon="crown" value={state.vipLevel} label="VIP" color="#F5CE6B" iconClass="w-7 h-7" textClass="hud-chip-text text-[24px] font-display" />
             )}
           </div>
         </div>
 
         {/* Top-Right: small icon buttons beside Spin + LIVE + Keys + Settings (far corner) */}
-        <div className="flex flex-wrap items-center justify-end gap-1 sm:gap-1.5 shrink-0">
+        <div className="hud-right flex flex-wrap items-center justify-end gap-1 sm:gap-1.5 shrink-0">
           {([
             { modal: 'shop' as const, icon: 'cart' as GameIconName, labelKey: 'navShop' },
             { modal: 'roster' as const, icon: 'idCard' as GameIconName, labelKey: 'navRoster' },
@@ -3691,7 +3692,7 @@ if (breachedCompany || winWave) {
                 sfx.click();
                 setActiveModal(b.modal);
               }}
-              className={`relative w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg border-2 border-[#09040F] rounded-[10px] shadow-[0_2px_0_#09040F] cursor-pointer btn-3d ${activeModal === b.modal ? 'bg-[#FFD23F]' : 'bg-[#2A1B4A] hover:brightness-125'}`}
+              className={`hud-icon-btn relative w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg border-2 border-[#09040F] rounded-[10px] shadow-[0_2px_0_#09040F] cursor-pointer btn-3d ${activeModal === b.modal ? 'bg-[#FFD23F]' : 'bg-[#2A1B4A] hover:brightness-125'}`}
               title={t(lang, b.labelKey)}
               aria-label={t(lang, b.labelKey)}
             >
@@ -3703,7 +3704,7 @@ if (breachedCompany || winWave) {
               sfx.click();
               setActiveModal('company');
             }}
-            className={`relative w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg border-2 border-[#09040F] rounded-[10px] shadow-[0_2px_0_#09040F] cursor-pointer btn-3d ${activeModal === 'company' ? 'bg-[#FFD23F]' : 'bg-[#2A1B4A] hover:brightness-125'}`}
+            className={`hud-icon-btn relative w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg border-2 border-[#09040F] rounded-[10px] shadow-[0_2px_0_#09040F] cursor-pointer btn-3d ${activeModal === 'company' ? 'bg-[#FFD23F]' : 'bg-[#2A1B4A] hover:brightness-125'}`}
             title={t(lang, 'navCompany')}
             aria-label={t(lang, 'navCompany')}
           >
@@ -3751,7 +3752,7 @@ if (breachedCompany || winWave) {
                 setActiveModal('audit_schedule');
               }
             }}
-            className={`!px-3 !py-1.5 text-[19px] ${waveActive || activeBattle ? 'animate-pulse ring-2 ring-[#FB7185]' : ''}`}
+            className={`hud-pill-btn !px-3 !py-1.5 text-[19px] ${waveActive || activeBattle ? 'animate-pulse ring-2 ring-[#FB7185]' : ''}`}
           >
             <span className="flex items-center gap-1 tabular-nums">
               <span className={`w-3 h-3 rounded-full shrink-0 ${waveActive || activeBattle ? 'bg-[#FB7185] animate-ping' : 'bg-[#34D399]'}`} />
@@ -3765,7 +3766,7 @@ if (breachedCompany || winWave) {
               setChestResult(null);
               setActiveModal('chest_open');
             }}
-            className="!px-3 !py-1.5 text-[19px]"
+            className="hud-pill-btn !px-3 !py-1.5 text-[19px]"
           >
             <span className="flex items-center gap-1">
               <KeyRound className="w-5 h-5" />
@@ -3779,7 +3780,7 @@ if (breachedCompany || winWave) {
               sfx.click();
               setActiveModal('settings');
             }}
-            className={`w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg border-2 border-[#09040F] rounded-[10px] shadow-[0_2px_0_#09040F] cursor-pointer btn-3d ${activeModal === 'settings' ? 'bg-[#FFD23F]' : 'bg-[#2A1B4A] hover:brightness-125'}`}
+            className={`hud-icon-btn w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg border-2 border-[#09040F] rounded-[10px] shadow-[0_2px_0_#09040F] cursor-pointer btn-3d ${activeModal === 'settings' ? 'bg-[#FFD23F]' : 'bg-[#2A1B4A] hover:brightness-125'}`}
             title={t(lang, 'navSettings')}
             aria-label={t(lang, 'navSettings')}
           >
@@ -3790,7 +3791,7 @@ if (breachedCompany || winWave) {
 
       {/* GUIDED FIRST-MINUTE CHECKLIST BANNER */}
       {enteredGame && state.tutorialStep < 3 && !secretaryScript && (
-        <div className="shrink-0 bg-gradient-to-r from-[#3D2514] via-[#2B173D] to-[#3D2514] border-b-2 border-[#FFB703] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[19px]">
+        <div className="tut-banner shrink-0 bg-gradient-to-r from-[#3D2514] via-[#2B173D] to-[#3D2514] border-b-2 border-[#FFB703] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[19px]">
           <span className="font-display font-extrabold text-[#FFD23F] break-words leading-tight min-w-0 flex-1">
             {state.tutorialStep === 0 ? (
               <RichText text={t(lang, 'tutStep0')} />
@@ -3840,19 +3841,19 @@ if (breachedCompany || winWave) {
       />
 
       {/* BELOW-FRAME ENTRY BAR: Campaign + Arena (normal size, never overlaying the scene) */}
-      <div className="shrink-0 px-2 py-1.5 bg-[#1B1030] border-t-2 border-[#3B2A5A] flex flex-wrap items-center justify-center gap-2">
+      <div className="entry-bar shrink-0 px-2 py-1.5 bg-[#1B1030] border-t-2 border-[#3B2A5A] flex flex-wrap items-center justify-center gap-2">
         <button
           onClick={() => { sfx.click(); setActiveModal('campaign'); }}
-          className={`px-5 py-2.5 rounded-[10px] border-2 border-[#09040F] shadow-[0_3px_0_#09040F] font-display font-extrabold text-[24px] sm:text-[28px] leading-tight text-center break-words cursor-pointer btn-3d ${activeModal === 'campaign' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2E7D32] text-white'}`}
+          className={`entry-btn px-5 py-2.5 rounded-[10px] border-2 border-[#09040F] shadow-[0_3px_0_#09040F] font-display font-extrabold text-[24px] sm:text-[28px] leading-tight text-center break-words cursor-pointer btn-3d ${activeModal === 'campaign' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2E7D32] text-white'}`}
         >
           <span className="inline-flex items-center gap-1.5"><GameIcon name="globe" className="w-6 h-6" />{t(lang, 'navCampaign')}</span>
         </button>
-        <span className="text-[20px] sm:text-[22px] font-display font-extrabold text-[#B8A6D9] text-center break-words leading-tight">
+        <span className="entry-country text-[20px] sm:text-[22px] font-display font-extrabold text-[#B8A6D9] text-center break-words leading-tight">
           {COUNTRIES.find((c) => c.id === state.activeCountry)?.flag} {getCountryName(lang, COUNTRIES.find((c) => c.id === state.activeCountry) ?? COUNTRIES[0])} · {branch?.highestStageCleared ?? 0}/30
         </span>
         <button
           onClick={() => { sfx.click(); setActiveModal('arena'); }}
-          className={`px-5 py-2.5 rounded-[10px] border-2 border-[#09040F] shadow-[0_3px_0_#09040F] font-display font-extrabold text-[24px] sm:text-[28px] leading-tight text-center break-words cursor-pointer btn-3d ${activeModal === 'arena' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#B71C1C] text-white'}`}
+          className={`entry-btn px-5 py-2.5 rounded-[10px] border-2 border-[#09040F] shadow-[0_3px_0_#09040F] font-display font-extrabold text-[24px] sm:text-[28px] leading-tight text-center break-words cursor-pointer btn-3d ${activeModal === 'arena' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#B71C1C] text-white'}`}
         >
           <span className="inline-flex items-center gap-1.5"><GameIcon name="arena" className="w-6 h-6" />{t(lang, 'navArena')}</span>
         </button>

@@ -280,3 +280,53 @@ button, input, select, textarea { line-height: 1.2; }
 .rank-mat-diamond { background: linear-gradient(160deg, #E3FBFF 0%, #8FE3FF 55%, #3FA9D9 100%); box-shadow: 0 0 10px rgba(96,200,255,0.65), 0 2px 0 #09040F; }
 .rank-mat-royal { background: linear-gradient(160deg, #E4D2FF 0%, #B18CFF 55%, #7B4FD0 100%); box-shadow: 0 0 10px rgba(160,110,255,0.6), 0 2px 0 #09040F; }
 .rank-mat-legendary { background: linear-gradient(160deg, #FFC46B 0%, #FF7A45 55%, #D63C2F 100%); box-shadow: 0 0 14px rgba(255,120,60,0.8), 0 2px 0 #09040F; }
+
+/* Short-landscape chrome compaction (phone 915x412, Chu 4/12 layout
+   pass): the room stage was squeezed to ~145px by a wrapping HUD +
+   tall bars, shrinking every character. At <=480px viewport height
+   the chrome collapses to slim single rows so the bottom-anchored
+   stage (docs/room-floor-wall.md) gets the height back; controls
+   stay >=36px so everything remains tappable. */
+@media (max-height: 480px) {
+  .hud-header { flex-wrap: nowrap !important; padding-top: 2px; padding-bottom: 2px; gap: 2px 6px; }
+  .hud-left { flex-wrap: nowrap !important; gap: 4px !important; }
+  .hud-avatar-btn { padding: 2px 6px !important; gap: 6px !important; }
+  .hud-avatar-btn > span { width: 36px !important; height: 36px !important; }
+  .hud-avatar-box { min-width: 96px !important; }
+  .hud-level-text { font-size: 15px !important; }
+  .hud-cash { font-size: 21px !important; gap: 4px !important; }
+  .hud-cash svg { width: 22px !important; height: 22px !important; }
+  .hud-cash-rate { font-size: 11px !important; }
+  .hud-gems { font-size: 19px !important; }
+  .hud-gems svg { width: 22px !important; height: 22px !important; }
+  .hud-stats { gap: 8px !important; flex-shrink: 0; }
+  .hud-chip-hide { display: none !important; }
+  .hud-chip-text { font-size: 17px !important; }
+  .hud-right { flex-wrap: nowrap !important; gap: 3px !important; flex-shrink: 0; }
+  .hud-icon-btn { width: 36px !important; height: 36px !important; flex-shrink: 0; }
+  .hud-icon-btn svg { width: 22px !important; height: 22px !important; }
+  .hud-pill-btn { min-height: 36px !important; padding: 3px 8px !important; font-size: 15px !important; white-space: nowrap !important; flex-shrink: 0; }
+  .tut-banner { padding-top: 3px; padding-bottom: 3px; font-size: 15px !important; }
+  .room-income-bar { padding-top: 2px; padding-bottom: 2px; }
+  .room-name-text { font-size: 19px !important; }
+  .room-payout-text { font-size: 18px !important; }
+  .room-timer-text { font-size: 16px !important; }
+  .room-level-chip-text { font-size: 14px !important; }
+  .room-btn { min-height: 36px !important; padding: 3px 8px !important; font-size: 16px !important; }
+  .room-batch-btn { padding: 4px 7px !important; font-size: 16px !important; }
+  .room-upgrade-inner { flex-direction: row !important; gap: 5px !important; }
+  .room-upgrade-sub { font-size: 12px !important; }
+  .room-blocked { font-size: 12px !important; }
+  .entry-bar { padding-top: 3px; padding-bottom: 3px; }
+  .entry-btn { padding: 5px 16px !important; font-size: 20px !important; }
+  .entry-country { font-size: 16px !important; }
+  .battle-hud { padding-top: 3px; padding-bottom: 3px; gap: 3px 8px; }
+  .battle-hud-left { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 10px; }
+  .battle-title { font-size: 18px !important; }
+  .battle-sub { font-size: 15px !important; }
+  .battle-btn { min-height: 36px !important; padding: 3px 9px !important; font-size: 16px !important; }
+  .battle-prep { max-height: 40dvh !important; padding: 6px 8px !important; }
+  .arena-stage { height: 232px !important; }
+  .arena-support-btn { padding-top: 2px !important; padding-bottom: 2px !important; }
+}
+
