@@ -63,7 +63,8 @@ import { CONTACT_GAP, ENEMY_LANES, SEP_MIN_DDEPTH, SEP_MIN_DX, approachDepth, as
 import { Application, Container, FillGradient, Graphics, Sprite } from 'pixi.js';
 import { getPixiApp, releasePixiApp } from './PixiApp';
 import { atlasFrameCount, isAtlasLoaded, loadAtlas } from './atlas';
-import { CharacterView, createCharacterView } from './CharacterView';
+import { CharacterView } from './CharacterView';
+import { createCharacterView } from './createCharacterView';
 import { ensureBitmapFonts } from './bitmapFont';
 import { BattleTextHandle, FONT_RETRON, FONT_SCHOOL, ensureBattleFonts, makeBattleText } from './fonts';
 import { glyphTexture, hexToNumber } from './particleTextures';

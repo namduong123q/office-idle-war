@@ -35,7 +35,8 @@ import {
 import { getPixiApp, releasePixiApp, resizePixiApp } from './PixiApp';
 import { getTexture, loadAtlas, atlasFrameCount } from './atlas';
 import { FLOAT_FONT, bitmapFontsReady, ensureBitmapFonts } from './bitmapFont';
-import { CharacterView, CharacterViewState, createCharacterView } from './CharacterView';
+import { CharacterView, CharacterViewState } from './CharacterView';
+import { createCharacterView } from './createCharacterView';
 import { RoomArt, TRAP_BOX, buildLockedRoomArt, buildRoomArt } from './roomArt';
 
 export interface PixiRoomsProps {

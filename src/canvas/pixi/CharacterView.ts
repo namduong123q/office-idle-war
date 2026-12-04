@@ -12,7 +12,6 @@ import { BitmapText, Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { HeroAppearance } from '../../types/game';
 import { getTexture, loadTextureLoose } from './atlas';
 import { FLOAT_FONT, bitmapFontsReady } from './bitmapFont';
-import { MannequinCharacterView } from './mannequin/MannequinCharacterView';
 
 /** Sprite canvases are 1024x1200 (downscaled in atlas) with the ground
  *  line at y=1160; visible standing height is ~84.2% of canvas height. */
@@ -335,9 +334,6 @@ export class SpriteCharacterView implements CharacterView {
   }
 }
 
-/** Factory used by the stage. MannequinCharacterView renders actors
- *  with a mannequin rig set (gate-keeper, code-wizard) as articulated
- *  mannequins and delegates every other actor to SpriteCharacterView. */
-export function createCharacterView(): CharacterView {
-  return new MannequinCharacterView();
-}
+// The stage factory lives in ./createCharacterView.ts (it imports
+// MannequinCharacterView, which imports SpriteCharacterView from here;
+// keeping the factory here would form an import cycle).
