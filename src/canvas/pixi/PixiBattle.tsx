@@ -51,6 +51,7 @@ import {
 import {
   enemySpritePath,
   heroSpritePath,
+  resolveAvailablePose,
   ENEMY_SPRITE_FOLDER,
   HERO_SPRITE_FOLDER,
   PET_SPRITE_FOLDER,
@@ -1838,6 +1839,14 @@ export const PixiBattle: React.FC<PixiBattleProps> = ({
         pose = 'full-body';
         flip = u.faceDir < 0;
       }
+      const resolvedPose = resolveAvailablePose(folder, pose);
+      if (u.heroId) {
+        const isIdlePose =
+          resolvedPose === 'arena-turned-180' ||
+          resolvedPose === 'office-facing-left' ||
+          resolvedPose === 'full-body';
+        flip = isIdlePose ? false : u.faceDir > 0;
+      }
       const dyingFade = u.enemyType && u.hp <= 0 && u.dyingUntil > 0 ? Math.max(0.25, (u.dyingUntil - time) / 0.55) : 1;
       const alpha = u.heroId ? (knocked ? 0.85 : 1) : u.enemyType ? (u.mech?.stealthed ? 0.4 : 1) * dyingFade : 1;
       // Core CharacterView seam: pose sprite + state; the view owns
@@ -1846,7 +1855,7 @@ export const PixiBattle: React.FC<PixiBattleProps> = ({
       const edef = u.enemyType ? ENEMY_BY_ID[u.enemyType] : undefined;
       const lampDist = Math.min(Math.abs(u.x - 150), Math.abs(u.x - 800));
       uv.view.setState({
-        textureName: folder ? `sprites/${folder}/${pose}.webp` : null,
+        textureName: folder && resolvedPose ? `sprites/${folder}/${resolvedPose}.webp` : null,
         flip,
         heightPx: h,
         hpRatio: u.maxHp > 0 ? Math.max(0, u.hp / u.maxHp) : 0,

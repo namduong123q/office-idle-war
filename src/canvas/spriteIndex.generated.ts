@@ -1,0 +1,28 @@
+// Auto-generated from public/sprites/*/*.webp by Vite config on startup/build.
+// Do not edit manually; drop .webp packs into public/sprites/<slug>/ and rebuild/restart.
+export const AVAILABLE_SPRITE_POSES: Readonly<Record<string, readonly string[]>> = {
+  "audit-robot": ["arena-turned-180","attack-end","attack-start","avatar","death-1","death-2","full-body","office-facing-left","portrait","skill-end","skill-start","stunned"],
+  "chief-inspector": ["arena-turned-180","attack-end","attack-start","avatar","death-1","death-2","full-body","office-facing-left","portrait","skill-end","skill-start","stunned"],
+  "code-wizard": ["arena-turned-180","attack-end","attack-start","avatar","death-1","death-2","full-body","office-facing-left","portrait","skill-end","skill-start","stunned"],
+  "deal-closer": ["arena-turned-180","attack-end","attack-start","avatar","death-1","death-2","full-body","office-facing-left","portrait","skill-end","skill-start","stunned"],
+  "drone-operator": ["arena-turned-180","attack-end","attack-start","avatar","death-1","death-2","full-body","office-facing-left","portrait","skill-end","skill-start","stunned"],
+  "gate-keeper": ["arena-turned-180","attack-end","attack-start","avatar","death-1","death-2","full-body","office-facing-left","portrait","skill-end","skill-start","stunned"],
+  "gate-latch": ["avatar","full-body","portrait"],
+  "iron-gate": ["arena-turned-180","attack-end","attack-start","avatar","death-1","death-2","full-body","office-facing-left","portrait","skill-end","skill-start","stunned"],
+  "ledger-witch": ["arena-turned-180","attack-end","attack-start","avatar","death-1","death-2","full-body","office-facing-left","portrait","skill-end","skill-start","stunned"],
+  "office-cat": ["arena-turned-180","attack-end","attack-start","avatar","death-1","death-2","full-body","office-facing-left","portrait","skill-end","skill-start","stunned"],
+  "senior-inspector": ["arena-turned-180","attack-end","attack-start","avatar","death-1","death-2","full-body","office-facing-left","portrait","skill-end","skill-start","stunned"],
+  "shadow-executive": ["arena-turned-180","attack-end","attack-start","avatar","death-1","death-2","full-body","office-facing-left","portrait","skill-end","skill-start","stunned"],
+  "shredder-golem": ["arena-turned-180","attack-end","attack-start","avatar","death-1","death-2","full-body","office-facing-left","portrait","skill-end","skill-start","stunned"],
+  "sprinter": ["arena-turned-180","attack-end","attack-start","avatar","death-1","death-2","full-body","office-facing-left","portrait","skill-end","skill-start","stunned"],
+  "stamp-master": ["arena-turned-180","attack-end","attack-start","avatar","death-1","death-2","full-body","office-facing-left","portrait","skill-end","skill-start","stunned"],
+  "stamp-officer": ["arena-turned-180","attack-end","attack-start","avatar","death-1","death-2","full-body","office-facing-left","portrait","skill-end","skill-start","stunned"],
+  "strategist": ["arena-turned-180","attack-end","attack-start","avatar","death-1","death-2","full-body","office-facing-left","portrait","skill-end","skill-start","stunned"],
+  "tax-officer": ["arena-turned-180","attack-end","attack-start","avatar","death-1","death-2","full-body","office-facing-left","portrait","skill-end","skill-start","stunned"],
+  "team-spirit": ["arena-turned-180","attack-end","attack-start","avatar","death-1","death-2","full-body","office-facing-left","portrait","skill-end","skill-start","stunned"],
+  "telesales": ["arena-turned-180","attack-end","attack-start","avatar","death-1","death-2","full-body","office-facing-left","portrait","skill-end","skill-start","stunned"],
+  "truong-ve-si": ["arena-turned-180","attack-end","attack-start","avatar","death-1","death-2","full-body","office-facing-left","portrait","skill-end","skill-start","stunned"],
+  "undercover-auditor": ["arena-turned-180","attack-end","attack-start","avatar","death-1","death-2","full-body","office-facing-left","portrait","skill-end","skill-start","stunned"],
+  "viral-queen": ["arena-turned-180","attack-end","attack-start","avatar","death-1","death-2","full-body","office-facing-left","portrait","skill-end","skill-start","stunned"],
+  "warm-heart": ["arena-turned-180","attack-end","attack-start","avatar","death-1","death-2","full-body","office-facing-left","portrait","skill-end","skill-start","stunned"],
+};

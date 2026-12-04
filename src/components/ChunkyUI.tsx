@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { HeroDef, HeroRole, Language, RoomRole } from '../types/game';
 import { RARITY_LABELS, ROLE_LABELS, ROOM_ROLE_LABELS, getRoleName, getRoomRoleName, t } from '../utils/i18n';
-import { heroAvatarPath, heroSpritePath } from '../canvas/artManifest';
-import { getPortraitCrop, resolveSpriteSlug } from '../canvas/spriteManifest';
+import { assetUrl, heroAvatarPath, heroSpritePath } from '../canvas/artManifest';
+import { getPortraitCrop, hasSpritePose, resolveSpriteSlug } from '../canvas/spriteManifest';
 import { sfx } from '../utils/sound';
 
 /* ============================================================
@@ -833,8 +833,11 @@ export const CloseUpPortraitImg: React.FC<{
   onError?: () => void;
 }> = ({ src, slugOrId, alt = '', className = '', locked = false, onError }) => {
   const slug = resolveSpriteSlug(slugOrId);
-  const avatarSrc = slug ? `/sprites/${slug}/avatar.webp` : null;
+  const avatarSrc = slug && hasSpritePose(slug, 'avatar') ? assetUrl(`/sprites/${slug}/avatar.webp`) : null;
   const [useFallback, setUseFallback] = useState(!avatarSrc);
+  useEffect(() => {
+    setUseFallback(!avatarSrc);
+  }, [avatarSrc, slugOrId]);
   const crop = getPortraitCrop(slugOrId);
 
   if (!useFallback && avatarSrc) {
@@ -844,7 +847,7 @@ export const CloseUpPortraitImg: React.FC<{
         alt={alt}
         draggable={false}
         onError={() => setUseFallback(true)}
-        className={`w-full h-full object-cover ${locked ? 'brightness-[0.15] contrast-200' : ''} ${className}`}
+        className={`w-full h-full object-cover ${locked ? 'grayscale-[65%] brightness-75 opacity-80' : ''} ${className}`}
       />
     );
   }
@@ -869,7 +872,7 @@ export const CloseUpPortraitImg: React.FC<{
           top: `${topPct}%`,
           maxWidth: 'none',
         }}
-        className={locked ? 'brightness-[0.15] contrast-200' : ''}
+        className={locked ? 'grayscale-[65%] brightness-75 opacity-80' : ''}
       />
     </span>
   );
@@ -882,6 +885,16 @@ export const HeroPixelPortrait: React.FC<{
   isNew?: boolean;
   goldGlow?: boolean;
 }> = ({ hero, size = 56, locked = false, isNew = false, goldGlow = false }) => {
+  // Avatar = close-up face crop (avatar.webp). Never the full-body art:
+  // full-body is only for the room stage and battles. Fallback chain:
+  // avatar.webp → portrait.webp (top-cropped) → procedural SVG.
+  const avatar = hero?.id ? heroAvatarPath(hero.id) : null;
+  const portrait = hero?.id ? heroSpritePath(hero.id, 'portrait') : null;
+  const [imgStage, setImgStage] = useState<0 | 1 | 2>(avatar ? 0 : portrait ? 1 : 2);
+  useEffect(() => {
+    setImgStage(avatar ? 0 : portrait ? 1 : 2);
+  }, [hero?.id, avatar, portrait]);
+
   // Defensive: stale saves / data gaps must never black-screen the UI.
   if (!hero || !hero.appearance) {
     return (
@@ -897,12 +910,6 @@ export const HeroPixelPortrait: React.FC<{
   const rar = RARITY_LABELS[hero.rarity];
   const isHighTier = goldGlow || hero.rarity === 'legendary' || hero.rarity === 'heroic';
   void isHighTier;
-  // Avatar = close-up face crop (avatar.webp). Never the full-body art:
-  // full-body is only for the room stage and battles. Fallback chain:
-  // avatar.webp → portrait.webp (top-cropped) → procedural SVG.
-  const avatar = heroAvatarPath(hero.id);
-  const portrait = heroSpritePath(hero.id, 'portrait');
-  const [imgStage, setImgStage] = useState<0 | 1 | 2>(avatar ? 0 : portrait ? 1 : 2);
   const sprite = imgStage === 0 ? avatar : imgStage === 1 ? portrait : null;
 
   return (
@@ -923,13 +930,13 @@ export const HeroPixelPortrait: React.FC<{
           src={sprite}
           alt=""
           draggable={false}
-          onError={() => setImgStage((s) => (s === 0 ? 1 : 2))}
-          className={`w-full h-full object-cover rounded-[9px] ${imgStage === 1 ? 'object-top' : ''} ${locked ? 'brightness-[0.15] contrast-200' : ''}`}
+          onError={() => setImgStage((s) => (s === 0 && portrait ? 1 : 2))}
+          className={`w-full h-full object-cover rounded-[9px] ${imgStage === 1 ? 'object-top' : ''} ${locked ? 'grayscale-[65%] brightness-75 opacity-80' : ''}`}
         />
       ) : (
       <svg
         viewBox="0 0 24 24" strokeLinejoin="round" strokeLinecap="round"
-        className={`w-full h-full pixelated rounded-[9px] ${locked ? 'brightness-[0.15] contrast-200' : ''}`}
+        className={`w-full h-full pixelated rounded-[9px] ${locked ? 'grayscale-[65%] brightness-75 opacity-80' : ''}`}
       >
         <path
           d="M4 24 L5.6 16.4 Q5.8 15 7.2 15 L16.8 15 Q18.2 15 18.4 16.4 L20 24 Z"

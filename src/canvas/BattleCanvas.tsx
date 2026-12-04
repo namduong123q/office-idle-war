@@ -51,17 +51,22 @@ import {
 import {
   drawSprite,
   enemySpritePath,
+  getSpriteImage,
+  getStandingSpriteImageForSlug,
   heroSpritePath,
+  petSpritePath,
+  preloadSprites,
+  resolveAvailablePose,
   ENEMY_SPRITE_FOLDER,
   HERO_SPRITE_FOLDER,
   PET_SPRITE_FOLDER,
   selectPose,
   spritePath,
 } from './artManifest';
+import { getCanvasSpritePlacement } from './spriteMetrics';
 import { drawPuppet, preloadPuppets } from './puppet';
 import { battleRigState, drawDirectionalCharacter, preloadRigs, RIG_ENABLED_FOLDERS } from './rig';
 import { drawEnemySpriteAt, drawHeroStandingAt, drawPetSpriteAt } from './pixelSprites';
-import { getSpriteImage, preloadSprites, SPRITE_FEET_Y, SPRITE_CANVAS_H } from './artManifest';
 import { VfxSystem, drawStunRing, drawShieldBubble, signatureColor, easeOutBack } from './vfx';
 import { CONTACT_GAP, ENEMY_LANES, SEP_MIN_DDEPTH, SEP_MIN_DX, approachDepth, assignFormation, clampDepth, enemyCombatSlots, floorY } from './staging';
 import { sfx } from '../utils/sound';
@@ -1781,10 +1786,14 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     if (!path) return false;
     const img = getSpriteImage(path);
     if (!img) return false;
-    const scale = targetH / (img.naturalHeight * 0.842); // standing height = targetH
-    const w = img.naturalWidth * scale;
-    const h = img.naturalHeight * scale;
-    const feet = (SPRITE_FEET_Y / SPRITE_CANVAS_H) * h;
+    const { anchorX, anchorY, drawW, drawH } = getCanvasSpritePlacement(
+      img,
+      targetH,
+      path,
+      getStandingSpriteImageForSlug
+    );
+    const dx = -anchorX * drawW;
+    const dy = -anchorY * drawH;
     const sy = 1 + squash * 0.16;
     const sx = 1 / sy; // volume preservation
     ctx.save();
@@ -1792,10 +1801,10 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     ctx.translate(x, baselineY);
     if (rot) ctx.rotate(rot);
     ctx.scale((flip ? -1 : 1) * sx, sy);
-    ctx.drawImage(img, -w / 2, -feet, w, h);
+    ctx.drawImage(img, dx, dy, drawW, drawH);
     if (flash) {
       const wc = whiteVersion(path);
-      if (wc) { ctx.globalAlpha = Math.min(1, alpha) * 0.45; ctx.drawImage(wc, -w / 2, -feet, w, h); }
+      if (wc) { ctx.globalAlpha = Math.min(1, alpha) * 0.45; ctx.drawImage(wc, dx, dy, drawW, drawH); }
     }
     ctx.restore();
     return true;
@@ -1938,12 +1947,17 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
         attackPhase: attacking ? 1 - (u.attackAnimUntil - time) / 0.25 : 0,
         arena: u.faceDir > 0,
       });
-      const path = heroSpritePath(u.heroId, pose);
-      if (path) {
+      const folder = HERO_SPRITE_FOLDER[u.heroId];
+      const resolvedPose = resolveAvailablePose(folder, pose);
+      const path = folder && resolvedPose ? spritePath(folder, resolvedPose) : null;
+      if (path && resolvedPose) {
         // Facing law: always face the opponent. Idle art has a dedicated
         // turned variant per direction; action poses are drawn facing
         // left, so mirror them when facing right.
-        const isIdlePose = pose === 'arena-turned-180' || pose === 'office-facing-left';
+        const isIdlePose =
+          resolvedPose === 'arena-turned-180' ||
+          resolvedPose === 'office-facing-left' ||
+          resolvedPose === 'full-body';
         const flip = isIdlePose ? false : u.faceDir > 0;
         drewSprite = drawSpriteFx(ctx, path, drawX, drawBaseY, h * castScale, flip, knocked ? 0.85 : 1, squash, flash);
         if (!drewSprite && !isIdlePose) {
@@ -2023,7 +2037,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
       if (folder) {
         drewSprite = drawPuppet(ctx, folder, u.faceDir > 0 ? 'right' : 'left', drawX, drawY, h, puppetState);
         if (!drewSprite) {
-          drewSprite = drawSprite(ctx, spritePath(folder, 'full-body'), u.x, drawY, h, u.faceDir < 0, 1);
+          drewSprite = drawSprite(ctx, petSpritePath(u.petId, 'full-body'), u.x, drawY, h, u.faceDir < 0, 1);
         }
       }
       if (!drewSprite) {

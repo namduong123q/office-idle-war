@@ -1,17 +1,19 @@
 import { Rarity } from '../types/game';
+import { AVAILABLE_SPRITE_POSES } from './spriteIndex.generated';
 import {
-  ALL_POSES,
   BUNDLED_SPRITE_SLUGS,
   CharacterAnimState,
   SpritePose,
   getPoseAssetPath,
   getSlashColor,
+  hasSpritePose,
+  resolveSpritePose,
   resolveSpriteSlug,
 } from './spriteManifest';
+import { getCanvasSpritePlacement } from './spriteMetrics';
 
 const SPRITE_W = 1024;
 const SPRITE_H = 1200;
-const BASELINE_Y = 1160;
 const OUTLINE_DARK = '#09040F';
 
 interface CachedFrame {
@@ -37,219 +39,7 @@ function buildWhiteSilhouette(src: HTMLCanvasElement): HTMLCanvasElement {
   return c;
 }
 
-/**
- * Owner spec fix:
- * Telesales' full-body & office-facing-left (plus arena-turned-180) source PNGs
- * were cropped at the ankles/lower thighs at y=1160. Scale the upper figure cleanly
- * to 0.855 from y=155 and hand-ink matching tan cargo calves + laced sneakers
- * down to the shared y=1160 baseline so height, silhouette, and outline weight match.
- */
-function buildTelesalesFixedFrame(
-  img: HTMLImageElement,
-  pose: 'full-body' | 'office-facing-left' | 'arena-turned-180'
-): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = SPRITE_W;
-  c.height = SPRITE_H;
-  const ctx = c.getContext('2d');
-  if (!ctx) return c;
-
-  const scale = 0.855;
-  const drawW = Math.round(SPRITE_W * scale);
-  const drawH = Math.round(SPRITE_H * scale);
-  const drawX = Math.round((SPRITE_W - drawW) / 2);
-  const drawY = 24;
-
-  // Clip bottom 14px of original slightly ragged crop before drawing extension
-  const srcCropH = SPRITE_H - 18;
-  const dstCropH = Math.round(srcCropH * scale);
-  ctx.drawImage(img, 0, 0, SPRITE_W, srcCropH, drawX, drawY, drawW, dstCropH);
-
-  const pantsFill = '#BBA174';
-  const pantsShadow = '#8E754B';
-  const shoeUpper = '#4B392C';
-  const shoeHighlight = '#6B5442';
-  const shoeSole = '#C7C9CE';
-
-  const drawCalfAndSneaker = (
-    hipX: number,
-    topY: number,
-    footX: number,
-    shoeDir: 'left' | 'right' | 'front-left' | 'front-right',
-    widthTop: number,
-    widthBot: number
-  ) => {
-    ctx.save();
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-
-    const ankleY = BASELINE_Y - 52;
-    // Lower cargo trouser leg
-    ctx.beginPath();
-    ctx.moveTo(hipX - widthTop / 2, topY);
-    ctx.lineTo(hipX + widthTop / 2, topY);
-    ctx.quadraticCurveTo(
-      hipX + widthBot * 0.56,
-      (topY + ankleY) * 0.5,
-      footX + widthBot / 2,
-      ankleY
-    );
-    ctx.lineTo(footX - widthBot / 2, ankleY);
-    ctx.quadraticCurveTo(
-      hipX - widthBot * 0.54,
-      (topY + ankleY) * 0.5,
-      hipX - widthTop / 2,
-      topY
-    );
-    ctx.closePath();
-    ctx.fillStyle = pantsFill;
-    ctx.fill();
-
-    // Cel-shade shadow on back edge of pant leg
-    ctx.save();
-    ctx.clip();
-    ctx.fillStyle = pantsShadow;
-    if (shoeDir === 'right' || shoeDir === 'front-right') {
-      ctx.fillRect(footX - widthTop, topY, widthTop * 0.42, ankleY - topY + 10);
-    } else {
-      ctx.fillRect(footX + widthBot * 0.14, topY, widthTop * 0.55, ankleY - topY + 10);
-    }
-    // Trouser cuff crease
-    ctx.strokeStyle = '#140C10';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(footX - widthBot * 0.36, ankleY - 14);
-    ctx.quadraticCurveTo(footX, ankleY - 8, footX + widthBot * 0.36, ankleY - 14);
-    ctx.stroke();
-    ctx.restore();
-
-    // Thick hand-inked trouser outline (side edges, keeping top seam blended)
-    ctx.strokeStyle = '#140C10';
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.moveTo(hipX - widthTop / 2, topY + 4);
-    ctx.quadraticCurveTo(
-      hipX - widthBot * 0.54,
-      (topY + ankleY) * 0.5,
-      footX - widthBot / 2,
-      ankleY
-    );
-    ctx.lineTo(footX + widthBot / 2, ankleY);
-    ctx.quadraticCurveTo(
-      hipX + widthBot * 0.56,
-      (topY + ankleY) * 0.5,
-      hipX + widthTop / 2,
-      topY + 4
-    );
-    ctx.stroke();
-
-    // Sneaker
-    const soleTop = BASELINE_Y - 14;
-    const toeX =
-      shoeDir === 'left'
-        ? footX - 66
-        : shoeDir === 'right'
-        ? footX + 66
-        : shoeDir === 'front-left'
-        ? footX - 42
-        : footX + 42;
-    const heelX =
-      shoeDir === 'left'
-        ? footX + 34
-        : shoeDir === 'right'
-        ? footX - 34
-        : shoeDir === 'front-left'
-        ? footX + 32
-        : footX - 32;
-
-    const minX = Math.min(toeX, heelX);
-    const maxX = Math.max(toeX, heelX);
-
-    // Upper leather body
-    ctx.beginPath();
-    ctx.moveTo(heelX, ankleY - 4);
-    ctx.lineTo(footX + (shoeDir === 'left' ? -18 : shoeDir === 'right' ? 18 : 0), ankleY + 10);
-    ctx.quadraticCurveTo(toeX, ankleY + 16, toeX, soleTop);
-    ctx.lineTo(heelX, soleTop);
-    ctx.closePath();
-    ctx.fillStyle = shoeUpper;
-    ctx.fill();
-
-    // Toe highlight
-    ctx.fillStyle = shoeHighlight;
-    ctx.beginPath();
-    ctx.ellipse(
-      (toeX + footX) * 0.5,
-      ankleY + 24,
-      Math.abs(toeX - footX) * 0.4,
-      10,
-      0,
-      0,
-      Math.PI * 2
-    );
-    ctx.fill();
-
-    ctx.strokeStyle = '#140C10';
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.moveTo(heelX, ankleY - 4);
-    ctx.lineTo(footX + (shoeDir === 'left' ? -18 : shoeDir === 'right' ? 18 : 0), ankleY + 10);
-    ctx.quadraticCurveTo(toeX, ankleY + 16, toeX, soleTop);
-    ctx.lineTo(heelX, soleTop);
-    ctx.closePath();
-    ctx.stroke();
-
-    // Rubber sneaker sole
-    ctx.beginPath();
-    ctx.roundRect(minX - 2, soleTop - 1, maxX - minX + 4, 16, 6);
-    ctx.fillStyle = shoeSole;
-    ctx.fill();
-    ctx.lineWidth = 6.5;
-    ctx.stroke();
-
-    // Laces
-    ctx.strokeStyle = '#140C10';
-    ctx.lineWidth = 4.5;
-    for (let li = 0; li < 3; li++) {
-      const lx = footX + (toeX - footX) * (0.28 + li * 0.14);
-      const ly = ankleY + 14 + li * 7;
-      ctx.beginPath();
-      ctx.moveTo(lx - 7, ly - 3);
-      ctx.lineTo(lx + 7, ly + 2);
-      ctx.stroke();
-    }
-
-    ctx.restore();
-  };
-
-  if (pose === 'full-body') {
-    // Left and right legs matching full-body stance
-    drawCalfAndSneaker(426, 995, 420, 'front-left', 72, 66);
-    drawCalfAndSneaker(626, 995, 634, 'front-right', 72, 66);
-  } else if (pose === 'office-facing-left') {
-    // Back leg slightly further forward left, front leg behind
-    drawCalfAndSneaker(474, 992, 466, 'left', 66, 60);
-    drawCalfAndSneaker(524, 994, 522, 'left', 74, 68);
-  } else {
-    // arena-turned-180 (facing right)
-    drawCalfAndSneaker(526, 992, 534, 'right', 66, 60);
-    drawCalfAndSneaker(476, 994, 480, 'right', 74, 68);
-  }
-
-  return c;
-}
-
-function normalizeImageToCanvas(
-  img: HTMLImageElement,
-  slug: string,
-  pose: SpritePose
-): HTMLCanvasElement {
-  if (
-    slug === 'telesales' &&
-    (pose === 'full-body' || pose === 'office-facing-left' || pose === 'arena-turned-180')
-  ) {
-    return buildTelesalesFixedFrame(img, pose);
-  }
+function normalizeImageToCanvas(img: HTMLImageElement): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = img.naturalWidth || SPRITE_W;
   c.height = img.naturalHeight || SPRITE_H;
@@ -261,7 +51,9 @@ function normalizeImageToCanvas(
 }
 
 function ensurePoseLoaded(slug: string, pose: SpritePose): CachedFrame | null {
-  const key = `${slug}:${pose}`;
+  const actual = resolveSpritePose(slug, pose) as SpritePose | null;
+  if (!actual || !hasSpritePose(slug, actual)) return null;
+  const key = `${slug}:${actual}`;
   const cached = frameCache.get(key);
   if (cached) return cached;
 
@@ -271,14 +63,14 @@ function ensurePoseLoaded(slug: string, pose: SpritePose): CachedFrame | null {
   const img = new Image();
   img.crossOrigin = 'anonymous';
   img.onload = () => {
-    const canvas = normalizeImageToCanvas(img, slug, pose);
+    const canvas = normalizeImageToCanvas(img);
     frameCache.set(key, { canvas });
     loadingKeys.delete(key);
   };
   img.onerror = () => {
     loadingKeys.delete(key);
   };
-  img.src = getPoseAssetPath(slug, pose);
+  img.src = getPoseAssetPath(slug, actual);
   return null;
 }
 
@@ -286,8 +78,12 @@ export function preloadBundledCharacterSprites(): void {
   if (typeof window === 'undefined' || preloaded) return;
   preloaded = true;
   for (const slug of BUNDLED_SPRITE_SLUGS) {
-    for (const pose of ALL_POSES) {
-      ensurePoseLoaded(slug, pose);
+    const poses = AVAILABLE_SPRITE_POSES[slug];
+    if (!poses) continue;
+    for (const pose of poses) {
+      if (pose !== 'avatar') {
+        ensurePoseLoaded(slug, pose as SpritePose);
+      }
     }
   }
 }
@@ -466,11 +262,18 @@ export function drawCharacterSpriteFrame(
   }
 
   const targetH = opts.targetHeight ?? 88;
-  // Standard sprite figure spans ~1000px inside 1200px height with feet at y=1160.
-  const drawScale = targetH / 1000;
-  const drawW = frame.canvas.width * drawScale;
-  const drawH = frame.canvas.height * drawScale;
-  const anchorBottomOffset = (SPRITE_H - BASELINE_Y) * drawScale; // 40px scaled below feet
+  const resolvedPose = (resolveSpritePose(slug, pose) ?? pose) as SpritePose;
+  const placement = getCanvasSpritePlacement(
+    frame.canvas,
+    targetH,
+    `sprites/${slug}/${resolvedPose}.webp`,
+    (s) =>
+      ensurePoseLoaded(s, 'full-body')?.canvas ??
+      ensurePoseLoaded(s, 'office-facing-left')?.canvas ??
+      ensurePoseLoaded(s, 'arena-turned-180')?.canvas ??
+      null
+  );
+  const { anchorX, anchorY, drawW, drawH } = placement;
 
   ctx.save();
   ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
@@ -496,8 +299,8 @@ export function drawCharacterSpriteFrame(
     ctx.stroke();
   }
 
-  const dx = -drawW / 2;
-  const dy = -drawH + anchorBottomOffset;
+  const dx = -anchorX * drawW;
+  const dy = -anchorY * drawH;
 
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';

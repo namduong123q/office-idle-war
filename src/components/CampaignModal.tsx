@@ -197,7 +197,6 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
                                   <HeroPixelPortrait
                                     hero={unlockHero}
                                     size={34}
-                                    locked={!alreadyOwned}
                                   />
                                   <Sparkles className="w-3 h-3 text-[#FFD23F]" />
                                 </div>

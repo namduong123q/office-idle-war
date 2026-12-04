@@ -775,6 +775,7 @@ if (!parsed.testMode) {
             violet_shot: 'billboard',
             bright_mentor: 'first_aid_kit',
             coffee_storm: 'sale_sign',
+            chot_cong: 'gate_latch',
           };
           const remapHeroId = (id: string) => HERO_ID_MIGRATION[id] ?? id;
           const remappedOwned: Record<string, OwnedHero> = {};
@@ -882,7 +883,12 @@ for (const c of COUNTRIES) {
   b.levelShardsSpent = sanitizeLevels(b.levelShardsSpent) ?? b.levelShardsSpent;
   const snap = (b as unknown as { snap?: { ownedHeroes?: Record<string, OwnedHero> } }).snap;
   if (snap?.ownedHeroes) {
-    snap.ownedHeroes = sanitizeOwned(snap.ownedHeroes) ?? snap.ownedHeroes;
+    const remappedSnapOwned: Record<string, OwnedHero> = {};
+    for (const [id, o] of Object.entries(snap.ownedHeroes)) {
+      const nid = remapHeroId(id);
+      if (!remappedSnapOwned[nid]) remappedSnapOwned[nid] = { ...o, heroId: nid };
+    }
+    snap.ownedHeroes = sanitizeOwned(remappedSnapOwned) ?? remappedSnapOwned;
   }
 }
 if (parsed.heroShards) {

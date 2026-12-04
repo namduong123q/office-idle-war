@@ -1,9 +1,12 @@
 // Art hookup manifest: maps game ids to sprite folders under /sprites/ and
-// selects poses from simulation state. Gemini's final art drops into
-// public/sprites/<folder>/<pose>.webp (1024×1200 transparent, feet anchored
-// at y=1160) and every renderer picks it up through here — no other code
-// changes needed. Until an image loads, renderers fall back to the
-// procedural placeholder drawing (pixelSprites.ts / roomsRenderer.ts).
+// selects poses from simulation state. Final art drops into
+// public/sprites/<folder>/<pose>.webp and Vite's sprite index automatically
+// activates them on dev/build; characters without files on disk fall back
+// cleanly to procedural/vector placeholders with zero 404 requests.
+
+import { AVAILABLE_SPRITE_POSES } from './spriteIndex.generated';
+import { hasSpritePose, resolveSpritePose } from './spriteManifest';
+import { getCanvasSpritePlacement } from './spriteMetrics';
 
 export type SpritePose =
   | 'avatar'
@@ -34,35 +37,31 @@ export const ALL_POSES: SpritePose[] = [
   'death-2',
 ];
 
-// Hero id → sprite folder. Chapter-1 cast (23 characters) has final art;
-// heroes without a folder keep the procedural placeholder until their art
-// batch lands — add one line here per finished character.
+// Hero id → canonical roster-24 sprite folder.
 export const HERO_SPRITE_FOLDER: Record<string, string> = {
   gate_keeper: 'gate-keeper',
   iron_gate: 'iron-gate',
-  warm_heart: 'warm-heart',
-  ledger_witch: 'ledger-witch',
-  pixel_oracle: 'code-wizard',
-  iron_stapler: 'stamp-master',
-  steel_umbrella: 'truong-ve-si',
-  color_rain: 'viral-queen',
-  cold_ruler: 'strategist',
-  tea_lady: 'team-spirit',
-  aegis_director: 'shadow-executive',
-  magma_fist: 'deal-closer',
-  silent_blade: 'telesales',
-  // Roster-24 newcomers: folders reserved so Gemini art is picked up
-  // automatically when it lands in public/sprites/<slug>/.
   gate_latch: 'gate-latch',
+  warm_heart: 'warm-heart',
+  iron_stapler: 'stamp-master',
   visitor_badge: 'visitor-badge',
+  ledger_witch: 'ledger-witch',
   little_safe: 'little-safe',
   pocket_calculator: 'pocket-calculator',
+  tea_lady: 'team-spirit',
   swivel_chair: 'swivel-chair',
   first_aid_kit: 'first-aid-kit',
+  magma_fist: 'deal-closer',
+  silent_blade: 'telesales',
   sale_sign: 'sale-sign',
+  pixel_oracle: 'code-wizard',
   network_cable: 'network-cable',
   cooling_fan: 'cooling-fan',
+  color_rain: 'viral-queen',
+  cold_ruler: 'strategist',
   billboard: 'billboard',
+  steel_umbrella: 'truong-ve-si',
+  aegis_director: 'shadow-executive',
   tea_cart: 'tea-cart',
 };
 
@@ -96,25 +95,39 @@ export function spritePath(folder: string, pose: SpritePose): string {
   return assetUrl(`/sprites/${folder}/${pose}.webp`);
 }
 
+export function resolveAvailablePose(folder: string | null | undefined, pose: SpritePose): SpritePose | null {
+  if (!folder) return null;
+  return resolveSpritePose(folder, pose) as SpritePose | null;
+}
+
+export function availableSpritePath(folder: string | null | undefined, pose: SpritePose): string | null {
+  const actual = resolveAvailablePose(folder, pose);
+  return folder && actual ? spritePath(folder, actual) : null;
+}
+
 export function heroSpritePath(heroId: string, pose: SpritePose): string | null {
-  const folder = HERO_SPRITE_FOLDER[heroId];
-  return folder ? spritePath(folder, pose) : null;
+  return availableSpritePath(HERO_SPRITE_FOLDER[heroId], pose);
 }
 
 export function enemySpritePath(enemyType: string, pose: SpritePose): string | null {
-  const folder = ENEMY_SPRITE_FOLDER[enemyType];
-  return folder ? spritePath(folder, pose) : null;
+  return availableSpritePath(ENEMY_SPRITE_FOLDER[enemyType], pose);
+}
+
+export function petSpritePath(petId: string, pose: SpritePose = 'full-body'): string | null {
+  return availableSpritePath(PET_SPRITE_FOLDER[petId], pose);
 }
 
 // Avatar rule (owner, 3 Dec): every avatar/profile slot shows the close-up
 // face crop (avatar.webp, derived from portrait.webp) — never the
 // full-body standing art. full-body is only for the room stage + battles.
 export function heroAvatarPath(heroId: string): string | null {
-  return heroSpritePath(heroId, 'avatar');
+  const folder = HERO_SPRITE_FOLDER[heroId];
+  return folder && hasSpritePose(folder, 'avatar') ? spritePath(folder, 'avatar') : null;
 }
 
 export function enemyAvatarPath(enemyType: string): string | null {
-  return enemySpritePath(enemyType, 'avatar');
+  const folder = ENEMY_SPRITE_FOLDER[enemyType];
+  return folder && hasSpritePose(folder, 'avatar') ? spritePath(folder, 'avatar') : null;
 }
 
 // ---- Image cache / loader ----
@@ -133,25 +146,44 @@ export function getSpriteImage(path: string): HTMLImageElement | null {
   return img.complete && img.naturalWidth > 0 ? img : null;
 }
 
+export function getStandingSpriteImageForSlug(slug: string): HTMLImageElement | null {
+  if (hasSpritePose(slug, 'full-body')) {
+    const img = getSpriteImage(spritePath(slug, 'full-body'));
+    if (img) return img;
+  }
+  if (hasSpritePose(slug, 'office-facing-left')) {
+    const img = getSpriteImage(spritePath(slug, 'office-facing-left'));
+    if (img) return img;
+  }
+  if (hasSpritePose(slug, 'arena-turned-180')) {
+    const img = getSpriteImage(spritePath(slug, 'arena-turned-180'));
+    if (img) return img;
+  }
+  return null;
+}
+
 export function preloadSprites(): void {
-  const folders = [
+  const folders = new Set([
     ...Object.values(HERO_SPRITE_FOLDER),
     ...Object.values(ENEMY_SPRITE_FOLDER),
     ...Object.values(PET_SPRITE_FOLDER),
-  ];
-  for (const folder of new Set(folders)) {
-    for (const pose of ALL_POSES) getSpriteImage(spritePath(folder, pose));
+  ]);
+  for (const folder of folders) {
+    const poses = AVAILABLE_SPRITE_POSES[folder];
+    if (!poses) continue;
+    for (const pose of poses) {
+      getSpriteImage(spritePath(folder, pose as SpritePose));
+    }
   }
 }
 
-// Feet anchor: sprite canvas is 1024×1200 with the ground line at y=1160,
-// so the visible character height is ~1000px of the 1200px canvas.
+// Fallback canvas geometry when pixel alpha cannot be inspected.
 export const SPRITE_CANVAS_H = 1200;
 export const SPRITE_FEET_Y = 1160;
 
-// Draw a sprite anchored by its feet at (x, baselineY), scaled so the
-// character is `targetHeightPx` tall. Returns false when art is unavailable
-// (caller draws the procedural placeholder instead).
+// Draw a sprite anchored at the bottom-center of its alpha bounding box on (x, baselineY),
+// scaled by the character's standing silhouette height (`targetHeightPx`).
+// Returns false when art is unavailable (caller draws procedural placeholder).
 export function drawSprite(
   ctx: CanvasRenderingContext2D,
   path: string | null,
@@ -164,19 +196,17 @@ export function drawSprite(
   if (!path) return false;
   const img = getSpriteImage(path);
   if (!img) return false;
-  const scale = targetHeightPx / (img.naturalHeight * 0.842); // standing height = targetHeightPx (sprite content ≈84.2% of canvas)
-  const w = img.naturalWidth * scale;
-  const h = img.naturalHeight * scale;
-  const feetOffset = (SPRITE_FEET_Y / SPRITE_CANVAS_H) * h;
+  const { anchorX, anchorY, drawW, drawH } = getCanvasSpritePlacement(
+    img,
+    targetHeightPx,
+    path,
+    getStandingSpriteImageForSlug
+  );
   ctx.save();
   if (alpha < 1) ctx.globalAlpha = alpha;
-  if (flip) {
-    ctx.translate(Math.round(x), 0);
-    ctx.scale(-1, 1);
-    ctx.drawImage(img, -w / 2, baselineY - feetOffset, w, h);
-  } else {
-    ctx.drawImage(img, Math.round(x) - w / 2, baselineY - feetOffset, w, h);
-  }
+  ctx.translate(Math.round(x), baselineY);
+  if (flip) ctx.scale(-1, 1);
+  ctx.drawImage(img, -anchorX * drawW, -anchorY * drawH, drawW, drawH);
   ctx.restore();
   return true;
 }

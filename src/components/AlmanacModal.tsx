@@ -8,7 +8,7 @@ import { getEnemyStats } from '../utils/balance';
 import { enemyDescText, enemySkillText, sheetTagline } from '../data/descriptions';
 import { RichText } from './RichText';
 import { getHeroSkill, renderPassiveDesc, renderSkillDescSegments } from '../utils/passives';
-import { enemySpritePath } from '../canvas/artManifest';
+import { enemyAvatarPath, enemySpritePath } from '../canvas/artManifest';
 import {
   RARITY_LABELS,
   getCountryName,
@@ -36,15 +36,16 @@ const RARITIES: ('all' | Rarity)[] = ['all', 'rare', 'epic', 'legendary', 'heroi
 
 /** Enemy avatar: close-up face crop when available, procedural tile otherwise. */
 const EnemyPortrait: React.FC<{ enemy: EnemyDef; seen: boolean; size?: number }> = ({ enemy, seen, size = 56 }) => {
-  const path = enemySpritePath(enemy.id, 'avatar');
+  const path = enemyAvatarPath(enemy.id) ?? enemySpritePath(enemy.id, 'portrait');
   const [ok, setOk] = useState(Boolean(path));
+  React.useEffect(() => { setOk(Boolean(path)); }, [path]);
   return (
     <div
       style={{ width: size, height: size, borderColor: enemy.accentColor, background: `linear-gradient(180deg, ${enemy.suitColor} 0%, #190C2B 100%)` }}
       className="relative border-[2.5px] flex items-center justify-center overflow-hidden shrink-0"
     >
       {path && ok ? (
-        <img src={path} alt="" draggable={false} onError={() => setOk(false)} className={`w-full h-full object-cover ${seen ? '' : 'brightness-[0.12] contrast-200'}`} />
+        <img src={path} alt="" draggable={false} onError={() => setOk(false)} className={`w-full h-full object-cover object-top ${seen ? '' : 'brightness-[0.12] contrast-200'}`} />
       ) : (
         <span className={`text-[26px] ${seen ? '' : 'brightness-[0.15] contrast-200'}`}>{enemy.isBoss ? '👑' : '🧾'}</span>
       )}
@@ -155,7 +156,7 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
                   const skill = getHeroSkill(selectedHero);
                   return (
                     <div className="flex items-center gap-3">
-                      <HeroPixelPortrait hero={selectedHero} size={58} locked={!ownedHeroes[selectedHero.id]} goldGlow />
+                      <HeroPixelPortrait hero={selectedHero} size={58} goldGlow />
                       <div className="space-y-0.5 text-[21px]">
                         <div className="font-display font-extrabold text-lg text-[#FFD23F]">
                           {hLoc.name}
@@ -209,7 +210,7 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
                     }`}
                     style={isOwned ? undefined : { borderColor: `${rar.border}66` }}
                   >
-                    <HeroPixelPortrait hero={h} size={56} locked={!isOwned} goldGlow={isGold} />
+                    <HeroPixelPortrait hero={h} size={56} goldGlow={isGold} />
                     <div className="min-w-0">
                       <div className="font-display font-extrabold text-[24px] text-[#F4ECFF] text-stroke-sm break-words leading-tight">
                         {getHeroLocalized(lang, h).name}

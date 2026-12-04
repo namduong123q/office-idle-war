@@ -4,9 +4,59 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
+function scanPublicSprites(rootDir: string): Record<string, string[]> {
+  const spritesDir = path.resolve(rootDir, 'public/sprites');
+  const out: Record<string, string[]> = {};
+  if (!fs.existsSync(spritesDir)) return out;
+  const entries = fs.readdirSync(spritesDir, {withFileTypes: true}).sort((a, b) => a.name.localeCompare(b.name));
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const subDir = path.join(spritesDir, entry.name);
+    const poses = fs
+      .readdirSync(subDir)
+      .filter((f) => f.endsWith('.webp'))
+      .map((f) => f.slice(0, -5))
+      .sort((a, b) => a.localeCompare(b));
+    if (poses.length > 0) {
+      out[entry.name] = poses;
+    }
+  }
+  return out;
+}
+
+function syncSpriteIndex(rootDir: string): void {
+  const target = path.resolve(rootDir, 'src/canvas/spriteIndex.generated.ts');
+  const data = scanPublicSprites(rootDir);
+  const lines = Object.entries(data).map(
+    ([slug, poses]) => `  ${JSON.stringify(slug)}: ${JSON.stringify(poses)},`
+  );
+  const content = [
+    '// Auto-generated from public/sprites/*/*.webp by Vite config on startup/build.',
+    '// Do not edit manually; drop .webp packs into public/sprites/<slug>/ and rebuild/restart.',
+    'export const AVAILABLE_SPRITE_POSES: Readonly<Record<string, readonly string[]>> = {',
+    ...lines,
+    '};',
+    '',
+  ].join('\n');
+  const prev = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : '';
+  if (prev !== content) {
+    fs.mkdirSync(path.dirname(target), {recursive: true});
+    fs.writeFileSync(target, content, 'utf8');
+  }
+}
+
 export default defineConfig(() => {
   return {
     plugins: [
+      {
+        name: 'sync-sprite-index',
+        configureServer(): void {
+          syncSpriteIndex(__dirname);
+        },
+        buildStart(): void {
+          syncSpriteIndex(__dirname);
+        },
+      },
       react(),
       tailwindcss(),
       // Copies src/assets into dist/ so root-relative URLs like

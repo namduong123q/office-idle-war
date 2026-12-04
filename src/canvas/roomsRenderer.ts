@@ -17,7 +17,7 @@ import {
   getTrapEffectLocalized,
   t,
 } from '../utils/i18n';
-import { ENEMY_SPRITE_FOLDER, HERO_SPRITE_FOLDER, PET_SPRITE_FOLDER, drawSprite, enemySpritePath, heroSpritePath, selectPose, spritePath } from './artManifest';
+import { ENEMY_SPRITE_FOLDER, HERO_SPRITE_FOLDER, PET_SPRITE_FOLDER, drawSprite, enemySpritePath, heroSpritePath, petSpritePath, resolveAvailablePose, selectPose } from './artManifest';
 import { drawDirectionalCharacter, preloadRigs, RIG_ENABLED_FOLDERS, roomRigState } from './rig';
 
 // Warm the rig cache so QA-enabled characters animate from the first frame.
@@ -1334,6 +1334,7 @@ export function renderHorizontalRooms(
             drawActorBars(ctx, sx, feetY, 110, s.hp / s.maxHp, s.mana / 100, s.stacks, isSpecialty);
             return;
           }
+          const slug = HERO_SPRITE_FOLDER[s.heroId];
           const pose = selectPose({
             knockedOut: s.knockedOut,
             stunned: timeSec < s.stunUntil || timeSec < s.boundUntil,
@@ -1343,6 +1344,7 @@ export function renderHorizontalRooms(
             attackPhase: 0.5,
             arena: s.dir === 1,
           });
+          const resolvedPose = resolveAvailablePose(slug, pose);
           const bobY = s.knockedOut ? 0 : Math.sin(timeSec * 2.1 + (s.heroId.charCodeAt(0) ?? 0)) * 1.4;
           const casting = timeSec < s.castUntil && !s.knockedOut;
           // Floor shadow at the staff member's floor point.
@@ -1362,7 +1364,6 @@ export function renderHorizontalRooms(
             ctx.stroke();
             ctx.restore();
           }
-          const slug = HERO_SPRITE_FOLDER[s.heroId];
           const movingStaff = Math.abs(s.vx) > 2 && !s.knockedOut;
           let drew = slug
             ? drawPuppet(ctx, slug, s.dir === 1 ? 'right' : 'left', sx, feetY, casting ? 133 : 124, {
@@ -1382,10 +1383,13 @@ export function renderHorizontalRooms(
                 alpha: s.knockedOut ? 0.85 : 1,
               })
             : false;
-          if (!drew) {
-            const isIdlePose = pose === 'arena-turned-180' || pose === 'office-facing-left';
+          if (!drew && resolvedPose) {
+            const isIdlePose =
+              resolvedPose === 'arena-turned-180' ||
+              resolvedPose === 'office-facing-left' ||
+              resolvedPose === 'full-body';
             const flip = isIdlePose ? false : s.dir === 1;
-            drew = drawSprite(ctx, heroSpritePath(s.heroId, pose), sx, feetY + bobY, casting ? 133 : 124, flip);
+            drew = drawSprite(ctx, heroSpritePath(s.heroId, resolvedPose), sx, feetY + bobY, casting ? 133 : 124, flip);
           }
           if (drew) {
             drawActorBars(ctx, sx, feetY, 124, s.hp / s.maxHp, s.mana / 100, s.stacks, isSpecialty);
@@ -1556,8 +1560,8 @@ if (def.id === 'reception' && st.unlocked && petIds.length > 0) {
     ctx.ellipse(px, petY + 3, 20, 6, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
-    const folder = PET_SPRITE_FOLDER[petId];
-    const drew = folder ? drawSprite(ctx, spritePath(folder, 'full-body'), px, petY - Math.abs(Math.sin(timeSec * 7 + pi * 2)) * 2.4, 60, wander < 0.5) : false;
+    const petPath = petSpritePath(petId, 'full-body');
+    const drew = petPath ? drawSprite(ctx, petPath, px, petY - Math.abs(Math.sin(timeSec * 7 + pi * 2)) * 2.4, 60, wander < 0.5) : false;
     if (!drew) drawPetSpriteAt(ctx, px, petY, 1.6, petId, timeSec);
   });
 }

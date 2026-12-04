@@ -10,13 +10,20 @@
 
 import { BitmapText, Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { HeroAppearance } from '../../types/game';
+import { resolveAvailablePose, type SpritePose } from '../artManifest';
+import {
+  DEFAULT_FEET_ANCHOR_Y,
+  DEFAULT_STANDING_RATIO,
+  getPixiSpritePlacement,
+  parseSpriteSlugPose,
+} from '../spriteMetrics';
 import { getTexture, loadTextureLoose } from './atlas';
 import { FLOAT_FONT, bitmapFontsReady } from './bitmapFont';
 
 /** Sprite canvases are 1024x1200 (downscaled in atlas) with the ground
  *  line at y=1160; visible standing height is ~84.2% of canvas height. */
-export const FEET_ANCHOR_Y = 1160 / 1200;
-export const STANDING_RATIO = 0.842;
+export const FEET_ANCHOR_Y = DEFAULT_FEET_ANCHOR_Y;
+export const STANDING_RATIO = DEFAULT_STANDING_RATIO;
 
 export interface CharacterViewState {
   /** Atlas frame name, e.g. "sprites/gate-keeper/office-facing-left.webp". */
@@ -78,10 +85,29 @@ function mixColor(a: number, b: number, k: number): number {
   return (r << 16) | (g << 8) | bl;
 }
 
-/** Scale that makes a sprite texture stand `heightPx` tall. */
-export function spriteScaleFor(tex: Texture, heightPx: number): number {
-  const origH = tex.orig?.height || tex.height;
-  return heightPx / (origH * STANDING_RATIO);
+function resolveStandingTexture(slug: string): Texture | null {
+  return (
+    getTexture(`sprites/${slug}/full-body.webp`) ??
+    getTexture(`sprites/${slug}/office-facing-left.webp`) ??
+    getTexture(`sprites/${slug}/arena-turned-180.webp`)
+  );
+}
+
+function resolveTextureName(textureName: string | null): string | null {
+  if (!textureName) return null;
+  const parsed = parseSpriteSlugPose(textureName);
+  if (!parsed) return textureName;
+  const actual = resolveAvailablePose(parsed.slug, parsed.pose as SpritePose);
+  return actual ? `sprites/${parsed.slug}/${actual}.webp` : null;
+}
+
+/** Scale that makes a sprite texture stand `heightPx` tall using its alpha bbox. */
+export function spriteScaleFor(
+  tex: Texture,
+  heightPx: number,
+  frameName?: string | null
+): number {
+  return getPixiSpritePlacement(tex, heightPx, frameName, resolveStandingTexture).scale;
 }
 
 // ---------------------------------------------------------------------------
@@ -202,6 +228,8 @@ export class SpriteCharacterView implements CharacterView {
   private state: CharacterViewState | null = null;
   private textureToken = 0;
   private currentTextureName: string | null = null;
+  private loadingTextureName: string | null = null;
+  private failedTextures = new Set<string>();
   private destroyed = false;
 
   constructor() {
@@ -225,13 +253,27 @@ export class SpriteCharacterView implements CharacterView {
     return this.pillText;
   }
 
+  private hideAllBodies(): void {
+    this.placeholder.visible = false;
+    if (this.sprite) this.sprite.visible = false;
+    if (this.flashSprite) this.flashSprite.visible = false;
+    this.spriteReady = false;
+  }
+
+  private showPlaceholder(): void {
+    this.spriteReady = false;
+    if (this.sprite) this.sprite.visible = false;
+    if (this.flashSprite) this.flashSprite.visible = false;
+    this.placeholder.visible = true;
+    this.refreshPlaceholder();
+  }
+
   private applyTexture(tex: Texture, name: string): void {
     this.currentTextureName = name;
+    this.loadingTextureName = null;
     if (!this.sprite) {
       this.sprite = new Sprite(tex);
-      this.sprite.anchor.set(0.5, FEET_ANCHOR_Y);
       this.flashSprite = new Sprite(tex);
-      this.flashSprite.anchor.set(0.5, FEET_ANCHOR_Y);
       this.flashSprite.blendMode = 'add';
       this.flashSprite.visible = false;
       this.body.addChild(this.sprite, this.flashSprite);
@@ -247,10 +289,19 @@ export class SpriteCharacterView implements CharacterView {
 
   private layoutSprite(): void {
     if (!this.sprite || !this.state) return;
-    const s = spriteScaleFor(this.sprite.texture, this.state.heightPx);
-    const flipX = this.state.flip ? -s : s;
-    this.sprite.scale.set(flipX, s);
-    if (this.flashSprite) this.flashSprite.scale.set(flipX, s);
+    const placement = getPixiSpritePlacement(
+      this.sprite.texture,
+      this.state.heightPx,
+      this.currentTextureName,
+      resolveStandingTexture
+    );
+    this.sprite.anchor.set(placement.anchorX, placement.anchorY);
+    if (this.flashSprite) {
+      this.flashSprite.anchor.set(placement.anchorX, placement.anchorY);
+    }
+    const flipX = this.state.flip ? -placement.scale : placement.scale;
+    this.sprite.scale.set(flipX, placement.scale);
+    if (this.flashSprite) this.flashSprite.scale.set(flipX, placement.scale);
   }
 
   private refreshPlaceholder(): void {
@@ -283,27 +334,46 @@ export class SpriteCharacterView implements CharacterView {
     this.state = s;
     this.container.alpha = s.alpha;
 
-    if (s.textureName && s.textureName !== this.currentTextureName) {
-      const tex = getTexture(s.textureName);
-      if (tex) {
-        this.textureToken++;
-        this.applyTexture(tex, s.textureName);
-      } else {
-        const token = ++this.textureToken;
-        const name = s.textureName;
-        this.placeholder.visible = true;
-        void loadTextureLoose(name).then((t) => {
-          if (this.destroyed || token !== this.textureToken || !t) return;
-          this.applyTexture(t, name);
-        });
+    const resolvedName = resolveTextureName(s.textureName);
+    if (resolvedName && !this.failedTextures.has(resolvedName)) {
+      if (resolvedName !== this.currentTextureName) {
+        const tex = getTexture(resolvedName);
+        if (tex) {
+          this.textureToken++;
+          this.applyTexture(tex, resolvedName);
+        } else if (this.loadingTextureName !== resolvedName) {
+          const token = ++this.textureToken;
+          this.loadingTextureName = resolvedName;
+          if (!this.spriteReady) {
+            // Keep bodyReady false while the initial texture is loading so
+            // stages never render an orphan contact shadow on the floor.
+            this.hideAllBodies();
+          }
+          void loadTextureLoose(resolvedName).then((t) => {
+            if (this.destroyed || token !== this.textureToken) return;
+            this.loadingTextureName = null;
+            if (t) {
+              this.applyTexture(t, resolvedName);
+            } else {
+              this.failedTextures.add(resolvedName);
+              this.currentTextureName = null;
+              this.showPlaceholder();
+            }
+          });
+        }
+      } else if (this.spriteReady) {
+        this.layoutSprite();
       }
-    } else if (!s.textureName) {
-      this.placeholder.visible = true;
-      if (this.sprite) this.sprite.visible = false;
-      if (this.flashSprite) this.flashSprite.visible = false;
+    } else {
+      this.textureToken++;
+      this.loadingTextureName = null;
+      this.currentTextureName = null;
+      this.showPlaceholder();
     }
-    this.refreshPlaceholder();
-    if (this.sprite) this.layoutSprite();
+
+    if (this.placeholder.visible) {
+      this.refreshPlaceholder();
+    }
 
     // Skill pill (specialty star is drawn by the stage, like the bars)
     const pillText = s.skillLabel ? this.ensurePillText() : null;

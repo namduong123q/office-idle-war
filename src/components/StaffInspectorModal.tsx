@@ -293,7 +293,6 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                   <HeroPixelPortrait
                     hero={selectedHero}
                     size={68}
-                    locked={!selectedOwned}
                     goldGlow={isHomeRoom}
                   />
                   <div>

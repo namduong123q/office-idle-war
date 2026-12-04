@@ -1,28 +1,15 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { EnemyType, Language } from '../types/game';
 import { ENEMY_BY_ID } from '../data/enemies';
 import { SHEET_ENEMIES } from '../data/combatStats';
 import { enemySkillText, enemyWarnText, skillName } from '../data/descriptions';
 import { RichText } from './RichText';
 import { t } from '../utils/i18n';
-import { spritePortrait } from './ShardIcon';
-
-const ENEMY_SLUGS: Record<string, string> = {
-  tax_officer: 'tax-officer',
-  tax_sprinter: 'sprinter',
-  senior_inspector: 'senior-inspector',
-  stamp_officer: 'stamp-officer',
-  audit_drone: 'drone-operator',
-  shredder_golem: 'shredder-golem',
-  undercover_auditor: 'undercover-auditor',
-  audit_robot: 'audit-robot',
-  chief_inspector: 'chief-inspector',
-};
+import { enemyAvatarPath, enemySpritePath } from '../canvas/artManifest';
 
 export function enemyPortrait(type: string): string | null {
-  const slug = ENEMY_SLUGS[type];
-  // Close-up avatar crop, never the full-body standing art.
-  return slug ? `sprites/${slug}/avatar.webp` : null;
+  // Close-up avatar crop (or portrait fallback), never full-body art.
+  return enemyAvatarPath(type) ?? enemySpritePath(type, 'portrait');
 }
 
 interface WarningBoardModalProps {
@@ -40,6 +27,8 @@ export const WarningBoardModal: React.FC<WarningBoardModalProps> = ({ lang, enem
   const def = ENEMY_BY_ID[enemyType];
   const sheet = SHEET_ENEMIES[enemyType];
   const portrait = enemyPortrait(enemyType);
+  const [imgFailed, setImgFailed] = useState(false);
+  useEffect(() => { setImgFailed(false); }, [portrait]);
   const isBoss = Boolean(def.isBoss);
   const name = lang === 'vi' && def.nameVi ? def.nameVi : def.name;
   const skill = sheet && sheet.skill.id !== 'none' ? skillName(sheet.skill.id, lang) : null;
@@ -60,11 +49,12 @@ export const WarningBoardModal: React.FC<WarningBoardModalProps> = ({ lang, enem
           {t(lang, 'warn_title')}
         </div>
         <div className="mt-3 flex items-center gap-4">
-          {portrait ? (
+          {portrait && !imgFailed ? (
             <img
               src={portrait}
               alt={name}
-              className={`h-28 w-24 shrink-0 rounded-xl border-2 ${isBoss ? 'border-red-400' : 'border-amber-300'} object-cover bg-[#1B0B2E]`}
+              onError={() => setImgFailed(true)}
+              className={`h-28 w-24 shrink-0 rounded-xl border-2 ${isBoss ? 'border-red-400' : 'border-amber-300'} object-cover object-top bg-[#1B0B2E]`}
             />
           ) : (
             <div className="flex h-28 w-24 shrink-0 items-center justify-center rounded-xl border-2 border-amber-300 bg-[#1B0B2E] text-5xl">

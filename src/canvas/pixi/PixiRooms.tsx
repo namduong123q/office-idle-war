@@ -30,6 +30,7 @@ import {
   ENEMY_SPRITE_FOLDER,
   HERO_SPRITE_FOLDER,
   PET_SPRITE_FOLDER,
+  resolveAvailablePose,
   selectPose,
 } from '../artManifest';
 import { getPixiApp, releasePixiApp, resizePixiApp } from './PixiApp';
@@ -379,11 +380,15 @@ class PixiRoomsScene {
           arena: s.dir === 1,
         });
         const folder = HERO_SPRITE_FOLDER[s.heroId];
-        const isIdlePose = pose === 'arena-turned-180' || pose === 'office-facing-left';
+        const resolvedPose = resolveAvailablePose(folder, pose);
+        const isIdlePose =
+          resolvedPose === 'arena-turned-180' ||
+          resolvedPose === 'office-facing-left' ||
+          resolvedPose === 'full-body';
         const heightPx = casting ? 133 : 124;
         const owned = state.ownedHeroes[s.heroId];
         const vs: CharacterViewState = {
-          textureName: folder ? `sprites/${folder}/${pose}.webp` : null,
+          textureName: folder && resolvedPose ? `sprites/${folder}/${resolvedPose}.webp` : null,
           flip: isIdlePose ? false : s.dir === 1,
           heightPx,
           hpRatio: Math.max(0, s.hp / s.maxHp),
@@ -454,8 +459,9 @@ class PixiRoomsScene {
           attacking: time < e.attackAnimUntil,
         });
         const folder = ENEMY_SPRITE_FOLDER[e.type];
+        const resolvedPose = resolveAvailablePose(folder, pose);
         const vs: CharacterViewState = {
-          textureName: folder ? `sprites/${folder}/${pose}.webp` : null,
+          textureName: folder && resolvedPose ? `sprites/${folder}/${resolvedPose}.webp` : null,
           flip: true, // enemy art faces left; inspectors advance right
           heightPx: h,
           hpRatio: Math.max(0, e.hp / e.maxHp),
@@ -515,10 +521,11 @@ class PixiRoomsScene {
           const petFloorY = roomFloorY(0.35 + 0.45 * (Math.sin(time * 0.21 + pi * 1.7) * 0.5 + 0.5));
           const petY = petFloorY - Math.abs(Math.sin(time * 7 + pi * 2)) * 2.4;
           const folder = PET_SPRITE_FOLDER[petId];
+          const resolvedPetPose = resolveAvailablePose(folder, 'full-body');
           view.container.position.set(px, petY);
           view.container.zIndex = petY;
           view.setState({
-            textureName: folder ? `sprites/${folder}/full-body.webp` : null,
+            textureName: folder && resolvedPetPose ? `sprites/${folder}/${resolvedPetPose}.webp` : null,
             flip: wander < 0.5,
             heightPx: 60,
             hpRatio: 1,
