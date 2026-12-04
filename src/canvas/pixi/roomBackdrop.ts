@@ -20,6 +20,16 @@ export const FLOOR_SPAN = 182;
 export const BASELINE_Y = 350;
 export const DESK_X = 884;
 export const SHREDDER_LINE_X = 792;
+// Floor/wall placement law: docs/room-floor-wall.md. Wall = y < 228,
+// floor = y >= 228; back-lane feet = 261. Backdrop furniture renders
+// behind units, so floor props base at the back lane (261).
+export const BACK_LANE_Y = 261;
+
+/** Elliptical contact shadow under a floor object's base. */
+function contactShadow(g: Graphics, cx: number, baseY: number, rx: number): void {
+  g.ellipse(cx, baseY + 3, rx * 1.3, 8).fill({ color: 0x05020a, alpha: 0.16 });
+  g.ellipse(cx, baseY + 3, rx, 6).fill({ color: 0x05020a, alpha: 0.34 });
+}
 
 const OUTLINE = 0x09040f;
 
@@ -73,27 +83,35 @@ function drawProps(wall: Graphics, floor: Graphics, roomId: string, dyn: Graphic
   if (roomId === 'security') {
     for (let i = 0; i < 3; i++) {
       const mx = 120 + i * 92;
+      // Wall mount: plate + arm above each monitor frame.
+      g.roundRect(mx + 26, 100, 28, 5, 2).fill({ color: 0x334155 }).stroke(outline(2));
+      g.roundRect(mx + 36, 104, 8, 5, 1).fill({ color: 0x334155 });
       g.roundRect(mx, 108, 80, 56, 5).fill({ color: 0x0b1220 }).stroke(outline(3));
     }
-    floor.roundRect(70, FLOOR_TOP - 34, 54, 10, 3).fill({ color: 0x334155 }).stroke(outline(2.5));
-    floor.roundRect(92, FLOOR_TOP - 24, 8, 24, 2).fill({ color: 0x334155 }).stroke(outline(2.5));
+    contactShadow(floor, 97, BACK_LANE_Y, 34);
+    floor.roundRect(70, BACK_LANE_Y - 34, 54, 10, 3).fill({ color: 0x334155 }).stroke(outline(2.5));
+    floor.roundRect(92, BACK_LANE_Y - 24, 8, 24, 2).fill({ color: 0x334155 }).stroke(outline(2.5));
   } else if (roomId === 'reception') {
     const g = floor;
-    g.roundRect(300, FLOOR_TOP - 52, 360, 52, 6).fill({ color: 0x5b3a1e }).stroke(outline(3.5));
-    g.roundRect(290, FLOOR_TOP - 62, 380, 12, 4).fill({ color: 0x7c4a24 }).stroke(outline(3));
-    g.arc(480, FLOOR_TOP - 62, 8, Math.PI, 0).fill({ color: 0xffd23f }).stroke(outline(2.5));
+    contactShadow(g, 480, BACK_LANE_Y, 190);
+    g.roundRect(300, BACK_LANE_Y - 52, 360, 52, 6).fill({ color: 0x5b3a1e }).stroke(outline(3.5));
+    g.roundRect(290, BACK_LANE_Y - 62, 380, 12, 4).fill({ color: 0x7c4a24 }).stroke(outline(3));
+    g.arc(480, BACK_LANE_Y - 62, 8, Math.PI, 0).fill({ color: 0xffd23f }).stroke(outline(2.5));
     for (const px of [120, 800]) {
-      g.roundRect(px, FLOOR_TOP - 26, 30, 26, 4).fill({ color: 0x7c2d12 }).stroke(outline(3));
-      g.circle(px + 15, FLOOR_TOP - 44, 17).fill({ color: 0x22c55e }).stroke(outline(3));
-      g.circle(px + 2, FLOOR_TOP - 34, 11).fill({ color: 0x22c55e }).stroke(outline(3));
-      g.circle(px + 28, FLOOR_TOP - 36, 10).fill({ color: 0x16a34a }).stroke(outline(3));
+      contactShadow(g, px + 15, BACK_LANE_Y, 22);
+      g.roundRect(px, BACK_LANE_Y - 26, 30, 26, 4).fill({ color: 0x7c2d12 }).stroke(outline(3));
+      g.circle(px + 15, BACK_LANE_Y - 44, 17).fill({ color: 0x22c55e }).stroke(outline(3));
+      g.circle(px + 2, BACK_LANE_Y - 34, 11).fill({ color: 0x22c55e }).stroke(outline(3));
+      g.circle(px + 28, BACK_LANE_Y - 36, 10).fill({ color: 0x16a34a }).stroke(outline(3));
     }
   } else if (roomId === 'accounting') {
     for (const sx of [110, 690]) {
-      g.roundRect(sx, 104, 160, 118, 6).fill({ color: 0x3b2a17 }).stroke(outline(3.5));
+      // Bookshelves stand on the floor back lane (base 261).
+      contactShadow(floor, sx + 80, BACK_LANE_Y, 86);
+      floor.roundRect(sx, BACK_LANE_Y - 118, 160, 118, 6).fill({ color: 0x3b2a17 }).stroke(outline(3.5));
       for (let r = 0; r < 3; r++) {
         for (let b = 0; b < 4; b++) {
-          g.roundRect(sx + 8 + b * 38, 112 + r * 38, 28, 30, 3)
+          floor.roundRect(sx + 8 + b * 38, BACK_LANE_Y - 110 + r * 38, 28, 30, 3)
             .fill({ color: [0xb45309, 0x1d4ed8, 0x047857, 0xb91c1c][(r + b) % 4] })
             .stroke(outline(2.5));
         }
@@ -106,22 +124,26 @@ function drawProps(wall: Graphics, floor: Graphics, roomId: string, dyn: Graphic
     for (let i = 0; i < 8; i++) {
       g.roundRect(332 + (i % 4) * 76, 114 + Math.floor(i / 4) * 48, 56, 38, 3).fill({ color: 0xf8fafc }).stroke(outline(2.5));
     }
-    floor.roundRect(118, FLOOR_TOP - 66, 26, 40, 4).fill({ color: 0x38bdf8 }).stroke(outline(3));
-    floor.roundRect(114, FLOOR_TOP - 28, 34, 28, 4).fill({ color: 0xe2e8f0 }).stroke(outline(3));
+    contactShadow(floor, 131, BACK_LANE_Y, 22);
+    floor.roundRect(118, BACK_LANE_Y - 66, 26, 40, 4).fill({ color: 0x38bdf8 }).stroke(outline(3));
+    floor.roundRect(114, BACK_LANE_Y - 28, 34, 28, 4).fill({ color: 0xe2e8f0 }).stroke(outline(3));
   } else if (roomId === 'sales') {
     g.roundRect(360, 100, 240, 96, 6).fill({ color: 0xf8fafc }).stroke(outline(3.5));
     g.moveTo(376, 178).lineTo(440, 150).lineTo(500, 160).lineTo(580, 112).stroke({ color: 0x16a34a, width: 5, cap: 'round', join: 'round' });
     for (const dx of [130, 250, 660]) {
-      floor.roundRect(dx, FLOOR_TOP - 30, 84, 30, 4).fill({ color: 0x4a2c14 }).stroke(outline(3));
-      floor.roundRect(dx + 26, FLOOR_TOP - 44, 30, 16, 3).fill({ color: 0x111827 }).stroke(outline(2.5));
-      floor.circle(dx + 41, FLOOR_TOP - 36, 4).fill({ color: 0xfacc15 });
+      contactShadow(floor, dx + 42, BACK_LANE_Y, 48);
+      floor.roundRect(dx, BACK_LANE_Y - 30, 84, 30, 4).fill({ color: 0x4a2c14 }).stroke(outline(3));
+      floor.roundRect(dx + 26, BACK_LANE_Y - 44, 30, 16, 3).fill({ color: 0x111827 }).stroke(outline(2.5));
+      floor.circle(dx + 41, BACK_LANE_Y - 36, 4).fill({ color: 0xfacc15 });
     }
   } else if (roomId === 'it') {
     for (const rx of [120, 730]) {
-      g.roundRect(rx, 100, 110, 122, 6).fill({ color: 0x0b1220 }).stroke(outline(3.5));
+      // Server racks stand on the floor back lane (base 261).
+      contactShadow(floor, rx + 55, BACK_LANE_Y, 60);
+      floor.roundRect(rx, BACK_LANE_Y - 122, 110, 122, 6).fill({ color: 0x0b1220 }).stroke(outline(3.5));
       for (let r = 0; r < 5; r++) {
-        g.roundRect(rx + 8, 108 + r * 23, 94, 17, 3).fill({ color: 0x1e293b }).stroke(outline(2));
-        g.roundRect(rx + 30, 113 + r * 23, 44, 4, 2).fill({ color: 0x38bdf8 });
+        floor.roundRect(rx + 8, BACK_LANE_Y - 114 + r * 23, 94, 17, 3).fill({ color: 0x1e293b }).stroke(outline(2));
+        floor.roundRect(rx + 30, BACK_LANE_Y - 109 + r * 23, 44, 4, 2).fill({ color: 0x38bdf8 });
       }
     }
   } else if (roomId === 'marketing') {
@@ -140,21 +162,28 @@ function drawProps(wall: Graphics, floor: Graphics, roomId: string, dyn: Graphic
     for (const tx of [130, 760]) {
       g.roundRect(tx, 150, 90, 10, 3).fill({ color: 0x3b2a17 }).stroke(outline(2.5));
       g.roundRect(tx, 196, 90, 10, 3).fill({ color: 0x3b2a17 }).stroke(outline(2.5));
-      drawCrown(g, tx + 24, 138, 11);
-      drawCrown(g, tx + 62, 184, 11);
+      // Shelf brackets under each board; crowns rest on the boards.
+      g.roundRect(tx + 8, 160, 6, 8, 2).fill({ color: 0x3b2a17 }).stroke(outline(2));
+      g.roundRect(tx + 76, 160, 6, 8, 2).fill({ color: 0x3b2a17 }).stroke(outline(2));
+      g.roundRect(tx + 8, 206, 6, 8, 2).fill({ color: 0x3b2a17 }).stroke(outline(2));
+      g.roundRect(tx + 76, 206, 6, 8, 2).fill({ color: 0x3b2a17 }).stroke(outline(2));
+      drawCrown(g, tx + 24, 144.5, 11);
+      drawCrown(g, tx + 62, 190.5, 11);
     }
     floor.roundRect(430, FLOOR_TOP + 40, 530, 26, 6).fill({ color: 0xb91c1c, alpha: 0.4 });
   } else if (roomId === 'admin') {
     const g = floor;
-    // Clerical: paper stacks + printer.
+    // Clerical: paper stacks + printer (floor, back lane).
     for (const sx of [140, 700]) {
+      contactShadow(g, sx + 36, BACK_LANE_Y, 38);
       for (let i = 0; i < 3; i++) {
-        g.roundRect(sx + i * 4, FLOOR_TOP - 20 - i * 9, 64, 10, 2).fill({ color: 0xf8fafc }).stroke(outline(2.5));
+        g.roundRect(sx + i * 4, BACK_LANE_Y - 10 - i * 9, 64, 10, 2).fill({ color: 0xf8fafc }).stroke(outline(2.5));
       }
     }
-    g.roundRect(420, FLOOR_TOP - 44, 120, 44, 6).fill({ color: 0x334155 }).stroke(outline(3.5));
-    g.roundRect(448, FLOOR_TOP - 58, 64, 20, 3).fill({ color: 0xf8fafc }).stroke(outline(2.5));
-    g.circle(522, FLOOR_TOP - 32, 4).fill({ color: 0x4ade80 });
+    contactShadow(g, 480, BACK_LANE_Y, 64);
+    g.roundRect(420, BACK_LANE_Y - 44, 120, 44, 6).fill({ color: 0x334155 }).stroke(outline(3.5));
+    g.roundRect(448, BACK_LANE_Y - 58, 64, 20, 3).fill({ color: 0xf8fafc }).stroke(outline(2.5));
+    g.circle(522, BACK_LANE_Y - 32, 4).fill({ color: 0x4ade80 });
   }
   void dyn;
 }
@@ -174,7 +203,7 @@ function drawDynLights(dyn: Graphics, roomId: string, time: number): void {
     for (const rx of [120, 730]) {
       for (let r = 0; r < 5; r++) {
         const on = Math.sin(time * 4 + r * 1.7 + rx) > 0;
-        dyn.circle(rx + 18, 116 + r * 23, 3.6).fill({ color: on ? 0x4ade80 : 0x166534 });
+        dyn.circle(rx + 18, BACK_LANE_Y - 106 + r * 23, 3.6).fill({ color: on ? 0x4ade80 : 0x166534 });
       }
     }
   }
@@ -193,9 +222,12 @@ export function buildRoomBackdrop(
   const g = new Graphics();
   const wallG = new Graphics();
   const dyn = new Graphics();
+  // Floor-layer dynamics (IT rack lights ride the floor parallax
+  // with the racks they belong to).
+  const dynFloor = new Graphics();
   const shredder = new Graphics();
   wallLayer.addChild(wallG, dyn);
-  floorLayer.addChild(g, shredder);
+  floorLayer.addChild(g, dynFloor, shredder);
   container.addChild(wallLayer, floorLayer);
 
   const accent = def ? hexToNumber(def.accentColor) : 0x6b4a26;
@@ -278,12 +310,14 @@ export function buildRoomBackdrop(
     wallLayer.addChild(name.view, sub.view);
 
     drawDoor(wallG, 10, accent);
+    contactShadow(g, 36, FLOOR_TOP + 2, 30);
     const inLabel = makeBattleText(FONT_RETRON, 13, 0xffd23f); // secondary −12%
     inLabel.setText('◀ IN');
     inLabel.view.position.set(36, FLOOR_TOP - 130);
     wallLayer.addChild(inLabel.view);
     if (!opts.isFinalRoom) {
       drawDoor(wallG, STAGE_W - 62, accent);
+      contactShadow(g, STAGE_W - 36, FLOOR_TOP + 2, 30);
       const outLabel = makeBattleText(FONT_RETRON, 13, 0xffd23f); // secondary −12%
       outLabel.setText('OUT ▶');
       outLabel.view.position.set(STAGE_W - 36, FLOOR_TOP - 130);
@@ -300,13 +334,16 @@ export function buildRoomBackdrop(
       });
     }
     if (opts.isFinalRoom) {
-      // Boss desk: the inspectors' target.
+      // Boss desk: the inspectors' target. Base on the floor mid
+      // lane (350) with a contact shadow; crown and coins rest on
+      // the desktop slab (top y = 256).
+      contactShadow(g, DESK_X, BASELINE_Y, 84);
       g.roundRect(DESK_X - 72, BASELINE_Y - 82, 144, 82, 6).fill({ color: 0x4a2c14 }).stroke(outline(4));
       g.roundRect(DESK_X - 80, BASELINE_Y - 94, 160, 16, 5).fill({ color: 0x6b4220 }).stroke(outline(3.5));
       g.roundRect(DESK_X - 56, BASELINE_Y - 66, 112, 44, 5).stroke({ color: 0x000000, alpha: 0.3, width: 3, join: 'round' });
-      drawCrown(g, DESK_X, BASELINE_Y - 118, 20);
-      // Coin piles on the desk.
-      for (const [dx, dy] of [[-46, -96], [-30, -100], [34, -98], [50, -94]] as const) {
+      drawCrown(g, DESK_X, BASELINE_Y - 104, 20);
+      // Coin piles on the desk (bottoms touch the slab top, 256).
+      for (const [dx, dy] of [[-46, -101], [-30, -101], [34, -101], [50, -101], [-38, -108]] as const) {
         g.circle(DESK_X + dx, BASELINE_Y + dy, 7).fill({ color: 0xffd23f }).stroke(outline(2.5));
       }
     }
@@ -328,9 +365,10 @@ export function buildRoomBackdrop(
       zone.addColorStop(0.5, `rgba(255,210,63,${alpha})`);
       zone.addColorStop(1, 'rgba(255,210,63,0)');
       shredder.rect(SHREDDER_LINE_X - 46, FLOOR_TOP, 92, STAGE_H - FLOOR_TOP).fill({ fill: zone });
-      // Shredder icon: bin with slot.
+      // Shredder bin: floor device standing at the back lane (260).
       const bx = SHREDDER_LINE_X;
-      const by = FLOOR_TOP - 22;
+      const by = 240;
+      contactShadow(shredder, bx, 260, 18);
       shredder.roundRect(bx - 13, by, 26, 20, 4).fill({ color: 0xffd23f }).stroke(outline(3));
       shredder.roundRect(bx - 8, by + 5, 16, 3.5, 1.5).fill({ color: OUTLINE });
       shredder.moveTo(bx - 6, by).lineTo(bx - 4, by - 7).lineTo(bx + 4, by - 7).lineTo(bx + 6, by).closePath().fill({ color: 0xf8fafc }).stroke(outline(2.5));
@@ -344,7 +382,7 @@ export function buildRoomBackdrop(
       const bucket = Math.floor(time * 8);
       if (bucket === lastDynTick || !def) return;
       lastDynTick = bucket;
-      drawDynLights(dyn, def.id, time);
+      drawDynLights(def.id === 'it' ? dynFloor : dyn, def.id, time);
     },
     destroy(): void {
       container.destroy({ children: true });
