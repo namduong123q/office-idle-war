@@ -295,16 +295,19 @@ export class SpriteCharacterView implements CharacterView {
     const seed = s.seed;
     let bob = 0;
     let sway = 0;
+    let breath = 1;
     if (!s.knockedOut) {
-      bob = s.moving
-        ? -Math.abs(Math.sin(time * 9 + seed)) * 3
-        : Math.sin(time * 2.1 + seed) * 1.4;
+      // Idle breathing scales the body from the feet point so the
+      // feet stay planted on the floor lane; only the walk gait
+      // lifts the body (docs/room-floor-wall.md).
+      bob = s.moving ? -Math.abs(Math.sin(time * 9 + seed)) * 3 : 0;
+      breath = s.moving ? 1 : 1 + Math.sin(time * 2.1 + seed) * 0.012;
       sway = s.moving ? Math.sin(time * 9 + seed) * 0.03 : Math.sin(time * 1.7 + seed) * 0.012;
     }
     this.body.y = bob;
     this.body.rotation = s.knockedOut && !this.sprite ? (s.flip ? 1.15 : -1.15) : sway;
     const castPulse = s.casting && !s.knockedOut ? 1 + Math.sin(time * 14 + seed) * 0.02 : 1;
-    this.body.scale.set(castPulse, castPulse);
+    this.body.scale.set(castPulse, castPulse * breath);
     if (this.flashSprite) {
       // Hit flash only: a permanent additive overlay would break sprite
       // batching for every actor. Lamp warmth rides the tint instead,

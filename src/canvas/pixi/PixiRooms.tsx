@@ -495,9 +495,10 @@ class PixiRoomsScene {
           const view = this.actorView(key);
           const wander = Math.sin(time * 0.32 + pi * 2.3) * 0.5 + 0.5;
           const px = rx + 70 + wander * (ROOM_W - 160);
-          const petY =
-            roomFloorY(0.35 + 0.45 * (Math.sin(time * 0.21 + pi * 1.7) * 0.5 + 0.5)) -
-            Math.abs(Math.sin(time * 7 + pi * 2)) * 2.4;
+          // Hop lifts the body only; the contact shadow stays planted
+          // on the floor lane (docs/room-floor-wall.md).
+          const petFloorY = roomFloorY(0.35 + 0.45 * (Math.sin(time * 0.21 + pi * 1.7) * 0.5 + 0.5));
+          const petY = petFloorY - Math.abs(Math.sin(time * 7 + pi * 2)) * 2.4;
           const folder = PET_SPRITE_FOLDER[petId];
           view.container.position.set(px, petY);
           view.container.zIndex = petY;
@@ -523,7 +524,7 @@ class PixiRoomsScene {
             accentColor: '#EC4899',
           });
           view.update(dt, time);
-          this.drawContactShadow(px, petY, 20);
+          this.drawContactShadow(px, petFloorY, 20);
         });
       }
     }

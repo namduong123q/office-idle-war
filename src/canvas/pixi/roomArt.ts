@@ -19,8 +19,19 @@ import { getRoomName, getRoomSignLocalized, getTrapEffectLocalized, t } from '..
 import { ROOM_H, ROOM_W, STAGE_BASELINE_Y, roomFloorY } from '../roomsRenderer';
 
 export const INK = 0x09040f;
-export const TRAP_BOX = { x: 34, y: STAGE_BASELINE_Y - 38, w: 54, h: 44 };
+// Floor/wall placement law: docs/room-floor-wall.md. Wall = y < 166,
+// floor = y >= 166; back-lane feet = 201.5, front-lane feet = 282.5.
+// Static furniture renders behind actors, so its base sits at the
+// back lane (206); the trap is a low front-lane floor device.
+export const FURN_BASE_Y = 206;
+export const TRAP_BOX = { x: 68, y: STAGE_BASELINE_Y - 36, w: 54, h: 36 };
 const WALL_H = 166;
+
+/** Elliptical contact shadow under a floor object's base. */
+function contactShadow(g: Graphics, cx: number, baseY: number, rx: number): void {
+  g.ellipse(cx, baseY + 2, rx * 1.3, 6).fill({ color: 0x05020a, alpha: 0.16 });
+  g.ellipse(cx, baseY + 2, rx, 4.5).fill({ color: 0x05020a, alpha: 0.34 });
+}
 
 function hex(css: string): number {
   const n = parseInt(css.replace('#', ''), 16);
@@ -196,7 +207,7 @@ class RoomArtImpl implements RoomArt {
       // Teal data-screen bars (behind the wall sign, as in legacy)
       for (let c = 0; c < 4; c++) {
         const bh = 24 + Math.sin(time * 3 + c) * 6;
-        g.rect(70 + c * 24, 87 - bh, 16, bh).fill(0x2dd4bf);
+        g.rect(340 + c * 24, 87 - bh, 16, bh).fill(0x2dd4bf);
       }
     }
   }
@@ -259,14 +270,16 @@ function drawScenic(g: Graphics, art: RoomArtImpl, def: RoomDef, country: Countr
     for (let d = 0; d < 7; d++) {
       box(g, 12 + (d * (ROOM_W - 24)) / 7, floorY + floorH - 10, 34, 3, 0xf8fafc);
     }
-    // Barrier arm
-    box(g, ROOM_W - 108, floorY - 26, 10, 30, 0x1e293b, 2, 2);
-    box(g, ROOM_W - 108, floorY - 26, 10, 5, 0xfacc15);
+    // Barrier arm: post base on the pavement back lane (202).
+    contactShadow(g, ROOM_W - 103, 202, 14);
+    box(g, ROOM_W - 108, floorY + 6, 10, 30, 0x1e293b, 2, 2);
+    box(g, ROOM_W - 108, floorY + 6, 10, 5, 0xfacc15);
     for (let b = 0; b < 4; b++) {
-      box(g, ROOM_W - 98 + b * 16, floorY - 22, 16, 6, b % 2 ? 0xf8fafc : 0xdc2626, 1.5, 2);
+      box(g, ROOM_W - 98 + b * 16, floorY + 12, 16, 6, b % 2 ? 0xf8fafc : 0xdc2626, 1.5, 2);
     }
-    // Camera pole
-    box(g, 26, 52, 5, floorY - 38, 0x334155);
+    // Camera pole: base on the pavement back lane (202).
+    contactShadow(g, 28, 202, 10);
+    box(g, 26, 52, 5, 150, 0x334155);
     box(g, 23, 44, 12, 9, 0x0f172a, 2, 2);
     // Clouds
     g.circle(90, 18, 10).fill({ color: 0xffffff, alpha: 0.85 });
@@ -286,9 +299,9 @@ function drawScenic(g: Graphics, art: RoomArtImpl, def: RoomDef, country: Countr
     for (let py = floorY; py < ROOM_H; py += 18) {
       g.moveTo(0, py).lineTo(ROOM_W, py).stroke({ width: 1.5, color: 0x4a2a14 });
     }
-    box(g, ROOM_W - 48, floorY + 12, 20, 24, 0x475569, 2, 3);
-    box(g, ROOM_W - 44, floorY + 16, 12, 10, 0xffd23f);
-    art.addLamp(ROOM_W - 38, floorY + 21);
+    // Stone lantern body is drawn in drawStageFurniture (the scenic
+    // floor is covered by the stage band); only its lamp point is here.
+    art.addLamp(ROOM_W - 38, FURN_BASE_Y - 13);
   } else if (country === 'vietnam') {
     vgrad(g, -16, 0, ROOM_W + 32, WALL_H, '#0F1E24', '#2D5943');
     for (let tt = 0; tt < 4; tt++) {
@@ -358,10 +371,11 @@ function drawScenic(g: Graphics, art: RoomArtImpl, def: RoomDef, country: Countr
       g.moveTo(0, py).lineTo(ROOM_W, py).stroke({ width: 1.5, color: 0x573618 });
     }
   } else {
-    // Global gothic office
+    // Global gothic office. Data screen sits right of the wall sign
+    // (sign occupies x 34-150) so the two wall objects never overlap.
     vgrad(g, -16, 0, ROOM_W + 32, WALL_H, '#1E1230', '#0D0617');
-    box(g, 60, 32, 110, 55, 0x071d2b);
-    g.rect(60, 32, 110, 55).stroke({ width: 2.5, color: 0x2dd4bf });
+    box(g, 330, 32, 110, 55, 0x071d2b);
+    g.rect(330, 32, 110, 55).stroke({ width: 2.5, color: 0x2dd4bf });
     for (const pt of [0.3, 0.7]) {
       const lx = ROOM_W * pt;
       box(g, lx - 1.5, 0, 3, 24, 0x09040f);
@@ -372,32 +386,46 @@ function drawScenic(g: Graphics, art: RoomArtImpl, def: RoomDef, country: Countr
 }
 
 // Common stage band + furniture for indoor rooms (port of legacy overlay).
-function drawStageFurniture(g: Graphics): void {
+// Furniture bases sit at the back floor lane (FURN_BASE_Y = 206) with
+// contact shadows: actors render above room art, so back-lane bases
+// keep every character in front of the furniture (no "standing on
+// the desk" overlap). See docs/room-floor-wall.md.
+function drawStageFurniture(g: Graphics, country: CountryId): void {
   const floorY = WALL_H;
   const stageBaseY = STAGE_BASELINE_Y;
+  const base = FURN_BASE_Y;
   box(g, 0, floorY, ROOM_W, Math.min(ROOM_H - WALL_H, stageBaseY + 2 - floorY), 0xefe3c8);
   for (let px = 76; px < ROOM_W; px += 76) box(g, px, floorY + 6, 2, stageBaseY - floorY - 8, 0xd9c08f);
   box(g, 0, stageBaseY + 2, ROOM_W, ROOM_H - STAGE_BASELINE_Y - 2, 0xe8d5a8);
   box(g, 0, stageBaseY + 2, ROOM_W, 3, 0x8a6d3b);
   box(g, 0, stageBaseY + 16, ROOM_W, 1.5, 0xd9c08f);
   box(g, 0, stageBaseY + 30, ROOM_W, 1.5, 0xd9c08f);
-  // Locker
-  box(g, 30, stageBaseY - 88, 36, 88, 0x5b7c99, 2, 3);
-  box(g, 36, stageBaseY - 80, 24, 3, 0x3d5a73);
-  box(g, 36, stageBaseY - 74, 24, 3, 0x3d5a73);
-  box(g, 57, stageBaseY - 52, 4, 12, 0x3d5a73);
-  // Water cooler
-  box(g, 126, stageBaseY - 78, 18, 26, 0xbfe8ff, 2, 3);
-  box(g, 122, stageBaseY - 52, 26, 52, 0xf2f2f2, 2, 3);
-  box(g, 127, stageBaseY - 44, 5, 5, 0xd92b2b);
-  box(g, 138, stageBaseY - 44, 5, 5, 0x2e7cd6);
-  // Desk + monitor
-  box(g, 206, stageBaseY - 34, 92, 7, 0x8a5a2b, 2, 2);
-  box(g, 211, stageBaseY - 27, 6, 27, 0x8a5a2b);
-  box(g, 287, stageBaseY - 27, 6, 27, 0x8a5a2b);
-  box(g, 236, stageBaseY - 60, 34, 24, 0x1f2937, 2, 2);
-  box(g, 239, stageBaseY - 57, 28, 18, 0x7dd3fc);
-  box(g, 250, stageBaseY - 36, 6, 3, 0x1f2937);
+  // Locker (floor, back lane)
+  contactShadow(g, 48, base, 24);
+  box(g, 30, base - 88, 36, 88, 0x5b7c99, 2, 3);
+  box(g, 36, base - 80, 24, 3, 0x3d5a73);
+  box(g, 36, base - 74, 24, 3, 0x3d5a73);
+  box(g, 57, base - 52, 4, 12, 0x3d5a73);
+  // Water cooler (floor, back lane)
+  contactShadow(g, 135, base, 19);
+  box(g, 126, base - 78, 18, 26, 0xbfe8ff, 2, 3);
+  box(g, 122, base - 52, 26, 52, 0xf2f2f2, 2, 3);
+  box(g, 127, base - 44, 5, 5, 0xd92b2b);
+  box(g, 138, base - 44, 5, 5, 0x2e7cd6);
+  // Desk + monitor (floor, back lane; monitor stand touches desktop)
+  contactShadow(g, 252, base, 52);
+  box(g, 206, base - 34, 92, 7, 0x8a5a2b, 2, 2);
+  box(g, 211, base - 27, 6, 27, 0x8a5a2b);
+  box(g, 287, base - 27, 6, 27, 0x8a5a2b);
+  box(g, 236, base - 60, 34, 24, 0x1f2937, 2, 2);
+  box(g, 239, base - 57, 28, 18, 0x7dd3fc);
+  box(g, 250, base - 36, 6, 3, 0x1f2937);
+  if (country === 'japan') {
+    // Stone lantern (floor, back lane)
+    contactShadow(g, ROOM_W - 38, base, 15);
+    box(g, ROOM_W - 48, base - 24, 20, 24, 0x475569, 2, 3);
+    box(g, ROOM_W - 44, base - 20, 12, 10, 0xffd23f);
+  }
   // Floor lane guides
   for (const d of [0.16, 0.36, 0.56, 0.76]) {
     const y = roomFloorY(d) + 4;
@@ -409,23 +437,32 @@ function drawSignatureProps(g: Graphics, def: RoomDef): void {
   const propX = ROOM_W * 0.52;
   const propY = 132;
   if (def.id === 'security') {
+    // Wall-mounted monitor bank: bracket plate + arm above the frame.
+    box(g, propX - 14, propY - 58, 28, 5, 0x334155, 1.5, 2);
+    box(g, propX - 4, propY - 54, 8, 8, 0x334155);
     box(g, propX - 38, propY - 46, 76, 42, 0x1e293b, 2.5, 4);
   } else if (def.id === 'it' || def.id === 'marketing') {
+    // Wall-mounted chart screen: bracket plate + arm above the frame.
+    box(g, propX - 14, propY - 66, 28, 5, 0x334155, 1.5, 2);
+    box(g, propX - 4, propY - 62, 8, 8, 0x334155);
     box(g, propX - 48, propY - 54, 96, 48, 0x0f172a, 2.5, 4);
     g.moveTo(propX - 40, propY - 22).lineTo(propX - 16, propY - 34).lineTo(propX + 10, propY - 28)
       .lineTo(propX + 40, propY - 46).stroke({ width: 2.5, color: hex(def.accentColor) });
   } else if (def.id === 'vice_director') {
+    // Boss ensemble stands on the floor back lane: grand desk base =
+    // FURN_BASE_Y (206), chair behind it, coins touch the desktop.
     const bossX = ROOM_W - 90;
-    const bossY = 118;
-    box(g, bossX - 26, bossY - 58, 52, 66, 0x4a1030, 3, 5); // chair
-    box(g, bossX - 20, bossY - 26, 40, 30, 0x1f2937, 2.5, 4); // suit
-    box(g, bossX - 3, bossY - 24, 6, 16, 0xe11d48);
+    const bossY = FURN_BASE_Y - 48; // chair base line (158)
+    box(g, bossX - 26, bossY - 66, 52, 66, 0x4a1030, 3, 5); // chair
+    box(g, bossX - 20, bossY - 32, 40, 30, 0x1f2937, 2.5, 4); // suit
+    box(g, bossX - 3, bossY - 30, 6, 16, 0xe11d48);
     g.circle(bossX, bossY - 38, 13).fill(0xf3c09a).stroke({ width: 2.5, color: INK });
     g.moveTo(bossX - 12, bossY - 48).lineTo(bossX - 12, bossY - 58).lineTo(bossX - 6, bossY - 51)
       .lineTo(bossX, bossY - 60).lineTo(bossX + 6, bossY - 51).lineTo(bossX + 12, bossY - 58)
       .lineTo(bossX + 12, bossY - 48).closePath().fill(0xffd23f).stroke({ width: 2, color: INK });
-    box(g, ROOM_W - 138, 114, 96, 60, 0x3b1e0d, 3, 4); // grand desk
-    for (let i = 0; i < 4; i++) box(g, ROOM_W - 130 + i * 20, 102, 16, 10, 0xffb703, 1.5, 2);
+    contactShadow(g, ROOM_W - 90, FURN_BASE_Y, 54);
+    box(g, ROOM_W - 138, FURN_BASE_Y - 60, 96, 60, 0x3b1e0d, 3, 4); // grand desk
+    for (let i = 0; i < 4; i++) box(g, ROOM_W - 130 + i * 20, FURN_BASE_Y - 70, 16, 10, 0xffb703, 1.5, 2);
   }
 }
 
@@ -449,7 +486,7 @@ export function buildRoomArt(
   art.addBack(bg);
 
   const g = new Graphics();
-  if (def.id !== 'gate') drawStageFurniture(g);
+  if (def.id !== 'gate') drawStageFurniture(g, country);
   drawSignatureProps(g, def);
 
   // Foreground frame: partition pillars + border (nearest plane)
@@ -471,7 +508,8 @@ export function buildRoomArt(
   // Humorous wall sign
   const { signText, subSignText } = getRoomSignLocalized(lang, def.id, def.signText, def.subSignText);
   const sign = new Container();
-  sign.position.set(92, 56);
+  // Gate: sign sits on the facade's lower band, clear of the windows.
+  sign.position.set(92, def.id === 'gate' ? 140 : 56);
   sign.rotation = -0.05;
   const sg = new Graphics();
   box(sg, -58, -20, 116, 40, 0x140a22, 2.5, 4);
@@ -490,20 +528,21 @@ export function buildRoomArt(
     art.addStaticText(makeText('치킨', 11.4, 0xff8ec4, 2, 52), ROOM_W - 46, 38);
   }
 
-  // Trap box
+  // Trap box: low front-lane floor device with a contact shadow.
   const tg = new Graphics();
+  contactShadow(tg, TRAP_BOX.x + TRAP_BOX.w / 2, TRAP_BOX.y + TRAP_BOX.h, 30);
   box(tg, TRAP_BOX.x, TRAP_BOX.y, TRAP_BOX.w, TRAP_BOX.h, 0x221338, 2.5, 4);
   box(tg, TRAP_BOX.x + 4, TRAP_BOX.y + 4, TRAP_BOX.w - 8, 8, hex(def.trap.color), 0, 2);
   art.addStatic(tg);
   art.addStaticText(
     makeText(`${t(lang, 'trapLabel')}${roomState.trapLevel}`, 9.7, 0xffd23f, 2.5, TRAP_BOX.w - 10),
     TRAP_BOX.x + TRAP_BOX.w / 2,
-    TRAP_BOX.y + 23
+    TRAP_BOX.y + 19
   );
   art.addStaticText(
     makeText(getTrapEffectLocalized(lang, def.trap.effect), 7.9, 0xe9d5ff, 2, TRAP_BOX.w - 10),
     TRAP_BOX.x + TRAP_BOX.w / 2,
-    TRAP_BOX.y + 35
+    TRAP_BOX.y + 29
   );
 
   art.finishStatic();
@@ -520,14 +559,14 @@ export function buildLockedRoomArt(
   const art = new RoomArtImpl(def, 'global', cacheResolution);
   const g = new Graphics();
   box(g, 0, 0, ROOM_W, ROOM_H, 0x17102a);
-  box(g, 0, 24, ROOM_W, 150, 0x1e1436);
-  box(g, 0, 262, ROOM_W, ROOM_H - 262, 0x12081f);
+  box(g, 0, 24, ROOM_W, WALL_H - 24, 0x1e1436);
+  box(g, 0, WALL_H, ROOM_W, ROOM_H - WALL_H, 0x12081f);
   for (let wi = 0; wi < 3; wi++) {
     g.roundRect(36 + wi * 150, 44, 96, 86, 4).fill({ color: 0x38bdf8, alpha: 0.1 });
     g.roundRect(36 + wi * 150, 44, 96, 86, 4).stroke({ width: 2, color: 0x94a3b8, alpha: 0.25 });
   }
-  g.rect(60, 216, 120, 46).fill({ color: 0x000000, alpha: 0.35 });
-  g.rect(ROOM_W - 190, 216, 120, 46).fill({ color: 0x000000, alpha: 0.35 });
+  g.rect(60, 222, 120, 46).fill({ color: 0x000000, alpha: 0.35 });
+  g.rect(ROOM_W - 190, 222, 120, 46).fill({ color: 0x000000, alpha: 0.35 });
   g.rect(0, 0, ROOM_W, ROOM_H).stroke({ width: 3, color: INK });
   g.moveTo(18, 18).lineTo(ROOM_W - 18, ROOM_H - 18).stroke({ width: 3, color: 0x64748b, alpha: 0.55 });
   g.moveTo(ROOM_W - 18, 18).lineTo(18, ROOM_H - 18).stroke({ width: 3, color: 0x64748b, alpha: 0.55 });
