@@ -274,7 +274,9 @@ class PixiRoomsScene {
     }
     const cameraX = p.cameraXRef.current;
     const scale = Math.min(1.3, Math.max(0.4, (viewH - 6) / ROOM_H));
-    const topOffset = Math.max(4, Math.round((viewH - ROOM_H * scale) / 2));
+    // Bottom-anchored: the room floor sits flush on the stage
+    // frame's bottom edge, never floating above a dark strip.
+    const topOffset = Math.max(0, Math.round(viewH - ROOM_H * scale));
     this.world.scale.set(scale, scale);
     this.world.position.set(-cameraX * scale, topOffset);
 

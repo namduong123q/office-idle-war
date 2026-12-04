@@ -59,12 +59,15 @@ export const ROOM_W = 460;
 export const ROOM_H = 310;
 export const ROOM_GAP = 14;
 export const ROOM_STRIDE = ROOM_W + ROOM_GAP;
-export const STAGE_BASELINE_Y = 268;
+export const STAGE_BASELINE_Y = 279;
 export const STAGE_STAFF_X = ROOM_W - 58;
-// Room floor band (high diagonal view): wall above y=166, floor below.
-// depth 0 = back of floor (feet y 196), depth 1 = front (feet y 288).
+// Room floor band (high diagonal view): wall above y=166, floor below,
+// running unbroken to the bottom frame edge (y=310) — no front apron
+// strip under a floor edge (Chu 4/12). depth 0 = back of floor (feet
+// y 196), depth 1 = front (feet y 302); usable lanes clamp to
+// 202.4 (back) .. 295.6 (front), stretched toward the viewer.
 export const ROOM_FLOOR_BACK_Y = 196;
-export const ROOM_FLOOR_SPAN = 92;
+export const ROOM_FLOOR_SPAN = 106;
 export function roomFloorY(depth: number): number {
   return ROOM_FLOOR_BACK_Y + Math.max(0.06, Math.min(0.94, depth)) * ROOM_FLOOR_SPAN;
 }
@@ -502,14 +505,16 @@ for (let w = 0; w < 6; w++) {
   ctx.fillRect(rx + ROOM_W / 2 - 20, ry + wallH - 44, 40, 44);
 
 }
-// Pavement and street
+// Pavement runs deep toward the viewer; the street is a thin ground
+// band flush with the bottom frame edge (no dark strip under the
+// pavement edge).
 ctx.fillStyle = '#CBD5E1';
-ctx.fillRect(rx, floorY, ROOM_W, floorH - 18);
+ctx.fillRect(rx, floorY, ROOM_W, floorH - 12);
 ctx.fillStyle = '#475569';
-ctx.fillRect(rx, floorY + floorH - 18, ROOM_W, 18);
+ctx.fillRect(rx, floorY + floorH - 12, ROOM_W, 12);
 ctx.fillStyle = '#F8FAFC';
 for (let d = 0; d < 7; d++) {
-  ctx.fillRect(rx + 12 + d * (ROOM_W - 24) / 7, floorY + floorH - 10, 34, 3);
+  ctx.fillRect(rx + 12 + d * (ROOM_W - 24) / 7, floorY + floorH - 8, 34, 3);
 }
 // Barrier post: base on the pavement back lane (202) + shadow
 ctx.fillStyle = 'rgba(5,2,10,0.34)';
@@ -849,18 +854,21 @@ ctx.fill();
 
   }
   if (def.id !== 'gate') {
-    const stageBaseY = ry + STAGE_BASELINE_Y;
+    // One continuous floor plane from the wall base to the bottom
+    // frame edge: plank rows widen toward the viewer and run past
+    // the frame, so no floor edge or empty strip sits under the
+    // standing area (docs/room-floor-wall.md).
     ctx.fillStyle = '#EFE3C8';
-    ctx.fillRect(rx, floorY, ROOM_W, Math.min(floorH, stageBaseY + 2 - floorY));
+    ctx.fillRect(rx, floorY, ROOM_W, floorH);
+    ctx.fillStyle = '#E9D8B0';
+    ctx.fillRect(rx, ry + 188, ROOM_W, 27);
+    ctx.fillRect(rx, ry + 247, ROOM_W, 37);
     ctx.fillStyle = '#D9C08F';
-    for (let px = rx + 76; px < rx + ROOM_W; px += 76) ctx.fillRect(px, floorY + 6, 2, stageBaseY - floorY - 8);
-    ctx.fillStyle = '#E8D5A8';
-    ctx.fillRect(rx, stageBaseY + 2, ROOM_W, ROOM_H - STAGE_BASELINE_Y - 2);
+    for (let px = rx + 76; px < rx + ROOM_W; px += 76) ctx.fillRect(px, floorY + 6, 2, floorH - 12);
+    for (const rowY of [188, 215, 247, 284]) ctx.fillRect(rx, ry + rowY, ROOM_W, 1.5);
+    // Skirting board at the wall/floor junction.
     ctx.fillStyle = '#8A6D3B';
-    ctx.fillRect(rx, stageBaseY + 2, ROOM_W, 3);
-    ctx.fillStyle = '#D9C08F';
-    ctx.fillRect(rx, stageBaseY + 16, ROOM_W, 1.5);
-    ctx.fillRect(rx, stageBaseY + 30, ROOM_W, 1.5);
+    ctx.fillRect(rx, floorY, ROOM_W, 3);
     // Floor furniture bases at the back lane (206) + contact shadows
     // (docs/room-floor-wall.md; mirrors roomArt.ts).
     const furnBaseY = ry + 206;
@@ -1033,7 +1041,7 @@ ctx.fill();
     }
   }
 
-  // Defensive Trap Object: low front-lane floor device (base 268)
+  // Defensive Trap Object: low front-lane floor device (base 279)
   const trapX = rx + 68;
 const trapY = ry + STAGE_BASELINE_Y - 36;
   const trapW = 54;
@@ -1130,7 +1138,9 @@ export function renderHorizontalRooms(
   ctx.fillRect(0, 0, viewW, viewH);
 
   const scale = Math.min(1.3, Math.max(0.4, (viewH - 6) / ROOM_H));
-  const topOffset = Math.max(4, Math.round((viewH - ROOM_H * scale) / 2));
+  // Bottom-anchored: the room floor sits flush on the stage frame's
+  // bottom edge, never floating above a dark letterbox strip.
+  const topOffset = Math.max(0, Math.round(viewH - ROOM_H * scale));
 
   ctx.save();
   ctx.scale(scale, scale);
@@ -1168,8 +1178,8 @@ export function renderHorizontalRooms(
         ctx.strokeRect(rx + 36 + wi * 150, ry + 44, 96, 86);
       }
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
-      ctx.fillRect(rx + 60, ry + 222, 120, 46);
-      ctx.fillRect(rx + ROOM_W - 190, ry + 222, 120, 46);
+      ctx.fillRect(rx + 60, ry + 233, 120, 46);
+      ctx.fillRect(rx + ROOM_W - 190, ry + 233, 120, 46);
       ctx.strokeStyle = '#09040F';
       ctx.lineWidth = 3;
       ctx.strokeRect(rx, ry, ROOM_W, ROOM_H);
@@ -1538,6 +1548,14 @@ if (def.id === 'reception' && st.unlocked && petIds.length > 0) {
     const px = rx + 70 + wander * (ROOM_W - 160);
     // Pets wander across floor depths, not along one line.
     const petY = roomFloorY(0.35 + 0.45 * (Math.sin(timeSec * 0.21 + pi * 1.7) * 0.5 + 0.5));
+    // Contact shadow planted on the pet's floor lane (the hop lifts
+    // the body only).
+    ctx.save();
+    ctx.fillStyle = 'rgba(5,2,10,0.4)';
+    ctx.beginPath();
+    ctx.ellipse(px, petY + 3, 20, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
     const folder = PET_SPRITE_FOLDER[petId];
     const drew = folder ? drawSprite(ctx, spritePath(folder, 'full-body'), px, petY - Math.abs(Math.sin(timeSec * 7 + pi * 2)) * 2.4, 60, wander < 0.5) : false;
     if (!drew) drawPetSpriteAt(ctx, px, petY, 1.6, petId, timeSec);

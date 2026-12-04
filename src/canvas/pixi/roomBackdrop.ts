@@ -16,14 +16,16 @@ export const STAGE_W = 960;
 export const STAGE_H = 440;
 export const FLOOR_TOP = 228;
 export const FLOOR_BACK_Y = 250;
-export const FLOOR_SPAN = 182;
-export const BASELINE_Y = 350;
+export const FLOOR_SPAN = 196;
+export const BASELINE_Y = 358;
 export const DESK_X = 884;
 export const SHREDDER_LINE_X = 792;
 // Floor/wall placement law: docs/room-floor-wall.md. Wall = y < 228,
-// floor = y >= 228; back-lane feet = 261. Backdrop furniture renders
-// behind units, so floor props base at the back lane (261).
-export const BACK_LANE_Y = 261;
+// floor = y >= 228 running to the bottom frame edge (440); back-lane
+// feet = 261.8, front-lane feet = 434.2 (lanes stretched toward the
+// viewer). Backdrop furniture renders behind units, so floor props
+// base at the back lane (262).
+export const BACK_LANE_Y = 262;
 
 /** Elliptical contact shadow under a floor object's base. */
 function contactShadow(g: Graphics, cx: number, baseY: number, rx: number): void {
@@ -106,7 +108,7 @@ function drawProps(wall: Graphics, floor: Graphics, roomId: string, dyn: Graphic
     }
   } else if (roomId === 'accounting') {
     for (const sx of [110, 690]) {
-      // Bookshelves stand on the floor back lane (base 261).
+      // Bookshelves stand on the floor back lane (base 262).
       contactShadow(floor, sx + 80, BACK_LANE_Y, 86);
       floor.roundRect(sx, BACK_LANE_Y - 118, 160, 118, 6).fill({ color: 0x3b2a17 }).stroke(outline(3.5));
       for (let r = 0; r < 3; r++) {
@@ -138,7 +140,7 @@ function drawProps(wall: Graphics, floor: Graphics, roomId: string, dyn: Graphic
     }
   } else if (roomId === 'it') {
     for (const rx of [120, 730]) {
-      // Server racks stand on the floor back lane (base 261).
+      // Server racks stand on the floor back lane (base 262).
       contactShadow(floor, rx + 55, BACK_LANE_Y, 60);
       floor.roundRect(rx, BACK_LANE_Y - 122, 110, 122, 6).fill({ color: 0x0b1220 }).stroke(outline(3.5));
       for (let r = 0; r < 5; r++) {
@@ -335,14 +337,14 @@ export function buildRoomBackdrop(
     }
     if (opts.isFinalRoom) {
       // Boss desk: the inspectors' target. Base on the floor mid
-      // lane (350) with a contact shadow; crown and coins rest on
-      // the desktop slab (top y = 256).
+      // lane (358, depth 0.55) with a contact shadow; crown and
+      // coins rest on the desktop slab (top y = 264).
       contactShadow(g, DESK_X, BASELINE_Y, 84);
       g.roundRect(DESK_X - 72, BASELINE_Y - 82, 144, 82, 6).fill({ color: 0x4a2c14 }).stroke(outline(4));
       g.roundRect(DESK_X - 80, BASELINE_Y - 94, 160, 16, 5).fill({ color: 0x6b4220 }).stroke(outline(3.5));
       g.roundRect(DESK_X - 56, BASELINE_Y - 66, 112, 44, 5).stroke({ color: 0x000000, alpha: 0.3, width: 3, join: 'round' });
       drawCrown(g, DESK_X, BASELINE_Y - 104, 20);
-      // Coin piles on the desk (bottoms touch the slab top, 256).
+      // Coin piles on the desk (bottoms touch the slab top, 264).
       for (const [dx, dy] of [[-46, -101], [-30, -101], [34, -101], [50, -101], [-38, -108]] as const) {
         g.circle(DESK_X + dx, BASELINE_Y + dy, 7).fill({ color: 0xffd23f }).stroke(outline(2.5));
       }
@@ -365,10 +367,10 @@ export function buildRoomBackdrop(
       zone.addColorStop(0.5, `rgba(255,210,63,${alpha})`);
       zone.addColorStop(1, 'rgba(255,210,63,0)');
       shredder.rect(SHREDDER_LINE_X - 46, FLOOR_TOP, 92, STAGE_H - FLOOR_TOP).fill({ fill: zone });
-      // Shredder bin: floor device standing at the back lane (260).
+      // Shredder bin: floor device standing at the back lane (262).
       const bx = SHREDDER_LINE_X;
-      const by = 240;
-      contactShadow(shredder, bx, 260, 18);
+      const by = BACK_LANE_Y - 20;
+      contactShadow(shredder, bx, BACK_LANE_Y, 18);
       shredder.roundRect(bx - 13, by, 26, 20, 4).fill({ color: 0xffd23f }).stroke(outline(3));
       shredder.roundRect(bx - 8, by + 5, 16, 3.5, 1.5).fill({ color: OUTLINE });
       shredder.moveTo(bx - 6, by).lineTo(bx - 4, by - 7).lineTo(bx + 4, by - 7).lineTo(bx + 6, by).closePath().fill({ color: 0xf8fafc }).stroke(outline(2.5));

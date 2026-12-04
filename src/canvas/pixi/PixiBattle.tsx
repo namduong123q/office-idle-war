@@ -88,10 +88,10 @@ import { sfx } from '../../utils/sound';
 
 const STAGE_W = 960;
 const STAGE_H = 440;
-const BASELINE_Y = 350; // depth-0.5 feet line (Arena legacy line)
+const BASELINE_Y = 358; // depth-0.55 feet line (boss-desk lane)
 const FLOOR_TOP = 228; // wall/floor boundary
 const FLOOR_BACK_Y = 250; // feet y at depth 0
-const FLOOR_SPAN = 182; // feet y at depth 1 = 432
+const FLOOR_SPAN = 196; // feet y at depth 1 = 446; lanes clamp to 261.8..434.2
 const TILE_PX = 78;
 const DESK_X = 884;
 const SHREDDER_LINE_X = 792;
@@ -2107,13 +2107,16 @@ export const PixiBattle: React.FC<PixiBattleProps> = ({
           };
           const drawnRooms = sliding ? [st.slideFrom, st.camRoom] : [effRoom];
 
-          // Stage transform (letterboxed fit + shake), same as Canvas2D.
+          // Stage transform (fit + shake), same as Canvas2D. The
+          // stage is bottom-anchored: the floor sits flush on the
+          // frame's bottom edge on any canvas aspect, so no dark
+          // letterbox strip ever opens under the floor.
           const shake = st.vfx.shakeOffset();
           const sw = app.screen.width;
           const sh = app.screen.height;
           const scale = Math.max(0.4, Math.min(sw / PIXI_STAGE_W, sh / PIXI_STAGE_H, 1.6)) * shake.zoom;
           root.scale.set(scale, scale);
-          root.position.set((sw - PIXI_STAGE_W * scale) / 2 + shake.x * scale, (sh - PIXI_STAGE_H * scale) / 2 + shake.y * scale);
+          root.position.set((sw - PIXI_STAGE_W * scale) / 2 + shake.x * scale, sh - PIXI_STAGE_H * scale + shake.y * scale);
 
           // HP-bar layout: visible bars stagger upward so neighbours
           // never sit on top of each other (same rule as Canvas2D).
@@ -2404,7 +2407,7 @@ export const PixiBattle: React.FC<PixiBattleProps> = ({
     const H = rect.height;
     const scale = Math.max(0.4, Math.min(W / PIXI_STAGE_W, H / PIXI_STAGE_H, 1.6));
     const ox = (W - PIXI_STAGE_W * scale) / 2;
-    const oy = (H - PIXI_STAGE_H * scale) / 2;
+    const oy = H - PIXI_STAGE_H * scale; // bottom-anchored stage
     const x = (e.clientX - rect.left - ox) / scale;
     const y = (e.clientY - rect.top - oy) / scale;
     let best = -1;

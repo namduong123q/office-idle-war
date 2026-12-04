@@ -80,10 +80,11 @@ import { sfx } from '../utils/sound';
 
 const STAGE_W = 960;
 const STAGE_H = 440;
-const BASELINE_Y = 350; // depth-0.5 feet line (Arena legacy line)
+const BASELINE_Y = 358; // depth-0.55 feet line (boss-desk lane)
 const FLOOR_TOP = 228; // wall/floor boundary
 const FLOOR_BACK_Y = 250; // feet y at depth 0
-const FLOOR_SPAN = 182; // feet y at depth 1 = 432
+const FLOOR_SPAN = 196; // feet y at depth 1 = 446; lanes clamp to 261.8..434.2
+const BACK_LANE_Y = 262; // floor-prop base line (back lane)
 const TILE_PX = 78;
 const DESK_X = 884;
 const SHREDDER_LINE_X = 792;
@@ -2079,7 +2080,8 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     const shake = st.vfx.shakeOffset();
     const scale = Math.max(0.4, Math.min(w / STAGE_W, h / STAGE_H, 1.6)) * shake.zoom;
     const ox = (w - STAGE_W * scale) / 2 + shake.x * scale;
-    const oy = (h - STAGE_H * scale) / 2 + shake.y * scale;
+    // Bottom-anchored stage: floor flush on the frame's bottom edge.
+    const oy = h - STAGE_H * scale + shake.y * scale;
     ctx.save();
     ctx.translate(ox, oy);
     ctx.scale(scale, scale);
@@ -2119,6 +2121,32 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
       g.fillStyle = accent;
       g.fillRect(0, 150, STAGE_W, 3);
       g.fillRect(0, FLOOR_TOP - 7, STAGE_W, 3);
+      // Floor plane first (props stand on it): gradient + plank seams
+      // run unbroken to the bottom frame edge (STAGE_H).
+      const floorGrad = g.createLinearGradient(0, FLOOR_TOP, 0, STAGE_H);
+      floorGrad.addColorStop(0, def?.floorColorA ?? '#4A3319');
+      floorGrad.addColorStop(1, def?.floorColorB ?? '#2E1F0E');
+      g.fillStyle = floorGrad;
+      g.fillRect(0, FLOOR_TOP, STAGE_W, STAGE_H - FLOOR_TOP);
+      g.strokeStyle = 'rgba(10,6,2,0.32)';
+      g.lineWidth = 2;
+      for (let i = 1; i <= 4; i++) {
+        const tt = i / 5;
+        const y = FLOOR_TOP + (STAGE_H - FLOOR_TOP) * (tt * tt * 0.35 + tt * 0.65);
+        g.beginPath(); g.moveTo(0, y); g.lineTo(STAGE_W, y); g.stroke();
+      }
+      g.strokeStyle = 'rgba(10,6,2,0.13)';
+      for (let i = 0; i <= 8; i++) {
+        const xTop = 60 + i * 105;
+        g.beginPath(); g.moveTo(xTop, FLOOR_TOP + 4); g.lineTo(xTop + (i - 4) * 14, STAGE_H); g.stroke();
+      }
+      // Elliptical contact shadow under a floor object's base.
+      const floorShadow = (cx: number, baseY: number, rx: number) => {
+        g.fillStyle = 'rgba(5,2,10,0.16)';
+        g.beginPath(); g.ellipse(cx, baseY + 3, rx * 1.3, 8, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = 'rgba(5,2,10,0.34)';
+        g.beginPath(); g.ellipse(cx, baseY + 3, rx, 6, 0, 0, Math.PI * 2); g.fill();
+      };
       // 2) Windows with skyline
       const drawWindow = (wx: number) => {
         g.fillStyle = '#0B1220';
@@ -2195,6 +2223,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
           g.strokeStyle = accent;
           g.lineWidth = 3;
           g.strokeRect(x, FLOOR_TOP - 118, 52, 118);
+          floorShadow(x + 26, FLOOR_TOP + 2, 30);
           g.fillStyle = '#FFD23F';
           g.beginPath(); g.arc(x + 42, FLOOR_TOP - 58, 4, 0, Math.PI * 2); g.fill();
           g.font = 'bold 13px sans-serif';
@@ -2203,16 +2232,19 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
         drawDoor(10, '◀ IN');
         if (!isFinalRoom) drawDoor(STAGE_W - 62, 'OUT ▶');
       }
-      // 5) Per-room identity props (large, sitting on the wainscot/floor line)
+      // 5) Per-room identity props: wall props stay in the wall band;
+      // floor props stand on the back lane (BACK_LANE_Y) with contact
+      // shadows, matching the Pixi backdrop (docs/room-floor-wall.md).
       if (def) {
         const plant = (px: number, s = 1) => {
+          floorShadow(px + 17 * s, BACK_LANE_Y, 22 * s);
           g.fillStyle = '#7C2D12';
-          g.fillRect(px, FLOOR_TOP - 30 * s, 34 * s, 30 * s);
+          g.fillRect(px, BACK_LANE_Y - 30 * s, 34 * s, 30 * s);
           g.fillStyle = '#16A34A';
-          g.beginPath(); g.arc(px + 17 * s, FLOOR_TOP - 52 * s, 20 * s, 0, Math.PI * 2); g.fill();
+          g.beginPath(); g.arc(px + 17 * s, BACK_LANE_Y - 52 * s, 20 * s, 0, Math.PI * 2); g.fill();
           g.fillStyle = '#22C55E';
-          g.beginPath(); g.arc(px + 4 * s, FLOOR_TOP - 40 * s, 13 * s, 0, Math.PI * 2); g.fill();
-          g.beginPath(); g.arc(px + 30 * s, FLOOR_TOP - 42 * s, 12 * s, 0, Math.PI * 2); g.fill();
+          g.beginPath(); g.arc(px + 4 * s, BACK_LANE_Y - 40 * s, 13 * s, 0, Math.PI * 2); g.fill();
+          g.beginPath(); g.arc(px + 30 * s, BACK_LANE_Y - 42 * s, 12 * s, 0, Math.PI * 2); g.fill();
         };
         if (def.id === 'security') {
           for (let i = 0; i < 4; i++) {
@@ -2228,56 +2260,64 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
             g.fillStyle = '#E2E8F0';
             g.font = 'bold 12px sans-serif';
             g.fillText(`CAM ${i + 1}`, mx + 30, 130);
-            g.fillStyle = '#334155'; g.fillRect(mx + 66, 196, 28, 14); g.fillRect(mx + 44, 210, 72, 8);
+            // Wall mount: bracket plate + arm above each monitor frame.
+            g.fillStyle = '#334155'; g.fillRect(mx + 66, 98, 28, 6); g.fillRect(mx + 76, 104, 8, 6);
           }
-          // Barrier arm + badge reader + camera sign
-          g.fillStyle = '#1F2937'; g.fillRect(66, FLOOR_TOP - 46, 16, 46);
+          // Barrier arm + badge reader (floor, back lane)
+          floorShadow(74, BACK_LANE_Y, 16);
+          g.fillStyle = '#1F2937'; g.fillRect(66, BACK_LANE_Y - 46, 16, 46);
           g.save();
-          g.translate(74, FLOOR_TOP - 44);
+          g.translate(74, BACK_LANE_Y - 44);
           g.rotate(-0.32);
           for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? '#F8FAFC' : '#DC2626'; g.fillRect(i * 26, -5, 26, 10); }
           g.restore();
-          g.fillStyle = '#0F172A'; g.fillRect(226, FLOOR_TOP - 58, 14, 58);
-          g.fillStyle = '#4ADE80'; g.fillRect(229, FLOOR_TOP - 52, 8, 8);
+          floorShadow(233, BACK_LANE_Y, 14);
+          g.fillStyle = '#0F172A'; g.fillRect(226, BACK_LANE_Y - 58, 14, 58);
+          g.fillStyle = '#4ADE80'; g.fillRect(229, BACK_LANE_Y - 52, 8, 8);
           plant(856);
         } else if (def.id === 'reception') {
-          g.fillStyle = '#5B3A1E'; g.fillRect(252, FLOOR_TOP - 66, 456, 66);
-          g.fillStyle = '#7C4A24'; g.fillRect(240, FLOOR_TOP - 78, 480, 14);
-          g.fillStyle = '#3B2A17'; g.fillRect(252, FLOOR_TOP - 20, 456, 6);
-          g.fillStyle = '#FFD23F'; g.beginPath(); g.arc(480, FLOOR_TOP - 86, 9, Math.PI, 0); g.fill();
-          g.fillStyle = '#F8FAFC'; g.fillRect(430, FLOOR_TOP - 92, 34, 12);
+          floorShadow(480, BACK_LANE_Y, 240);
+          g.fillStyle = '#5B3A1E'; g.fillRect(252, BACK_LANE_Y - 66, 456, 66);
+          g.fillStyle = '#7C4A24'; g.fillRect(240, BACK_LANE_Y - 78, 480, 14);
+          g.fillStyle = '#3B2A17'; g.fillRect(252, BACK_LANE_Y - 20, 456, 6);
+          g.fillStyle = '#FFD23F'; g.beginPath(); g.arc(480, BACK_LANE_Y - 86, 9, Math.PI, 0); g.fill();
+          g.fillStyle = '#F8FAFC'; g.fillRect(430, BACK_LANE_Y - 92, 34, 12);
           // Queue rope posts + sagging rope
           for (const px of [300, 640]) {
-            g.fillStyle = '#B45309'; g.fillRect(px, FLOOR_TOP - 44, 7, 44);
-            g.beginPath(); g.arc(px + 3.5, FLOOR_TOP - 46, 6, 0, Math.PI * 2); g.fill();
+            floorShadow(px + 3.5, BACK_LANE_Y, 10);
+            g.fillStyle = '#B45309'; g.fillRect(px, BACK_LANE_Y - 44, 7, 44);
+            g.beginPath(); g.arc(px + 3.5, BACK_LANE_Y - 46, 6, 0, Math.PI * 2); g.fill();
           }
           g.strokeStyle = '#B91C1C'; g.lineWidth = 5;
-          g.beginPath(); g.moveTo(307, FLOOR_TOP - 44); g.quadraticCurveTo(480, FLOOR_TOP - 22, 647, FLOOR_TOP - 44); g.stroke();
+          g.beginPath(); g.moveTo(307, BACK_LANE_Y - 44); g.quadraticCurveTo(480, BACK_LANE_Y - 22, 647, BACK_LANE_Y - 44); g.stroke();
           // Ticket machine + plants
-          g.fillStyle = '#1F2937'; g.fillRect(140, FLOOR_TOP - 84, 44, 84);
-          g.fillStyle = '#38BDF8'; g.fillRect(148, FLOOR_TOP - 76, 28, 20);
-          g.fillStyle = '#F8FAFC'; g.fillRect(152, FLOOR_TOP - 44, 20, 14);
+          floorShadow(162, BACK_LANE_Y, 26);
+          g.fillStyle = '#1F2937'; g.fillRect(140, BACK_LANE_Y - 84, 44, 84);
+          g.fillStyle = '#38BDF8'; g.fillRect(148, BACK_LANE_Y - 76, 28, 20);
+          g.fillStyle = '#F8FAFC'; g.fillRect(152, BACK_LANE_Y - 44, 20, 14);
           plant(120); plant(820);
         } else if (def.id === 'accounting') {
           for (const sx of [96, 700]) {
-            g.fillStyle = '#3B2A17'; g.fillRect(sx, 96, 164, 126);
+            floorShadow(sx + 82, BACK_LANE_Y, 86);
+            g.fillStyle = '#3B2A17'; g.fillRect(sx, BACK_LANE_Y - 126, 164, 126);
             for (let r2 = 0; r2 < 4; r2++) {
-              g.fillStyle = '#241708'; g.fillRect(sx + 6, 104 + r2 * 30, 152, 24);
+              g.fillStyle = '#241708'; g.fillRect(sx + 6, BACK_LANE_Y - 118 + r2 * 30, 152, 24);
               for (let b = 0; b < 4; b++) {
                 g.fillStyle = ['#B45309', '#1D4ED8', '#047857', '#B91C1C'][(r2 + b) % 4];
-                g.fillRect(sx + 10 + b * 38, 107 + r2 * 30, 30, 19);
+                g.fillRect(sx + 10 + b * 38, BACK_LANE_Y - 115 + r2 * 30, 30, 19);
               }
             }
           }
-          // Abacus + safe + coin stacks
+          // Abacus (wall) + safe + coin stacks (floor, back lane)
           g.strokeStyle = '#D6A94A'; g.lineWidth = 5; g.strokeRect(428, 118, 104, 72);
           g.fillStyle = '#FDE68A';
           for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(446 + i * 14, 140 + (i % 2) * 24, 6, 0, Math.PI * 2); g.fill(); }
-          g.fillStyle = '#1F2937'; g.fillRect(806, FLOOR_TOP - 62, 62, 62);
-          g.strokeStyle = '#9CA3AF'; g.lineWidth = 3; g.strokeRect(812, FLOOR_TOP - 56, 50, 50);
-          g.beginPath(); g.arc(837, FLOOR_TOP - 31, 10, 0, Math.PI * 2); g.stroke();
+          floorShadow(837, BACK_LANE_Y, 34);
+          g.fillStyle = '#1F2937'; g.fillRect(806, BACK_LANE_Y - 62, 62, 62);
+          g.strokeStyle = '#9CA3AF'; g.lineWidth = 3; g.strokeRect(812, BACK_LANE_Y - 56, 50, 50);
+          g.beginPath(); g.arc(837, BACK_LANE_Y - 31, 10, 0, Math.PI * 2); g.stroke();
           g.fillStyle = '#FFD23F';
-          for (const cx2 of [150, 168, 186]) { g.beginPath(); g.ellipse(cx2, FLOOR_TOP - 6, 10, 4, 0, 0, Math.PI * 2); g.fill(); }
+          for (const cx2 of [150, 168, 186]) { g.beginPath(); g.ellipse(cx2, BACK_LANE_Y - 4, 10, 4, 0, 0, Math.PI * 2); g.fill(); }
         } else if (def.id === 'hr') {
           g.fillStyle = '#8A5A2B'; g.fillRect(300, 100, 360, 116);
           g.strokeStyle = '#5B3A1E'; g.lineWidth = 4; g.strokeRect(300, 100, 360, 116);
@@ -2288,10 +2328,11 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
             g.fillStyle = '#B91C1C';
             g.beginPath(); g.arc(341 + (i % 5) * 68, 117 + Math.floor(i / 5) * 52, 3.5, 0, Math.PI * 2); g.fill();
           }
-          // Water cooler + employee-of-month frame + plant
-          g.fillStyle = '#38BDF8'; g.fillRect(128, FLOOR_TOP - 92, 34, 48);
-          g.fillStyle = '#E2E8F0'; g.fillRect(122, FLOOR_TOP - 46, 46, 46);
-          g.fillStyle = '#0EA5E9'; g.fillRect(140, FLOOR_TOP - 36, 8, 8);
+          // Water cooler (floor, back lane) + employee-of-month frame + plant
+          floorShadow(145, BACK_LANE_Y, 26);
+          g.fillStyle = '#38BDF8'; g.fillRect(128, BACK_LANE_Y - 92, 34, 48);
+          g.fillStyle = '#E2E8F0'; g.fillRect(122, BACK_LANE_Y - 46, 46, 46);
+          g.fillStyle = '#0EA5E9'; g.fillRect(140, BACK_LANE_Y - 36, 8, 8);
           g.fillStyle = '#3B2A17'; g.fillRect(776, 104, 84, 104);
           g.fillStyle = '#FDE68A'; g.fillRect(784, 112, 68, 62);
           g.fillStyle = '#B45309';
@@ -2308,31 +2349,33 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
           g.strokeStyle = '#CBD5E1'; g.lineWidth = 2;
           for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(350, 130 + i * 24); g.lineTo(610, 130 + i * 24); g.stroke(); }
           for (const dx of [116, 240, 664, 788]) {
-            g.fillStyle = '#4A2C14'; g.fillRect(dx, FLOOR_TOP - 34, 96, 34);
-            g.fillStyle = '#6B4220'; g.fillRect(dx - 4, FLOOR_TOP - 40, 104, 8);
-            g.fillStyle = '#111827'; g.fillRect(dx + 30, FLOOR_TOP - 58, 36, 18);
-            g.fillStyle = '#FACC15'; g.beginPath(); g.arc(dx + 48, FLOOR_TOP - 49, 4.5, 0, Math.PI * 2); g.fill();
-            g.fillStyle = '#DC2626'; g.fillRect(dx + 72, FLOOR_TOP - 52, 14, 10);
+            floorShadow(dx + 48, BACK_LANE_Y, 52);
+            g.fillStyle = '#4A2C14'; g.fillRect(dx, BACK_LANE_Y - 34, 96, 34);
+            g.fillStyle = '#6B4220'; g.fillRect(dx - 4, BACK_LANE_Y - 40, 104, 8);
+            g.fillStyle = '#111827'; g.fillRect(dx + 30, BACK_LANE_Y - 58, 36, 18);
+            g.fillStyle = '#FACC15'; g.beginPath(); g.arc(dx + 48, BACK_LANE_Y - 49, 4.5, 0, Math.PI * 2); g.fill();
+            g.fillStyle = '#DC2626'; g.fillRect(dx + 72, BACK_LANE_Y - 52, 14, 10);
           }
         } else if (def.id === 'it') {
           for (const rx of [104, 742]) {
-            g.fillStyle = '#0B1220'; g.fillRect(rx, 92, 118, 130);
+            floorShadow(rx + 59, BACK_LANE_Y, 62);
+            g.fillStyle = '#0B1220'; g.fillRect(rx, BACK_LANE_Y - 130, 118, 130);
             for (let r2 = 0; r2 < 6; r2++) {
-              g.fillStyle = '#1E293B'; g.fillRect(rx + 8, 100 + r2 * 21, 102, 16);
+              g.fillStyle = '#1E293B'; g.fillRect(rx + 8, BACK_LANE_Y - 122 + r2 * 21, 102, 16);
               g.fillStyle = '#4ADE80';
-              g.beginPath(); g.arc(rx + 19, 108 + r2 * 21, 3.6, 0, Math.PI * 2); g.fill();
-              g.fillStyle = '#38BDF8'; g.fillRect(rx + 32, 105 + r2 * 21, 52, 4);
-              g.fillStyle = '#F59E0B'; g.fillRect(rx + 90, 105 + r2 * 21, 12, 4);
+              g.beginPath(); g.arc(rx + 19, BACK_LANE_Y - 114 + r2 * 21, 3.6, 0, Math.PI * 2); g.fill();
+              g.fillStyle = '#38BDF8'; g.fillRect(rx + 32, BACK_LANE_Y - 117 + r2 * 21, 52, 4);
+              g.fillStyle = '#F59E0B'; g.fillRect(rx + 90, BACK_LANE_Y - 117 + r2 * 21, 12, 4);
             }
           }
-          // Sticky-note wall + cable bundle + plant
+          // Sticky-note wall + cable bundle on the floor + plant
           const cols = ['#FDE68A', '#FBCFE8', '#BFDBFE', '#BBF7D0', '#FED7AA'];
           for (let i = 0; i < 12; i++) {
             g.fillStyle = cols[i % 5];
             g.fillRect(348 + (i % 6) * 44, 112 + Math.floor(i / 6) * 44, 36, 36);
           }
           g.strokeStyle = '#111827'; g.lineWidth = 5;
-          g.beginPath(); g.moveTo(222, FLOOR_TOP - 8); g.bezierCurveTo(340, FLOOR_TOP - 26, 560, FLOOR_TOP + 2, 742, FLOOR_TOP - 10); g.stroke();
+          g.beginPath(); g.moveTo(222, BACK_LANE_Y - 8); g.bezierCurveTo(340, BACK_LANE_Y - 26, 560, BACK_LANE_Y + 2, 742, BACK_LANE_Y - 10); g.stroke();
           plant(880, 0.9);
         } else if (def.id === 'marketing') {
           const cols = ['#F472B6', '#38BDF8', '#FACC15'];
@@ -2345,10 +2388,11 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
             g.fillText(words[i], px + 88, 156);
             g.fillStyle = '#E5E7EB'; g.fillRect(px + 12, 190, 152, 8); g.fillRect(px + 12, 202, 104, 8);
           }
-          // Ring light + plant
+          // Ring light (floor, back lane) + plant
+          floorShadow(872, BACK_LANE_Y, 20);
           g.strokeStyle = '#F8FAFC'; g.lineWidth = 7;
-          g.beginPath(); g.arc(872, FLOOR_TOP - 84, 26, 0, Math.PI * 2); g.stroke();
-          g.fillStyle = '#1F2937'; g.fillRect(868, FLOOR_TOP - 58, 8, 58);
+          g.beginPath(); g.arc(872, BACK_LANE_Y - 84, 26, 0, Math.PI * 2); g.stroke();
+          g.fillStyle = '#1F2937'; g.fillRect(868, BACK_LANE_Y - 58, 8, 58);
           plant(84);
         } else if (def.id === 'vice_director') {
           g.fillStyle = '#16283F'; g.fillRect(316, 50, 328, 152);
@@ -2370,34 +2414,20 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
             }
           }
           plant(700);
-          // Boss desk (the inspectors' target)
+          // Boss desk (the inspectors' target): base on the mid lane
+          // (BASELINE_Y), crown resting on the desktop slab.
+          floorShadow(DESK_X, BASELINE_Y, 84);
           g.fillStyle = '#4A2C14';
           g.fillRect(DESK_X - 72, BASELINE_Y - 82, 144, 82);
           g.fillStyle = '#6B4220';
           g.fillRect(DESK_X - 80, BASELINE_Y - 94, 160, 16);
           g.fillStyle = '#FFD23F';
           g.font = 'bold 28px sans-serif';
-          g.fillText('👑', DESK_X, BASELINE_Y - 108);
+          g.fillText('👑', DESK_X, BASELINE_Y - 92);
         }
       }
-      // 6) Floor: planks, rug, paper scraps, edge props (no bare grid)
-      const floorGrad = g.createLinearGradient(0, FLOOR_TOP, 0, STAGE_H);
-      floorGrad.addColorStop(0, def?.floorColorA ?? '#4A3319');
-      floorGrad.addColorStop(1, def?.floorColorB ?? '#2E1F0E');
-      g.fillStyle = floorGrad;
-      g.fillRect(0, FLOOR_TOP, STAGE_W, STAGE_H - FLOOR_TOP);
-      g.strokeStyle = 'rgba(10,6,2,0.32)';
-      g.lineWidth = 2;
-      for (let i = 1; i <= 4; i++) {
-        const tt = i / 5;
-        const y = FLOOR_TOP + (STAGE_H - FLOOR_TOP) * (tt * tt * 0.35 + tt * 0.65);
-        g.beginPath(); g.moveTo(0, y); g.lineTo(STAGE_W, y); g.stroke();
-      }
-      g.strokeStyle = 'rgba(10,6,2,0.13)';
-      for (let i = 0; i <= 8; i++) {
-        const xTop = 60 + i * 105;
-        g.beginPath(); g.moveTo(xTop, FLOOR_TOP + 4); g.lineTo(xTop + (i - 4) * 14, STAGE_H); g.stroke();
-      }
+      // 6) Floor decals + edge props over the floor plane (painted
+      // above): rug, paper scraps, file boxes, bin.
       // Rug with accent border + diamond pattern
       g.fillStyle = 'rgba(9,4,15,0.30)';
       g.beginPath(); g.roundRect(296, FLOOR_TOP + 34, 368, STAGE_H - FLOOR_TOP - 52, 14); g.fill();
@@ -2427,17 +2457,20 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
         g.fillRect(-11, -7, 22, 14);
         g.restore();
       }
-      // Edge props: file boxes left, bin right
+      // Edge props: file boxes left, bin right — bases on the
+      // stretched mid lane (332, depth ~0.42) with contact shadows.
+      floorShadow(44, 332, 30);
       g.fillStyle = '#8A5A2B';
-      g.fillRect(16, FLOOR_TOP + 58, 56, 40);
+      g.fillRect(16, 292, 56, 40);
       g.fillStyle = '#A06A35';
-      g.fillRect(24, FLOOR_TOP + 26, 44, 34);
+      g.fillRect(24, 260, 44, 34);
       g.strokeStyle = 'rgba(9,4,15,0.4)'; g.lineWidth = 2;
-      g.strokeRect(16, FLOOR_TOP + 58, 56, 40);
+      g.strokeRect(16, 292, 56, 40);
+      floorShadow(901, 332, 20);
       g.fillStyle = '#334155';
-      g.fillRect(884, FLOOR_TOP + 52, 34, 46);
+      g.fillRect(884, 286, 34, 46);
       g.fillStyle = '#475569';
-      g.fillRect(880, FLOOR_TOP + 46, 42, 8);
+      g.fillRect(880, 280, 42, 8);
       // 7) Warm light cones + glow + vignette
       for (const lx of [240, 720]) {
         const cone = g.createLinearGradient(0, 0, 0, FLOOR_TOP + 90);
@@ -2495,7 +2528,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
           for (const rx of [104, 742]) {
             for (let r2 = 0; r2 < 6; r2++) {
               ctx.fillStyle = Math.sin(time * 4 + r2 * 1.7 + rx) > 0 ? '#4ADE80' : '#166534';
-              ctx.beginPath(); ctx.arc(rx + 19, 108 + r2 * 21, 3.6, 0, Math.PI * 2); ctx.fill();
+              ctx.beginPath(); ctx.arc(rx + 19, BACK_LANE_Y - 114 + r2 * 21, 3.6, 0, Math.PI * 2); ctx.fill();
             }
           }
         }
@@ -2508,10 +2541,15 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
           zone.addColorStop(1, 'rgba(255,210,63,0)');
           ctx.fillStyle = zone;
           ctx.fillRect(SHREDDER_LINE_X - 46, FLOOR_TOP, 92, STAGE_H - FLOOR_TOP);
+          // Shredder bin standing on the back lane (262) + shadow.
+          ctx.fillStyle = 'rgba(5,2,10,0.34)';
+          ctx.beginPath(); ctx.ellipse(SHREDDER_LINE_X, BACK_LANE_Y + 3, 18, 5, 0, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = '#FFD23F';
-          ctx.font = 'bold 16px sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText('🗑️', SHREDDER_LINE_X, FLOOR_TOP - 8);
+          ctx.fillRect(SHREDDER_LINE_X - 13, BACK_LANE_Y - 20, 26, 20);
+          ctx.strokeStyle = '#09040F'; ctx.lineWidth = 2.5;
+          ctx.strokeRect(SHREDDER_LINE_X - 13, BACK_LANE_Y - 20, 26, 20);
+          ctx.fillStyle = '#09040F';
+          ctx.fillRect(SHREDDER_LINE_X - 8, BACK_LANE_Y - 15, 16, 3.5);
         }
       }
       ctx.restore();
@@ -2784,7 +2822,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     const H = rect.height * dpr;
     const scale = Math.max(0.4, Math.min(W / STAGE_W, H / STAGE_H, 1.6));
     const ox = (W - STAGE_W * scale) / 2;
-    const oy = (H - STAGE_H * scale) / 2;
+    const oy = H - STAGE_H * scale; // bottom-anchored stage
     const x = ((e.clientX - rect.left) * dpr - ox) / scale;
     const y = ((e.clientY - rect.top) * dpr - oy) / scale;
     const preview = assignFormation(

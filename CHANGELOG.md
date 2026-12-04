@@ -3,6 +3,13 @@
 Mỗi đợt sửa ghi một mục: ngày, gồm gì, mốc khôi phục (tag) nếu có.
 Mốc ổn định được gắn thẻ `stable-YYYY-MM-DD` trên GitHub — xem [docs/RECOVERY.md](docs/RECOVERY.md).
 
+## 2026-12-04 — Kéo sàn sát khung dưới
+
+- Sàn mọi phòng + cổng + cảnh trận kéo xuống sát cạnh dưới khung hình, bỏ hẳn dải trống dưới mép sàn: màn phòng một mặt sàn liên tục 166–310 (ván giãn dần tới đáy khung, phào chân tường 166), làn độ sâu giãn 92→106 (chân trước 282.5→295.6), bẫy đế 279; cổng vỉa hè sâu tới 298, mặt đường mỏng sát đáy 298–310.
+- Trận Chiến Dịch: làn giãn 182→196 (chân trước 421.1→434.2), đế nội thất làn sau 262, bàn Sếp làn giữa 358 (vương miện/xu chạm mặt bàn 264), máy hủy giấy đế 262.
+- Sân neo đáy canvas (bottom-anchored) ở PixiRooms/PixiBattle + Canvas2D dự phòng — sàn chạm đáy khung ở mọi tỉ lệ màn hình, không còn dải letterbox tối dưới sàn. Canvas2D đồng bộ toàn bộ số đo + bóng tiếp xúc (kèm sửa nội thất trận Canvas2D đế dính chân tường 228 → 262).
+- Chuẩn số đo mới ghi tại `docs/room-floor-wall.md`.
+
 ## 2026-12-04 — Hệ thống hóa code
 
 - Thêm `ARCHITECTURE.md` (bản đồ lớp, quy ước, cách thêm nhân vật/phòng/chiêu) và `docs/CODE-MAP.md` tự sinh bằng `npm run audit`.

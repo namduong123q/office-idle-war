@@ -20,9 +20,10 @@ import { ROOM_H, ROOM_W, STAGE_BASELINE_Y, roomFloorY } from '../roomsRenderer';
 
 export const INK = 0x09040f;
 // Floor/wall placement law: docs/room-floor-wall.md. Wall = y < 166,
-// floor = y >= 166; back-lane feet = 201.5, front-lane feet = 282.5.
-// Static furniture renders behind actors, so its base sits at the
-// back lane (206); the trap is a low front-lane floor device.
+// floor = y >= 166 running unbroken to the bottom frame edge (310);
+// back-lane feet = 202.4, front-lane feet = 295.6. Static furniture
+// renders behind actors, so its base sits at the back lane (206);
+// the trap is a low front-lane floor device (base 279).
 export const FURN_BASE_Y = 206;
 export const TRAP_BOX = { x: 68, y: STAGE_BASELINE_Y - 36, w: 54, h: 36 };
 const WALL_H = 166;
@@ -265,10 +266,12 @@ function drawScenic(g: Graphics, art: RoomArtImpl, def: RoomDef, country: Countr
       box(g, wx, 94, 30, 26, 0x38bdf8, 2, 3);
     }
     box(g, ROOM_W / 2 - 20, WALL_H - 44, 40, 44, 0x334155, 2.5, 3);
-    box(g, 0, floorY, ROOM_W, floorH - 18, 0xcbd5e1);
-    box(g, 0, floorY + floorH - 18, ROOM_W, 18, 0x475569);
+    // Pavement runs deep toward the viewer; the street is a thin
+    // ground band flush with the bottom frame edge.
+    box(g, 0, floorY, ROOM_W, floorH - 12, 0xcbd5e1);
+    box(g, 0, floorY + floorH - 12, ROOM_W, 12, 0x475569);
     for (let d = 0; d < 7; d++) {
-      box(g, 12 + (d * (ROOM_W - 24)) / 7, floorY + floorH - 10, 34, 3, 0xf8fafc);
+      box(g, 12 + (d * (ROOM_W - 24)) / 7, floorY + floorH - 8, 34, 3, 0xf8fafc);
     }
     // Barrier arm: post base on the pavement back lane (202).
     contactShadow(g, ROOM_W - 103, 202, 14);
@@ -385,21 +388,25 @@ function drawScenic(g: Graphics, art: RoomArtImpl, def: RoomDef, country: Countr
   }
 }
 
-// Common stage band + furniture for indoor rooms (port of legacy overlay).
+// Common floor plane + furniture for indoor rooms (port of legacy overlay).
 // Furniture bases sit at the back floor lane (FURN_BASE_Y = 206) with
 // contact shadows: actors render above room art, so back-lane bases
 // keep every character in front of the furniture (no "standing on
 // the desk" overlap). See docs/room-floor-wall.md.
 function drawStageFurniture(g: Graphics, country: CountryId): void {
   const floorY = WALL_H;
-  const stageBaseY = STAGE_BASELINE_Y;
   const base = FURN_BASE_Y;
-  box(g, 0, floorY, ROOM_W, Math.min(ROOM_H - WALL_H, stageBaseY + 2 - floorY), 0xefe3c8);
-  for (let px = 76; px < ROOM_W; px += 76) box(g, px, floorY + 6, 2, stageBaseY - floorY - 8, 0xd9c08f);
-  box(g, 0, stageBaseY + 2, ROOM_W, ROOM_H - STAGE_BASELINE_Y - 2, 0xe8d5a8);
-  box(g, 0, stageBaseY + 2, ROOM_W, 3, 0x8a6d3b);
-  box(g, 0, stageBaseY + 16, ROOM_W, 1.5, 0xd9c08f);
-  box(g, 0, stageBaseY + 30, ROOM_W, 1.5, 0xd9c08f);
+  // One continuous floor plane from the wall base to the bottom
+  // frame edge: plank rows widen toward the viewer and run past
+  // the frame, so no floor edge or empty strip sits under the
+  // standing area (docs/room-floor-wall.md).
+  box(g, 0, floorY, ROOM_W, ROOM_H - WALL_H, 0xefe3c8);
+  box(g, 0, 188, ROOM_W, 27, 0xe9d8b0);
+  box(g, 0, 247, ROOM_W, 37, 0xe9d8b0);
+  for (let px = 76; px < ROOM_W; px += 76) box(g, px, floorY + 6, 2, ROOM_H - WALL_H - 12, 0xd9c08f);
+  for (const rowY of [188, 215, 247, 284]) box(g, 0, rowY, ROOM_W, 1.5, 0xd9c08f);
+  // Skirting board at the wall/floor junction.
+  box(g, 0, floorY, ROOM_W, 3, 0x8a6d3b);
   // Locker (floor, back lane)
   contactShadow(g, 48, base, 24);
   box(g, 30, base - 88, 36, 88, 0x5b7c99, 2, 3);
@@ -565,8 +572,8 @@ export function buildLockedRoomArt(
     g.roundRect(36 + wi * 150, 44, 96, 86, 4).fill({ color: 0x38bdf8, alpha: 0.1 });
     g.roundRect(36 + wi * 150, 44, 96, 86, 4).stroke({ width: 2, color: 0x94a3b8, alpha: 0.25 });
   }
-  g.rect(60, 222, 120, 46).fill({ color: 0x000000, alpha: 0.35 });
-  g.rect(ROOM_W - 190, 222, 120, 46).fill({ color: 0x000000, alpha: 0.35 });
+  g.rect(60, 233, 120, 46).fill({ color: 0x000000, alpha: 0.35 });
+  g.rect(ROOM_W - 190, 233, 120, 46).fill({ color: 0x000000, alpha: 0.35 });
   g.rect(0, 0, ROOM_W, ROOM_H).stroke({ width: 3, color: INK });
   g.moveTo(18, 18).lineTo(ROOM_W - 18, ROOM_H - 18).stroke({ width: 3, color: 0x64748b, alpha: 0.55 });
   g.moveTo(ROOM_W - 18, 18).lineTo(18, ROOM_H - 18).stroke({ width: 3, color: 0x64748b, alpha: 0.55 });
