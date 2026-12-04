@@ -39,7 +39,8 @@ interface Props {
 const HEX_W = 1.0;
 const HEX_D = 0.866; // pointy-top row spacing (1.5 * r, r = HEX_W / sqrt(3))
 const HEX_R = HEX_W / Math.sqrt(3);
-const CHAR_H = 1.22; // world height on a hex (TFT read)
+const CHAR_H = 1.28; // world height on a hex (TFT read)
+const MAX_SKILL_PILLS = 4; // simultaneous skill-name pills (newest casts win)
 const INK = 0x14060f;
 
 function hexWorld(cell: HexCoord): { x: number; z: number } {
@@ -74,6 +75,8 @@ interface UnitView3D {
   manaFill: HTMLDivElement;
   nameEl: HTMLDivElement;
   pillEl: HTMLDivElement;
+  stemEl: HTMLDivElement;
+  pillSince: number;
   blinkAt: number;
   // Facing mechanism (Chu 4/12): heading is driven by battle state,
   // never fixed by side. vel = smoothed world velocity; knockUntil
@@ -133,17 +136,26 @@ export const Arena3D: React.FC<Props> = ({ lang, board, player, enemy, relics, s
     const boardD = (board.rows - 1) * HEX_D + HEX_R * 2;
     const center = { x: (boardW - HEX_W) / 2, z: ((board.rows - 1) * HEX_D) / 2 };
 
+    // Closer TFT camera (Chu 4/12 presentation pass): a steeper
+    // 57deg tilt compresses the board's screen depth, so the fit
+    // distance drops ~25% and the hex board + characters fill the
+    // wide stage instead of floating in the middle half. The look
+    // target shifts slightly toward the back rows so back-row heads
+    // keep their headroom while front-row feet stay in frame.
+    let camDist = 0;
     const fitCamera = () => {
       const w = wrap.clientWidth || 800;
       const h = wrap.clientHeight || 218;
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
-      const vFit = (boardD * 0.66 + CHAR_H * 1.15) / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-      const hFit = boardW / 2 / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
-      const dist = Math.max(vFit, hFit) * 1.03;
-      const tilt = THREE.MathUtils.degToRad(49);
-      camera.position.set(center.x, Math.sin(tilt) * dist, center.z + Math.cos(tilt) * dist);
-      camera.lookAt(center.x, 0.1, center.z);
+      const tilt = THREE.MathUtils.degToRad(57);
+      const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const vFit = (boardD * Math.cos(tilt) + CHAR_H * 1.12) / 2 / tanHalf;
+      const hFit = (boardW / 2) * 1.04 / (tanHalf * camera.aspect);
+      const dist = Math.max(vFit, hFit) * 1.02;
+      camDist = dist;
+      camera.position.set(center.x, Math.sin(tilt) * dist, center.z + 0.18 + Math.cos(tilt) * dist);
+      camera.lookAt(center.x, 0.12, center.z + 0.18);
       camera.updateProjectionMatrix();
     };
     fitCamera();
@@ -285,9 +297,14 @@ export const Arena3D: React.FC<Props> = ({ lang, board, player, enemy, relics, s
       overlay.appendChild(barEl);
       const pillEl = document.createElement('div');
       pillEl.style.cssText =
-        'position:absolute;transform:translate(-50%,-100%);padding:1px 7px;background:rgba(9,4,15,.88);border:2px solid #ffd23f;border-radius:9px;font:800 11px sans-serif;color:#ffd23f;white-space:nowrap;pointer-events:none;display:none;';
+        'position:absolute;transform:translate(-50%,-100%);padding:1px 7px;background:rgba(9,4,15,.88);border:2px solid #ffd23f;border-radius:9px;font:800 11px sans-serif;color:#ffd23f;white-space:nowrap;pointer-events:none;display:none;z-index:3;';
       overlay.appendChild(pillEl);
-      return { barEl, barFill, manaFill, nameEl, pillEl };
+      // Stem linking a staggered pill back to its caster's head.
+      const stemEl = document.createElement('div');
+      stemEl.style.cssText =
+        'position:absolute;width:2px;background:rgba(255,210,63,.75);pointer-events:none;display:none;transform:translateX(-50%);z-index:2;';
+      overlay.appendChild(stemEl);
+      return { barEl, barFill, manaFill, nameEl, pillEl, stemEl };
     };
 
     const getView = (u: ArenaUnit): UnitView3D | null => {
@@ -347,6 +364,7 @@ export const Arena3D: React.FC<Props> = ({ lang, board, player, enemy, relics, s
         spinFrom: 0,
         castSeen: 0,
         snapNext: false,
+        pillSince: -1,
       };
       views.set(u.uid, v);
       playClip(v, 'idle', 0);
@@ -395,6 +413,7 @@ export const Arena3D: React.FC<Props> = ({ lang, board, player, enemy, relics, s
     };
 
     let raf = 0;
+    let pillsShown = 0;
     let last = performance.now();
     let fpsAvg = 0;
     const loop = (now: number) => {
@@ -431,7 +450,7 @@ export const Arena3D: React.FC<Props> = ({ lang, board, player, enemy, relics, s
       }
 
       // Units.
-      const pillPlaced: { x: number; y: number }[] = [];
+      const pillCands: { v: UnitView3D; x: number; y: number }[] = [];
       const byUid = new Map(sim.units.map((u) => [u.uid, u]));
       for (const u of sim.units) {
         const v = getView(u);
@@ -476,8 +495,17 @@ export const Arena3D: React.FC<Props> = ({ lang, board, player, enemy, relics, s
         v.char.root.position.set(v.wx, drop, v.wz);
         const ringMat = v.ring.material as THREE.MeshBasicMaterial;
         if (u.fromBench && age < 0.7) {
+          ringMat.color.setHex(u.side === 'player' ? 0x4ade80 : 0xf87171);
           ringMat.opacity = 0.75 * (1 - age / 0.7);
           const rs = 0.6 + (age / 0.7) * 0.9;
+          v.ring.scale.set(rs, rs, 1);
+          v.ring.position.set(v.wx, 0.02, v.wz);
+        } else if (!u.dead && time < u.castUntil) {
+          // Caster highlight: pulsing gold/rose ring under the unit
+          // casting, paired with its skill-name pill overhead.
+          ringMat.color.setHex(u.side === 'player' ? 0xffd23f : 0xfb7185);
+          ringMat.opacity = 0.65 + Math.sin(time * 10 + u.uid) * 0.25;
+          const rs = 1.12 + Math.sin(time * 10 + u.uid) * 0.08;
           v.ring.scale.set(rs, rs, 1);
           v.ring.position.set(v.wx, 0.02, v.wz);
         } else ringMat.opacity = 0;
@@ -604,6 +632,7 @@ export const Arena3D: React.FC<Props> = ({ lang, board, player, enemy, relics, s
           if (m.isMesh && (m.material as THREE.MeshToonMaterial).isMeshToonMaterial) {
             const mat = m.material as THREE.MeshToonMaterial;
             if (time < v.flashUntil) mat.emissive.setHex(0x662222);
+            else if (casting && !u.dead) mat.emissive.setHex(0x3a2a05);
             else mat.emissive.setHex(0x000000);
             mat.color.setHex(frozen ? 0x9fd8ff : 0xffffff);
           }
@@ -626,21 +655,56 @@ export const Arena3D: React.FC<Props> = ({ lang, board, player, enemy, relics, s
         if (casting && !u.dead) {
           const hero = HERO_BY_ID[u.heroId];
           v.pillEl.textContent = hero ? (propsRef.current.lang === 'vi' ? hero.skillNameVi : hero.skillName).toUpperCase() : '';
-          v.pillEl.style.display = 'block';
-          // Stagger simultaneous skill pills upward so a cluster of
-          // casts never stacks unreadable labels on one spot.
-          let py = p.y - 16;
-          for (let step = 0; step < 3; step++) {
-            if (!pillPlaced.some((q) => Math.abs(q.x - p.x) < 96 && Math.abs(q.y - py) < 15)) break;
-            py -= 15;
-          }
-          pillPlaced.push({ x: p.x, y: py });
-          v.pillEl.style.left = `${p.x}px`;
-          v.pillEl.style.top = `${py}px`;
-        } else v.pillEl.style.display = 'none';
+          if (v.pillSince < 0) v.pillSince = time;
+          // Placement runs after the unit loop (newest casts first,
+          // capped, collision-resolved) — collect candidates here.
+          pillCands.push({ v, x: p.x, y: p.y - 16 });
+        } else {
+          v.pillSince = -1;
+          v.pillEl.style.display = 'none';
+          v.stemEl.style.display = 'none';
+        }
       }
 
-      // (pillPlaced filled during the unit loop above)
+      // Skill pills: newest casts first, at most MAX_SKILL_PILLS on
+      // screen; each pill sits over its caster and is pushed up
+      // (with a stem back to the caster) until it clears the pills
+      // already placed, so simultaneous casts never overlap.
+      pillCands.sort((a, b) => b.v.pillSince - a.v.pillSince);
+      const placedPills: { x: number; y: number; w: number }[] = [];
+      pillsShown = 0;
+      for (const c of pillCands) {
+        if (placedPills.length >= MAX_SKILL_PILLS) {
+          c.v.pillEl.style.display = 'none';
+          c.v.stemEl.style.display = 'none';
+          continue;
+        }
+        const wEst = Math.max(64, (c.v.pillEl.textContent?.length ?? 6) * 6.8 + 18);
+        let px = c.x;
+        let py = c.y;
+        for (let step = 0; step < 6; step++) {
+          const hit = placedPills.find((q) => Math.abs(q.x - px) < (q.w + wEst) / 2 + 6 && Math.abs(q.y - py) < 19);
+          if (!hit) break;
+          py = hit.y - 19;
+        }
+        px = Math.max(wEst / 2 + 2, Math.min(wrap.clientWidth - wEst / 2 - 2, px));
+        py = Math.max(16, py);
+        placedPills.push({ x: px, y: py, w: wEst });
+        pillsShown++;
+        const age = time - c.v.pillSince;
+        const pop = 1 + Math.sin(Math.min(1, Math.max(0, age) / 0.18) * Math.PI) * 0.22;
+        c.v.pillEl.style.display = 'block';
+        c.v.pillEl.style.left = `${px}px`;
+        c.v.pillEl.style.top = `${py}px`;
+        c.v.pillEl.style.transform = `translate(-50%,-100%) scale(${pop})`;
+        const stemH = c.y + 2 - py;
+        if (stemH > 6) {
+          c.v.stemEl.style.display = 'block';
+          c.v.stemEl.style.left = `${px}px`;
+          c.v.stemEl.style.top = `${py}px`;
+          c.v.stemEl.style.height = `${stemH}px`;
+        } else c.v.stemEl.style.display = 'none';
+      }
 
       // Projectiles.
       sim.projectiles.forEach((pr, i) => {
@@ -760,6 +824,8 @@ export const Arena3D: React.FC<Props> = ({ lang, board, player, enemy, relics, s
         },
         stats: () => ({
           fps: Math.round(fpsAvg),
+          camDist: Math.round(camDist * 100) / 100,
+          pillsShown,
           calls: renderer.info.render.calls,
           tris: renderer.info.render.triangles,
           units: sim.units.length,
