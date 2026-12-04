@@ -12,7 +12,8 @@
     "sim": "tsx scripts/sim-balance.ts",
     "smoke": "tsx scripts/smoke-logic.ts && tsx scripts/smoke-save.ts",
     "atlas": "node scripts/pixi/build-atlas.mjs",
-    "test": "tsx scripts/smoke-logic.ts && tsx scripts/smoke-save.ts && tsx scripts/test-tuning.ts",
+    "test": "tsx scripts/smoke-logic.ts && tsx scripts/smoke-save.ts && tsx scripts/test-tuning.ts && tsx scripts/test-room-upgrade.ts",
+    "test:room-upgrade": "tsx scripts/test-room-upgrade.ts",
     "audit": "node scripts/audit-codebase.mjs",
     "check": "tsc --noEmit && npm test && node scripts/audit-codebase.mjs --check && vite build",
     "verify:screens": "node scripts/verify-screens.mjs"

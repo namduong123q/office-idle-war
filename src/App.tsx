@@ -2482,22 +2482,29 @@ if (breachedCompany || winWave) {
   };
 
   const handleUpgradeRoom = (roomId: RoomId) => {
-    const rIdx = state.rooms.findIndex((r) => r.id === roomId);
-    if (rIdx < 0) return;
-    const roomState = state.rooms[rIdx];
     const roomDef = ROOM_BY_ID[roomId];
-    const discount = getCostDiscountRatio(state);
-    const plan = roomBatchUpgradePlan(roomDef, roomState.level, state.upgradeBatch, state.cash, discount, state.activeCountry);
-    if (plan.levelsBought <= 0 || state.cash < plan.totalCost) return;
+    if (!roomDef) return;
+    // Gate on the plan for the CURRENT state (×1/×10/MAX buy only the levels
+    // cash covers; 0 levels = unaffordable or at cap -> no-op).
+    const curRoom = state.rooms.find((r) => r.id === roomId);
+    if (!curRoom) return;
+    const gate = roomBatchUpgradePlan(roomDef, curRoom.level, state.upgradeBatch, state.cash, getCostDiscountRatio(state), state.activeCountry);
+    if (gate.levelsBought <= 0) return;
 
     sfx.place();
     setState((prev) => {
+      // Recompute against prev: cash/level may have ticked since render, and
+      // the deduction must always equal the cumulative price actually bought.
+      const prevRoom = prev.rooms.find((r) => r.id === roomId);
+      if (!prevRoom) return prev;
+      const plan = roomBatchUpgradePlan(roomDef, prevRoom.level, prev.upgradeBatch, prev.cash, getCostDiscountRatio(prev), prev.activeCountry);
+      if (plan.levelsBought <= 0) return prev;
       let next: GameState = {
         ...prev,
         cash: prev.cash - plan.totalCost,
         tutorialStep: prev.tutorialStep === 2 ? 3 : prev.tutorialStep,
         rooms: prev.rooms.map((r) =>
-          r.id === roomId ? { ...r, level: r.level + plan.levelsBought } : r
+          r.id === roomId ? { ...r, level: plan.targetLevel } : r
         ),
       };
       // XP comes only from winning waves (balance.md §4.1) — no upgrade XP.

@@ -3,7 +3,9 @@ import { GameState, RoomId, RoomState, UpgradeBatch } from '../types/game';
 import { ROOMS, ROOM_BY_ID } from '../data/rooms';
 import { HERO_BY_ID } from '../data/heroes';
 import {
+  ROOM_LEVEL_CAP,
   formatCycleTimer,
+  formatExactMoney,
   formatMoney,
   getAssignedStaffForRoom,
   getRoomPerson,
@@ -262,7 +264,22 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
   const staffCap = roomStaffCap(activeDef, activeState.level);
   const discount = getCostDiscountRatio(state);
   const plan = roomBatchUpgradePlan(activeDef, activeState.level, state.upgradeBatch, state.cash, discount, state.activeCountry);
-  const canAffordUpgrade = plan.levelsBought > 0 && state.cash >= plan.totalCost;
+  // ×1/×10/MAX buy only the levels cash covers, so the plan is affordable
+  // exactly when it buys at least one level; totalCost is the cumulative
+  // per-level sum and never exceeds cash.
+  const canAffordUpgrade = plan.levelsBought > 0;
+  const upgradePriceShown = canAffordUpgrade ? plan.totalCost : plan.nextLevelCost ?? plan.totalCost;
+  // When nothing is affordable the price shown is the next level's price, so
+  // the target shown is that next level (8 → 9), not a no-op 8 → 8.
+  const upgradeTargetShown = canAffordUpgrade ? plan.targetLevel : Math.min(ROOM_LEVEL_CAP, activeState.level + 1);
+  const upgradeTargetText = plan.atCap && !canAffordUpgrade
+    ? t(lang, 'maxLevelLabel')
+    : t(lang, 'upgradeToLevel').replace('{from}', String(activeState.level)).replace('{to}', String(upgradeTargetShown));
+  const upgradeBlockedReason = canAffordUpgrade
+    ? ''
+    : plan.atCap
+      ? t(lang, 'maxLevelLabel')
+      : t(lang, 'needMoreCash').replace('{amount}', formatExactMoney(plan.shortfall, lang));
   const speedBoost = state.motivationSpeedUntil > Date.now();
   const cycleSec = roomEffectiveCycleSec(
     activeDef,
@@ -392,12 +409,28 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
                   >
                     <span className="flex items-center gap-1 font-extrabold tabular-nums"><GameIcon name="coin" className="w-5 h-5" />{formatMoney(Math.floor(activeState.storedCash ?? 0))}</span>
                   </TactileButton>
-                  {([1, 10, 'MAX'] as UpgradeBatch[]).map((b) => (
-                    <button key={String(b)} onClick={() => { sfx.click(); onSetUpgradeBatch(b); }} className={`px-2 py-1.5 border border-[#09040F] rounded-[8px] font-display font-extrabold text-[20px] leading-tight cursor-pointer btn-3d ${state.upgradeBatch === b ? 'bg-[#FFB703] text-[#09040F]' : 'bg-[#28173F] text-[#B8A6D9]'}`}>{b === 'MAX' ? 'MAX' : `×${b}`}</button>
-                  ))}
-                  <TactileButton variant={canAffordUpgrade ? 'blue' : 'gray'} disabled={!canAffordUpgrade} onClick={() => onUpgradeRoom(activeDef.id)} className={`!px-2.5 !py-1.5 text-[19px] ${isHighlightedTutorial && canAffordUpgrade ? 'ring-2 ring-[#FFD23F] animate-pulse' : ''}`}>
-                    <span className="flex items-center gap-1 font-extrabold tabular-nums"><BanknoteIcon className="w-4 h-4" />{formatMoney(plan.totalCost)}{plan.levelsBought > 0 ? ` ×${plan.levelsBought}` : ''}</span>
-                  </TactileButton>
+                  {([1, 10, 'MAX'] as UpgradeBatch[]).map((b) => {
+                    const bp = roomBatchUpgradePlan(activeDef, activeState.level, b, state.cash, discount, state.activeCountry);
+                    const bpTitle = bp.levelsBought > 0
+                      ? `${t(lang, 'upgradeToLevel').replace('{from}', String(activeState.level)).replace('{to}', String(bp.targetLevel))} · ${formatExactMoney(bp.totalCost, lang)}`
+                      : bp.atCap
+                        ? t(lang, 'maxLevelLabel')
+                        : t(lang, 'needMoreCash').replace('{amount}', formatExactMoney(bp.shortfall, lang));
+                    return (
+                      <button key={String(b)} data-batch={String(b)} title={bpTitle} aria-label={`${b === 'MAX' ? 'MAX' : `×${b}`} — ${bpTitle}`} onClick={() => { sfx.click(); onSetUpgradeBatch(b); }} className={`px-2 py-1.5 border border-[#09040F] rounded-[8px] font-display font-extrabold text-[20px] leading-tight cursor-pointer btn-3d ${state.upgradeBatch === b ? 'bg-[#FFB703] text-[#09040F]' : 'bg-[#28173F] text-[#B8A6D9]'}`}>{b === 'MAX' ? 'MAX' : `×${b}`}</button>
+                    );
+                  })}
+                  <div className="flex flex-col items-center gap-0.5">
+                    <TactileButton variant={canAffordUpgrade ? 'blue' : 'gray'} disabled={!canAffordUpgrade} onClick={() => onUpgradeRoom(activeDef.id)} className={`!px-2.5 !py-1 text-[19px] ${isHighlightedTutorial && canAffordUpgrade ? 'ring-2 ring-[#FFD23F] animate-pulse' : ''}`}>
+                      <span data-testid="room-upgrade-btn" className="flex flex-col items-center leading-tight">
+                        <span className="flex items-center gap-1 font-extrabold tabular-nums"><BanknoteIcon className="w-4 h-4" />{formatMoney(upgradePriceShown)}</span>
+                        <span className="text-[15px] font-bold tabular-nums opacity-90">{upgradeTargetText}{canAffordUpgrade ? ` (+${plan.levelsBought})` : ''}</span>
+                      </span>
+                    </TactileButton>
+                    {upgradeBlockedReason && (
+                      <span data-testid="upgrade-blocked-reason" className="text-[15px] font-bold leading-tight text-[#FB7185] whitespace-nowrap">{upgradeBlockedReason}</span>
+                    )}
+                  </div>
                   {nextUnlockDef && (
                     <TactileButton variant={prevStaffed && state.cash >= nextUnlockCost ? 'gold' : 'gray'} disabled={!prevStaffed || state.cash < nextUnlockCost} onClick={() => onUnlockNextRoom(nextUnlockDef.id)} className="!px-3 !py-2 text-[18px]">
                       <span className="flex flex-col items-center leading-tight"><span>{t(lang, 'nextRoomLabel')}</span><span className="text-[#FFD23F] font-extrabold">{formatMoney(nextUnlockCost)}</span></span>

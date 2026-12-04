@@ -1,0 +1,73 @@
+=== npm run test:room-upgrade ===
+
+> react-example@0.0.0 test:room-upgrade
+> tsx scripts/test-room-upgrade.ts
+
+=== Room batch upgrade: numeric evidence ===
+room=security baseCost=12 cap=50
+per-level costs lv1..12: 12, 14, 16, 19, 22, 25, 29, 34, 39, 46, 53, 61
+[1] lv1 ×10 cash=1000000: levels=10 target=11 total=256 expected=256 cashAfter=999744
+PASS  case1 ×10 buys exactly 10 levels
+PASS  case1 ×10 total = cumulative sum of 10 level costs
+PASS  case1 cash after = cash - total, never negative
+[2] lv5 MAX cash=308: levels=7 target=12 total=248 leftover=60 nextCost=61
+PASS  case2 MAX buys exactly the 7 affordable levels
+PASS  case2 MAX total = cumulative sum of 7 level costs
+PASS  case2 leftover cash < next level cost
+[3] lv3 ×10 cash=82: levels=4 target=7 total=82; cash=110: levels=4
+PASS  case3 ×10 with 4-level cash buys exactly 4
+PASS  case3 ×10 one dollar short of 5th level still buys 4
+[4] lv8 ×10 cash=33 nextCost=34: levels=0 total=0 shortfall=1 atCap=false
+PASS  case4 unaffordable next level buys 0
+PASS  case4 shortfall = nextCost - cash (disabled-button reason)
+PASS  case4 zero cash: shortfall = full next cost
+[5] lv49 MAX: levels=1 target=50; lv45 ×10: levels=5 target=50; lv50 MAX: levels=0 atCap=true
+PASS  case5 MAX from 49 stops at cap 50 (+1)
+PASS  case5 ×10 from 45 buys only 5 (cap)
+PASS  case5 at cap 50 nothing is bought (no overshoot to 51)
+[6] lv6 ×1 cash=25: levels=1 total=25; cash=24: levels=0 shortfall=1
+PASS  case6 ×1 with exact cash buys 1 at next-level cost
+PASS  case6 ×1 one dollar short buys 0
+[7] lv4 ×10 discount=20% country=usa: total=479 expected=479 plainGlobal=399
+PASS  case7 discounted/country total = cumulative per-level sum
+PASS  case7 discount+country actually change the price
+[8] lv1 ×50 cash=370: levels=12 total=370
+PASS  case8 ×50 with 12-level cash buys exactly 12
+[9] lv2 cash=297: ×10 levels=10, MAX levels=10, totals 297/297
+PASS  case9 ×10 and MAX both buy 10 at exactly-10 cash
+
+ROOM UPGRADE TEST PASSED: ×1/×10/MAX semantics verified numerically.
+
+=== npm run check (tail) ===
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+vite v8.4.1 building client environment for production...
+transforming...
+✓ 2490 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                 1.47 kB │ gzip:   0.64 kB
+dist/assets/index-BrTqxmk6.css                 68.38 kB │ gzip:  12.62 kB
+dist/assets/webworkerAll-CMrYIcRA.js            0.05 kB │ gzip:   0.06 kB
+dist/assets/Filter-D8jV3Z2U.js                  0.88 kB │ gzip:   0.47 kB
+dist/assets/getTexelRangeRects-xLztKAwX.js     11.35 kB │ gzip:   2.97 kB
+dist/assets/init-CPY_ea5O.js                   15.33 kB │ gzip:   4.71 kB
+dist/assets/CanvasRenderer-BSNp-wYv.js         17.45 kB │ gzip:   5.71 kB
+dist/assets/browserAll-CYe085vz.js             43.51 kB │ gzip:  11.28 kB
+dist/assets/RenderTargetSystem-CwXXcboY.js     53.79 kB │ gzip:  14.86 kB
+dist/assets/WebGPURenderer-Dzhjag6x.js         60.61 kB │ gzip:  17.33 kB
+dist/assets/WebGLRenderer-C0Shnz28.js          75.91 kB │ gzip:  20.79 kB
+dist/assets/index-tlnfkFY3.js               2,700.63 kB │ gzip: 806.92 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 12.70s
+
+=== shot verify (915x412, DOM assertions) ===
+[×1] $34 Cấp 8 → 9 (+1) enabled — PASS
+[×10 partial] $172 Cấp 8 → 12 (+4) enabled — PASS; click-through room 8→12 cash 232→60 — PASS; after: Thiếu $1 — PASS
+[MAX] $483 Cấp 8 → 16 (+8) enabled — PASS
+[broke] disabled, Thiếu $14, $34 Cấp 8 → 9 — PASS
+[hero] Cấp 8 → 9, 8 shards, $466, Thiếu $366 — PASS (06-hero-levelup.png)

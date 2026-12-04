@@ -128,33 +128,55 @@ export function roomUpgradeCost(def: RoomDef, level: number, discountRatio = 0, 
 }
 
 
+export interface RoomBatchUpgradePlan {
+  /** Levels this press will buy (0 when the next level is unaffordable or the room is at cap). */
+  levelsBought: number;
+  /** Cumulative price of the bought levels: sum of roomUpgradeCost per level (discount + country multiplier included). */
+  totalCost: number;
+  /** Room level after the purchase: currentLevel + levelsBought. */
+  targetLevel: number;
+  /** Price of the next unbought level, or null at the level cap. */
+  nextLevelCost: number | null;
+  /** Cash still missing for the next level (0 when at cap or when a purchase goes through). */
+  shortfall: number;
+  /** True when targetLevel has reached ROOM_LEVEL_CAP. */
+  atCap: boolean;
+}
+
+// Batch semantics (Chu chốt 4/12/2026):
+//   ×1  = exactly 1 level
+//   ×10 = up to 10 levels — as many as cash allows (cash for 4 levels buys 4)
+//   MAX = every level cash allows
+// All batches stop at ROOM_LEVEL_CAP and never spend more than `cash`:
+// each next level is bought only while the running cumulative total fits.
 export function roomBatchUpgradePlan(
   def: RoomDef,
   currentLevel: number,
   batch: UpgradeBatch,
   cash: number,
   discountRatio = 0, countryId: CountryId = 'global'
-): { levelsBought: number; totalCost: number } {
-  const limit = batch === 'MAX' ? 250 : batch;
+): RoomBatchUpgradePlan {
+  const cur = Math.max(0, Math.floor(currentLevel));
+  const budget = Number.isFinite(cash) ? Math.max(0, cash) : 0;
+  const roomLeft = Math.max(0, ROOM_LEVEL_CAP - cur);
+  const limit = batch === 'MAX' ? roomLeft : Math.min(batch, roomLeft);
+
   let levelsBought = 0;
   let totalCost = 0;
-    let lv = currentLevel;
-
-  for (let i = 0; i < limit; i++) {
+  let lv = cur;
+  while (levelsBought < limit) {
     const stepCost = roomUpgradeCost(def, lv, discountRatio, countryId);
-    if (batch === 'MAX') {
-      if (totalCost + stepCost > cash) {
-        if (levelsBought === 0) return { levelsBought: 0, totalCost: stepCost };
-        break;
-      }
-    }
+    if (totalCost + stepCost > budget) break;
     totalCost += stepCost;
     levelsBought += 1;
     lv += 1;
-    if (lv >= 50) break; // room level cap 50 (matches Prestige max-scale)
   }
 
-  return { levelsBought, totalCost };
+  const targetLevel = cur + levelsBought;
+  const atCap = targetLevel >= ROOM_LEVEL_CAP;
+  const nextLevelCost = atCap ? null : roomUpgradeCost(def, targetLevel, discountRatio, countryId);
+  const shortfall = levelsBought === 0 && nextLevelCost !== null ? Math.max(0, nextLevelCost - budget) : 0;
+  return { levelsBought, totalCost, targetLevel, nextLevelCost, shortfall, atCap };
 }
 
 // Up to 3 staff per room (Chu 16:14 + 17:06, 3/12). The room's signature

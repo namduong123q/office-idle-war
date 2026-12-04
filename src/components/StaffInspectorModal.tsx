@@ -9,6 +9,7 @@ import { EQUIP_BY_ID, EQUIPMENT_CATALOG, HEROES, HERO_BY_ID } from '../data/hero
 import {
   UNLOCK_GEMS,
   UNLOCK_SHARDS,
+  formatExactMoney,
   formatMoney,
   gemsForCash,
   getAssignedStaffForRoom,
@@ -96,6 +97,19 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
   const levelCashCost = selectedOwned ? heroUpgradeCost(selectedHero, selectedOwned.level) : 0;
   const levelGemCost = gemsForCash(levelCashCost, selectedHero.country);
   const canLevelUp = Boolean(selectedOwned && selectedOwned.level < 20 && shardsAvail >= levelShardsNeeded);
+  // Hero level-up is single-step: show the exact target level and, when
+  // blocked, why (missing shards / missing cash). Max level is rendered
+  // separately below.
+  const levelTargetText = selectedOwned && selectedOwned.level < 20
+    ? t(lang, 'upgradeToLevel').replace('{from}', String(selectedOwned.level)).replace('{to}', String(selectedOwned.level + 1))
+    : t(lang, 'maxLevelLabel');
+  const levelBlockedReason = !selectedOwned || selectedOwned.level >= 20
+    ? ''
+    : shardsAvail < levelShardsNeeded
+      ? t(lang, 'err_insufficient_shards')
+      : state.cash < levelCashCost
+        ? t(lang, 'needMoreCash').replace('{amount}', formatExactMoney(levelCashCost - state.cash, lang))
+        : '';
   const starShardsNeeded = selectedOwned ? heroStarUpShards(selectedOwned.stars) : 0;
   const starCashCost = selectedOwned ? heroStarUpCash(selectedHero.rarity, selectedOwned.stars, selectedHero.country) : 0;
   const starGemCost = gemsForCash(starCashCost, selectedHero.country);
@@ -212,11 +226,16 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
               onClick={() => onUpgradeTrap(roomId)}
               className="w-full py-2.5 text-[28px]"
             >
-              <span className="flex items-center justify-center gap-2">
+              <span className="flex items-center justify-center gap-2 tabular-nums">
                 <SkullCoinIcon className="w-5 h-5" />
-                {t(lang, 'upgradeTrap')} ({formatMoney(tCost)})
+                {t(lang, 'upgradeTrap')} {t(lang, 'upgradeToLevel').replace('{from}', String(roomState.trapLevel)).replace('{to}', String(roomState.trapLevel + 1))} ({formatMoney(tCost)})
               </span>
             </TactileButton>
+            {state.cash < tCost && (
+              <div className="text-center text-[17px] font-bold leading-tight text-[#FB7185]">
+                {t(lang, 'needMoreCash').replace('{amount}', formatExactMoney(tCost - state.cash, lang))}
+              </div>
+            )}
           </div>
         ) : (
           /* STAFF ASSIGN & DETAILED INSPECTOR */
@@ -343,23 +362,28 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                         </TactileButton>
                       )}
                       {selectedOwned.level < 20 ? (
-                        <div className="flex flex-wrap gap-1.5">
-                          <TactileButton
-                            variant={canLevelUp && state.cash >= levelCashCost ? 'gold' : 'gray'}
-                            disabled={!canLevelUp || state.cash < levelCashCost}
-                            onClick={() => onLevelUpHero(selectedHero.id, 'cash')}
-                            className="!px-2.5 !py-1.5 text-[21px]"
-                          >
-                            <span className="inline-flex items-center gap-1.5 tabular-nums"><GameIcon name="levelUp" className="w-6 h-6" />{levelShardsNeeded}<GameIcon name="shard" className="w-5 h-5" /><GameIcon name="banknote" className="w-6 h-6" />{formatMoney(levelCashCost)}</span>
-                          </TactileButton>
-                          <TactileButton
-                            variant={canLevelUp && state.gems >= levelGemCost ? 'blue' : 'gray'}
-                            disabled={!canLevelUp || state.gems < levelGemCost}
-                            onClick={() => onLevelUpHero(selectedHero.id, 'gems')}
-                            className="!px-2.5 !py-1.5 text-[21px]"
-                          >
-                            <span className="inline-flex items-center gap-1 tabular-nums"><GameIcon name="gem" className="w-6 h-6" />{levelGemCost}</span>
-                          </TactileButton>
+                        <div className="flex flex-col items-start gap-0.5">
+                          <div className="flex flex-wrap gap-1.5">
+                            <TactileButton
+                              variant={canLevelUp && state.cash >= levelCashCost ? 'gold' : 'gray'}
+                              disabled={!canLevelUp || state.cash < levelCashCost}
+                              onClick={() => onLevelUpHero(selectedHero.id, 'cash')}
+                              className="!px-2.5 !py-1.5 text-[19px]"
+                            >
+                              <span className="inline-flex items-center gap-1.5 tabular-nums whitespace-nowrap"><GameIcon name="levelUp" className="w-6 h-6" />{levelTargetText}<GameIcon name="shard" className="w-5 h-5" />{levelShardsNeeded}<GameIcon name="banknote" className="w-6 h-6" />{formatMoney(levelCashCost)}</span>
+                            </TactileButton>
+                            <TactileButton
+                              variant={canLevelUp && state.gems >= levelGemCost ? 'blue' : 'gray'}
+                              disabled={!canLevelUp || state.gems < levelGemCost}
+                              onClick={() => onLevelUpHero(selectedHero.id, 'gems')}
+                              className="!px-2.5 !py-1.5 text-[21px]"
+                            >
+                              <span className="inline-flex items-center gap-1 tabular-nums"><GameIcon name="levelUp" className="w-6 h-6" />{levelTargetText}<GameIcon name="gem" className="w-6 h-6" />{levelGemCost}</span>
+                            </TactileButton>
+                          </div>
+                          {levelBlockedReason && (
+                            <span className="text-[16px] font-bold leading-tight text-[#FB7185]">{levelBlockedReason}</span>
+                          )}
                         </div>
                       ) : (
                         <span className="font-display font-extrabold text-[24px] text-[#FFD23F]">{t(lang, 'maxLevelLabel')}</span>

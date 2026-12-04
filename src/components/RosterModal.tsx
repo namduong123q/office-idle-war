@@ -16,6 +16,7 @@ import { ROOM_BY_ID } from '../data/rooms';
 import {
   UNLOCK_GEMS,
   UNLOCK_SHARDS,
+  formatExactMoney,
   formatMoney,
   gemsForCash,
   getAssignedStaffForRoom,
@@ -295,6 +296,20 @@ export const RosterModal: React.FC<RosterModalProps> = ({
             const levelCashCost = owned ? heroUpgradeCost(hero, owned.level) : 0;
             const levelGemCost = gemsForCash(levelCashCost, hero.country);
             const canLevelUp = Boolean(owned && owned.level < 20 && shardsAvail >= levelShardsNeeded);
+            // Hero level-up is single-step: show the exact target level and,
+            // when blocked, why (max level / missing shards / missing cash).
+            const levelTargetText = owned && owned.level < 20
+              ? t(lang, 'upgradeToLevel').replace('{from}', String(owned.level)).replace('{to}', String(owned.level + 1))
+              : t(lang, 'maxLevelLabel');
+            const levelBlockedReason = !owned
+              ? ''
+              : owned.level >= 20
+                ? t(lang, 'maxLevelLabel')
+                : shardsAvail < levelShardsNeeded
+                  ? t(lang, 'err_insufficient_shards')
+                  : cash < levelCashCost
+                    ? t(lang, 'needMoreCash').replace('{amount}', formatExactMoney(levelCashCost - cash, lang))
+                    : '';
             const starShardsNeeded = owned ? heroStarUpShards(owned.stars) : 0;
             const starCashCost = owned ? heroStarUpCash(hero.rarity, owned.stars, hero.country) : 0;
             const starGemCost = gemsForCash(starCashCost, hero.country);
@@ -428,22 +443,29 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                       >
                         {inActiveRoom ? t(lang, 'removeBtn') : `${t(lang, 'assignBtn')} ${getRoomName(lang, activeRoomId, activeRoomDef.defaultName)}`}
                       </TactileButton>
-                      <TactileButton
-                        variant={canLevelUp && cash >= levelCashCost ? 'blue' : 'gray'}
-                        disabled={!canLevelUp || cash < levelCashCost}
-                        onClick={() => onLevelUpHero(hero.id, 'cash')}
-                        className="!px-2.5 !py-1 text-[18px]"
-                      >
-                        <span className="inline-flex items-center gap-1.5 tabular-nums"><GameIcon name="levelUp" className="w-5 h-5" /><GameIcon name="banknote" className="w-5 h-5" />{formatMoney(levelCashCost)}<GameIcon name="shard" className="w-5 h-5" />{levelShardsNeeded}</span>
-                      </TactileButton>
-                      <TactileButton
-                        variant={canLevelUp && gems >= levelGemCost ? 'gold' : 'gray'}
-                        disabled={!canLevelUp || gems < levelGemCost}
-                        onClick={() => onLevelUpHero(hero.id, 'gems')}
-                        className="!px-2.5 !py-1 text-[18px]"
-                      >
-                        <span className="inline-flex items-center gap-1.5 tabular-nums"><GameIcon name="levelUp" className="w-5 h-5" /><GameIcon name="gem" className="w-5 h-5" />{levelGemCost}</span>
-                      </TactileButton>
+                      <span className="inline-flex flex-col items-center gap-0.5">
+                        <span className="inline-flex items-center gap-1.5">
+                          <TactileButton
+                            variant={canLevelUp && cash >= levelCashCost ? 'blue' : 'gray'}
+                            disabled={!canLevelUp || cash < levelCashCost}
+                            onClick={() => onLevelUpHero(hero.id, 'cash')}
+                            className="!px-2.5 !py-1 text-[18px]"
+                          >
+                            <span className="inline-flex items-center gap-1.5 tabular-nums whitespace-nowrap"><GameIcon name="levelUp" className="w-5 h-5" />{levelTargetText}<GameIcon name="banknote" className="w-5 h-5" />{formatMoney(levelCashCost)}<GameIcon name="shard" className="w-5 h-5" />{levelShardsNeeded}</span>
+                          </TactileButton>
+                          <TactileButton
+                            variant={canLevelUp && gems >= levelGemCost ? 'gold' : 'gray'}
+                            disabled={!canLevelUp || gems < levelGemCost}
+                            onClick={() => onLevelUpHero(hero.id, 'gems')}
+                            className="!px-2.5 !py-1 text-[18px]"
+                          >
+                            <span className="inline-flex items-center gap-1.5 tabular-nums whitespace-nowrap"><GameIcon name="levelUp" className="w-5 h-5" />{levelTargetText}<GameIcon name="gem" className="w-5 h-5" />{levelGemCost}</span>
+                          </TactileButton>
+                        </span>
+                        {levelBlockedReason && (
+                          <span className="text-[15px] font-bold leading-tight text-[#FB7185]">{levelBlockedReason}</span>
+                        )}
+                      </span>
                       <TactileButton
                         variant={canStarUp && cash >= starCashCost ? 'gold' : 'gray'}
                         disabled={!canStarUp || cash < starCashCost}
