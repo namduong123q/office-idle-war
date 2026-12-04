@@ -57,7 +57,10 @@ shoulders 0.189, torso 0.288, legs 0.297, arms 0.255 of height).
 Face: long narrow, heavy-lidded half-closed eyes with dark under-eye
 bags, thick grey brows, long pointed nose, downturned mouth, grey
 stubble, large protruding ears. Hair: short grey at sides/back, bald
-under the navy peaked cap with gold badge and dark band.
+under the navy peaked cap with gold badge and dark band. (2026-12-04:
+head textures repainted with deeper under-eye bags and light
+forehead/nasolabial wrinkles for a slightly older, wearier read per
+the standard art; rig and all other parts unchanged.)
 
 ### code-wizard — young programmer
 Teal hooded long coat with glowing code glyphs over a mint hoodie,
@@ -65,15 +68,25 @@ round glasses, curly dark hair, black headphones around the neck, grey
 messenger bag on a diagonal strap. Props: grey laptop with glowing teal
 code screen (left hand, base on the palm, screen upright facing the
 character); the free right hand casts.
-Palette: outline `#06090b`, skin `#e5daca`, hair `#5b5a58`,
-primary `#269398` (teal coat), secondary `#585855` (trousers),
-accent `#269498` (glyph glow).
-Proportions: head:body 1:3.58 (head height 0.280, head width 0.392,
-shoulders 0.235, torso 0.225, legs 0.405, arms 0.278 of height).
+Palette: outline `#06090b`, skin `#e5daca`, hair `#362e28`,
+primary `#269398` (teal coat), secondary `#424240` (trousers),
+accent `#74eae2` (glyph glow).
+Proportions: head:body 1:3.52 (head height 0.284, head width 0.284,
+shoulders 0.208, torso 0.332, legs 0.356, arms 0.358 of height).
 Face: round youthful, large round black glasses, wide eyes, small
 nose, slight closed smile, light stubble. Hair: curly dark, medium
 length under the raised teal hood (hood rests on shoulders from
 behind); black over-ear headphones around the neck.
+(2026-12-04 rebuild: the first CW rig was measured off the dir8
+T-poses and collapsed — front upper-arm 21 vs 73 units, knees at the
+coat hem, a 189-wide head mesh, the laptop floating at head height.
+CW was rebuilt parametrically from the standard 2D art (hood + curly
+hair, round glasses, open teal long coat with separated panels over
+dark trousers, diagonal messenger strap, headphones on the chest,
+laptop tray-carried in the left hand with the screen upright facing
+the character, glowing lid back from behind). All eight facings share
+characterHeight 500 so facing swaps never pop; the left elbow rests
+bent so idle holds the laptop level at the hip.)
 
 ## Renderer — `src/canvas/pixi/mannequin/`
 
