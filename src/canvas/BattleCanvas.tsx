@@ -2120,7 +2120,6 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
       }
       g.fillStyle = accent;
       g.fillRect(0, 150, STAGE_W, 3);
-      g.fillRect(0, FLOOR_TOP - 7, STAGE_W, 3);
       // Floor plane first (props stand on it): gradient + plank seams
       // run unbroken to the bottom frame edge (STAGE_H).
       const floorGrad = g.createLinearGradient(0, FLOOR_TOP, 0, STAGE_H);
@@ -2128,17 +2127,51 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
       floorGrad.addColorStop(1, def?.floorColorB ?? '#2E1F0E');
       g.fillStyle = floorGrad;
       g.fillRect(0, FLOOR_TOP, STAGE_W, STAGE_H - FLOOR_TOP);
-      g.strokeStyle = 'rgba(10,6,2,0.32)';
+      // Accent strip + ink line on the wall/floor boundary (Pixi).
+      g.fillStyle = accent;
+      g.fillRect(0, FLOOR_TOP, STAGE_W, 5);
+      g.strokeStyle = '#09040F';
+      g.lineWidth = 3;
+      g.beginPath(); g.moveTo(0, FLOOR_TOP); g.lineTo(STAGE_W, FLOOR_TOP); g.stroke();
+      // Plank seams: same rhythm as the Pixi backdrop (5 seams,
+      // spacing widening toward the viewer, running to STAGE_H).
+      g.strokeStyle = 'rgba(10,6,2,0.4)';
       g.lineWidth = 2;
-      for (let i = 1; i <= 4; i++) {
-        const tt = i / 5;
-        const y = FLOOR_TOP + (STAGE_H - FLOOR_TOP) * (tt * tt * 0.35 + tt * 0.65);
+      for (let i = 1; i <= 5; i++) {
+        const tt = i / 6;
+        const y = FLOOR_TOP + (STAGE_H - FLOOR_TOP) * (tt * tt * 0.4 + tt * 0.6);
         g.beginPath(); g.moveTo(0, y); g.lineTo(STAGE_W, y); g.stroke();
       }
-      g.strokeStyle = 'rgba(10,6,2,0.13)';
+      g.strokeStyle = 'rgba(10,6,2,0.26)';
       for (let i = 0; i <= 8; i++) {
         const xTop = 60 + i * 105;
         g.beginPath(); g.moveTo(xTop, FLOOR_TOP + 4); g.lineTo(xTop + (i - 4) * 14, STAGE_H); g.stroke();
+      }
+      if (!isArena) {
+        // Enemy lane guides + staff-side wash (Pixi backdrop).
+        g.strokeStyle = 'rgba(255,210,63,0.07)';
+        for (const d of ENEMY_LANES) {
+          const y = floorY(d, FLOOR_BACK_Y, FLOOR_SPAN) + 6;
+          g.beginPath(); g.moveTo(0, y); g.lineTo(STAGE_W, y); g.stroke();
+        }
+        const wash = g.createLinearGradient(440, 0, STAGE_W, 0);
+        wash.addColorStop(0, 'rgba(52,199,89,0)');
+        wash.addColorStop(1, 'rgba(52,199,89,0.08)');
+        g.fillStyle = wash;
+        g.fillRect(440, FLOOR_TOP, STAGE_W - 440, STAGE_H - FLOOR_TOP);
+      }
+      // Warm lamp pools on the floor under the wall sconces (Pixi:
+      // pool centres at FLOOR_TOP + 66, x = 150 / STAGE_W - 150).
+      for (const lx of [150, STAGE_W - 150]) {
+        const pool = g.createRadialGradient(lx, FLOOR_TOP + 66, 4, lx, FLOOR_TOP + 66, 170);
+        pool.addColorStop(0, 'rgba(255,184,77,0.10)');
+        pool.addColorStop(1, 'rgba(255,184,77,0)');
+        g.fillStyle = pool;
+        g.save();
+        g.translate(lx, FLOOR_TOP + 66);
+        g.scale(1, 0.32);
+        g.beginPath(); g.arc(0, 0, 170, 0, Math.PI * 2); g.fill();
+        g.restore();
       }
       // Elliptical contact shadow under a floor object's base.
       const floorShadow = (cx: number, baseY: number, rx: number) => {
@@ -2172,41 +2205,53 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
         g.strokeRect(wx, 52, 124, 96);
         g.beginPath(); g.moveTo(wx + 62, 52); g.lineTo(wx + 62, 148); g.stroke();
       };
-      if (def?.id !== 'vice_director') { drawWindow(88); drawWindow(748); }
-      // 3) Clock + poster + plaque
-      g.fillStyle = '#F8FAFC';
-      g.beginPath(); g.arc(252, 82, 19, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = '#111827'; g.lineWidth = 3; g.stroke();
-      g.beginPath(); g.moveTo(252, 82); g.lineTo(252, 70); g.moveTo(252, 82); g.lineTo(261, 87); g.stroke();
-      g.fillStyle = '#F8FAFC';
-      g.fillRect(694, 58, 40, 56);
-      g.fillStyle = accent;
-      g.fillRect(699, 64, 30, 26);
-      g.fillStyle = '#111827';
-      g.font = 'bold 11px sans-serif';
-      g.textAlign = 'center';
-      g.fillText('Q3!', 714, 82);
-      g.fillStyle = '#E5E7EB';
-      g.fillRect(699, 96, 30, 5); g.fillRect(699, 104, 22, 5);
+      if (isArena) {
+        // Arena wall (Pixi): five tall windows across the wall band.
+        for (let i = 0; i < 5; i++) {
+          const wx = 140 + i * 170;
+          g.fillStyle = '#16283F'; g.fillRect(wx, 60, 110, 130);
+          g.fillStyle = '#1E3A5C'; g.fillRect(wx + 6, 66, 98, 118);
+          g.strokeStyle = '#0B1220'; g.lineWidth = 4;
+          g.beginPath(); g.moveTo(wx + 55, 66); g.lineTo(wx + 55, 184); g.stroke();
+          g.strokeStyle = '#09040F'; g.lineWidth = 3; g.strokeRect(wx, 60, 110, 130);
+        }
+      } else if (def?.id !== 'vice_director') { drawWindow(88); drawWindow(748); }
+      // 3) Clock + poster + plaque (campaign rooms only)
+      if (!isArena) {
+        g.fillStyle = '#F8FAFC';
+        g.beginPath(); g.arc(252, 82, 19, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = '#111827'; g.lineWidth = 3; g.stroke();
+        g.beginPath(); g.moveTo(252, 82); g.lineTo(252, 70); g.moveTo(252, 82); g.lineTo(261, 87); g.stroke();
+        g.fillStyle = '#F8FAFC';
+        g.fillRect(694, 58, 40, 56);
+        g.fillStyle = accent;
+        g.fillRect(699, 64, 30, 26);
+        g.fillStyle = '#111827';
+        g.font = 'bold 11px sans-serif';
+        g.textAlign = 'center';
+        g.fillText('Q3!', 714, 82);
+        g.fillStyle = '#E5E7EB';
+        g.fillRect(699, 96, 30, 5); g.fillRect(699, 104, 22, 5);
+      }
       if (isArena || !def) {
         g.fillStyle = '#FFD23F';
         g.font = 'bold 26px sans-serif';
         const cDef = COUNTRY_BY_ID[country];
-        g.fillText(`${cDef?.flag ?? ''} ${lang === 'vi' ? cDef?.nameVi ?? '' : cDef?.name ?? ''}`, STAGE_W / 2, 84);
+        g.fillText(`${cDef?.flag ?? ''} ${lang === 'vi' ? cDef?.nameVi ?? '' : cDef?.name ?? ''}`, STAGE_W / 2, 52);
       } else {
         g.fillStyle = 'rgba(9,4,15,0.62)';
         g.beginPath();
-        g.roundRect(STAGE_W / 2 - 190, 46, 380, 58, 8);
+        g.roundRect(STAGE_W / 2 - 190, 34, 380, 62, 8);
         g.fill();
         g.strokeStyle = accent;
         g.lineWidth = 3;
         g.stroke();
         g.fillStyle = '#FFD23F';
         g.font = 'bold 27px sans-serif';
-        g.fillText(t(lang, def.nameKey).toUpperCase(), STAGE_W / 2, 74);
+        g.fillText(t(lang, def.nameKey).toUpperCase(), STAGE_W / 2, 66);
         g.fillStyle = '#E9D5FF';
         g.font = 'bold 13.5px sans-serif';
-        g.fillText(`${def.signText} · ${def.subSignText}`, STAGE_W / 2, 95);
+        g.fillText(`${def.signText} · ${def.subSignText}`, STAGE_W / 2, 88);
       }
       // 4) Doors + lamps
       if (!isArena && def) {
@@ -2223,95 +2268,88 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
           g.strokeStyle = accent;
           g.lineWidth = 3;
           g.strokeRect(x, FLOOR_TOP - 118, 52, 118);
+          g.strokeStyle = 'rgba(0,0,0,0.35)';
+          g.lineWidth = 2.5;
+          g.strokeRect(x + 7, FLOOR_TOP - 110, 38, 102);
           floorShadow(x + 26, FLOOR_TOP + 2, 30);
           g.fillStyle = '#FFD23F';
-          g.beginPath(); g.arc(x + 42, FLOOR_TOP - 58, 4, 0, Math.PI * 2); g.fill();
+          g.beginPath(); g.arc(x + 42, FLOOR_TOP - 58, 4.5, 0, Math.PI * 2); g.fill();
           g.font = 'bold 13px sans-serif';
-          g.fillText(label, x + 26, FLOOR_TOP - 126);
+          g.fillText(label, x + 26, FLOOR_TOP - 130);
         };
         drawDoor(10, '◀ IN');
         if (!isFinalRoom) drawDoor(STAGE_W - 62, 'OUT ▶');
+        // Wall lamp sconces (Pixi): bracket + bulb + shade at
+        // x = 150 / STAGE_W - 150, bulb centre FLOOR_TOP - 136.
+        for (const lx of [150, STAGE_W - 150]) {
+          g.fillStyle = '#3A2A17'; g.fillRect(lx - 4, FLOOR_TOP - 128, 8, 26);
+          g.fillStyle = '#FFE9A8';
+          g.beginPath(); g.arc(lx, FLOOR_TOP - 136, 9, 0, Math.PI * 2); g.fill();
+          g.strokeStyle = '#09040F'; g.lineWidth = 2.5; g.stroke();
+          g.fillStyle = '#8A5A2B';
+          g.beginPath();
+          g.moveTo(lx - 14, FLOOR_TOP - 148); g.lineTo(lx + 14, FLOOR_TOP - 148);
+          g.lineTo(lx + 7, FLOOR_TOP - 134); g.lineTo(lx - 7, FLOOR_TOP - 134);
+          g.closePath(); g.fill(); g.stroke();
+        }
       }
       // 5) Per-room identity props: wall props stay in the wall band;
       // floor props stand on the back lane (BACK_LANE_Y) with contact
       // shadows, matching the Pixi backdrop (docs/room-floor-wall.md).
       if (def) {
         const plant = (px: number, s = 1) => {
-          floorShadow(px + 17 * s, BACK_LANE_Y, 22 * s);
+          floorShadow(px + 15 * s, BACK_LANE_Y, 22 * s);
           g.fillStyle = '#7C2D12';
-          g.fillRect(px, BACK_LANE_Y - 30 * s, 34 * s, 30 * s);
-          g.fillStyle = '#16A34A';
-          g.beginPath(); g.arc(px + 17 * s, BACK_LANE_Y - 52 * s, 20 * s, 0, Math.PI * 2); g.fill();
+          g.fillRect(px, BACK_LANE_Y - 26 * s, 30 * s, 26 * s);
           g.fillStyle = '#22C55E';
-          g.beginPath(); g.arc(px + 4 * s, BACK_LANE_Y - 40 * s, 13 * s, 0, Math.PI * 2); g.fill();
-          g.beginPath(); g.arc(px + 30 * s, BACK_LANE_Y - 42 * s, 12 * s, 0, Math.PI * 2); g.fill();
+          g.beginPath(); g.arc(px + 15 * s, BACK_LANE_Y - 44 * s, 17 * s, 0, Math.PI * 2); g.fill();
+          g.beginPath(); g.arc(px + 2 * s, BACK_LANE_Y - 34 * s, 11 * s, 0, Math.PI * 2); g.fill();
+          g.fillStyle = '#16A34A';
+          g.beginPath(); g.arc(px + 28 * s, BACK_LANE_Y - 36 * s, 10 * s, 0, Math.PI * 2); g.fill();
         };
         if (def.id === 'security') {
-          for (let i = 0; i < 4; i++) {
-            const mx = 104 + i * 192;
-            g.fillStyle = '#0B1220'; g.fillRect(mx, 108, 160, 88);
-            g.fillStyle = '#14532D'; g.fillRect(mx + 7, 115, 146, 74);
+          // Three wall monitors 108-164 with mounts (Pixi geometry).
+          for (let i = 0; i < 3; i++) {
+            const mx = 120 + i * 92;
+            g.fillStyle = '#334155'; g.fillRect(mx + 26, 100, 28, 5); g.fillRect(mx + 36, 104, 8, 5);
+            g.fillStyle = '#0B1220'; g.fillRect(mx, 108, 80, 56);
+            g.fillStyle = i === 1 ? '#7F1D1D' : '#14532D'; g.fillRect(mx + 5, 113, 70, 46);
             g.strokeStyle = 'rgba(74,222,128,0.75)'; g.lineWidth = 2.5;
             g.beginPath();
-            g.moveTo(mx + 12, 152 + ((i * 13) % 17));
-            g.lineTo(mx + 80, 140 + ((i * 7) % 13));
-            g.lineTo(mx + 148, 156 - ((i * 11) % 15));
+            g.moveTo(mx + 8, 140); g.lineTo(mx + 72, 132);
             g.stroke();
             g.fillStyle = '#E2E8F0';
-            g.font = 'bold 12px sans-serif';
-            g.fillText(`CAM ${i + 1}`, mx + 30, 130);
-            // Wall mount: bracket plate + arm above each monitor frame.
-            g.fillStyle = '#334155'; g.fillRect(mx + 66, 98, 28, 6); g.fillRect(mx + 76, 104, 8, 6);
+            g.font = 'bold 10px sans-serif';
+            g.fillText(`CAM ${i + 1}`, mx + 22, 124);
           }
-          // Barrier arm + badge reader (floor, back lane)
-          floorShadow(74, BACK_LANE_Y, 16);
-          g.fillStyle = '#1F2937'; g.fillRect(66, BACK_LANE_Y - 46, 16, 46);
-          g.save();
-          g.translate(74, BACK_LANE_Y - 44);
-          g.rotate(-0.32);
-          for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? '#F8FAFC' : '#DC2626'; g.fillRect(i * 26, -5, 26, 10); }
-          g.restore();
-          floorShadow(233, BACK_LANE_Y, 14);
-          g.fillStyle = '#0F172A'; g.fillRect(226, BACK_LANE_Y - 58, 14, 58);
-          g.fillStyle = '#4ADE80'; g.fillRect(229, BACK_LANE_Y - 52, 8, 8);
-          plant(856);
+          // Control desk on the floor back lane (Pixi: base 262).
+          floorShadow(97, BACK_LANE_Y, 34);
+          g.fillStyle = '#334155';
+          g.fillRect(70, BACK_LANE_Y - 34, 54, 10);
+          g.fillRect(92, BACK_LANE_Y - 24, 8, 24);
         } else if (def.id === 'reception') {
-          floorShadow(480, BACK_LANE_Y, 240);
-          g.fillStyle = '#5B3A1E'; g.fillRect(252, BACK_LANE_Y - 66, 456, 66);
-          g.fillStyle = '#7C4A24'; g.fillRect(240, BACK_LANE_Y - 78, 480, 14);
-          g.fillStyle = '#3B2A17'; g.fillRect(252, BACK_LANE_Y - 20, 456, 6);
-          g.fillStyle = '#FFD23F'; g.beginPath(); g.arc(480, BACK_LANE_Y - 86, 9, Math.PI, 0); g.fill();
-          g.fillStyle = '#F8FAFC'; g.fillRect(430, BACK_LANE_Y - 92, 34, 12);
-          // Queue rope posts + sagging rope
-          for (const px of [300, 640]) {
-            floorShadow(px + 3.5, BACK_LANE_Y, 10);
-            g.fillStyle = '#B45309'; g.fillRect(px, BACK_LANE_Y - 44, 7, 44);
-            g.beginPath(); g.arc(px + 3.5, BACK_LANE_Y - 46, 6, 0, Math.PI * 2); g.fill();
-          }
-          g.strokeStyle = '#B91C1C'; g.lineWidth = 5;
-          g.beginPath(); g.moveTo(307, BACK_LANE_Y - 44); g.quadraticCurveTo(480, BACK_LANE_Y - 22, 647, BACK_LANE_Y - 44); g.stroke();
-          // Ticket machine + plants
-          floorShadow(162, BACK_LANE_Y, 26);
-          g.fillStyle = '#1F2937'; g.fillRect(140, BACK_LANE_Y - 84, 44, 84);
-          g.fillStyle = '#38BDF8'; g.fillRect(148, BACK_LANE_Y - 76, 28, 20);
-          g.fillStyle = '#F8FAFC'; g.fillRect(152, BACK_LANE_Y - 44, 20, 14);
-          plant(120); plant(820);
+          // Counter on the back lane (Pixi): body 300-660, slab top
+          // 200, bell resting on the slab.
+          floorShadow(480, BACK_LANE_Y, 190);
+          g.fillStyle = '#5B3A1E'; g.fillRect(300, BACK_LANE_Y - 52, 360, 52);
+          g.fillStyle = '#7C4A24'; g.fillRect(290, BACK_LANE_Y - 62, 380, 12);
+          g.fillStyle = '#FFD23F'; g.beginPath(); g.arc(480, BACK_LANE_Y - 62, 8, Math.PI, 0); g.fill();
+          plant(120); plant(800);
         } else if (def.id === 'accounting') {
-          for (const sx of [96, 700]) {
-            floorShadow(sx + 82, BACK_LANE_Y, 86);
-            g.fillStyle = '#3B2A17'; g.fillRect(sx, BACK_LANE_Y - 126, 164, 126);
-            for (let r2 = 0; r2 < 4; r2++) {
-              g.fillStyle = '#241708'; g.fillRect(sx + 6, BACK_LANE_Y - 118 + r2 * 30, 152, 24);
+          for (const sx of [110, 690]) {
+            floorShadow(sx + 80, BACK_LANE_Y, 86);
+            g.fillStyle = '#3B2A17'; g.fillRect(sx, BACK_LANE_Y - 118, 160, 118);
+            for (let r2 = 0; r2 < 3; r2++) {
               for (let b = 0; b < 4; b++) {
                 g.fillStyle = ['#B45309', '#1D4ED8', '#047857', '#B91C1C'][(r2 + b) % 4];
-                g.fillRect(sx + 10 + b * 38, BACK_LANE_Y - 115 + r2 * 30, 30, 19);
+                g.fillRect(sx + 8 + b * 38, BACK_LANE_Y - 110 + r2 * 38, 28, 30);
               }
             }
           }
-          // Abacus (wall) + safe + coin stacks (floor, back lane)
-          g.strokeStyle = '#D6A94A'; g.lineWidth = 5; g.strokeRect(428, 118, 104, 72);
+          // Abacus (wall, Pixi frame) + safe + coin stacks (floor)
+          g.strokeStyle = '#D6A94A'; g.lineWidth = 4; g.strokeRect(440, 116, 80, 60);
           g.fillStyle = '#FDE68A';
-          for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(446 + i * 14, 140 + (i % 2) * 24, 6, 0, Math.PI * 2); g.fill(); }
+          for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(456 + i * 12, 136 + (i % 2) * 18, 5, 0, Math.PI * 2); g.fill(); }
           floorShadow(837, BACK_LANE_Y, 34);
           g.fillStyle = '#1F2937'; g.fillRect(806, BACK_LANE_Y - 62, 62, 62);
           g.strokeStyle = '#9CA3AF'; g.lineWidth = 3; g.strokeRect(812, BACK_LANE_Y - 56, 50, 50);
@@ -2319,20 +2357,20 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
           g.fillStyle = '#FFD23F';
           for (const cx2 of [150, 168, 186]) { g.beginPath(); g.ellipse(cx2, BACK_LANE_Y - 4, 10, 4, 0, 0, Math.PI * 2); g.fill(); }
         } else if (def.id === 'hr') {
-          g.fillStyle = '#8A5A2B'; g.fillRect(300, 100, 360, 116);
-          g.strokeStyle = '#5B3A1E'; g.lineWidth = 4; g.strokeRect(300, 100, 360, 116);
+          g.fillStyle = '#8A5A2B'; g.fillRect(320, 104, 320, 104);
+          g.strokeStyle = '#5B3A1E'; g.lineWidth = 4; g.strokeRect(320, 104, 320, 104);
           const noteCols = ['#FDE68A', '#FBCFE8', '#BFDBFE', '#BBF7D0'];
-          for (let i = 0; i < 10; i++) {
+          for (let i = 0; i < 8; i++) {
             g.fillStyle = noteCols[i % 4];
-            g.fillRect(314 + (i % 5) * 68, 112 + Math.floor(i / 5) * 52, 54, 42);
+            g.fillRect(332 + (i % 4) * 76, 114 + Math.floor(i / 4) * 48, 56, 38);
             g.fillStyle = '#B91C1C';
-            g.beginPath(); g.arc(341 + (i % 5) * 68, 117 + Math.floor(i / 5) * 52, 3.5, 0, Math.PI * 2); g.fill();
+            g.beginPath(); g.arc(360 + (i % 4) * 76, 119 + Math.floor(i / 4) * 48, 3.5, 0, Math.PI * 2); g.fill();
           }
-          // Water cooler (floor, back lane) + employee-of-month frame + plant
-          floorShadow(145, BACK_LANE_Y, 26);
-          g.fillStyle = '#38BDF8'; g.fillRect(128, BACK_LANE_Y - 92, 34, 48);
-          g.fillStyle = '#E2E8F0'; g.fillRect(122, BACK_LANE_Y - 46, 46, 46);
-          g.fillStyle = '#0EA5E9'; g.fillRect(140, BACK_LANE_Y - 36, 8, 8);
+          // Water cooler (floor, back lane, Pixi geometry) + frame + plant
+          floorShadow(131, BACK_LANE_Y, 22);
+          g.fillStyle = '#38BDF8'; g.fillRect(118, BACK_LANE_Y - 66, 26, 40);
+          g.fillStyle = '#E2E8F0'; g.fillRect(114, BACK_LANE_Y - 28, 34, 28);
+          g.fillStyle = '#0EA5E9'; g.fillRect(127, BACK_LANE_Y - 18, 8, 8);
           g.fillStyle = '#3B2A17'; g.fillRect(776, 104, 84, 104);
           g.fillStyle = '#FDE68A'; g.fillRect(784, 112, 68, 62);
           g.fillStyle = '#B45309';
@@ -2340,32 +2378,29 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
           g.fillRect(800, 156, 36, 16);
           plant(716);
         } else if (def.id === 'sales') {
-          g.fillStyle = '#F8FAFC'; g.fillRect(330, 98, 300, 112);
-          g.strokeStyle = '#94A3B8'; g.lineWidth = 4; g.strokeRect(330, 98, 300, 112);
-          g.strokeStyle = '#16A34A'; g.lineWidth = 6;
-          g.beginPath(); g.moveTo(350, 192); g.lineTo(430, 158); g.lineTo(500, 170); g.lineTo(606, 116); g.stroke();
+          g.fillStyle = '#F8FAFC'; g.fillRect(360, 100, 240, 96);
+          g.strokeStyle = '#94A3B8'; g.lineWidth = 4; g.strokeRect(360, 100, 240, 96);
+          g.strokeStyle = '#16A34A'; g.lineWidth = 5;
+          g.beginPath(); g.moveTo(376, 178); g.lineTo(440, 150); g.lineTo(500, 160); g.lineTo(580, 112); g.stroke();
           g.fillStyle = '#16A34A';
-          g.beginPath(); g.moveTo(606, 116); g.lineTo(588, 118); g.lineTo(600, 132); g.closePath(); g.fill();
+          g.beginPath(); g.moveTo(580, 112); g.lineTo(562, 114); g.lineTo(574, 128); g.closePath(); g.fill();
           g.strokeStyle = '#CBD5E1'; g.lineWidth = 2;
-          for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(350, 130 + i * 24); g.lineTo(610, 130 + i * 24); g.stroke(); }
-          for (const dx of [116, 240, 664, 788]) {
-            floorShadow(dx + 48, BACK_LANE_Y, 52);
-            g.fillStyle = '#4A2C14'; g.fillRect(dx, BACK_LANE_Y - 34, 96, 34);
-            g.fillStyle = '#6B4220'; g.fillRect(dx - 4, BACK_LANE_Y - 40, 104, 8);
-            g.fillStyle = '#111827'; g.fillRect(dx + 30, BACK_LANE_Y - 58, 36, 18);
-            g.fillStyle = '#FACC15'; g.beginPath(); g.arc(dx + 48, BACK_LANE_Y - 49, 4.5, 0, Math.PI * 2); g.fill();
-            g.fillStyle = '#DC2626'; g.fillRect(dx + 72, BACK_LANE_Y - 52, 14, 10);
+          for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(376, 124 + i * 20); g.lineTo(584, 124 + i * 20); g.stroke(); }
+          for (const dx of [130, 250, 660]) {
+            floorShadow(dx + 42, BACK_LANE_Y, 48);
+            g.fillStyle = '#4A2C14'; g.fillRect(dx, BACK_LANE_Y - 30, 84, 30);
+            g.fillStyle = '#111827'; g.fillRect(dx + 26, BACK_LANE_Y - 44, 30, 16);
+            g.fillStyle = '#FACC15'; g.beginPath(); g.arc(dx + 41, BACK_LANE_Y - 36, 4, 0, Math.PI * 2); g.fill();
           }
         } else if (def.id === 'it') {
-          for (const rx of [104, 742]) {
-            floorShadow(rx + 59, BACK_LANE_Y, 62);
-            g.fillStyle = '#0B1220'; g.fillRect(rx, BACK_LANE_Y - 130, 118, 130);
-            for (let r2 = 0; r2 < 6; r2++) {
-              g.fillStyle = '#1E293B'; g.fillRect(rx + 8, BACK_LANE_Y - 122 + r2 * 21, 102, 16);
+          for (const rx of [120, 730]) {
+            floorShadow(rx + 55, BACK_LANE_Y, 60);
+            g.fillStyle = '#0B1220'; g.fillRect(rx, BACK_LANE_Y - 122, 110, 122);
+            for (let r2 = 0; r2 < 5; r2++) {
+              g.fillStyle = '#1E293B'; g.fillRect(rx + 8, BACK_LANE_Y - 114 + r2 * 23, 94, 17);
               g.fillStyle = '#4ADE80';
-              g.beginPath(); g.arc(rx + 19, BACK_LANE_Y - 114 + r2 * 21, 3.6, 0, Math.PI * 2); g.fill();
-              g.fillStyle = '#38BDF8'; g.fillRect(rx + 32, BACK_LANE_Y - 117 + r2 * 21, 52, 4);
-              g.fillStyle = '#F59E0B'; g.fillRect(rx + 90, BACK_LANE_Y - 117 + r2 * 21, 12, 4);
+              g.beginPath(); g.arc(rx + 18, BACK_LANE_Y - 106 + r2 * 23, 3.6, 0, Math.PI * 2); g.fill();
+              g.fillStyle = '#38BDF8'; g.fillRect(rx + 30, BACK_LANE_Y - 109 + r2 * 23, 44, 4);
             }
           }
           // Sticky-note wall + cable bundle on the floor + plant
@@ -2381,12 +2416,12 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
           const cols = ['#F472B6', '#38BDF8', '#FACC15'];
           const words = ['SALE!', 'WOW', 'NEW'];
           for (let i = 0; i < 3; i++) {
-            const px = 128 + i * 252;
-            g.fillStyle = '#F8FAFC'; g.fillRect(px, 98, 176, 118);
-            g.fillStyle = cols[i]; g.fillRect(px + 12, 110, 152, 70);
-            g.fillStyle = '#111827'; g.font = 'bold 26px sans-serif';
-            g.fillText(words[i], px + 88, 156);
-            g.fillStyle = '#E5E7EB'; g.fillRect(px + 12, 190, 152, 8); g.fillRect(px + 12, 202, 104, 8);
+            const px = 150 + i * 240;
+            g.fillStyle = '#F8FAFC'; g.fillRect(px, 102, 150, 104);
+            g.fillStyle = cols[i]; g.fillRect(px + 10, 112, 130, 62);
+            g.fillStyle = '#111827'; g.font = 'bold 21px sans-serif';
+            g.fillText(words[i], px + 75, 150);
+            g.fillStyle = '#E5E7EB'; g.fillRect(px + 10, 182, 130, 8); g.fillRect(px + 10, 194, 90, 8);
           }
           // Ring light (floor, back lane) + plant
           floorShadow(872, BACK_LANE_Y, 20);
@@ -2395,35 +2430,58 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
           g.fillStyle = '#1F2937'; g.fillRect(868, BACK_LANE_Y - 58, 8, 58);
           plant(84);
         } else if (def.id === 'vice_director') {
-          g.fillStyle = '#16283F'; g.fillRect(316, 50, 328, 152);
-          g.fillStyle = '#1E3A5C'; g.fillRect(324, 58, 312, 136);
+          g.fillStyle = '#16283F'; g.fillRect(330, 56, 300, 140);
+          g.fillStyle = '#1E3A5C'; g.fillRect(338, 64, 284, 124);
           g.fillStyle = '#FDE68A';
           g.beginPath(); g.arc(576, 86, 11, 0, Math.PI * 2); g.fill();
           g.fillStyle = '#0A1626';
           const hh2 = [52, 74, 40, 84, 60, 70, 46];
-          hh2.forEach((hh, i) => g.fillRect(330 + i * 44, 194 - hh, 38, hh));
-          g.strokeStyle = '#0B1220'; g.lineWidth = 7;
-          g.beginPath(); g.moveTo(480, 50); g.lineTo(480, 202); g.stroke();
-          g.strokeRect(316, 50, 328, 152);
-          for (const tx of [120, 752]) {
-            g.fillStyle = '#3B2A17'; g.fillRect(tx, 142, 96, 10); g.fillRect(tx, 192, 96, 10);
+          hh2.forEach((hh, i) => g.fillRect(344 + i * 40, 188 - hh, 34, hh));
+          g.strokeStyle = '#0B1220'; g.lineWidth = 6;
+          g.beginPath(); g.moveTo(480, 56); g.lineTo(480, 196); g.stroke();
+          g.strokeRect(330, 56, 300, 140);
+          // Trophy shelves (Pixi): boards at 150/196 with brackets
+          // under each; crowns rest on the boards.
+          const drawCrown = (cx: number, boardTop: number, s: number) => {
+            const cy = boardTop - s * 0.5;
             g.fillStyle = '#FFD23F';
-            for (const [gx, gy] of [[tx + 26, 142], [tx + 66, 142], [tx + 46, 192]] as const) {
-              g.beginPath(); g.arc(gx, gy - 12, 10, Math.PI, 0); g.fill();
-              g.fillRect(gx - 3, gy - 12, 6, 12);
-            }
+            g.beginPath();
+            g.moveTo(cx - s, cy + s * 0.5);
+            g.lineTo(cx - s, cy - s * 0.3);
+            g.lineTo(cx - s * 0.45, cy + s * 0.05);
+            g.lineTo(cx, cy - s * 0.62);
+            g.lineTo(cx + s * 0.45, cy + s * 0.05);
+            g.lineTo(cx + s, cy - s * 0.3);
+            g.lineTo(cx + s, cy + s * 0.5);
+            g.closePath(); g.fill();
+            g.strokeStyle = '#09040F'; g.lineWidth = 2.5; g.stroke();
+            g.fillStyle = '#E5483C';
+            g.beginPath(); g.arc(cx, cy + s * 0.18, s * 0.14, 0, Math.PI * 2); g.fill();
+          };
+          for (const tx of [130, 760]) {
+            g.fillStyle = '#3B2A17';
+            g.fillRect(tx, 150, 90, 10); g.fillRect(tx, 196, 90, 10);
+            g.fillRect(tx + 8, 160, 6, 8); g.fillRect(tx + 76, 160, 6, 8);
+            g.fillRect(tx + 8, 206, 6, 8); g.fillRect(tx + 76, 206, 6, 8);
+            drawCrown(tx + 24, 150, 11);
+            drawCrown(tx + 62, 196, 11);
           }
           plant(700);
           // Boss desk (the inspectors' target): base on the mid lane
-          // (BASELINE_Y), crown resting on the desktop slab.
+          // (BASELINE_Y); crown + coins rest on the slab top (264).
           floorShadow(DESK_X, BASELINE_Y, 84);
           g.fillStyle = '#4A2C14';
           g.fillRect(DESK_X - 72, BASELINE_Y - 82, 144, 82);
           g.fillStyle = '#6B4220';
           g.fillRect(DESK_X - 80, BASELINE_Y - 94, 160, 16);
+          g.strokeStyle = 'rgba(0,0,0,0.3)'; g.lineWidth = 3;
+          g.strokeRect(DESK_X - 56, BASELINE_Y - 66, 112, 44);
+          drawCrown(DESK_X, BASELINE_Y - 94, 20);
           g.fillStyle = '#FFD23F';
-          g.font = 'bold 28px sans-serif';
-          g.fillText('👑', DESK_X, BASELINE_Y - 92);
+          for (const [dx, dy] of [[-46, -101], [-30, -101], [34, -101], [50, -101], [-38, -108]] as const) {
+            g.beginPath(); g.arc(DESK_X + dx, BASELINE_Y + dy, 7, 0, Math.PI * 2); g.fill();
+            g.strokeStyle = '#09040F'; g.lineWidth = 2; g.stroke();
+          }
         }
       }
       // 6) Floor decals + edge props over the floor plane (painted
@@ -2444,8 +2502,8 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
         g.closePath(); g.fill();
       }
       if (def?.id === 'vice_director') {
-        g.fillStyle = 'rgba(185,28,28,0.42)';
-        g.fillRect(420, FLOOR_TOP + 40, 540, 30);
+        g.fillStyle = 'rgba(185,28,28,0.4)';
+        g.fillRect(430, FLOOR_TOP + 40, 530, 26);
       }
       // Scattered paper scraps (deterministic)
       g.fillStyle = 'rgba(248,250,252,0.5)';
@@ -2550,6 +2608,15 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
           ctx.strokeRect(SHREDDER_LINE_X - 13, BACK_LANE_Y - 20, 26, 20);
           ctx.fillStyle = '#09040F';
           ctx.fillRect(SHREDDER_LINE_X - 8, BACK_LANE_Y - 15, 16, 3.5);
+          // Paper sheet feeding into the bin (Pixi shredder detail).
+          ctx.fillStyle = '#F8FAFC';
+          ctx.beginPath();
+          ctx.moveTo(SHREDDER_LINE_X - 6, BACK_LANE_Y - 20);
+          ctx.lineTo(SHREDDER_LINE_X - 4, BACK_LANE_Y - 27);
+          ctx.lineTo(SHREDDER_LINE_X + 4, BACK_LANE_Y - 27);
+          ctx.lineTo(SHREDDER_LINE_X + 6, BACK_LANE_Y - 20);
+          ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = '#09040F'; ctx.lineWidth = 2; ctx.stroke();
         }
       }
       ctx.restore();
