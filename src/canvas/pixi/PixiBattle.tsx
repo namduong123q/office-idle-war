@@ -1743,6 +1743,7 @@ export const PixiBattle: React.FC<PixiBattleProps> = ({
     const slotNumPool: BattleTextHandle[] = [];
     const projPool: { main: Sprite; trail: Sprite[] }[] = [];
     let progressKey = '';
+    let shadowsHeld = 0;
     let bannerText: BattleTextHandle | null = null;
     let letterboxT = 0;
     let frameDt = 0.016;
@@ -1870,36 +1871,43 @@ export const PixiBattle: React.FC<PixiBattleProps> = ({
         isBoss: u.isBoss,
       });
       uv.view.update(frameDt, time);
+      // Body gate: shadow/ring/bubble/bars wait until the view has
+      // a body on stage (sprite, mannequin mesh or placeholder) —
+      // no orphan ellipse while textures load.
+      const bodyReady = uv.view.bodyReady;
+      if (!bodyReady) shadowsHeld++;
 
       // Contact shadow by depth lane: near lanes cast a darker,
       // tighter shadow; far lanes a lighter, wider one (soft double
       // ellipse = cheap blur). Flying = smaller/fainter.
       const sg = uv.shadow;
       sg.clear();
-      const laneK = flying ? 0.3 : 0.55 + u.depth * 0.45;
-      const shRx = h * (flying ? 0.2 : 0.24 + u.depth * 0.07);
-      sg.ellipse(0, 5, shRx * 1.35, h * 0.095).fill({ color: 0x05020a, alpha: 0.16 * laneK });
-      sg.ellipse(0, 4, shRx, h * 0.07).fill({ color: 0x05020a, alpha: (flying ? 0.3 : 0.52) * laneK });
-      if (u.isElite) {
-        sg.ellipse(0, 2, 30, 8).stroke({ color: 0xffd23f, width: 3, cap: 'round' });
+      if (bodyReady) {
+        const laneK = flying ? 0.3 : 0.55 + u.depth * 0.45;
+        const shRx = h * (flying ? 0.2 : 0.24 + u.depth * 0.07);
+        sg.ellipse(0, 5, shRx * 1.35, h * 0.095).fill({ color: 0x05020a, alpha: 0.16 * laneK });
+        sg.ellipse(0, 4, shRx, h * 0.07).fill({ color: 0x05020a, alpha: (flying ? 0.3 : 0.52) * laneK });
+        if (u.isElite) {
+          sg.ellipse(0, 2, 30, 8).stroke({ color: 0xffd23f, width: 3, cap: 'round' });
+        }
       }
 
       // Caster ring + mana-ready glow.
       const cg = uv.casterRing;
       cg.clear();
-      if (casting && alive(u)) {
+      if (bodyReady && casting && alive(u)) {
         const sig = hexToNumber(u.heroId ? heroSig(u) : '#FB7185');
         const pulse = 0.75 + Math.sin(time * 18) * 0.2;
         cg.ellipse(0, 4, h * 0.42, h * 0.11).stroke({ color: sig, width: 3.5, alpha: pulse, cap: 'round' });
         cg.ellipse(0, 4, h * 0.52, h * 0.14).stroke({ color: sig, width: 3, alpha: 0.35, cap: 'round' });
-      } else if (u.heroId && alive(u) && u.mana >= 92 && u.mana < 100) {
+      } else if (bodyReady && u.heroId && alive(u) && u.mana >= 92 && u.mana < 100) {
         cg.ellipse(0, 3, 30, 9).stroke({ color: 0xfde68a, width: 2.5, alpha: 0.35 + Math.sin(time * 10) * 0.15, cap: 'round' });
       }
 
       // Shield bubble (smooth circle, ripple on hit).
       const bg = uv.bubble;
       bg.clear();
-      if (alive(u) && u.shield > 0 && time < u.shieldUntil) {
+      if (bodyReady && alive(u) && u.shield > 0 && time < u.shieldUntil) {
         const ripple = time < u.shieldRippleUntil ? (u.shieldRippleUntil - time) / 0.18 : 0;
         const r = h * 0.62 * (1 + ripple * 0.06);
         const cy = (flying ? -88 : 0) - h * 0.5;
@@ -1911,7 +1919,7 @@ export const PixiBattle: React.FC<PixiBattleProps> = ({
       // Stun stars orbiting the head.
       const headY = (flying ? -88 : 0) - h - 2;
       uv.stars.forEach((s, i) => {
-        if (!(stunned && alive(u))) {
+        if (!(bodyReady && stunned && alive(u))) {
           s.visible = false;
           return;
         }
@@ -1929,7 +1937,7 @@ export const PixiBattle: React.FC<PixiBattleProps> = ({
       // outline (chuẩn nét).
       const showHp = alive(u) && (u.hp < u.maxHp || u.isBoss || u.shield > 0 || u.hpGhost > u.hp);
       const showMana = alive(u) && Boolean(u.heroId) && (showHp || u.mana >= 100);
-      const showBars = showHp || showMana || (alive(u) && u.stacks > 0);
+      const showBars = bodyReady && (showHp || showMana || (alive(u) && u.stacks > 0));
       const bw = Math.round(h * 0.36);
       const lift = barLifts.get(u.uid) ?? 0;
       const topY = (flying ? -88 : 0) - h - 10 - lift;
@@ -2365,6 +2373,7 @@ export const PixiBattle: React.FC<PixiBattleProps> = ({
               pages: atlasFrameCount(),
               pendingTex: isAtlasLoaded() ? 0 : 1,
               units: st.units.length,
+              shadowsHeld,
               particles: st.vfx.particles.length,
               room: effRoom,
               time: Math.round(st.time * 10) / 10,

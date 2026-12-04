@@ -53,6 +53,11 @@ export interface CharacterViewState {
 export interface CharacterView {
   /** Origin is the actor's feet point on the floor. */
   container: Container;
+  /** True once a body (sprite, mannequin mesh or vector placeholder)
+   *  is actually on stage. Stages must not draw the contact shadow,
+   *  bars or caster ring before this flips — a shadow with no body
+   *  reads as an orphan ellipse on the floor. */
+  readonly bodyReady: boolean;
   setState(s: CharacterViewState): void;
   update(dt: number, time: number): void;
   destroy(): void;
@@ -165,6 +170,16 @@ function drawPlaceholderEnemy(
 // SpriteCharacterView
 // ---------------------------------------------------------------------------
 
+const DEFAULT_APPEARANCE: HeroAppearance = {
+  skin: '#F3C09A',
+  hair: '#2A1842',
+  hairStyle: 'short',
+  shirt: '#38BDF8',
+  pants: '#1B142E',
+  chair: '#334155',
+  deskItem: 'inkwell',
+};
+
 export class SpriteCharacterView implements CharacterView {
   container = new Container();
   private body = new Container();
@@ -172,6 +187,15 @@ export class SpriteCharacterView implements CharacterView {
   private flashSprite: Sprite | null = null;
   private placeholder = new Graphics();
   private placeholderKey = '';
+  private placeholderDrawn = false;
+  private spriteReady = false;
+
+  get bodyReady(): boolean {
+    return (
+      (this.spriteReady && this.sprite !== null && this.sprite.visible) ||
+      (this.placeholder.visible && this.placeholderDrawn)
+    );
+  }
   private pill = new Container();
   private pillBg = new Graphics();
   private pillText: BitmapText | null = null;
@@ -216,6 +240,8 @@ export class SpriteCharacterView implements CharacterView {
       if (this.flashSprite) this.flashSprite.texture = tex;
     }
     this.placeholder.visible = false;
+    this.sprite.visible = true;
+    this.spriteReady = true;
     this.layoutSprite();
   }
 
@@ -233,18 +259,24 @@ export class SpriteCharacterView implements CharacterView {
     const key = st.isEnemy
       ? `e|${st.suitColor}|${st.accentColor}|${st.isElite}|${st.isBoss}`
       : `s|${JSON.stringify(st.appearance ?? {})}|${st.role ?? ''}`;
-    if (key === this.placeholderKey) return;
-    this.placeholderKey = key;
-    const g = this.placeholder;
-    g.clear();
-    if (st.isEnemy) {
-      drawPlaceholderEnemy(g, st.suitColor, st.accentColor, !!st.isElite, !!st.isBoss);
-    } else if (st.appearance) {
-      drawPlaceholderStaff(g, st.appearance, st.role);
+    if (key !== this.placeholderKey) {
+      this.placeholderKey = key;
+      const g = this.placeholder;
+      g.clear();
+      // Always draw a body: actors without appearance data (pets,
+      // unmapped heroes) still get the vector placeholder, so the
+      // stage never shows a contact shadow with nothing above it.
+      if (st.isEnemy) {
+        drawPlaceholderEnemy(g, st.suitColor, st.accentColor, !!st.isElite, !!st.isBoss);
+      } else {
+        drawPlaceholderStaff(g, st.appearance ?? DEFAULT_APPEARANCE, st.role);
+      }
+      this.placeholderDrawn = true;
     }
-    // Placeholder art is ~110px tall; scale to requested height.
+    // Placeholder art is ~110px tall; scale (and flip) to the
+    // requested height every frame — height changes on cast.
     const k = st.heightPx / 110;
-    g.scale.set(k, k);
+    this.placeholder.scale.set(st.flip ? -k : k, k);
   }
 
   setState(s: CharacterViewState): void {
@@ -267,6 +299,8 @@ export class SpriteCharacterView implements CharacterView {
       }
     } else if (!s.textureName) {
       this.placeholder.visible = true;
+      if (this.sprite) this.sprite.visible = false;
+      if (this.flashSprite) this.flashSprite.visible = false;
     }
     this.refreshPlaceholder();
     if (this.sprite) this.layoutSprite();

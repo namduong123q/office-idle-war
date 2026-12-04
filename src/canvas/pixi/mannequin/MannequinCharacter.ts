@@ -243,6 +243,12 @@ export class MannequinCharacter {
     return this.dirs.size > 0 && [...this.dirs.values()].every((d) => d.ready);
   }
 
+  /** True once at least one direction set is built and drawable —
+   *  the stage swaps the loading fallback out at this point. */
+  get bodyVisible(): boolean {
+    return this.dirs.size > 0;
+  }
+
   private async loadAll(): Promise<void> {
     await Promise.all(DIRECTIONS.map(async ({ facing }) => {
       const res = await fetch(`${this.baseUrl}/${this.slug}/${facing}/rig.json`);

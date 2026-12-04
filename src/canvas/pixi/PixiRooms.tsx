@@ -92,6 +92,9 @@ class PixiRoomsScene {
   private lastW = 0;
   private lastH = 0;
   private frames = 0;
+  /** Frames where a contact shadow was held back because the
+   *  actor's body had not loaded yet (orphan-shadow guard). */
+  private shadowsHeld = 0;
   destroyed = false;
 
   constructor(app: Application, props: PixiRoomsProps, getState: () => GameState) {
@@ -406,15 +409,21 @@ class PixiRoomsScene {
         view.setState(vs);
         view.update(dt, time);
 
-        this.drawContactShadow(sx, feetY, 33);
-        if (vs.isSpecialty && !s.knockedOut) {
-          starSpots.push({ x: sx, y: feetY - heightPx - 16 });
+        // Shadow/bars/ring only once a body is on stage — never an
+        // orphan ellipse while textures are still loading.
+        if (view.bodyReady) {
+          this.drawContactShadow(sx, feetY, 33);
+          if (vs.isSpecialty && !s.knockedOut) {
+            starSpots.push({ x: sx, y: feetY - heightPx - 16 });
+          }
+          if (casting) {
+            this.fxG.ellipse(sx, feetY + 3, 46, 12)
+              .stroke({ width: 3, color: 0xffd23f, alpha: 0.8 + Math.sin(time * 18) * 0.15 });
+          }
+          this.drawBars(sx, feetY, heightPx, vs.hpRatio, vs.manaRatio, s.stacks);
+        } else {
+          this.shadowsHeld++;
         }
-        if (casting) {
-          this.fxG.ellipse(sx, feetY + 3, 46, 12)
-            .stroke({ width: 3, color: 0xffd23f, alpha: 0.8 + Math.sin(time * 18) * 0.15 });
-        }
-        this.drawBars(sx, feetY, heightPx, vs.hpRatio, vs.manaRatio, s.stacks);
 
         hitboxes.push({
           kind: 'staff',
@@ -473,12 +482,16 @@ class PixiRoomsScene {
         view.setState(vs);
         view.update(dt, time);
 
-        this.drawContactShadow(ex, feetY, h * 0.3);
-        if (e.isElite) {
-          this.fxG.ellipse(ex, feetY - h / 2, h * 0.34, h * 0.52)
-            .stroke({ width: 2, color: 0xffd23f });
+        if (view.bodyReady) {
+          this.drawContactShadow(ex, feetY, h * 0.3);
+          if (e.isElite) {
+            this.fxG.ellipse(ex, feetY - h / 2, h * 0.34, h * 0.52)
+              .stroke({ width: 2, color: 0xffd23f });
+          }
+          this.drawBars(ex, feetY, h, vs.hpRatio, 0, 0);
+        } else {
+          this.shadowsHeld++;
         }
-        this.drawBars(ex, feetY, h, vs.hpRatio, 0, 0);
       }
 
       // Projectiles in this room
@@ -526,7 +539,11 @@ class PixiRoomsScene {
             accentColor: '#EC4899',
           });
           view.update(dt, time);
-          this.drawContactShadow(px, petFloorY, 20);
+          if (view.bodyReady) {
+            this.drawContactShadow(px, petFloorY, 20);
+          } else {
+            this.shadowsHeld++;
+          }
         });
       }
     }
@@ -593,6 +610,8 @@ class PixiRoomsScene {
       rendererKind: (this.app as unknown as { __rendererKind?: string }).__rendererKind ?? 'unknown',
       atlasFrames: atlasFrameCount(),
       actors: this.actors.size,
+      actorsReady: [...this.actors.values()].filter((v) => v.bodyReady).length,
+      shadowsHeld: this.shadowsHeld,
       roomsBuilt: this.rooms.size,
       screen: { w: this.app.screen.width, h: this.app.screen.height },
       resolution: this.app.renderer.resolution,

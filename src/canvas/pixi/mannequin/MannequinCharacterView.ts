@@ -43,6 +43,12 @@ export class MannequinCharacterView implements CharacterView {
   container = new Container();
   private fallback = new SpriteCharacterView();
   private mannequin: MannequinCharacter | null = null;
+  private mannequinActive = false;
+
+  get bodyReady(): boolean {
+    if (this.mannequinActive && this.mannequin?.bodyVisible) return true;
+    return this.fallback.bodyReady;
+  }
   private slug: string | null = null;
   private pill = new Container();
   private pillBg = new Graphics();
@@ -97,6 +103,7 @@ export class MannequinCharacterView implements CharacterView {
 
     if (!slug || !(slug in MANNEQUIN_ATTACK)) {
       // No mannequin rig for this actor yet: sprite path unchanged.
+      this.mannequinActive = false;
       if (this.mannequin) this.mannequin.container.visible = false;
       this.fallback.container.visible = true;
       this.fallback.setState(s);
@@ -104,8 +111,19 @@ export class MannequinCharacterView implements CharacterView {
       return;
     }
 
-    this.fallback.container.visible = false;
+    this.mannequinActive = true;
     const mq = this.ensureMannequin(slug, s.seed);
+    // Rig textures load asynchronously: until the first direction
+    // set is drawable, keep the sprite/placeholder fallback on
+    // stage so the actor always has a body above its shadow.
+    if (!mq.bodyVisible) {
+      mq.container.visible = false;
+      this.fallback.container.visible = true;
+      this.fallback.setState(s);
+      this.pill.visible = false;
+      return;
+    }
+    this.fallback.container.visible = false;
     mq.container.visible = true;
 
     let clip: RigClipName;
@@ -167,6 +185,17 @@ export class MannequinCharacterView implements CharacterView {
     }
     this.lastX = x;
     if (this.hitTimer > 0) this.hitTimer -= dtMs / 1000;
+    // Swap the loading fallback out the frame the rig becomes
+    // drawable, even if no setState lands between load and update.
+    if (
+      this.mannequinActive &&
+      this.mannequin &&
+      !this.mannequin.container.visible &&
+      this.mannequin.bodyVisible
+    ) {
+      this.fallback.container.visible = false;
+      this.mannequin.container.visible = true;
+    }
     if (this.mannequin && this.mannequin.container.visible) {
       this.mannequin.update(dtMs);
     }
