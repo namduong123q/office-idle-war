@@ -1,4 +1,6 @@
 import React from 'react';
+import { getPortraitAssetPath } from '../canvas/spriteManifest';
+import { CloseUpPortraitImg } from './ChunkyUI';
 
 /**
  * VIP avatar frames 0..10. Frame 0 = no VIP frame (plain ring).
@@ -211,9 +213,11 @@ interface VipAvatarProps {
   className?: string;
 }
 
-/** Player avatar (emoji preset or uploaded photo) inside its VIP frame ring. */
+/** Player avatar (emoji preset, character portrait.webp preset, or uploaded photo) inside its VIP frame ring. */
 export const VipAvatar: React.FC<VipAvatarProps> = ({ avatar, image, frameLevel, size = 44, className = '' }) => {
   const lv = Math.max(0, Math.min(10, frameLevel));
+  const spriteKey = !image && avatar.startsWith('sprite:') ? avatar.slice(7) : null;
+  const spriteUrl = spriteKey ? getPortraitAssetPath(spriteKey) : null;
   return (
     <span
       className={`relative inline-flex shrink-0 items-center justify-center ${lv === 10 ? 'vip-glow-pulse' : ''} ${className}`}
@@ -230,6 +234,8 @@ export const VipAvatar: React.FC<VipAvatarProps> = ({ avatar, image, frameLevel,
       >
         {image ? (
           <img src={image} alt="" className="w-full h-full object-cover" draggable={false} />
+        ) : spriteUrl && spriteKey ? (
+          <CloseUpPortraitImg src={spriteUrl} slugOrId={spriteKey} alt={spriteKey} />
         ) : (
           avatar
         )}

@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { HeroDef, HeroRole, Language, RoomRole } from '../types/game';
 import { RARITY_LABELS, ROLE_LABELS, ROOM_ROLE_LABELS, getRoleName, getRoomRoleName, t } from '../utils/i18n';
 import { heroAvatarPath, heroSpritePath } from '../canvas/artManifest';
+import { getPortraitCrop, resolveSpriteSlug } from '../canvas/spriteManifest';
 import { sfx } from '../utils/sound';
 
 /* ============================================================
@@ -819,6 +820,57 @@ export const RarityShield: React.FC<{ rarity: string; size?: number }> = ({ rari
       <span style={{ fontSize: size * 0.52, lineHeight: 1 }} className="relative font-display font-extrabold text-white text-stroke-sm">
         {RARITY_SHIELD_LETTER[rarity] ?? 'R'}
       </span>
+    </span>
+  );
+};
+
+export const CloseUpPortraitImg: React.FC<{
+  src: string;
+  slugOrId: string;
+  alt?: string;
+  className?: string;
+  locked?: boolean;
+  onError?: () => void;
+}> = ({ src, slugOrId, alt = '', className = '', locked = false, onError }) => {
+  const slug = resolveSpriteSlug(slugOrId);
+  const avatarSrc = slug ? `/sprites/${slug}/avatar.webp` : null;
+  const [useFallback, setUseFallback] = useState(!avatarSrc);
+  const crop = getPortraitCrop(slugOrId);
+
+  if (!useFallback && avatarSrc) {
+    return (
+      <img
+        src={avatarSrc}
+        alt={alt}
+        draggable={false}
+        onError={() => setUseFallback(true)}
+        className={`w-full h-full object-cover ${locked ? 'brightness-[0.15] contrast-200' : ''} ${className}`}
+      />
+    );
+  }
+
+  const pctW = (546 / crop.boxSize) * 100;
+  const pctH = (640 / crop.boxSize) * 100;
+  const leftPct = (0.5 - crop.cx / crop.boxSize) * 100;
+  const topPct = (-crop.topY / crop.boxSize) * 100;
+
+  return (
+    <span className={`relative block w-full h-full overflow-hidden ${className}`}>
+      <img
+        src={src}
+        alt={alt}
+        draggable={false}
+        onError={onError}
+        style={{
+          position: 'absolute',
+          width: `${pctW}%`,
+          height: `${pctH}%`,
+          left: `${leftPct}%`,
+          top: `${topPct}%`,
+          maxWidth: 'none',
+        }}
+        className={locked ? 'brightness-[0.15] contrast-200' : ''}
+      />
     </span>
   );
 };
