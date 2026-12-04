@@ -140,7 +140,14 @@ export function getSpriteImage(path: string): HTMLImageElement | null {
   if (!img) {
     img = new Image();
     img.src = assetUrl(path);
-    img.onerror = () => failedPaths.add(path);
+    img.onerror = () => {
+      // Transient load failures (slow network, aborted request) must not
+      // blank a character for the whole session: forget the failure after
+      // a short cooldown so a later draw retries the load.
+      failedPaths.add(path);
+      imageCache.delete(path);
+      window.setTimeout(() => failedPaths.delete(path), 8000);
+    };
     imageCache.set(path, img);
   }
   return img.complete && img.naturalWidth > 0 ? img : null;

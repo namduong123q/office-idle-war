@@ -92,10 +92,22 @@ export const ArenaBattleCanvas: React.FC<Props> = ({ lang, board, player, enemy,
     }
     let raf = 0;
     let last = performance.now();
+    let simAcc = 0;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
-      const dt = Math.min(0.05, (now - last) / 1000) * propsRef.current.speedMult;
+      const frameDt = (now - last) / 1000;
       last = now;
+      // Fixed-timestep sim so battle time tracks real time at low fps.
+      const STEP = 1 / 30;
+      simAcc += Math.min(0.5, frameDt) * propsRef.current.speedMult;
+      let steps = 0;
+      while (simAcc >= STEP && steps < 12) {
+        sim.tick(STEP);
+        simAcc -= STEP;
+        steps++;
+      }
+      if (steps === 12) simAcc = 0;
+      const dt = steps * STEP;
       const cvs = canvasRef.current;
       if (!cvs) return;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -110,7 +122,6 @@ export const ArenaBattleCanvas: React.FC<Props> = ({ lang, board, player, enemy,
       if (!ctx) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      sim.tick(dt);
       for (const ev of sim.events.splice(0)) propsRef.current.onEvent(ev);
       if (sim.ended && sim.winner && !finishSentRef.current) {
         finishSentRef.current = true;

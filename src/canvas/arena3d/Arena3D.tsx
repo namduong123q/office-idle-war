@@ -34,6 +34,9 @@ interface Props {
   handleRef: React.MutableRefObject<ArenaBattleHandle>;
   onEvent: (ev: ArenaEvent) => void;
   onFinish: (winner: 'player' | 'enemy', sim: ArenaSim) => void;
+  // Fired when the mannequin GLB cannot load in time: the parent swaps
+  // in the 2D arena renderer so the board never sits empty.
+  onLoadFail?: () => void;
 }
 
 const HEX_W = 1.0;
@@ -63,6 +66,16 @@ function loadMannequin(): Promise<{ scene: THREE.Object3D; animations: THREE.Ani
     } else {
       glbPromise = new GLTFLoader().loadAsync('/models/UAL1-low.glb').then((g) => ({ scene: g.scene, animations: g.animations }));
     }
+    // A stalled model download must never leave an empty board: time
+    // out, forget the cached promise so a later mount retries, and let
+    // the caller fall back to the 2D arena renderer.
+    glbPromise = Promise.race([
+      glbPromise,
+      new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error('mannequin GLB load timeout')), 15000)),
+    ]).catch((err) => {
+      glbPromise = null;
+      throw err;
+    });
   }
   return glbPromise;
 }
@@ -114,12 +127,17 @@ function makeGradient(steps: number): THREE.DataTexture {
   return tex;
 }
 
-export const Arena3D: React.FC<Props> = ({ lang, board, player, enemy, relics, speedMult, handleRef, onEvent, onFinish }) => {
+/** Warm the mannequin GLB cache before a battle starts (Arena home). */
+export function preloadMannequin(): void {
+  void loadMannequin().catch(() => { /* battle mount retries / falls back */ });
+}
+
+export const Arena3D: React.FC<Props> = ({ lang, board, player, enemy, relics, speedMult, handleRef, onEvent, onFinish, onLoadFail }) => {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const overlayRef = useRef<HTMLDivElement | null>(null);
-  const propsRef = useRef({ speedMult, onEvent, onFinish, lang });
-  propsRef.current = { speedMult, onEvent, onFinish, lang };
+  const propsRef = useRef({ speedMult, onEvent, onFinish, lang, onLoadFail });
+  propsRef.current = { speedMult, onEvent, onFinish, lang, onLoadFail };
 
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -278,8 +296,14 @@ export const Arena3D: React.FC<Props> = ({ lang, board, player, enemy, relics, s
     // ---- unit views ----
     const views = new Map<number, UnitView3D>();
     let mannequin: { scene: THREE.Object3D; animations: THREE.AnimationClip[] } | null = null;
+    (globalThis as unknown as { __arenaDebug?: Record<string, unknown> }).__arenaDebug = { mannequinLoaded: false, loading: true };
     void loadMannequin().then((g) => {
       if (!destroyed) mannequin = g;
+      (globalThis as unknown as { __arenaDebug?: Record<string, unknown> }).__arenaDebug = { mannequinLoaded: true, clips: g.animations.length };
+    }).catch((err) => {
+      console.error('[Arena3D] mannequin load failed', err);
+      (globalThis as unknown as { __arenaDebug?: Record<string, unknown> }).__arenaDebug = { mannequinLoaded: false, error: String(err).slice(0, 300) };
+      if (!destroyed) propsRef.current.onLoadFail?.();
     });
 
     const makeOverlayBits = (u: ArenaUnit) => {
@@ -322,7 +346,14 @@ export const Arena3D: React.FC<Props> = ({ lang, board, player, enemy, relics, s
       if (v) return v;
       if (!mannequin) return null;
       const skin = skinFor(u.heroId, u.side);
-      const char = buildCharacter3D(mannequin.scene, skin);
+      let char: Character3D;
+      try {
+        char = buildCharacter3D(mannequin.scene, skin);
+      } catch (err) {
+        console.error('[Arena3D] buildCharacter3D failed', u.heroId, err);
+        (globalThis as unknown as { __arenaDebug?: Record<string, unknown> }).__arenaDebug = { mannequinLoaded: true, buildError: String(err).slice(0, 300), heroId: u.heroId };
+        return null;
+      }
       const scale = CHAR_H / 1.8;
       char.root.scale.setScalar(scale);
       const c = hexWorld(u.cell);
@@ -426,14 +457,26 @@ export const Arena3D: React.FC<Props> = ({ lang, board, player, enemy, relics, s
     let pillsShown = 0;
     let last = performance.now();
     let fpsAvg = 0;
+    let simAcc = 0;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const frameDt = (now - last) / 1000;
-      const rawDt = Math.min(0.05, frameDt);
       last = now;
       fpsAvg = fpsAvg * 0.92 + (frameDt > 0 ? 1 / frameDt : 0) * 0.08;
-      const dt = rawDt * propsRef.current.speedMult;
-      sim.tick(dt);
+      // Fixed-timestep sim: battle time tracks real time even when the
+      // frame rate dips (a clamped per-frame dt would slow-mo the
+      // whole 90s battle on low-end devices).
+      const STEP = 1 / 30;
+      simAcc += Math.min(0.5, frameDt) * propsRef.current.speedMult;
+      let steps = 0;
+      while (simAcc >= STEP && steps < 12) {
+        sim.tick(STEP);
+        simAcc -= STEP;
+        steps++;
+      }
+      if (steps === 12) simAcc = 0;
+      const dt = steps * STEP;
+      const rawDt = Math.min(0.05, frameDt);
       for (const ev of sim.events.splice(0)) propsRef.current.onEvent(ev);
       if (sim.ended && sim.winner && !finishSent) {
         finishSent = true;

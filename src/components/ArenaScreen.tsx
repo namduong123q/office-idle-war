@@ -25,13 +25,13 @@ import { RichText } from './RichText';
 import { ArenaChat, ArenaChatMessage } from './ArenaChat';
 import { ArenaTeamBuilder, mainsOf, normalizePreset } from './ArenaTeamBuilder';
 import { ArenaBattleCanvas, ArenaBattleHandle } from '../canvas/ArenaBattleCanvas';
-import { Arena3D } from '../canvas/arena3d/Arena3D';
+import { Arena3D, preloadMannequin } from '../canvas/arena3d/Arena3D';
 import { USE_PIXI } from '../canvas/pixi/PixiApp';
 
 // Phần 1B (Chu 4/12 split): Arena renders in 3D (Three.js) by
-// default; legacy Canvas2D stays as the fallback behind USE_PIXI.
+// default; legacy Canvas2D stays as the fallback behind USE_PIXI and
+// takes over if the mannequin GLB cannot load in time.
 // Both take identical props + handle contract; arenaSim untouched.
-const ArenaView = (USE_PIXI ? Arena3D : ArenaBattleCanvas) as typeof ArenaBattleCanvas;
 import { Bot, FastForward, Flag, Heart, Search, Shield, Swords, Trophy } from 'lucide-react';
 
 export interface ArenaResultInput {
@@ -112,6 +112,15 @@ export const ArenaScreen: React.FC<Props> = ({
   );
   const myPower = arenaTeamPower(preset.heroIds, state.ownedHeroes, state.relics);
   const canMatch = preset.heroIds.length >= 3;
+
+  // Warm the 3D mannequin while the player is on the Arena home/team
+  // screens so battles start with characters ready; if the model
+  // cannot load, the battle falls back to the 2D arena renderer.
+  const [arena3dFailed, setArena3dFailed] = useState(false);
+  useEffect(() => {
+    if (USE_PIXI) preloadMannequin();
+  }, []);
+  const ArenaView = (USE_PIXI && !arena3dFailed ? Arena3D : ArenaBattleCanvas) as typeof ArenaBattleCanvas;
 
   const [phase, setPhase] = useState<Phase>('home');
   const [draft, setDraft] = useState<ArenaTeamPreset>(preset);
@@ -582,6 +591,7 @@ export const ArenaScreen: React.FC<Props> = ({
               handleRef={handleRef}
               onEvent={handleBattleEvent}
               onFinish={handleFinish}
+              {...(USE_PIXI && !arena3dFailed ? { onLoadFail: () => setArena3dFailed(true) } : {})}
             />
           </div>
           {benchStrip('enemy')}

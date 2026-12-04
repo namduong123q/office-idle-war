@@ -2858,6 +2858,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     if (!ctx) return;
     let raf = 0;
     let last = performance.now();
+    let simAcc = 0;
     const loop = (now: number) => {
       try {
         const rect = canvas.getBoundingClientRect();
@@ -2868,11 +2869,22 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
           canvas.width = W;
           canvas.height = H;
         }
-        const rawDt = Math.min(0.05, (now - last) / 1000);
+        const frameDt = (now - last) / 1000;
+        const rawDt = Math.min(0.05, frameDt);
         last = now;
         const st = stateRef.current;
         if (st && propsRef.current.phase === 'fighting' && !st.ended) {
-          stepBattle(st, rawDt * propsRef.current.speedMult);
+          // Fixed-timestep substeps: battle time tracks real time even
+          // when fps dips (a clamped dt would slow-mo long battles).
+          const STEP = 1 / 30;
+          simAcc += Math.min(0.5, frameDt) * propsRef.current.speedMult;
+          let steps = 0;
+          while (simAcc >= STEP && steps < 12 && !st.ended) {
+            stepBattle(st, STEP);
+            simAcc -= STEP;
+            steps++;
+          }
+          if (steps === 12) simAcc = 0;
         } else if (st) {
           st.time += rawDt; // idle animation in prepare
           st.vfx.update(rawDt);

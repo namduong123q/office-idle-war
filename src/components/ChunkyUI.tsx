@@ -891,8 +891,10 @@ export const HeroPixelPortrait: React.FC<{
   const avatar = hero?.id ? heroAvatarPath(hero.id) : null;
   const portrait = hero?.id ? heroSpritePath(hero.id, 'portrait') : null;
   const [imgStage, setImgStage] = useState<0 | 1 | 2>(avatar ? 0 : portrait ? 1 : 2);
+  const [imgLoaded, setImgLoaded] = useState(false);
   useEffect(() => {
     setImgStage(avatar ? 0 : portrait ? 1 : 2);
+    setImgLoaded(false);
   }, [hero?.id, avatar, portrait]);
 
   // Defensive: stale saves / data gaps must never black-screen the UI.
@@ -926,13 +928,33 @@ export const HeroPixelPortrait: React.FC<{
       className={`relative border-[2.5px] rounded-[12px] flex items-center justify-center overflow-visible shrink-0 ${!locked && hero.rarity === 'heroic' ? 'rarity-portrait-heroic' : ''}`}
     >
       {sprite ? (
-        <img
-          src={sprite}
-          alt=""
-          draggable={false}
-          onError={() => setImgStage((s) => (s === 0 && portrait ? 1 : 2))}
-          className={`w-full h-full object-cover rounded-[9px] ${imgStage === 1 ? 'object-top' : ''} ${locked ? 'grayscale-[65%] brightness-75 opacity-80' : ''}`}
-        />
+        <>
+          {/* Procedural face shows until the real avatar finishes loading,
+              so the frame is never blank on slow asset loads. */}
+          {!imgLoaded && (
+            <svg
+              viewBox="0 0 24 24" strokeLinejoin="round" strokeLinecap="round"
+              className={`absolute inset-0 w-full h-full pixelated rounded-[9px] ${locked ? 'grayscale-[65%] brightness-75 opacity-80' : ''}`}
+              aria-hidden="true"
+            >
+              <path d="M4 24 L5.6 16.4 Q5.8 15 7.2 15 L16.8 15 Q18.2 15 18.4 16.4 L20 24 Z" fill={a.shirt} stroke="#09040F" strokeWidth="1.4" />
+              <path d="M6 7 Q6 5.6 7.4 5.6 L16.6 5.6 Q18 5.6 18 7 L17.4 14.6 Q17.2 16.2 15.6 16.2 L8.4 16.2 Q6.8 16.2 6.6 14.6 Z" fill={a.skin} stroke="#09040F" strokeWidth="1.4" />
+              <path d="M5 8.4 C5.4 4.6 8 2.4 12 2.4 C16 2.4 18.6 4.6 19 8.4 L17.2 6.4 Q12 5.2 6.8 6.4 Z" fill={a.hair} stroke="#09040F" strokeWidth="1.1" />
+              <rect x="8" y="9" width="3" height="3" rx="0.8" fill="#FFFDF7" stroke="#09040F" strokeWidth="0.8" />
+              <rect x="13" y="9" width="3" height="3" rx="0.8" fill="#FFFDF7" stroke="#09040F" strokeWidth="0.8" />
+              <rect x="9.5" y="10" width="1.5" height="1.8" rx="0.5" fill="#09040F" />
+              <rect x="13.5" y="10" width="1.5" height="1.8" rx="0.5" fill="#09040F" />
+            </svg>
+          )}
+          <img
+            src={sprite}
+            alt=""
+            draggable={false}
+            onLoad={() => setImgLoaded(true)}
+            onError={() => { setImgLoaded(false); setImgStage((s) => (s === 0 && portrait ? 1 : 2)); }}
+            className={`relative w-full h-full object-cover rounded-[9px] ${imgStage === 1 ? 'object-top' : ''} ${locked ? 'grayscale-[65%] brightness-75 opacity-80' : ''} ${imgLoaded ? '' : 'opacity-0'}`}
+          />
+        </>
       ) : (
       <svg
         viewBox="0 0 24 24" strokeLinejoin="round" strokeLinecap="round"
