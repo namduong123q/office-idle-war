@@ -13,7 +13,11 @@ const INKC = '#17101a';
 
 export type FaceKind =
   | 'guard' | 'inspector' | 'plain' | 'glasses'
-  | 'angry' | 'grandma' | 'cheer' | 'nerd' | 'sly' | 'witch';
+  | 'angry' | 'grandma' | 'cheer' | 'nerd' | 'sly' | 'witch'
+  // Đợt 2 canonical faces (Chu 4/12 hard rule).
+  | 'calm' | 'glam' | 'grin' | 'stern' | 'shadow' | 'coder'
+  // Đợt 2 generic staff faces (heroes without canonical 2D art).
+  | 'smile' | 'smart';
 export type Expression = 'normal' | 'blink' | 'determined' | 'pain' | 'stunned' | 'fallen' | 'win';
 
 function faceCanvas(draw: (x: CanvasRenderingContext2D) => void, big = true): THREE.CanvasTexture {
@@ -79,14 +83,22 @@ function eyeTired(x: CanvasRenderingContext2D, cx: number): void {
   x.stroke();
 }
 function eyeOpen(x: CanvasRenderingContext2D, cx: number): void {
-  x.lineWidth = 17;
   x.beginPath();
   x.moveTo(cx - 40, 208);
   x.quadraticCurveTo(cx, 176, cx + 40, 208);
   x.quadraticCurveTo(cx, 232, cx - 40, 208);
+  x.fillStyle = '#ffffff';
+  x.fill();
+  x.lineWidth = 11;
+  x.strokeStyle = INKC;
   x.stroke();
+  x.fillStyle = INKC;
   x.beginPath();
-  x.arc(cx, 205, 14, 0, Math.PI * 2);
+  x.arc(cx, 205, 11, 0, Math.PI * 2);
+  x.fill();
+  x.fillStyle = '#ffffff';
+  x.beginPath();
+  x.arc(cx + 4, 201, 3.5, 0, Math.PI * 2);
   x.fill();
 }
 function spiral(x: CanvasRenderingContext2D, cx: number, cy: number): void {
@@ -1079,6 +1091,634 @@ function witchFace(expr: Expression): THREE.CanvasTexture {
   }
 }
 
+// ---- Canonical faces for the đợt-2 skins (Chu 4/12 hard rule) ----
+// Identity marks stay under every expression: strategist's calm
+// rect-glasses, viral queen's glam eyeshadow + lashes, telesales'
+// toothy grin + stubble, chief guard's heavy scowl, shadow
+// executive's drawn shades + half-shadow, code wizard's huge round
+// glasses + beard stubble.
+
+function stubble(x: CanvasRenderingContext2D, seed0: number, n = 40, y0 = 396, y1 = 452): void {
+  x.fillStyle = 'rgba(23,16,26,.75)';
+  let seed = seed0;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let i = 0; i < n; i++) {
+    const px = 176 + rnd() * 160;
+    const py = y0 + rnd() * (y1 - y0);
+    x.beginPath();
+    x.arc(px, py, 2.4, 0, Math.PI * 2);
+    x.fill();
+  }
+  x.fillStyle = INKC;
+}
+function blinkLines(x: CanvasRenderingContext2D): void {
+  x.lineWidth = 15;
+  x.beginPath();
+  x.moveTo(136, 205);
+  x.quadraticCurveTo(178, 222, 220, 205);
+  x.stroke();
+  x.beginPath();
+  x.moveTo(296, 205);
+  x.quadraticCurveTo(338, 222, 380, 205);
+  x.stroke();
+}
+function lashes(x: CanvasRenderingContext2D, cx: number): void {
+  x.lineWidth = 9;
+  for (const [dx, dy] of [[-38, -14], [-24, -22], [24, -22], [38, -14]] as const) {
+    x.beginPath();
+    x.moveTo(cx + dx, 196 + dy * 0.3);
+    x.lineTo(cx + dx * 1.18, 182 + dy * 0.3);
+    x.stroke();
+  }
+}
+
+// strategist (Quân Sư): rectangular black glasses, calm half-lidded
+// eyes glancing aside, straight long nose, thin knowing smile.
+function calmFace(expr: Expression): THREE.CanvasTexture {
+  const F = (fn: (x: CanvasRenderingContext2D) => void) => faceCanvas(fn);
+  const calmBrows = (x: CanvasRenderingContext2D) => {
+    x.lineWidth = 15;
+    x.beginPath();
+    x.moveTo(138, 152);
+    x.lineTo(216, 146);
+    x.stroke();
+    x.beginPath();
+    x.moveTo(300, 146);
+    x.lineTo(378, 152);
+    x.stroke();
+  };
+  const calmEyes = (x: CanvasRenderingContext2D) => {
+    for (const cx of [178, 338]) {
+      x.fillStyle = '#fff8e6';
+      x.beginPath();
+      x.moveTo(cx - 40, 208);
+      x.quadraticCurveTo(cx, 190, cx + 40, 208);
+      x.quadraticCurveTo(cx, 224, cx - 40, 208);
+      x.fill();
+      x.fillStyle = INKC;
+      x.lineWidth = 12;
+      x.beginPath();
+      x.moveTo(cx - 40, 208);
+      x.quadraticCurveTo(cx, 192, cx + 40, 208);
+      x.stroke();
+      x.beginPath();
+      x.arc(cx + 5, 210, 9, 0, Math.PI * 2);
+      x.fill();
+    }
+  };
+  const thinSmile = (x: CanvasRenderingContext2D) => {
+    x.lineWidth = 12;
+    x.beginPath();
+    x.moveTo(212, 372);
+    x.quadraticCurveTo(256, 388, 302, 370);
+    x.stroke();
+    x.lineWidth = 7;
+    x.beginPath();
+    x.moveTo(228, 398);
+    x.quadraticCurveTo(256, 406, 284, 398);
+    x.stroke();
+  };
+  const noseL = (x: CanvasRenderingContext2D) => {
+    x.lineWidth = 12;
+    x.beginPath();
+    x.moveTo(256, 234);
+    x.lineTo(251, 302);
+    x.quadraticCurveTo(257, 314, 270, 309);
+    x.stroke();
+  };
+  switch (expr) {
+    case 'blink':
+      return F((x) => { calmBrows(x); blinkLines(x); glasses(x); noseL(x); thinSmile(x); });
+    case 'determined':
+      return F((x) => { x.lineWidth = 16; x.beginPath(); x.moveTo(136, 146); x.lineTo(220, 168); x.stroke(); x.beginPath(); x.moveTo(380, 146); x.lineTo(296, 168); x.stroke(); calmEyes(x); glasses(x); noseL(x); gritTeeth(x, 48, 362); });
+    case 'pain':
+      return F((x) => { squeezedEyes(x); glasses(x, 8, 0.1); noseL(x); painMouth(x); });
+    case 'stunned':
+      return F((x) => { calmBrows(x); spiral(x, 178, 205); spiral(x, 338, 205); glasses(x, 12, -0.14); noseL(x); wavyMouth(x); });
+    case 'fallen':
+      return F((x) => { xEye(x, 178, 205); xEye(x, 338, 205); glasses(x, 18, 0.2); noseL(x); fallenMouth(x); });
+    case 'win':
+      return F((x) => { calmBrows(x); happyArcs(x, 210); glasses(x); noseL(x); openSmile(x, 52, 362); });
+    default:
+      return F((x) => { calmBrows(x); calmEyes(x); glasses(x); noseL(x); thinSmile(x); });
+  }
+}
+
+// viral-queen (Nữ Hoàng Viral): purple eyeshadow, long lashes,
+// big brown eyes, pink lips, confident open smile.
+function glamFace(expr: Expression): THREE.CanvasTexture {
+  const F = (fn: (x: CanvasRenderingContext2D) => void) => faceCanvas(fn);
+  const archBrows = (x: CanvasRenderingContext2D) => {
+    x.lineWidth = 13;
+    x.beginPath();
+    x.moveTo(132, 166);
+    x.quadraticCurveTo(178, 140, 222, 162);
+    x.stroke();
+    x.beginPath();
+    x.moveTo(294, 162);
+    x.quadraticCurveTo(338, 140, 384, 166);
+    x.stroke();
+  };
+  const glamEyes = (x: CanvasRenderingContext2D) => {
+    for (const cx of [178, 338]) {
+      x.fillStyle = 'rgba(168,85,247,.5)';
+      x.beginPath();
+      x.ellipse(cx, 186, 44, 22, 0, Math.PI, Math.PI * 2);
+      x.fill();
+      x.fillStyle = '#fff8e6';
+      x.beginPath();
+      x.moveTo(cx - 42, 210);
+      x.quadraticCurveTo(cx, 180, cx + 42, 210);
+      x.quadraticCurveTo(cx, 234, cx - 42, 210);
+      x.fill();
+      x.fillStyle = '#5b3418';
+      x.beginPath();
+      x.arc(cx, 208, 15, 0, Math.PI * 2);
+      x.fill();
+      x.fillStyle = INKC;
+      x.beginPath();
+      x.arc(cx, 208, 8, 0, Math.PI * 2);
+      x.fill();
+      x.fillStyle = '#fff';
+      x.beginPath();
+      x.arc(cx + 5, 202, 4, 0, Math.PI * 2);
+      x.fill();
+      x.fillStyle = INKC;
+      x.lineWidth = 13;
+      x.beginPath();
+      x.moveTo(cx - 42, 210);
+      x.quadraticCurveTo(cx, 182, cx + 42, 210);
+      x.stroke();
+      lashes(x, cx);
+    }
+  };
+  const smallNose = (x: CanvasRenderingContext2D) => {
+    x.lineWidth = 11;
+    x.beginPath();
+    x.moveTo(256, 246);
+    x.lineTo(253, 292);
+    x.quadraticCurveTo(259, 302, 269, 297);
+    x.stroke();
+  };
+  const pinkSmile = (x: CanvasRenderingContext2D) => {
+    x.beginPath();
+    x.moveTo(198, 358);
+    x.quadraticCurveTo(256, 420, 314, 358);
+    x.quadraticCurveTo(256, 384, 198, 358);
+    x.closePath();
+    x.fillStyle = '#c73e7d';
+    x.fill();
+    x.strokeStyle = INKC;
+    x.lineWidth = 11;
+    x.stroke();
+    x.fillStyle = '#fff8e6';
+    x.fillRect(216, 362, 80, 15);
+    x.fillStyle = INKC;
+  };
+  switch (expr) {
+    case 'blink':
+      return F((x) => { archBrows(x); blinkLines(x); lashes(x, 178); lashes(x, 338); smallNose(x); pinkSmile(x); blush(x); });
+    case 'determined':
+      return F((x) => { x.lineWidth = 15; x.beginPath(); x.moveTo(134, 150); x.lineTo(220, 170); x.stroke(); x.beginPath(); x.moveTo(382, 150); x.lineTo(296, 170); x.stroke(); glamEyes(x); smallNose(x); gritTeeth(x, 50, 362); });
+    case 'pain':
+      return F((x) => { squeezedEyes(x); smallNose(x); painMouth(x); });
+    case 'stunned':
+      return F((x) => { archBrows(x); spiral(x, 178, 205); spiral(x, 338, 205); smallNose(x); wavyMouth(x); });
+    case 'fallen':
+      return F((x) => { xEye(x, 178, 205); xEye(x, 338, 205); smallNose(x); fallenMouth(x); });
+    case 'win':
+      return F((x) => { archBrows(x); happyArcs(x, 210); lashes(x, 178); lashes(x, 338); smallNose(x); pinkSmile(x); blush(x); });
+    default:
+      return F((x) => { archBrows(x); glamEyes(x); smallNose(x); pinkSmile(x); blush(x); });
+  }
+}
+
+// telesales (Nhân Viên Gọi Điện): thick brows, huge round eyes,
+// wide toothy grin, jaw stubble.
+function grinFace(expr: Expression): THREE.CanvasTexture {
+  const F = (fn: (x: CanvasRenderingContext2D) => void) => faceCanvas((x) => { fn(x); stubble(x, 31, 34, 424, 458); });
+  const thickBrows = (x: CanvasRenderingContext2D) => {
+    x.lineWidth = 22;
+    x.beginPath();
+    x.moveTo(134, 158);
+    x.lineTo(218, 150);
+    x.stroke();
+    x.beginPath();
+    x.moveTo(298, 150);
+    x.lineTo(382, 158);
+    x.stroke();
+  };
+  const roundEyes = (x: CanvasRenderingContext2D) => {
+    for (const cx of [178, 338]) {
+      x.fillStyle = '#fff8e6';
+      x.beginPath();
+      x.ellipse(cx, 208, 38, 34, 0, 0, Math.PI * 2);
+      x.fill();
+      x.strokeStyle = INKC;
+      x.lineWidth = 12;
+      x.stroke();
+      x.fillStyle = INKC;
+      x.beginPath();
+      x.arc(cx, 210, 13, 0, Math.PI * 2);
+      x.fill();
+      x.fillStyle = '#fff';
+      x.beginPath();
+      x.arc(cx + 5, 204, 4.5, 0, Math.PI * 2);
+      x.fill();
+      x.fillStyle = INKC;
+    }
+  };
+  const grin = (x: CanvasRenderingContext2D) => {
+    x.beginPath();
+    x.moveTo(188, 336);
+    x.quadraticCurveTo(256, 428, 324, 336);
+    x.quadraticCurveTo(256, 374, 188, 336);
+    x.closePath();
+    x.fillStyle = '#fff8e6';
+    x.fill();
+    x.strokeStyle = INKC;
+    x.lineWidth = 12;
+    x.stroke();
+    x.beginPath();
+    x.moveTo(200, 364);
+    x.quadraticCurveTo(256, 386, 312, 364);
+    x.stroke();
+    x.lineWidth = 8;
+    x.beginPath();
+    x.moveTo(256, 352);
+    x.lineTo(256, 382);
+    x.stroke();
+  };
+  switch (expr) {
+    case 'blink':
+      return F((x) => { thickBrows(x); blinkLines(x); nose(x, 80); grin(x); });
+    case 'determined':
+      return F((x) => { x.lineWidth = 20; x.beginPath(); x.moveTo(134, 146); x.lineTo(220, 168); x.stroke(); x.beginPath(); x.moveTo(382, 146); x.lineTo(296, 168); x.stroke(); roundEyes(x); nose(x, 80); gritTeeth(x, 56, 358); });
+    case 'pain':
+      return F((x) => { squeezedEyes(x); nose(x, 78); painMouth(x); });
+    case 'stunned':
+      return F((x) => { thickBrows(x); spiral(x, 178, 205); spiral(x, 338, 205); nose(x, 80); wavyMouth(x); });
+    case 'fallen':
+      return F((x) => { xEye(x, 178, 205); xEye(x, 338, 205); nose(x, 80); fallenMouth(x); });
+    case 'win':
+      return F((x) => { thickBrows(x); happyArcs(x, 210); nose(x, 80); grin(x); });
+    default:
+      return F((x) => { thickBrows(x); roundEyes(x); nose(x, 80); grin(x); });
+  }
+}
+
+// chief-guard (Trưởng Vệ Sĩ): bald heavy scowl — thick slanted
+// brows, narrow glare, wide nose, flat downturned mouth, jowls.
+function sternFace(expr: Expression): THREE.CanvasTexture {
+  const F = (fn: (x: CanvasRenderingContext2D) => void) => faceCanvas(fn);
+  const heavyBrows = (x: CanvasRenderingContext2D, steep = 0) => {
+    x.lineWidth = 26;
+    x.beginPath();
+    x.moveTo(120, 186 - steep);
+    x.lineTo(228, 220 + steep);
+    x.stroke();
+    x.beginPath();
+    x.moveTo(392, 186 - steep);
+    x.lineTo(284, 220 + steep);
+    x.stroke();
+    x.lineWidth = 10;
+    x.beginPath();
+    x.moveTo(242, 210);
+    x.lineTo(246, 238);
+    x.stroke();
+    x.beginPath();
+    x.moveTo(270, 210);
+    x.lineTo(266, 238);
+    x.stroke();
+    // Forehead crease.
+    x.lineWidth = 8;
+    x.beginPath();
+    x.moveTo(196, 128);
+    x.quadraticCurveTo(256, 118, 316, 128);
+    x.stroke();
+  };
+  const narrowEyes = (x: CanvasRenderingContext2D) => {
+    for (const cx of [178, 338]) {
+      x.fillStyle = '#fff8e6';
+      x.beginPath();
+      x.moveTo(cx - 42, 232);
+      x.quadraticCurveTo(cx, 212, cx + 42, 232);
+      x.quadraticCurveTo(cx, 246, cx - 42, 232);
+      x.fill();
+      x.fillStyle = INKC;
+      x.lineWidth = 13;
+      x.beginPath();
+      x.moveTo(cx - 42, 232);
+      x.quadraticCurveTo(cx, 214, cx + 42, 232);
+      x.stroke();
+      x.beginPath();
+      x.arc(cx, 234, 9, 0, Math.PI * 2);
+      x.fill();
+    }
+  };
+  const wideNose = (x: CanvasRenderingContext2D) => {
+    x.lineWidth = 15;
+    x.beginPath();
+    x.moveTo(256, 250);
+    x.lineTo(250, 306);
+    x.quadraticCurveTo(256, 322, 274, 316);
+    x.stroke();
+    x.lineWidth = 9;
+    x.beginPath();
+    x.moveTo(222, 302);
+    x.quadraticCurveTo(212, 320, 226, 332);
+    x.stroke();
+    x.beginPath();
+    x.moveTo(290, 302);
+    x.quadraticCurveTo(300, 320, 286, 332);
+    x.stroke();
+  };
+  const flatFrown = (x: CanvasRenderingContext2D) => {
+    x.lineWidth = 17;
+    x.beginPath();
+    x.moveTo(190, 366);
+    x.quadraticCurveTo(256, 348, 322, 366);
+    x.stroke();
+    // Jowl lines.
+    x.lineWidth = 9;
+    x.beginPath();
+    x.moveTo(196, 336);
+    x.quadraticCurveTo(184, 376, 198, 404);
+    x.stroke();
+    x.beginPath();
+    x.moveTo(316, 336);
+    x.quadraticCurveTo(328, 376, 314, 404);
+    x.stroke();
+  };
+  switch (expr) {
+    case 'blink':
+      return F((x) => { heavyBrows(x); x.lineWidth = 15; x.beginPath(); x.moveTo(136, 220); x.lineTo(220, 220); x.stroke(); x.beginPath(); x.moveTo(296, 220); x.lineTo(380, 220); x.stroke(); wideNose(x); flatFrown(x); });
+    case 'determined':
+      return F((x) => { heavyBrows(x, 8); narrowEyes(x); wideNose(x); gritTeeth(x, 58, 358); });
+    case 'pain':
+      return F((x) => { squeezedEyes(x); wideNose(x); painMouth(x); });
+    case 'stunned':
+      return F((x) => { heavyBrows(x); spiral(x, 178, 220); spiral(x, 338, 220); wideNose(x); wavyMouth(x); });
+    case 'fallen':
+      return F((x) => { xEye(x, 178, 220); xEye(x, 338, 220); wideNose(x); fallenMouth(x); });
+    case 'win':
+      return F((x) => { heavyBrows(x); narrowEyes(x); wideNose(x); x.lineWidth = 14; x.beginPath(); x.moveTo(206, 364); x.quadraticCurveTo(256, 386, 306, 364); x.stroke(); });
+    default:
+      return F((x) => { heavyBrows(x); narrowEyes(x); wideNose(x); flatFrown(x); });
+  }
+}
+
+// shadow-executive (Tay Phải Bóng Tối): dark shades drawn on the
+// face (slip/tilt by expression), sinister smirk, half-shadow wash
+// on the face's left side — the canonical split-light identity.
+function shadowFace(expr: Expression): THREE.CanvasTexture {
+  const F = (fn: (x: CanvasRenderingContext2D) => void) => faceCanvas((x) => {
+    x.fillStyle = 'rgba(23,16,26,.38)';
+    x.fillRect(0, 0, 252, 512);
+    x.fillStyle = INKC;
+    fn(x);
+  });
+  const shades = (x: CanvasRenderingContext2D, dy = 0, rot = 0) => {
+    x.save();
+    x.translate(256, 208 + dy);
+    x.rotate(rot);
+    x.translate(-256, -208);
+    x.fillStyle = '#14141c';
+    x.strokeStyle = INKC;
+    x.lineWidth = 12;
+    for (const cx of [174, 338]) {
+      x.beginPath();
+      x.roundRect(cx - 64, 162, 128, 84, 22);
+      x.fill();
+      x.stroke();
+      x.fillStyle = 'rgba(255,255,255,.35)';
+      x.beginPath();
+      x.moveTo(cx - 34, 238);
+      x.lineTo(cx + 8, 176);
+      x.lineTo(cx + 28, 176);
+      x.lineTo(cx - 14, 238);
+      x.closePath();
+      x.fill();
+      x.fillStyle = '#14141c';
+    }
+    x.beginPath();
+    x.moveTo(232, 196);
+    x.lineTo(280, 196);
+    x.stroke();
+    x.restore();
+  };
+  const smirk = (x: CanvasRenderingContext2D) => {
+    x.lineWidth = 12;
+    x.beginPath();
+    x.moveTo(206, 368);
+    x.quadraticCurveTo(262, 392, 312, 356);
+    x.stroke();
+    x.lineWidth = 8;
+    x.beginPath();
+    x.moveTo(312, 356);
+    x.quadraticCurveTo(322, 350, 326, 342);
+    x.stroke();
+  };
+  const sharpNose = (x: CanvasRenderingContext2D) => {
+    x.lineWidth = 12;
+    x.beginPath();
+    x.moveTo(256, 248);
+    x.lineTo(252, 316);
+    x.quadraticCurveTo(258, 328, 270, 320);
+    x.stroke();
+  };
+  switch (expr) {
+    case 'blink':
+      return F((x) => { shades(x); sharpNose(x); smirk(x); });
+    case 'determined':
+      return F((x) => { shades(x); sharpNose(x); gritTeeth(x, 46, 360); });
+    case 'pain':
+      return F((x) => { squeezedEyes(x); shades(x, -34, 0.16); sharpNose(x); painMouth(x); });
+    case 'stunned':
+      return F((x) => { spiral(x, 178, 208); spiral(x, 338, 208); shades(x, -40, -0.22); sharpNose(x); wavyMouth(x); });
+    case 'fallen':
+      return F((x) => { xEye(x, 178, 208); xEye(x, 338, 208); shades(x, 26, 0.3); sharpNose(x); fallenMouth(x); });
+    case 'win':
+      return F((x) => { shades(x); sharpNose(x); openSmile(x, 48, 360); });
+    default:
+      return F((x) => { shades(x); sharpNose(x); smirk(x); });
+  }
+}
+
+// code-wizard (Phù Thủy Code): huge round glasses, wide eyes,
+// beard stubble, gentle smile.
+function coderFace(expr: Expression): THREE.CanvasTexture {
+  const F = (fn: (x: CanvasRenderingContext2D) => void) => faceCanvas((x) => { fn(x); stubble(x, 47, 52, 372, 456); });
+  const roundGlasses = (x: CanvasRenderingContext2D, dy = 0, rot = 0) => {
+    x.save();
+    x.translate(256, 208 + dy);
+    x.rotate(rot);
+    x.translate(-256, -208);
+    x.lineWidth = 14;
+    x.beginPath();
+    x.arc(176, 208, 54, 0, Math.PI * 2);
+    x.stroke();
+    x.beginPath();
+    x.arc(336, 208, 54, 0, Math.PI * 2);
+    x.stroke();
+    x.beginPath();
+    x.moveTo(230, 200);
+    x.lineTo(282, 200);
+    x.stroke();
+    x.restore();
+  };
+  const wideEyes = (x: CanvasRenderingContext2D) => {
+    for (const cx of [176, 336]) {
+      x.fillStyle = '#fff8e6';
+      x.beginPath();
+      x.arc(cx, 208, 34, 0, Math.PI * 2);
+      x.fill();
+      x.fillStyle = INKC;
+      x.beginPath();
+      x.arc(cx, 210, 12, 0, Math.PI * 2);
+      x.fill();
+      x.fillStyle = '#fff';
+      x.beginPath();
+      x.arc(cx + 4, 204, 4, 0, Math.PI * 2);
+      x.fill();
+      x.fillStyle = INKC;
+    }
+  };
+  const softBrows = (x: CanvasRenderingContext2D) => {
+    x.lineWidth = 13;
+    x.beginPath();
+    x.moveTo(140, 150);
+    x.quadraticCurveTo(178, 136, 216, 148);
+    x.stroke();
+    x.beginPath();
+    x.moveTo(296, 148);
+    x.quadraticCurveTo(334, 136, 372, 150);
+    x.stroke();
+  };
+  switch (expr) {
+    case 'blink':
+      return F((x) => { softBrows(x); blinkLines(x); roundGlasses(x); nose(x, 76); openSmile(x, 46, 362); });
+    case 'determined':
+      return F((x) => { x.lineWidth = 15; x.beginPath(); x.moveTo(138, 146); x.lineTo(218, 166); x.stroke(); x.beginPath(); x.moveTo(374, 146); x.lineTo(294, 166); x.stroke(); wideEyes(x); roundGlasses(x); nose(x, 76); gritTeeth(x, 46, 362); });
+    case 'pain':
+      return F((x) => { squeezedEyes(x); roundGlasses(x, 8, 0.12); nose(x, 74); painMouth(x); });
+    case 'stunned':
+      return F((x) => { softBrows(x); spiral(x, 176, 208); spiral(x, 336, 208); roundGlasses(x, 10, -0.1); nose(x, 74); wavyMouth(x); });
+    case 'fallen':
+      return F((x) => { xEye(x, 176, 208); xEye(x, 336, 208); roundGlasses(x, 16, 0.18); nose(x, 74); fallenMouth(x); });
+    case 'win':
+      return F((x) => { softBrows(x); happyArcs(x, 212); roundGlasses(x); nose(x, 76); openSmile(x, 52, 360); });
+    default:
+      return F((x) => { softBrows(x); wideEyes(x); roundGlasses(x); nose(x, 76); openSmile(x, 46, 362); });
+  }
+}
+
+// Generic female staffer face (đợt-2 heroes without canonical art):
+// soft lashes, gentle smile, light blush.
+function smileFace(expr: Expression): THREE.CanvasTexture {
+  const F = (fn: (x: CanvasRenderingContext2D) => void) => faceCanvas(fn);
+  const softBrows = (x: CanvasRenderingContext2D) => {
+    x.lineWidth = 12;
+    x.beginPath();
+    x.moveTo(136, 162);
+    x.quadraticCurveTo(178, 144, 220, 160);
+    x.stroke();
+    x.beginPath();
+    x.moveTo(292, 160);
+    x.quadraticCurveTo(334, 144, 376, 162);
+    x.stroke();
+  };
+  const softEyes = (x: CanvasRenderingContext2D) => {
+    for (const cx of [178, 338]) {
+      x.fillStyle = '#fff8e6';
+      x.beginPath();
+      x.moveTo(cx - 40, 210);
+      x.quadraticCurveTo(cx, 184, cx + 40, 210);
+      x.quadraticCurveTo(cx, 232, cx - 40, 210);
+      x.fill();
+      x.fillStyle = INKC;
+      x.beginPath();
+      x.arc(cx, 209, 12, 0, Math.PI * 2);
+      x.fill();
+      x.fillStyle = '#fff';
+      x.beginPath();
+      x.arc(cx + 4, 203, 4, 0, Math.PI * 2);
+      x.fill();
+      x.fillStyle = INKC;
+      x.lineWidth = 12;
+      x.beginPath();
+      x.moveTo(cx - 40, 210);
+      x.quadraticCurveTo(cx, 186, cx + 40, 210);
+      x.stroke();
+      lashes(x, cx);
+    }
+  };
+  const smallNose = (x: CanvasRenderingContext2D) => {
+    x.lineWidth = 11;
+    x.beginPath();
+    x.moveTo(256, 242);
+    x.lineTo(252, 300);
+    x.quadraticCurveTo(258, 312, 270, 306);
+    x.stroke();
+  };
+  switch (expr) {
+    case 'blink':
+      return F((x) => { softBrows(x); blinkLines(x); smallNose(x); openSmile(x, 46, 362); blush(x, 306); });
+    case 'determined':
+      return F((x) => { x.lineWidth = 14; x.beginPath(); x.moveTo(136, 152); x.lineTo(218, 172); x.stroke(); x.beginPath(); x.moveTo(376, 152); x.lineTo(294, 172); x.stroke(); softEyes(x); smallNose(x); gritTeeth(x, 46, 362); });
+    case 'pain':
+      return F((x) => { squeezedEyes(x); smallNose(x); painMouth(x); });
+    case 'stunned':
+      return F((x) => { softBrows(x); spiral(x, 178, 208); spiral(x, 338, 208); smallNose(x); wavyMouth(x); });
+    case 'fallen':
+      return F((x) => { xEye(x, 178, 208); xEye(x, 338, 208); smallNose(x); fallenMouth(x); });
+    case 'win':
+      return F((x) => { softBrows(x); happyArcs(x, 212); smallNose(x); openSmile(x, 52, 360); blush(x, 306); });
+    default:
+      return F((x) => { softBrows(x); softEyes(x); smallNose(x); openSmile(x, 46, 362); blush(x, 306); });
+  }
+}
+
+// Generic glasses staffer face (đợt-2): neat round-rect glasses,
+// open eyes, soft smile — friendlier than the inspector's stern.
+function smartFace(expr: Expression): THREE.CanvasTexture {
+  const F = (fn: (x: CanvasRenderingContext2D) => void) => faceCanvas(fn);
+  const neatGlasses = (x: CanvasRenderingContext2D, dy = 0, rot = 0) => {
+    x.save();
+    x.translate(256, 206 + dy);
+    x.rotate(rot);
+    x.translate(-256, -206);
+    x.lineWidth = 13;
+    x.beginPath();
+    x.roundRect(126, 172, 104, 68, 16);
+    x.stroke();
+    x.beginPath();
+    x.roundRect(282, 172, 104, 68, 16);
+    x.stroke();
+    x.beginPath();
+    x.moveTo(230, 198);
+    x.lineTo(282, 198);
+    x.stroke();
+    x.restore();
+  };
+  switch (expr) {
+    case 'blink':
+      return F((x) => { brows(x, 150, -4); blinkLines(x); neatGlasses(x); nose(x, 82); openSmile(x, 44, 362); });
+    case 'determined':
+      return F((x) => { x.lineWidth = 15; x.beginPath(); x.moveTo(138, 148); x.lineTo(218, 168); x.stroke(); x.beginPath(); x.moveTo(374, 148); x.lineTo(294, 168); x.stroke(); eyeOpen(x, 178); eyeOpen(x, 338); neatGlasses(x); nose(x, 82); gritTeeth(x, 46, 362); });
+    case 'pain':
+      return F((x) => { squeezedEyes(x); neatGlasses(x, 8, 0.12); nose(x, 78); painMouth(x); });
+    case 'stunned':
+      return F((x) => { brows(x, 152, 4); spiral(x, 178, 206); spiral(x, 338, 206); neatGlasses(x, 10, -0.12); nose(x, 78); wavyMouth(x); });
+    case 'fallen':
+      return F((x) => { xEye(x, 178, 206); xEye(x, 338, 206); neatGlasses(x, 16, 0.2); nose(x, 78); fallenMouth(x); });
+    case 'win':
+      return F((x) => { brows(x, 150, -4); happyArcs(x, 212); neatGlasses(x); nose(x, 82); openSmile(x, 50, 360); });
+    default:
+      return F((x) => { brows(x, 150, -4); eyeOpen(x, 178); eyeOpen(x, 338); neatGlasses(x); nose(x, 82); openSmile(x, 44, 362); });
+  }
+}
+
 const cache = new Map<string, THREE.CanvasTexture>();
 
 export function faceTexture(kind: FaceKind, expr: Expression): THREE.CanvasTexture {
@@ -1094,6 +1734,14 @@ export function faceTexture(kind: FaceKind, expr: Expression): THREE.CanvasTextu
       : kind === 'nerd' ? nerdFace(expr)
       : kind === 'sly' ? slyFace(expr)
       : kind === 'witch' ? witchFace(expr)
+      : kind === 'calm' ? calmFace(expr)
+      : kind === 'glam' ? glamFace(expr)
+      : kind === 'grin' ? grinFace(expr)
+      : kind === 'stern' ? sternFace(expr)
+      : kind === 'shadow' ? shadowFace(expr)
+      : kind === 'coder' ? coderFace(expr)
+      : kind === 'smile' ? smileFace(expr)
+      : kind === 'smart' ? smartFace(expr)
       : guardFace(expr);
     cache.set(key, tex);
   }

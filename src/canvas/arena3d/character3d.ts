@@ -41,6 +41,8 @@ export interface SkinConfig {
   palette: {
     skin: string; torso: string; sleeves: string; legs: string; shoes: string; hair: string;
     cap?: string; gloves?: string; inner?: string; skirt?: string; trim?: string;
+    /** Secondary prop color (scarf, tie, laptop glow, fan, ...). */
+    accent?: string;
   };
   face: FaceKind;
   props: string[];
@@ -372,6 +374,7 @@ export function buildCharacter3D(gltfScene: THREE.Object3D, skin: SkinConfig): C
   const skinHex = new THREE.Color(skin.palette.skin).getHex();
   const hairHex = new THREE.Color(skin.palette.hair).getHex();
   const trimHex = new THREE.Color(skin.palette.trim ?? '#e8b03e').getHex();
+  const accentHex = new THREE.Color(skin.palette.accent ?? skin.palette.trim ?? '#e8b03e').getHex();
   const tubeBetween = (boneName: string, from: THREE.Vector3, to: THREE.Vector3, radius: number, color: number, ext = 0.3): THREE.Group | null => {
     const bone = bones[boneName];
     if (!bone) return null;
@@ -473,6 +476,15 @@ export function buildCharacter3D(gltfScene: THREE.Object3D, skin: SkinConfig): C
         const cuffB = part(new THREE.CylinderGeometry(0.062, 0.068, 0.06, 10, 1), new THREE.Color(shoesHex).multiplyScalar(1.6).getHex());
         cuffB.position.y = 0.07;
         shoeG.add(cuffB);
+      } else if (has('heels')) {
+        // High-heel pump: sloped toe box + slim stiletto at the back.
+        const toe = part(new THREE.BoxGeometry(Math.max(0.08, C[ft].w), 0.05, Math.max(0.19, C[ft].d * 1.08)), shoesHex);
+        toe.rotation.x = 0.32;
+        toe.position.set(0, 0.015, 0.02);
+        shoeG.add(toe);
+        const heel = part(new THREE.CylinderGeometry(0.011, 0.014, 0.075, 6), shoesHex);
+        heel.position.set(0, -0.02, -0.075);
+        shoeG.add(heel);
       } else {
         shoeG.add(part(new THREE.BoxGeometry(Math.max(0.085, C[ft].w * 1.05), 0.06, Math.max(0.2, C[ft].d * 1.12)), shoesHex));
       }
@@ -529,7 +541,9 @@ export function buildCharacter3D(gltfScene: THREE.Object3D, skin: SkinConfig): C
   const skirtHex = new THREE.Color(skin.palette.skirt ?? skin.palette.legs).getHex();
   if (has('skirtKnee')) skirtMesh(0.5, skirtHex, false, false, 1.3);
   if (has('skirtPleat')) skirtMesh(0.34, skirtHex, true, false, 1.45);
+  if (has('skirtPencil')) skirtMesh(0.44, skirtHex, false, false, 1.1);
   if (has('coatSkirt')) skirtMesh(0.68, torsoHex, false, true, 1.35);
+  if (has('longCoat')) skirtMesh(0.72, torsoHex, false, false, 1.16);
 
   // ---- props (bone-attached) ----
   if (has('hair')) {
@@ -808,6 +822,40 @@ export function buildCharacter3D(gltfScene: THREE.Object3D, skin: SkinConfig): C
   if (has('gauntlet') && C.hand_r) {
     const ga = part(new THREE.BoxGeometry(0.11, 0.13, 0.11), 0xe8b03e);
     attach(bones.hand_r, ga, C.hand_r.c.clone().add(fwd.clone().multiplyScalar(0.03)), basisQ);
+  }
+  if (has('chestBadge') && C.spine_02) {
+    // Gold shield badge on the left chest (Chot Cong canonical).
+    const bg = new THREE.Group();
+    const shieldShape = new THREE.Shape();
+    shieldShape.moveTo(-0.032, 0.04);
+    shieldShape.lineTo(0.032, 0.04);
+    shieldShape.lineTo(0.032, -0.005);
+    shieldShape.quadraticCurveTo(0.032, -0.038, 0, -0.05);
+    shieldShape.quadraticCurveTo(-0.032, -0.038, -0.032, -0.005);
+    shieldShape.closePath();
+    bg.add(part(new THREE.ExtrudeGeometry(shieldShape, { depth: 0.012, bevelEnabled: false }), 0xe8b03e));
+    const bp = C.spine_02.c.clone().add(fwd.clone().multiplyScalar(chestZ + 0.02)).add(right.clone().multiplyScalar(0.1)).add(new THREE.Vector3(0, 0.14, 0));
+    attach(bones.spine_02, bg, bp, basisQ);
+  }
+  if (has('barrierBaton') && C.hand_r) {
+    // Red/white striped barrier bar with gold D-handle (Chot Cong canonical).
+    const bb = new THREE.Group();
+    for (let i = 0; i < 5; i++) {
+      const seg = part(new THREE.BoxGeometry(0.045, 0.09, 0.045), i % 2 ? 0xf5f2ea : 0xd23b3b);
+      seg.position.y = 0.1 + i * 0.09;
+      bb.add(seg);
+    }
+    const grip = part(new THREE.CylinderGeometry(0.02, 0.02, 0.09, 8), 0x23252f);
+    grip.position.y = 0.0;
+    bb.add(grip);
+    const dHandle = part(new THREE.TorusGeometry(0.055, 0.011, 8, 14, Math.PI), 0xe8b03e);
+    dHandle.position.set(-0.045, 0.02, 0);
+    dHandle.rotation.z = Math.PI / 2;
+    bb.add(dHandle);
+    const pommel = part(new THREE.CylinderGeometry(0.026, 0.026, 0.03, 8), 0xe8b03e);
+    pommel.position.y = -0.06;
+    bb.add(pommel);
+    attach(bones.hand_r, bb, C.hand_r.c.clone().add(fwd.clone().multiplyScalar(0.05)), basisQ);
   }
   if (has('blade') && C.hand_r) {
     const bl = new THREE.Group();
@@ -1281,6 +1329,1010 @@ export function buildCharacter3D(gltfScene: THREE.Object3D, skin: SkinConfig): C
     coin.quaternion.multiply(HAND_R_COIN);
     g.add(coin);
     attach(bones.hand_r, g, C.hand_r.c.clone().add(fwd.clone().multiplyScalar(0.06)).add(new THREE.Vector3(0, 0.05, 0)), basisQ);
+  }
+
+  // ---- đợt-2 props (Chu 4/12 canonical kits + staff themes) ----
+  // strategist: black/cream checkerboard scarf — neck wrap + front
+  // panel with fringe (canvas checker texture on the atlas mesh).
+  if (has('checkerScarf') && C.spine_03) {
+    const cc = document.createElement('canvas');
+    cc.width = 128;
+    cc.height = 128;
+    const cx2 = cc.getContext('2d')!;
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+      cx2.fillStyle = (r + c) % 2 ? '#17101a' : '#f3e6c8';
+      cx2.fillRect(c * 32, r * 32, 32, 32);
+    }
+    const ctex = new THREE.CanvasTexture(cc);
+    ctex.colorSpace = THREE.SRGBColorSpace;
+    ctex.wrapS = THREE.RepeatWrapping;
+    ctex.wrapT = THREE.RepeatWrapping;
+    const wrap = texPart(new THREE.CylinderGeometry(0.105, 0.115, 0.11, 14, 1, true), ctex);
+    const wg = new THREE.Group();
+    wg.add(wrap);
+    attach(bones.spine_03, wg, (C.neck_01 ? C.neck_01.c : C.spine_03.c).clone().add(new THREE.Vector3(0, -0.01, 0)), basisQ);
+    const panel = new THREE.Group();
+    panel.add(texPart(new THREE.BoxGeometry(0.145, 0.3, 0.02), ctex));
+    for (let i = 0; i < 5; i++) {
+      const fr = part(new THREE.ConeGeometry(0.009, 0.05, 5), i % 2 ? 0x17101a : 0xf3e6c8);
+      fr.rotation.x = Math.PI;
+      fr.position.set(-0.05 + i * 0.025, -0.175, 0);
+      panel.add(fr);
+    }
+    const pp = C.spine_02.c.clone().add(fwd.clone().multiplyScalar(chestZ + 0.035)).add(new THREE.Vector3(0, 0.07, 0));
+    attach(bones.spine_02, panel, pp, basisQ);
+    // Cream shirt panel below the scarf (canonical shirt front).
+    const shirtP = part(new THREE.BoxGeometry(0.13, 0.2, 0.014), new THREE.Color(skin.palette.inner ?? '#f3e6c8').getHex());
+    const sp2 = C.spine_02.c.clone().add(fwd.clone().multiplyScalar(chestZ + 0.014)).add(new THREE.Vector3(0, -0.16, 0));
+    attach(bones.spine_02, shirtP, sp2, basisQ);
+  }
+  // strategist: golden chess knight held in the right hand.
+  if (has('chessKnight') && C.hand_r) {
+    const g = new THREE.Group();
+    const gold = 0xe8b03e;
+    const base = part(new THREE.CylinderGeometry(0.085, 0.1, 0.045, 12), gold);
+    base.position.y = -0.1;
+    g.add(base);
+    const collarK = part(new THREE.CylinderGeometry(0.07, 0.082, 0.03, 12), 0xd9a83e);
+    collarK.position.y = -0.065;
+    g.add(collarK);
+    const neckK = part(new THREE.BoxGeometry(0.08, 0.17, 0.06), gold);
+    neckK.position.set(0.015, 0.02, 0);
+    neckK.rotation.z = 0.32;
+    g.add(neckK);
+    const chestK = part(new THREE.SphereGeometry(0.055, 10, 8), gold);
+    chestK.scale.set(0.8, 1.1, 0.7);
+    chestK.position.set(-0.03, -0.02, 0);
+    g.add(chestK);
+    const headK = part(new THREE.BoxGeometry(0.15, 0.065, 0.055), gold);
+    headK.position.set(-0.055, 0.12, 0);
+    headK.rotation.z = -0.32;
+    g.add(headK);
+    const muzzle = part(new THREE.BoxGeometry(0.07, 0.05, 0.05), 0xd9a83e);
+    muzzle.position.set(-0.135, 0.1, 0);
+    muzzle.rotation.z = 0.15;
+    g.add(muzzle);
+    const jaw = part(new THREE.BoxGeometry(0.09, 0.03, 0.045), gold);
+    jaw.position.set(-0.1, 0.07, 0);
+    jaw.rotation.z = -0.2;
+    g.add(jaw);
+    for (const sgn of [-1, 1]) {
+      const earK = part(new THREE.ConeGeometry(0.014, 0.045, 5), gold);
+      earK.position.set(0.005, 0.155, sgn * 0.018);
+      g.add(earK);
+    }
+    for (let i = 0; i < 4; i++) {
+      const mane = part(new THREE.BoxGeometry(0.02, 0.05, 0.012), 0xc98f2e);
+      mane.position.set(0.055 - i * 0.012, 0.1 - i * 0.045, 0);
+      mane.rotation.z = 0.35;
+      g.add(mane);
+    }
+    const eyeK = part(new THREE.SphereGeometry(0.009, 6, 5), 0x17101a);
+    eyeK.position.set(-0.075, 0.125, 0.027);
+    g.add(eyeK);
+    g.scale.setScalar(1.45);
+    attach(bones.hand_r, g, C.hand_r.c.clone().add(fwd.clone().multiplyScalar(0.1)).add(new THREE.Vector3(0, 0.06, 0)), basisQ);
+    g.quaternion.multiply(HAND_R_UP);
+  }
+  // viral-queen: voluminous wavy hair (cap + side waves + back mass).
+  if (has('wavyHair')) {
+    const g = new THREE.Group();
+    const capH = part(new THREE.SphereGeometry(headR * 1.3, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.46), hairHex);
+    capH.scale.set(1.05, 0.95, 1.05);
+    capH.position.y = headR * 0.08;
+    g.add(capH);
+    // Side-swept front wave over the forehead (canonical sweep).
+    const sweep = part(new THREE.SphereGeometry(headR * 0.62, 12, 9), hairHex);
+    sweep.scale.set(1.15, 0.42, 0.75);
+    sweep.position.set(-headR * 0.25, headR * 0.66, headR * 0.58);
+    sweep.rotation.z = 0.25;
+    g.add(sweep);
+    for (const sgn of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const wave = part(new THREE.SphereGeometry(headR * (0.52 - i * 0.05), 10, 8), hairHex);
+        wave.scale.set(0.62, 0.85, 0.7);
+        wave.position.set(sgn * headR * (1.05 - i * 0.06), -headR * (0.35 + i * 0.55), -headR * 0.1);
+        g.add(wave);
+      }
+      const curl = part(new THREE.TorusGeometry(headR * 0.2, headR * 0.11, 6, 10), hairHex);
+      curl.position.set(sgn * headR * 0.95, -headR * 1.85, -headR * 0.15);
+      g.add(curl);
+    }
+    const back = part(new THREE.SphereGeometry(headR * 0.85, 12, 9), hairHex);
+    back.scale.set(0.95, 1.5, 0.6);
+    back.position.set(0, -headR * 0.7, -headR * 0.75);
+    g.add(back);
+    headFit(g);
+    attach(bones.Head, g, new THREE.Vector3(headC.x, hMaxY - headR * 0.26, headC.z), basisQ);
+  }
+  // viral-queen: gold crown with pink gem + two notification bells.
+  if (has('crownBells')) {
+    const g = new THREE.Group();
+    const gold = 0xe8b03e;
+    const bandC = part(new THREE.CylinderGeometry(headR * 1.02, headR * 1.08, 0.075, 12, 1, true), gold);
+    g.add(bandC);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 + 0.3;
+      const spike = part(new THREE.ConeGeometry(0.03, 0.1, 4), gold);
+      spike.position.set(Math.cos(a) * headR * 1.0, 0.08, Math.sin(a) * headR * 1.0);
+      g.add(spike);
+      const ball = part(new THREE.SphereGeometry(0.016, 6, 5), gold);
+      ball.position.set(Math.cos(a) * headR * 1.0, 0.14, Math.sin(a) * headR * 1.0);
+      g.add(ball);
+    }
+    const gem = part(new THREE.OctahedronGeometry(0.028), 0xe26d9a);
+    gem.position.copy(fwd.clone().multiplyScalar(headR * 1.06)).add(new THREE.Vector3(0, 0.01, 0));
+    g.add(gem);
+    for (const sgn of [-1, 1]) {
+      const bellG = new THREE.Group();
+      const chain = part(new THREE.CylinderGeometry(0.006, 0.006, 0.07, 5), 0xc98f2e);
+      chain.position.y = -0.03;
+      bellG.add(chain);
+      const bellB = part(new THREE.CylinderGeometry(0.016, 0.045, 0.06, 10, 1, true), gold);
+      bellB.position.y = -0.1;
+      bellG.add(bellB);
+      const clap = part(new THREE.SphereGeometry(0.013, 6, 5), 0xc98f2e);
+      clap.position.y = -0.135;
+      bellG.add(clap);
+      bellG.position.set(sgn * headR * 1.32, -0.02, headR * 0.15);
+      g.add(bellG);
+    }
+    headFit(g);
+    attach(bones.Head, g, new THREE.Vector3(headC.x, hMaxY - headR * 0.1, headC.z), basisQ);
+  }
+  // viral-queen: "VIRAL" name badge + lightning bolt pin & necklace.
+  if (has('viralBadge') && C.spine_03) {
+    const bc = document.createElement('canvas');
+    bc.width = 160;
+    bc.height = 64;
+    const bx = bc.getContext('2d')!;
+    bx.fillStyle = '#fff8e6';
+    bx.fillRect(0, 0, 160, 64);
+    bx.strokeStyle = '#17101a';
+    bx.lineWidth = 6;
+    bx.strokeRect(3, 3, 154, 58);
+    bx.fillStyle = '#17101a';
+    bx.font = '900 36px sans-serif';
+    bx.textAlign = 'center';
+    bx.fillText('VIRAL', 80, 45);
+    const btex = new THREE.CanvasTexture(bc);
+    btex.colorSpace = THREE.SRGBColorSpace;
+    const card = texPart(new THREE.PlaneGeometry(0.135, 0.054), btex);
+    const cp = C.spine_02.c.clone().add(fwd.clone().multiplyScalar(chestZ + 0.025)).add(right.clone().multiplyScalar(-0.1)).add(new THREE.Vector3(0, 0.13, 0));
+    attach(bones.spine_02, card, cp, basisQ);
+  }
+  if (has('boltPin') && C.spine_03) {
+    const boltShape = new THREE.Shape();
+    boltShape.moveTo(0.012, 0.05);
+    boltShape.lineTo(-0.028, -0.005);
+    boltShape.lineTo(-0.002, -0.005);
+    boltShape.lineTo(-0.012, -0.05);
+    boltShape.lineTo(0.028, 0.008);
+    boltShape.lineTo(0.002, 0.008);
+    boltShape.closePath();
+    const pin = part(new THREE.ShapeGeometry(boltShape), 0xe8b03e);
+    pin.scale.setScalar(1.7);
+    const pp = C.spine_02.c.clone().add(fwd.clone().multiplyScalar(chestZ + 0.03)).add(right.clone().multiplyScalar(0.11)).add(new THREE.Vector3(0, 0.13, 0));
+    attach(bones.spine_02, pin, pp, basisQ);
+    const chain = new THREE.Group();
+    const ring = part(new THREE.TorusGeometry(0.062, 0.006, 6, 18), 0xd9a83e);
+    ring.rotation.x = Math.PI / 2 - 0.35;
+    chain.add(ring);
+    const pend = part(new THREE.ShapeGeometry(boltShape), 0xe8b03e);
+    pend.scale.setScalar(0.8);
+    pend.position.set(0, -0.055, 0.045);
+    chain.add(pend);
+    attach(bones.spine_03, chain, (C.neck_01 ? C.neck_01.c : C.spine_03.c).clone().add(new THREE.Vector3(0, -0.03, 0)), basisQ);
+  }
+  // telesales / esports: call-center headset with mic boom.
+  if (has('headset')) {
+    const g = new THREE.Group();
+    const bandH = part(new THREE.TorusGeometry(headR * 1.22, 0.016, 6, 18, Math.PI), 0x2b2e36);
+    bandH.rotation.z = 0;
+    bandH.position.y = headR * 0.12;
+    g.add(bandH);
+    for (const sgn of [-1, 1]) {
+      const cup = part(new THREE.CylinderGeometry(headR * 0.34, headR * 0.38, 0.05, 12), 0x3d414d);
+      cup.rotation.z = Math.PI / 2;
+      cup.position.set(sgn * headR * 1.18, -headR * 0.1, 0);
+      g.add(cup);
+      const pad = part(new THREE.CylinderGeometry(headR * 0.26, headR * 0.26, 0.02, 12), 0x17181c);
+      pad.rotation.z = Math.PI / 2;
+      pad.position.set(sgn * headR * 1.12, -headR * 0.1, 0);
+      g.add(pad);
+    }
+    const boomPts: THREE.Vector3[] = [];
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 10;
+      boomPts.push(new THREE.Vector3(
+        headR * (1.18 - t * 0.82),
+        -headR * (0.18 + t * 0.62),
+        headR * (0.1 + t * 0.78)
+      ));
+    }
+    g.add(part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(boomPts), 16, 0.008, 5), 0x2b2e36));
+    const mic = part(new THREE.SphereGeometry(0.024, 8, 6), 0x17181c);
+    mic.position.set(headR * 0.44, -headR * 0.82, headR * 0.92);
+    g.add(mic);
+    headFit(g);
+    attach(bones.Head, g, headC.clone().add(new THREE.Vector3(0, headH * 0.08, 0)), basisQ);
+  }
+  // telesales: lanyard with photo ID badge at center chest.
+  if (has('lanyardBadge') && C.spine_03) {
+    const bc = document.createElement('canvas');
+    bc.width = 150;
+    bc.height = 104;
+    const bx = bc.getContext('2d')!;
+    bx.fillStyle = '#fdf6e3';
+    bx.fillRect(0, 0, 150, 104);
+    bx.strokeStyle = '#17101a';
+    bx.lineWidth = 7;
+    bx.strokeRect(4, 4, 142, 96);
+    bx.fillStyle = '#7fb3c9';
+    bx.fillRect(14, 16, 42, 50);
+    bx.strokeRect(14, 16, 42, 50);
+    bx.fillStyle = '#17101a';
+    bx.beginPath();
+    bx.arc(35, 34, 9, 0, Math.PI * 2);
+    bx.fill();
+    bx.fillRect(64, 22, 72, 9);
+    bx.fillRect(64, 42, 58, 9);
+    bx.fillRect(64, 62, 66, 9);
+    bx.fillRect(14, 78, 122, 8);
+    const btex = new THREE.CanvasTexture(bc);
+    btex.colorSpace = THREE.SRGBColorSpace;
+    const g = new THREE.Group();
+    for (const sgn of [-1, 1]) {
+      const strap = part(new THREE.BoxGeometry(0.02, 0.3, 0.006), 0x23232a);
+      strap.position.set(sgn * 0.055, 0.16, 0);
+      strap.rotation.z = sgn * -0.32;
+      g.add(strap);
+    }
+    g.add(texPart(new THREE.PlaneGeometry(0.13, 0.09), btex));
+    const gp = C.spine_02.c.clone().add(fwd.clone().multiplyScalar(chestZ + 0.03)).add(new THREE.Vector3(0, -0.02, 0));
+    attach(bones.spine_02, g, gp, basisQ);
+  }
+  // telesales: desk-phone handset with coiled cord.
+  if (has('handset') && C.hand_r) {
+    const g = new THREE.Group();
+    const bar = part(new THREE.BoxGeometry(0.19, 0.045, 0.06), 0x2b2e36);
+    g.add(bar);
+    for (const sgn of [-1, 1]) {
+      const end = part(new THREE.CylinderGeometry(0.045, 0.052, 0.055, 10), 0x3d414d);
+      end.position.set(sgn * 0.085, -0.01, 0);
+      g.add(end);
+    }
+    const pts: THREE.Vector3[] = [];
+    for (let i = 0; i <= 40; i++) {
+      const t = i / 40;
+      pts.push(new THREE.Vector3(-0.085 + Math.cos(t * Math.PI * 8) * 0.02, -0.04 - t * 0.3, Math.sin(t * Math.PI * 8) * 0.02));
+    }
+    const cord = part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.006, 5), 0x23232a);
+    g.add(cord);
+    g.scale.setScalar(1.35);
+    attach(bones.hand_r, g, C.hand_r.c.clone().add(fwd.clone().multiplyScalar(0.08)).add(new THREE.Vector3(0, 0.02, 0)), basisQ);
+    g.quaternion.multiply(HAND_R_UP);
+  }
+  if (has('cargoPocket') && C.thigh_r && C.pelvis) {
+    const pk = part(new THREE.BoxGeometry(0.09, 0.11, 0.03), new THREE.Color(legsHex).multiplyScalar(0.9).getHex());
+    const out = C.thigh_r.c.clone().sub(C.pelvis.c);
+    out.y = 0;
+    out.normalize();
+    const pp = C.thigh_r.c.clone().add(out.multiplyScalar(boneR('thigh_r', 0.085) * 1.38)).add(new THREE.Vector3(0, -0.05, 0));
+    attach(bones.thigh_r, pk, pp, basisQ);
+  }
+  // chief-guard: sunglasses pushed up on the forehead.
+  if (has('shadesUp')) {
+    const g = new THREE.Group();
+    for (const sgn of [-1, 1]) {
+      const lens = part(new THREE.BoxGeometry(headR * 0.4, headR * 0.24, 0.014), 0x1c2733);
+      lens.position.set(sgn * headR * 0.3, 0, 0);
+      lens.rotation.y = sgn * -0.22;
+      g.add(lens);
+      const glint = part(new THREE.BoxGeometry(headR * 0.08, headR * 0.15, 0.004), 0xbfd4ea);
+      glint.position.set(sgn * headR * 0.3 + headR * 0.07, 0.008, 0.009);
+      glint.rotation.z = 0.4;
+      g.add(glint);
+      const arm = part(new THREE.BoxGeometry(0.012, 0.012, headR * 0.5), 0x2b2e36);
+      arm.position.set(sgn * headR * 0.52, headR * 0.08, -headR * 0.22);
+      g.add(arm);
+    }
+    const bridge = part(new THREE.BoxGeometry(headR * 0.2, 0.014, 0.01), 0x2b2e36);
+    bridge.position.y = headR * 0.06;
+    g.add(bridge);
+    headFit(g);
+    const sp = headC.clone().add(fwd.clone().multiplyScalar(halfD * 1.02)).add(new THREE.Vector3(0, headH * 0.33, 0));
+    attach(bones.Head, g, sp, basisQ);
+    g.rotateX(-0.5);
+  }
+  // chief-guard: security earpiece with mic dot + coiled cord.
+  if (has('earpiece')) {
+    const g = new THREE.Group();
+    const bud = part(new THREE.SphereGeometry(0.02, 8, 6), 0x17181c);
+    g.add(bud);
+    const mic = part(new THREE.SphereGeometry(0.013, 7, 5), 0x17181c);
+    mic.position.set(-0.02, -0.075, 0.07);
+    g.add(mic);
+    const arm = part(new THREE.CylinderGeometry(0.004, 0.004, 0.1, 4), 0x23232a);
+    arm.position.set(-0.01, -0.04, 0.035);
+    arm.rotation.x = 0.6;
+    g.add(arm);
+    const pts: THREE.Vector3[] = [];
+    for (let i = 0; i <= 24; i++) {
+      const t = i / 24;
+      pts.push(new THREE.Vector3(Math.cos(t * Math.PI * 6) * 0.012, -t * 0.22, -0.02 - t * 0.03 + Math.sin(t * Math.PI * 6) * 0.012));
+    }
+    g.add(part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 0.004, 4), 0x23232a));
+    const ep = headC.clone().add(right.clone().multiplyScalar(halfW * 1.05)).add(new THREE.Vector3(0, headH * 0.02, 0));
+    attach(bones.Head, g, ep, basisQ);
+  }
+  // chief-guard: gold stanchion pole with ball top + red velvet rope.
+  if (has('stanchion') && C.hand_r) {
+    const g = new THREE.Group();
+    const gold = 0xe8b03e;
+    const pole = part(new THREE.CylinderGeometry(0.02, 0.02, 1.15, 10), gold);
+    pole.position.y = -0.18;
+    g.add(pole);
+    const ball = part(new THREE.SphereGeometry(0.045, 12, 9), gold);
+    ball.position.y = 0.42;
+    g.add(ball);
+    const collarS = part(new THREE.CylinderGeometry(0.032, 0.038, 0.04, 10), 0xd9a83e);
+    collarS.position.y = 0.36;
+    g.add(collarS);
+    const baseS = part(new THREE.CylinderGeometry(0.11, 0.13, 0.035, 14), gold);
+    baseS.position.y = -0.76;
+    g.add(baseS);
+    const ropePts: THREE.Vector3[] = [];
+    for (let i = 0; i <= 20; i++) {
+      const t = i / 20;
+      ropePts.push(new THREE.Vector3(0.03 + Math.sin(t * Math.PI) * 0.06, 0.34 - t * 0.62, 0.02 + Math.sin(t * Math.PI * 2) * 0.015));
+    }
+    g.add(part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ropePts), 30, 0.018, 6), 0xb03a3a));
+    const hook = part(new THREE.BoxGeometry(0.02, 0.05, 0.02), 0xd9a83e);
+    hook.position.set(0.03, 0.35, 0.02);
+    g.add(hook);
+    attach(bones.hand_r, g, C.hand_r.c.clone().add(fwd.clone().multiplyScalar(0.07)).add(new THREE.Vector3(0, 0.03, 0)), basisQ);
+    g.quaternion.multiply(HAND_R_UP);
+  }
+  // Colored tie (palette.accent) + double gold suit buttons.
+  if (has('tieC') && C.spine_03) {
+    const tie = new THREE.Group();
+    tie.add(part(new THREE.BoxGeometry(0.075, 0.38, 0.015), accentHex));
+    const stripe = part(new THREE.BoxGeometry(0.075, 0.05, 0.017), new THREE.Color(accentHex).multiplyScalar(1.35).getHex());
+    stripe.position.y = -0.08;
+    stripe.rotation.z = 0.3;
+    tie.add(stripe);
+    const knot = part(new THREE.BoxGeometry(0.055, 0.06, 0.02), accentHex);
+    knot.position.y = 0.2;
+    tie.add(knot);
+    const tp = C.spine_03.c.clone().add(fwd.clone().multiplyScalar(chestZ + 0.07)).add(new THREE.Vector3(0, -0.1, 0));
+    attach(bones.spine_03, tie, tp, basisQ);
+  }
+  if (has('goldButtons2') && C.spine_02) {
+    for (let i = 0; i < 2; i++) {
+      const btn = part(new THREE.SphereGeometry(0.019, 8, 6), 0xe8b03e);
+      const bp = C.spine_02.c.clone().add(fwd.clone().multiplyScalar(chestZ + 0.02)).add(new THREE.Vector3(0, -0.17 - i * 0.11, 0));
+      attach(bones.spine_02, btn, bp, basisQ);
+    }
+  }
+  // Narrow blazer V-opening panel (viral-queen suit front).
+  if (has('blazerV') && C.spine_02) {
+    const innerHex = new THREE.Color(skin.palette.inner ?? '#8e2f63').getHex();
+    const panel = part(new THREE.BoxGeometry(0.1, 0.26, 0.016), innerHex);
+    const pp = C.spine_02.c.clone().add(fwd.clone().multiplyScalar(chestZ + 0.012)).add(new THREE.Vector3(0, 0.08, 0));
+    attach(bones.spine_02, panel, pp, basisQ);
+  }
+  // Big smartphone with lit screen (viral-queen).
+  if (has('phoneBig') && C.hand_r) {
+    const g = new THREE.Group();
+    g.add(part(new THREE.BoxGeometry(0.09, 0.17, 0.018), 0x23232a));
+    const scr = part(new THREE.PlaneGeometry(0.075, 0.15), 0x7dd3fc);
+    scr.position.z = 0.011;
+    g.add(scr);
+    const cam = part(new THREE.CircleGeometry(0.012, 8), 0x3d414d);
+    cam.position.set(0.025, 0.06, -0.011);
+    cam.rotation.y = Math.PI;
+    g.add(cam);
+    attach(bones.hand_r, g, C.hand_r.c.clone().add(fwd.clone().multiplyScalar(0.07)).add(new THREE.Vector3(0, -0.02, 0)), basisQ);
+    g.quaternion.multiply(HAND_R_UP);
+  }
+  // Swept-back hair with side volume (strategist / shadow-executive).
+  if (has('sweptHair')) {
+    const g = new THREE.Group();
+    const capH = part(new THREE.SphereGeometry(headR * 1.18, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.42), hairHex);
+    capH.scale.set(1, 0.82, 1.04);
+    capH.position.set(0, headR * 0.07, -headR * 0.08);
+    g.add(capH);
+    const top = part(new THREE.SphereGeometry(headR * 0.78, 12, 9), hairHex);
+    top.scale.set(1.05, 0.45, 1.0);
+    top.position.set(0, headR * 0.56, -headR * 0.14);
+    top.rotation.x = 0.18;
+    g.add(top);
+    for (const sgn of [-1, 1]) {
+      const side = part(new THREE.SphereGeometry(headR * 0.42, 10, 8), hairHex);
+      side.scale.set(0.35, 0.8, 0.75);
+      side.position.set(sgn * headR * 1.02, -headR * 0.25, -headR * 0.1);
+      g.add(side);
+    }
+    headFit(g);
+    attach(bones.Head, g, new THREE.Vector3(headC.x, hMaxY - headR * 0.3, headC.z), basisQ);
+  }
+  // Curly fringe cluster along the front hairline (code-wizard,
+  // worn under the hood rim).
+  if (has('fringeCurls')) {
+    const g = new THREE.Group();
+    let seed = 53;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let i = 0; i < 8; i++) {
+      const a = -0.85 + (i / 7) * 1.7;
+      const curl = part(new THREE.SphereGeometry(headR * (0.16 + rnd() * 0.07), 8, 6), hairHex);
+      curl.position.set(Math.sin(a) * headR * 0.95, headR * (0.42 + rnd() * 0.14), Math.cos(a) * headR * 0.92);
+      g.add(curl);
+    }
+    for (const sgn of [-1, 1]) {
+      const side = part(new THREE.SphereGeometry(headR * 0.3, 8, 6), hairHex);
+      side.scale.set(0.5, 1.0, 0.7);
+      side.position.set(sgn * headR * 1.0, -headR * 0.1, -headR * 0.05);
+      g.add(side);
+    }
+    headFit(g);
+    attach(bones.Head, g, new THREE.Vector3(headC.x, hMaxY - headR * 0.3, headC.z), basisQ);
+  }
+  // shadow-executive: purple scarf wrap + grey vest panel + dagger.
+  if (has('scarfWrap') && C.spine_03) {
+    const g = new THREE.Group();
+    const wrap = part(new THREE.TorusGeometry(0.115, 0.046, 8, 16), accentHex);
+    wrap.rotation.x = Math.PI / 2 - 0.15;
+    g.add(wrap);
+    const drapeShape = new THREE.BufferGeometry();
+    drapeShape.setAttribute('position', new THREE.Float32BufferAttribute([-0.07, 0.02, 0, 0.07, 0.02, 0, 0, -0.16, 0], 3));
+    drapeShape.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
+    drapeShape.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 0.5, 0], 2));
+    drapeShape.setIndex([0, 2, 1]);
+    const drape = part(drapeShape, accentHex);
+    drape.scale.setScalar(1.35);
+    drape.position.set(0, -0.07, 0.115);
+    g.add(drape);
+    attach(bones.spine_03, g, (C.neck_01 ? C.neck_01.c : C.spine_03.c).clone().add(new THREE.Vector3(0, -0.015, 0)), basisQ);
+  }
+  if (has('vestPanel') && C.spine_02) {
+    const vestHex = new THREE.Color(skin.palette.inner ?? '#4a4550').getHex();
+    const panel = part(new THREE.BoxGeometry(0.16, 0.4, 0.016), vestHex);
+    const pp = C.spine_02.c.clone().add(fwd.clone().multiplyScalar(chestZ + 0.012)).add(new THREE.Vector3(0, -0.02, 0));
+    attach(bones.spine_02, panel, pp, basisQ);
+    for (let i = 0; i < 3; i++) {
+      const btn = part(new THREE.SphereGeometry(0.013, 7, 5), 0x17101a);
+      const bp = C.spine_02.c.clone().add(fwd.clone().multiplyScalar(chestZ + 0.028)).add(new THREE.Vector3(0, 0.1 - i * 0.1, 0));
+      attach(bones.spine_02, btn, bp, basisQ);
+    }
+  }
+  if (has('dagger') && C.hand_r) {
+    const g = new THREE.Group();
+    const grip = part(new THREE.CylinderGeometry(0.014, 0.016, 0.09, 7), 0x23232a);
+    grip.position.y = 0.02;
+    g.add(grip);
+    const guard = part(new THREE.BoxGeometry(0.09, 0.014, 0.02), 0xb9bec9);
+    guard.position.y = -0.03;
+    g.add(guard);
+    const bladeD = part(new THREE.ConeGeometry(0.022, 0.3, 4), 0xc9d4e3);
+    bladeD.rotation.x = Math.PI;
+    bladeD.scale.z = 0.35;
+    bladeD.position.y = -0.19;
+    g.add(bladeD);
+    g.scale.setScalar(1.38);
+    attach(bones.hand_r, g, C.hand_r.c.clone().add(fwd.clone().multiplyScalar(0.12)), basisQ);
+    g.quaternion.multiply(HAND_R_UP);
+  }
+  // code-wizard: glowing code-glyph texture shared by hood + coat.
+  const codeTexture = (): THREE.CanvasTexture => {
+    const cc = document.createElement('canvas');
+    cc.width = 256;
+    cc.height = 256;
+    const cx2 = cc.getContext('2d')!;
+    cx2.fillStyle = '#177e84';
+    cx2.fillRect(0, 0, 256, 256);
+    cx2.fillStyle = '#4fe3e0';
+    cx2.font = 'bold 26px monospace';
+    const glyphs = ['{', '}', '(', ')', '=', ';', '<', '>', '0', '1', '=>', '[]', 'fn', 'if', '&&', '::'];
+    let seed = 17;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let r = 0; r < 7; r++) for (let c = 0; c < 4; c++) {
+      cx2.fillText(glyphs[Math.floor(rnd() * glyphs.length)], 12 + c * 62 + rnd() * 10, 36 + r * 34);
+    }
+    const t = new THREE.CanvasTexture(cc);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    return t;
+  };
+  if (has('hoodCode')) {
+    const g = new THREE.Group();
+    const hood = texPart(new THREE.SphereGeometry(headR * 1.44, 18, 12, Math.PI * 0.635, Math.PI * 1.73, 0, Math.PI * 0.72), codeTexture());
+    hood.scale.set(1, 1.08, 1.06);
+    g.add(hood);
+    // Dome cap closing the top of the hood opening.
+    const dome = texPart(new THREE.SphereGeometry(headR * 1.44, 18, 8, 0, Math.PI * 2, 0, Math.PI * 0.3), codeTexture());
+    dome.scale.set(1, 1.08, 1.06);
+    g.add(dome);
+    const rim = part(new THREE.TorusGeometry(headR * 1.36, headR * 0.16, 7, 18, Math.PI * 1.55), torsoHex);
+    rim.rotation.z = Math.PI * 0.725;
+    rim.position.set(0, headR * 0.06, headR * 0.24);
+    g.add(rim);
+    headFit(g);
+    attach(bones.Head, g, new THREE.Vector3(headC.x, hMaxY - headR * 0.38, headC.z - headR * 0.06), basisQ);
+  }
+  if (has('codeCoat') && C.spine_02) {
+    const ctex = codeTexture();
+    ctex.repeat.set(1, 2);
+    for (const sgn of [-1, 1]) {
+      const panel = new THREE.Group();
+      panel.add(texPart(new THREE.BoxGeometry(0.15, 0.72, 0.018), ctex));
+      panel.rotation.z = sgn * 0.06;
+      const pp = C.spine_02.c.clone().add(fwd.clone().multiplyScalar(chestZ - 0.055)).add(right.clone().multiplyScalar(sgn * 0.16)).add(new THREE.Vector3(0, -0.38, 0));
+      attach(bones.spine_02, panel, pp, basisQ);
+    }
+    const hoodie = part(new THREE.BoxGeometry(0.15, 0.34, 0.016), new THREE.Color(skin.palette.inner ?? '#5e9a94').getHex());
+    const hp = C.spine_02.c.clone().add(fwd.clone().multiplyScalar(chestZ + 0.012)).add(new THREE.Vector3(0, 0.02, 0));
+    attach(bones.spine_02, hoodie, hp, basisQ);
+    for (const sgn of [-1, 1]) {
+      const str = part(new THREE.CylinderGeometry(0.006, 0.006, 0.16, 5), 0x3d414d);
+      const sp = C.spine_02.c.clone().add(fwd.clone().multiplyScalar(chestZ + 0.03)).add(right.clone().multiplyScalar(sgn * 0.035)).add(new THREE.Vector3(0, 0.12, 0));
+      attach(bones.spine_02, str, sp, basisQ);
+    }
+  }
+  if (has('headphonesNeck') && C.spine_03) {
+    const g = new THREE.Group();
+    const bandN = part(new THREE.TorusGeometry(0.085, 0.013, 6, 16, Math.PI * 1.15), 0x2b2e36);
+    bandN.rotation.x = Math.PI / 2 - 0.25;
+    bandN.rotation.z = Math.PI * 0.92;
+    g.add(bandN);
+    for (const sgn of [-1, 1]) {
+      const cup = part(new THREE.CylinderGeometry(0.042, 0.046, 0.035, 12), 0x3d414d);
+      cup.rotation.x = Math.PI / 2 - 0.3;
+      cup.position.set(sgn * 0.085, -0.035, 0.055);
+      g.add(cup);
+    }
+    attach(bones.spine_03, g, (C.neck_01 ? C.neck_01.c : C.spine_03.c).clone().add(new THREE.Vector3(0, -0.035, 0)), basisQ);
+  }
+  if (has('laptop') && C.hand_l) {
+    const sc = document.createElement('canvas');
+    sc.width = 200;
+    sc.height = 140;
+    const sx = sc.getContext('2d')!;
+    sx.fillStyle = '#20262e';
+    sx.fillRect(0, 0, 200, 140);
+    sx.fillStyle = '#4fe3e0';
+    let seed = 23;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let r = 0; r < 7; r++) {
+      let x0 = 12 + rnd() * 26;
+      while (x0 < 150) {
+        const w = 14 + rnd() * 34;
+        sx.fillRect(x0, 14 + r * 18, w, 7);
+        x0 += w + 10;
+      }
+    }
+    const stex = new THREE.CanvasTexture(sc);
+    stex.colorSpace = THREE.SRGBColorSpace;
+    const g = new THREE.Group();
+    const baseL = part(new THREE.BoxGeometry(0.3, 0.018, 0.21), 0x8a8f98);
+    g.add(baseL);
+    const keysL = part(new THREE.BoxGeometry(0.26, 0.006, 0.15), 0x3d414d);
+    keysL.position.set(0, 0.011, 0.01);
+    g.add(keysL);
+    const screen = new THREE.Group();
+    screen.add(part(new THREE.BoxGeometry(0.3, 0.21, 0.012), 0x6e7278));
+    // Canonical art shows the code screen to the viewer.
+    const disp = texPart(new THREE.PlaneGeometry(0.27, 0.185), stex);
+    disp.position.z = 0.008;
+    screen.add(disp);
+    screen.position.set(0, 0.1, -0.1);
+    screen.rotation.x = 0.18;
+    g.add(screen);
+    g.scale.setScalar(1.1);
+    attach(bones.hand_l, g, C.hand_l.c.clone().add(fwd.clone().multiplyScalar(0.13)).add(new THREE.Vector3(0, 0.03, 0)), basisQ);
+    g.quaternion.multiply(HAND_L_BOOK);
+  }
+  // ---- staff-theme props (Global heroes without canonical art) ----
+  if (has('bobHair')) {
+    const g = new THREE.Group();
+    const capH = part(new THREE.SphereGeometry(headR * 1.2, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), hairHex);
+    capH.scale.set(1, 0.95, 1.02);
+    g.add(capH);
+    for (const sgn of [-1, 1]) {
+      const side = part(new THREE.SphereGeometry(headR * 0.5, 10, 8), hairHex);
+      side.scale.set(0.42, 1.15, 0.8);
+      side.position.set(sgn * headR * 1.02, -headR * 0.55, -headR * 0.05);
+      g.add(side);
+    }
+    const back = part(new THREE.SphereGeometry(headR * 0.8, 12, 9), hairHex);
+    back.scale.set(1, 1.15, 0.55);
+    back.position.set(0, -headR * 0.5, -headR * 0.72);
+    g.add(back);
+    const fringe = part(new THREE.BoxGeometry(headR * 1.5, headR * 0.34, headR * 0.3), hairHex);
+    fringe.position.set(0, headR * 0.38, headR * 0.85);
+    fringe.rotation.x = -0.2;
+    g.add(fringe);
+    headFit(g);
+    attach(bones.Head, g, new THREE.Vector3(headC.x, hMaxY - headR * 0.28, headC.z), basisQ);
+  }
+  if (has('spikyHair')) {
+    const g = new THREE.Group();
+    const capH = part(new THREE.SphereGeometry(headR * 1.14, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.45), hairHex);
+    capH.scale.y = 0.75;
+    g.add(capH);
+    const spikes: [number, number, number, number][] = [[-0.55, 0.55, 0.05, 0.5], [-0.28, 0.72, -0.08, 0.25], [0, 0.8, 0.1, 0], [0.3, 0.7, -0.05, -0.3], [0.55, 0.52, 0.08, -0.5], [-0.1, 0.62, 0.3, 0.1], [0.15, 0.58, -0.3, -0.15]];
+    for (const [sx, sy, sz, rz] of spikes) {
+      const sp = part(new THREE.ConeGeometry(headR * 0.2, headR * 0.95, 5), hairHex);
+      sp.position.set(sx * headR, (sy + 0.25) * headR, sz * headR);
+      sp.rotation.z = rz;
+      g.add(sp);
+    }
+    headFit(g);
+    attach(bones.Head, g, new THREE.Vector3(headC.x, hMaxY - headR * 0.3, headC.z), basisQ);
+  }
+  if (has('curlyHair')) {
+    const g = new THREE.Group();
+    const capH = part(new THREE.SphereGeometry(headR * 1.16, 14, 9, 0, Math.PI * 2, 0, Math.PI * 0.5), hairHex);
+    capH.scale.y = 0.8;
+    g.add(capH);
+    let seed = 41;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let i = 0; i < 14; i++) {
+      const a = rnd() * Math.PI * 2;
+      const r = headR * (0.55 + rnd() * 0.5);
+      const curl = part(new THREE.SphereGeometry(headR * (0.2 + rnd() * 0.1), 8, 6), hairHex);
+      curl.position.set(Math.cos(a) * r, headR * (0.35 + rnd() * 0.4), Math.sin(a) * r * 0.9);
+      g.add(curl);
+    }
+    headFit(g);
+    attach(bones.Head, g, new THREE.Vector3(headC.x, hMaxY - headR * 0.3, headC.z), basisQ);
+  }
+  if (has('badgeStack') && C.hand_r) {
+    const g = new THREE.Group();
+    const cols = [0x38bdf8, 0xf8fafc, 0xfacc15];
+    for (let i = 0; i < 3; i++) {
+      const card = part(new THREE.BoxGeometry(0.09, 0.12, 0.008), cols[i]);
+      card.position.set((i - 1) * 0.03, i * 0.012, i * 0.01);
+      card.rotation.z = (i - 1) * 0.35;
+      g.add(card);
+      const clip = part(new THREE.BoxGeometry(0.03, 0.016, 0.012), 0xb9bec9);
+      clip.position.set((i - 1) * 0.03 - Math.sin((i - 1) * 0.35) * 0.06, 0.06 + i * 0.012, i * 0.01);
+      g.add(clip);
+    }
+    attach(bones.hand_r, g, C.hand_r.c.clone().add(fwd.clone().multiplyScalar(0.07)).add(new THREE.Vector3(0, 0.03, 0)), basisQ);
+    g.quaternion.multiply(HAND_R_UP);
+  }
+  if (has('safeDoor') && C.hand_l) {
+    const g = new THREE.Group();
+    const door = part(new THREE.CylinderGeometry(0.165, 0.165, 0.045, 18), 0x4a5568);
+    door.rotation.x = Math.PI / 2;
+    g.add(door);
+    const rim = part(new THREE.TorusGeometry(0.155, 0.014, 6, 20), 0x2f3c4e);
+    rim.position.z = 0.024;
+    g.add(rim);
+    const dial = part(new THREE.CylinderGeometry(0.055, 0.055, 0.03, 12), 0xd9a83e);
+    dial.rotation.x = Math.PI / 2;
+    dial.position.z = 0.035;
+    g.add(dial);
+    for (let i = 0; i < 3; i++) {
+      const spoke = part(new THREE.BoxGeometry(0.014, 0.11, 0.014), 0xb9bec9);
+      const a = (i / 3) * Math.PI * 2;
+      spoke.position.set(Math.cos(a) * 0.045, Math.sin(a) * 0.045, 0.045);
+      spoke.rotation.z = a + Math.PI / 2;
+      g.add(spoke);
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const bolt = part(new THREE.SphereGeometry(0.013, 6, 5), 0x232c3d);
+      bolt.position.set(Math.cos(a) * 0.135, Math.sin(a) * 0.135, 0.026);
+      g.add(bolt);
+    }
+    attach(bones.hand_l, g, C.hand_l.c.clone().add(fwd.clone().multiplyScalar(0.15)).add(new THREE.Vector3(0, 0.05, 0)), basisQ);
+  }
+  if (has('calculator') && C.hand_l) {
+    const cc = document.createElement('canvas');
+    cc.width = 140;
+    cc.height = 190;
+    const cx2 = cc.getContext('2d')!;
+    cx2.fillStyle = '#2b2e36';
+    cx2.fillRect(0, 0, 140, 190);
+    cx2.fillStyle = '#b8e6c9';
+    cx2.fillRect(14, 12, 112, 34);
+    cx2.fillStyle = '#17101a';
+    cx2.font = 'bold 26px monospace';
+    cx2.textAlign = 'right';
+    cx2.fillText('8888', 118, 38);
+    const btnCols = ['#f8fafc', '#f8fafc', '#f8fafc', '#f59e0b'];
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+      cx2.fillStyle = c === 3 ? btnCols[3] : btnCols[0];
+      cx2.fillRect(14 + c * 30, 58 + r * 32, 24, 24);
+    }
+    const ctex = new THREE.CanvasTexture(cc);
+    ctex.colorSpace = THREE.SRGBColorSpace;
+    const g = new THREE.Group();
+    g.scale.setScalar(1.35);
+    g.add(part(new THREE.BoxGeometry(0.16, 0.22, 0.025), 0x23232a));
+    const faceC = texPart(new THREE.PlaneGeometry(0.15, 0.21), ctex);
+    faceC.position.z = 0.014;
+    g.add(faceC);
+    attach(bones.hand_l, g, C.hand_l.c.clone().add(fwd.clone().multiplyScalar(0.1)).add(new THREE.Vector3(0, 0.02, 0)), basisQ);
+    g.quaternion.multiply(HAND_L_BOOK);
+  }
+  if (has('chairBack') && C.spine_02) {
+    const g = new THREE.Group();
+    const back = part(new THREE.BoxGeometry(0.42, 0.52, 0.05), 0x3d414d);
+    g.add(back);
+    const cushion = part(new THREE.BoxGeometry(0.36, 0.44, 0.03), 0x565d6b);
+    cushion.position.z = -0.035;
+    g.add(cushion);
+    const headrest = part(new THREE.BoxGeometry(0.2, 0.09, 0.045), 0x3d414d);
+    headrest.position.y = 0.33;
+    g.add(headrest);
+    const post = part(new THREE.CylinderGeometry(0.016, 0.016, 0.14, 6), 0x8a8f98);
+    post.position.y = -0.32;
+    g.add(post);
+    const bp = C.spine_02.c.clone().add(fwd.clone().multiplyScalar(-0.24)).add(new THREE.Vector3(0, 0.05, 0));
+    attach(bones.spine_02, g, bp, basisQ);
+  }
+  if (has('crossBadge') && C.spine_02) {
+    const g = new THREE.Group();
+    const v = part(new THREE.BoxGeometry(0.035, 0.11, 0.012), 0xd94f43);
+    g.add(v);
+    const hbar = part(new THREE.BoxGeometry(0.11, 0.035, 0.012), 0xd94f43);
+    g.add(hbar);
+    const cp = C.spine_02.c.clone().add(fwd.clone().multiplyScalar(chestZ + 0.02)).add(right.clone().multiplyScalar(-0.09)).add(new THREE.Vector3(0, 0.1, 0));
+    attach(bones.spine_02, g, cp, basisQ);
+  }
+  if (has('medkit') && C.hand_l) {
+    const g = new THREE.Group();
+    g.add(part(new THREE.BoxGeometry(0.24, 0.17, 0.09), 0xf8fafc));
+    const v = part(new THREE.BoxGeometry(0.04, 0.12, 0.012), 0xd94f43);
+    v.position.z = 0.05;
+    g.add(v);
+    const hbar = part(new THREE.BoxGeometry(0.12, 0.04, 0.012), 0xd94f43);
+    hbar.position.z = 0.05;
+    g.add(hbar);
+    const handle = part(new THREE.TorusGeometry(0.045, 0.009, 6, 12, Math.PI), 0xb9bec9);
+    handle.position.y = 0.085;
+    g.add(handle);
+    attach(bones.hand_l, g, C.hand_l.c.clone().add(fwd.clone().multiplyScalar(0.13)).add(new THREE.Vector3(0, -0.02, 0)), basisQ);
+    g.quaternion.multiply(HAND_L_BOOK);
+  }
+  if (has('saleSign') && C.hand_l) {
+    const sc = document.createElement('canvas');
+    sc.width = 220;
+    sc.height = 170;
+    const sx = sc.getContext('2d')!;
+    sx.fillStyle = '#fde68a';
+    sx.fillRect(0, 0, 220, 170);
+    sx.strokeStyle = '#d94f43';
+    sx.lineWidth = 10;
+    sx.strokeRect(6, 6, 208, 158);
+    sx.fillStyle = '#d94f43';
+    sx.font = '900 62px sans-serif';
+    sx.textAlign = 'center';
+    sx.fillText('SALE', 110, 76);
+    sx.font = '900 56px sans-serif';
+    sx.fillText('-50%', 110, 140);
+    const stex = new THREE.CanvasTexture(sc);
+    stex.colorSpace = THREE.SRGBColorSpace;
+    const g = new THREE.Group();
+    g.add(part(new THREE.BoxGeometry(0.44, 0.34, 0.025), 0xf5c542));
+    const faceS = texPart(new THREE.PlaneGeometry(0.43, 0.33), stex);
+    faceS.position.z = 0.014;
+    g.add(faceS);
+    g.scale.setScalar(1.15);
+    attach(bones.hand_l, g, C.hand_l.c.clone().add(fwd.clone().multiplyScalar(0.16)).add(new THREE.Vector3(0, 0.05, 0)), basisQ);
+    g.rotateZ(Math.PI / 2);
+  }
+  if (has('cableCoil') && C.spine_03) {
+    const g = new THREE.Group();
+    for (let i = 0; i < 3; i++) {
+      const loop = part(new THREE.TorusGeometry(0.11 - i * 0.012, 0.016, 6, 18), i === 1 ? 0xfacc15 : 0x2563eb);
+      loop.position.y = -i * 0.035;
+      loop.rotation.x = 0.25;
+      g.add(loop);
+    }
+    const plug = part(new THREE.BoxGeometry(0.035, 0.05, 0.025), 0xf8fafc);
+    plug.position.set(0.1, -0.12, 0.03);
+    g.add(plug);
+    const cp = C.spine_03.c.clone().add(right.clone().multiplyScalar(-0.15)).add(fwd.clone().multiplyScalar(0.09)).add(new THREE.Vector3(0, 0.04, 0));
+    attach(bones.spine_03, g, cp, basisQ);
+  }
+  if (has('deskFan') && C.hand_r) {
+    const g = new THREE.Group();
+    const cage = part(new THREE.TorusGeometry(0.11, 0.012, 6, 20), 0xb9bec9);
+    g.add(cage);
+    for (let i = 0; i < 3; i++) {
+      const bladeF = part(new THREE.SphereGeometry(0.07, 8, 6), 0x7dd3fc);
+      bladeF.scale.set(0.55, 1, 0.18);
+      const a = (i / 3) * Math.PI * 2;
+      bladeF.position.set(Math.cos(a) * 0.045, Math.sin(a) * 0.045, 0);
+      bladeF.rotation.z = a + 0.6;
+      g.add(bladeF);
+    }
+    const hub = part(new THREE.SphereGeometry(0.025, 8, 6), 0x3d414d);
+    hub.position.z = 0.012;
+    g.add(hub);
+    for (let i = 0; i < 4; i++) {
+      const spoke = part(new THREE.BoxGeometry(0.008, 0.21, 0.006), 0x9aa3b2);
+      spoke.rotation.z = (i / 4) * Math.PI;
+      spoke.position.z = 0.018;
+      g.add(spoke);
+    }
+    const neckF = part(new THREE.CylinderGeometry(0.014, 0.02, 0.09, 7), 0x3d414d);
+    neckF.position.y = -0.15;
+    g.add(neckF);
+    const footF = part(new THREE.CylinderGeometry(0.055, 0.065, 0.02, 10), 0x3d414d);
+    footF.position.y = -0.2;
+    g.add(footF);
+    g.scale.setScalar(1.5);
+    attach(bones.hand_r, g, C.hand_r.c.clone().add(fwd.clone().multiplyScalar(0.1)).add(new THREE.Vector3(0, 0.1, 0)), basisQ);
+    g.quaternion.multiply(HAND_R_UP);
+  }
+  if (has('billboardPanel') && C.spine_02) {
+    const bc = document.createElement('canvas');
+    bc.width = 300;
+    bc.height = 170;
+    const bx = bc.getContext('2d')!;
+    bx.fillStyle = '#fde68a';
+    bx.fillRect(0, 0, 300, 170);
+    bx.strokeStyle = '#17101a';
+    bx.lineWidth = 8;
+    bx.strokeRect(5, 5, 290, 160);
+    bx.fillStyle = '#b91c1c';
+    bx.font = '900 52px sans-serif';
+    bx.textAlign = 'center';
+    bx.fillText('OFFICE', 150, 72);
+    bx.fillStyle = '#17101a';
+    bx.fillText('WAR!', 150, 132);
+    const btex = new THREE.CanvasTexture(bc);
+    btex.colorSpace = THREE.SRGBColorSpace;
+    const g = new THREE.Group();
+    g.add(part(new THREE.BoxGeometry(0.74, 0.44, 0.03), 0x8a5a34));
+    const faceB = texPart(new THREE.PlaneGeometry(0.72, 0.42), btex);
+    faceB.position.z = -0.017;
+    faceB.rotation.y = Math.PI;
+    g.add(faceB);
+    for (const sgn of [-1, 1]) {
+      const post = part(new THREE.BoxGeometry(0.03, 0.2, 0.03), 0x6b4429);
+      post.position.set(sgn * 0.22, -0.26, 0);
+      g.add(post);
+    }
+    const bp = C.spine_02.c.clone().add(fwd.clone().multiplyScalar(-0.26)).add(new THREE.Vector3(0, 0.24, 0));
+    attach(bones.spine_02, g, bp, basisQ);
+  }
+  if (has('teaTray') && C.hand_l) {
+    const g = new THREE.Group();
+    const tray = part(new THREE.CylinderGeometry(0.17, 0.15, 0.015, 16), 0xb9bec9);
+    g.add(tray);
+    const pot = part(new THREE.SphereGeometry(0.055, 10, 8), 0xf8fafc);
+    pot.scale.y = 0.85;
+    pot.position.set(-0.05, 0.045, 0);
+    g.add(pot);
+    const lid = part(new THREE.SphereGeometry(0.02, 7, 5), 0xd94f43);
+    lid.position.set(-0.05, 0.095, 0);
+    g.add(lid);
+    const spout = part(new THREE.ConeGeometry(0.014, 0.06, 6), 0xf8fafc);
+    spout.position.set(-0.115, 0.05, 0);
+    spout.rotation.z = 0.9;
+    g.add(spout);
+    for (let i = 0; i < 2; i++) {
+      const cupT = part(new THREE.CylinderGeometry(0.028, 0.022, 0.035, 9), 0xf8fafc);
+      cupT.position.set(0.07, 0.025, -0.04 + i * 0.08);
+      g.add(cupT);
+      const teaT = part(new THREE.CircleGeometry(0.024, 9), 0x7c4a24);
+      teaT.rotation.x = -Math.PI / 2;
+      teaT.position.set(0.07, 0.043, -0.04 + i * 0.08);
+      g.add(teaT);
+    }
+    g.scale.setScalar(1.25);
+    attach(bones.hand_l, g, C.hand_l.c.clone().add(fwd.clone().multiplyScalar(0.12)).add(new THREE.Vector3(0, 0.03, 0)), basisQ);
+    g.quaternion.multiply(HAND_L_BOOK);
+  }
+  if (has('apronPlain') && C.spine_02) {
+    const g = new THREE.Group();
+    g.add(part(new THREE.BoxGeometry(0.34, 0.42, 0.018), 0xf8f4ea));
+    const pocket = part(new THREE.BoxGeometry(0.13, 0.1, 0.014), 0xe8e2d4);
+    pocket.position.set(0, -0.08, 0.014);
+    g.add(pocket);
+    const strap = part(new THREE.BoxGeometry(0.34, 0.04, 0.02), accentHex);
+    strap.position.y = 0.18;
+    g.add(strap);
+    const ap = C.spine_02.c.clone().add(fwd.clone().multiplyScalar(chestZ + 0.01)).add(new THREE.Vector3(0, -0.08, 0));
+    attach(bones.spine_02, g, ap, basisQ);
+  }
+  // ---- generic đợt-2 props (country rosters) ----
+  if (has('visor')) {
+    const g = new THREE.Group();
+    const bandV = part(new THREE.CylinderGeometry(headR * 1.22, headR * 1.22, 0.07, 16, 1, true), accentHex);
+    g.add(bandV);
+    const brim = part(new THREE.CylinderGeometry(headR * 1.22, headR * 1.22, 0.014, 16, 1, false, -0.55, 1.1), new THREE.Color(accentHex).multiplyScalar(0.85).getHex());
+    brim.position.y = -0.04;
+    brim.rotation.x = 0.12;
+    g.add(brim);
+    headFit(g);
+    attach(bones.Head, g, new THREE.Vector3(headC.x, hMaxY - headR * 0.32, headC.z), basisQ);
+  }
+  if (has('headband')) {
+    const g = new THREE.Group();
+    const bandH = part(new THREE.TorusGeometry(headR * 1.14, headR * 0.16, 7, 18), accentHex);
+    bandH.rotation.x = Math.PI / 2 - 0.18;
+    g.add(bandH);
+    const knot = part(new THREE.SphereGeometry(headR * 0.14, 7, 5), accentHex);
+    knot.position.set(headR * 0.9, headR * 0.3, headR * 0.5);
+    g.add(knot);
+    headFit(g);
+    attach(bones.Head, g, headC.clone().add(new THREE.Vector3(0, headH * 0.3, 0)), basisQ);
+  }
+  if (has('beret')) {
+    const g = new THREE.Group();
+    const disc = part(new THREE.SphereGeometry(headR * 1.25, 14, 8), accentHex);
+    disc.scale.set(1.05, 0.32, 1.05);
+    disc.rotation.z = 0.14;
+    g.add(disc);
+    const stem = part(new THREE.CylinderGeometry(0.01, 0.014, 0.04, 6), accentHex);
+    stem.position.set(headR * 0.2, headR * 0.38, 0);
+    g.add(stem);
+    headFit(g);
+    attach(bones.Head, g, new THREE.Vector3(headC.x, hMaxY - headR * 0.16, headC.z), basisQ);
+  }
+  if (has('headphonesHead')) {
+    const g = new THREE.Group();
+    const bandH = part(new THREE.TorusGeometry(headR * 1.22, 0.015, 6, 18, Math.PI), 0x2b2e36);
+    bandH.position.y = headR * 0.12;
+    g.add(bandH);
+    for (const sgn of [-1, 1]) {
+      const cup = part(new THREE.CylinderGeometry(headR * 0.32, headR * 0.36, 0.045, 12), accentHex);
+      cup.rotation.z = Math.PI / 2;
+      cup.position.set(sgn * headR * 1.18, -headR * 0.1, 0);
+      g.add(cup);
+    }
+    headFit(g);
+    attach(bones.Head, g, headC.clone().add(new THREE.Vector3(0, headH * 0.08, 0)), basisQ);
+  }
+  if (has('hoodPlain')) {
+    const g = new THREE.Group();
+    const hood = part(new THREE.SphereGeometry(headR * 1.48, 18, 12, Math.PI * 0.65, Math.PI * 1.7, 0, Math.PI * 0.78), torsoHex);
+    hood.scale.set(1, 1.05, 1.05);
+    g.add(hood);
+    const rim = part(new THREE.TorusGeometry(headR * 1.26, headR * 0.11, 7, 18, Math.PI * 1.5), new THREE.Color(torsoHex).multiplyScalar(0.85).getHex());
+    rim.rotation.z = Math.PI * 0.75;
+    rim.position.set(0, -headR * 0.1, headR * 0.18);
+    g.add(rim);
+    headFit(g);
+    attach(bones.Head, g, new THREE.Vector3(headC.x, hMaxY - headR * 0.42, headC.z - headR * 0.12), basisQ);
+  }
+  if (has('paperStack') && C.hand_l) {
+    const g = new THREE.Group();
+    for (let i = 0; i < 4; i++) {
+      const sheet = part(new THREE.BoxGeometry(0.2, 0.006, 0.27), i === 3 ? 0xfff4d6 : 0xf8fafc);
+      sheet.position.y = i * 0.008;
+      sheet.rotation.y = (i - 1.5) * 0.08;
+      g.add(sheet);
+    }
+    const clip = part(new THREE.BoxGeometry(0.05, 0.02, 0.03), 0xb9bec9);
+    clip.position.set(0, 0.035, -0.12);
+    g.add(clip);
+    attach(bones.hand_l, g, C.hand_l.c.clone().add(fwd.clone().multiplyScalar(0.11)).add(new THREE.Vector3(0, 0.01, 0)), basisQ);
+    g.quaternion.multiply(HAND_L_BOOK);
+  }
+  if (has('bookC') && C.hand_l) {
+    const g = new THREE.Group();
+    g.add(part(new THREE.BoxGeometry(0.24, 0.31, 0.06), accentHex));
+    const pages = part(new THREE.BoxGeometry(0.22, 0.29, 0.045), 0xf3e5bb);
+    pages.position.set(0.01, 0.004, 0);
+    g.add(pages);
+    const cover = part(new THREE.BoxGeometry(0.24, 0.31, 0.01), new THREE.Color(accentHex).multiplyScalar(0.85).getHex());
+    cover.position.z = 0.032;
+    g.add(cover);
+    const bandB = part(new THREE.BoxGeometry(0.24, 0.04, 0.065), 0xd9a83e);
+    bandB.position.y = 0.08;
+    g.add(bandB);
+    g.scale.setScalar(1.2);
+    attach(bones.hand_l, g, C.hand_l.c.clone().add(fwd.clone().multiplyScalar(0.11)).add(new THREE.Vector3(0, 0.02, 0)), basisQ);
+    g.quaternion.multiply(HAND_L_BOOK);
   }
 
   // ---- bake: all garment/prop parts -> 2 skinned meshes ----
