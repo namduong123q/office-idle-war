@@ -510,20 +510,28 @@ ctx.fillRect(rx, floorY + floorH - 18, ROOM_W, 18);
 ctx.fillStyle = '#F8FAFC';
 for (let d = 0; d < 7; d++) {
   ctx.fillRect(rx + 12 + d * (ROOM_W - 24) / 7, floorY + floorH - 10, 34, 3);
-  ctx.fillStyle = '#1E293B';
-  ctx.fillRect(rx + ROOM_W - 108, floorY - 26, 10, 30);
-  ctx.fillStyle = '#FACC15';
-  ctx.fillRect(rx + ROOM_W - 108, floorY - 26, 10, 5);
-  for (let b = 0; b < 4; b++) {
-    ctx.fillStyle = b % 2 ? '#F8FAFC' : '#DC2626';
-    ctx.fillRect(rx + ROOM_W - 98 + b * 16, floorY - 22, 16, 6);
-
-  }
 }
-// Camera pole
+// Barrier post: base on the pavement back lane (202) + shadow
+ctx.fillStyle = 'rgba(5,2,10,0.34)';
+ctx.beginPath();
+ctx.ellipse(rx + ROOM_W - 103, ry + 204, 14, 4.5, 0, 0, Math.PI * 2);
+ctx.fill();
+ctx.fillStyle = '#1E293B';
+ctx.fillRect(rx + ROOM_W - 108, floorY + 6, 10, 30);
+ctx.fillStyle = '#FACC15';
+ctx.fillRect(rx + ROOM_W - 108, floorY + 6, 10, 5);
+for (let b = 0; b < 4; b++) {
+  ctx.fillStyle = b % 2 ? '#F8FAFC' : '#DC2626';
+  ctx.fillRect(rx + ROOM_W - 98 + b * 16, floorY + 12, 16, 6);
+}
+// Camera pole: base on the pavement back lane (202) + shadow
 const camX = rx + 26;
+ctx.fillStyle = 'rgba(5,2,10,0.34)';
+ctx.beginPath();
+ctx.ellipse(camX + 2, ry + 204, 10, 4, 0, 0, Math.PI * 2);
+ctx.fill();
 ctx.fillStyle = '#334155';
-ctx.fillRect(camX, ry + 52, 5, floorY - ry - 38);
+ctx.fillRect(camX, ry + 52, 5, 150);
 ctx.fillStyle = '#0F172A';
 ctx.fillRect(camX - 3, ry + 44, 12, 9);
 ctx.fillStyle = Math.sin(timeSec * 4) > 0 ? '#EF4444' : '#7F1D1D';
@@ -814,15 +822,15 @@ ctx.fill();
     ctx.fillStyle = wallGrad;
     ctx.fillRect(rx, ry, ROOM_W, wallH);
 
-    // Glowing Teal Data Screen Wall
+    // Glowing Teal Data Screen Wall (right of the wall sign)
     ctx.fillStyle = '#071D2B';
-    ctx.fillRect(rx + 60, ry + 32, 110, 55);
+    ctx.fillRect(rx + 330, ry + 32, 110, 55);
     ctx.strokeStyle = '#2DD4BF';
     ctx.lineWidth = 2.5;
-    ctx.strokeRect(rx + 60, ry + 32, 110, 55);
+    ctx.strokeRect(rx + 330, ry + 32, 110, 55);
     ctx.fillStyle = '#2DD4BF';
     for (let c = 0; c < 4; c++) {
-      ctx.fillRect(rx + 70 + c * 24, ry + 42 + Math.sin(timeSec * 3 + c) * 6, 16, 32);
+      ctx.fillRect(rx + 340 + c * 24, ry + 42 + Math.sin(timeSec * 3 + c) * 6, 16, 32);
     }
 
     // Warm Amber Pendant Lamps with Light Pools
@@ -853,39 +861,51 @@ ctx.fill();
     ctx.fillStyle = '#D9C08F';
     ctx.fillRect(rx, stageBaseY + 16, ROOM_W, 1.5);
     ctx.fillRect(rx, stageBaseY + 30, ROOM_W, 1.5);
+    // Floor furniture bases at the back lane (206) + contact shadows
+    // (docs/room-floor-wall.md; mirrors roomArt.ts).
+    const furnBaseY = ry + 206;
+    const shadow = (cx: number, rxE: number) => {
+      ctx.fillStyle = 'rgba(5,2,10,0.34)';
+      ctx.beginPath();
+      ctx.ellipse(cx, furnBaseY + 2, rxE, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    };
     const lockerX = rx + 30;
+    shadow(lockerX + 18, 24);
     ctx.fillStyle = '#5B7C99';
-    ctx.fillRect(lockerX, stageBaseY - 88, 36, 88);
+    ctx.fillRect(lockerX, furnBaseY - 88, 36, 88);
     ctx.strokeStyle = '#09040F';
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(lockerX, stageBaseY - 88, 36, 88);
+    ctx.strokeRect(lockerX, furnBaseY - 88, 36, 88);
     ctx.fillStyle = '#3D5A73';
-    ctx.fillRect(lockerX + 6, stageBaseY - 80, 24, 3);
-    ctx.fillRect(lockerX + 6, stageBaseY - 74, 24, 3);
-    ctx.fillRect(lockerX + 27, stageBaseY - 52, 4, 12);
+    ctx.fillRect(lockerX + 6, furnBaseY - 80, 24, 3);
+    ctx.fillRect(lockerX + 6, furnBaseY - 74, 24, 3);
+    ctx.fillRect(lockerX + 27, furnBaseY - 52, 4, 12);
     const coolerX = rx + 122;
+    shadow(coolerX + 13, 19);
     ctx.fillStyle = '#BFE8FF';
-    ctx.fillRect(coolerX + 4, stageBaseY - 78, 18, 26);
-    ctx.strokeRect(coolerX + 4, stageBaseY - 78, 18, 26);
+    ctx.fillRect(coolerX + 4, furnBaseY - 78, 18, 26);
+    ctx.strokeRect(coolerX + 4, furnBaseY - 78, 18, 26);
     ctx.fillStyle = '#F2F2F2';
-    ctx.fillRect(coolerX, stageBaseY - 52, 26, 52);
-    ctx.strokeRect(coolerX, stageBaseY - 52, 26, 52);
+    ctx.fillRect(coolerX, furnBaseY - 52, 26, 52);
+    ctx.strokeRect(coolerX, furnBaseY - 52, 26, 52);
     ctx.fillStyle = '#D92B2B';
-    ctx.fillRect(coolerX + 5, stageBaseY - 44, 5, 5);
+    ctx.fillRect(coolerX + 5, furnBaseY - 44, 5, 5);
     ctx.fillStyle = '#2E7CD6';
-    ctx.fillRect(coolerX + 16, stageBaseY - 44, 5, 5);
+    ctx.fillRect(coolerX + 16, furnBaseY - 44, 5, 5);
     const deskX = rx + 206;
+    shadow(deskX + 46, 52);
     ctx.fillStyle = '#8A5A2B';
-    ctx.fillRect(deskX, stageBaseY - 34, 92, 7);
-    ctx.strokeRect(deskX, stageBaseY - 34, 92, 7);
-    ctx.fillRect(deskX + 5, stageBaseY - 27, 6, 27);
-    ctx.fillRect(deskX + 81, stageBaseY - 27, 6, 27);
+    ctx.fillRect(deskX, furnBaseY - 34, 92, 7);
+    ctx.strokeRect(deskX, furnBaseY - 34, 92, 7);
+    ctx.fillRect(deskX + 5, furnBaseY - 27, 6, 27);
+    ctx.fillRect(deskX + 81, furnBaseY - 27, 6, 27);
     ctx.fillStyle = '#1F2937';
-    ctx.fillRect(deskX + 30, stageBaseY - 60, 34, 24);
+    ctx.fillRect(deskX + 30, furnBaseY - 60, 34, 24);
     ctx.fillStyle = '#7DD3FC';
-    ctx.fillRect(deskX + 33, stageBaseY - 57, 28, 18);
+    ctx.fillRect(deskX + 33, furnBaseY - 57, 28, 18);
     ctx.fillStyle = '#1F2937';
-    ctx.fillRect(deskX + 44, stageBaseY - 36, 6, 3);
+    ctx.fillRect(deskX + 44, furnBaseY - 36, 6, 3);
   }
 
   // Room Partition & Archway Pillars
@@ -912,7 +932,7 @@ ctx.fill();
   // Humorous Wall Sign (localized!)
   const { signText, subSignText } = getRoomSignLocalized(lang, def.id, def.signText, def.subSignText);
   ctx.save();
-  ctx.translate(rx + 92, ry + 56);
+  ctx.translate(rx + 92, ry + (def.id === 'gate' ? 140 : 56));
   ctx.rotate(-0.05);
   ctx.fillStyle = '#140A22';
   ctx.strokeStyle = '#09040F';
@@ -929,7 +949,10 @@ ctx.fill();
   const propX = rx + ROOM_W * 0.52;
   const propY = ry + 132;
   if (def.id === 'security') {
-    // Security monitors & alarm beacon
+    // Security monitors & alarm beacon (wall mount above the frame)
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(propX - 14, propY - 58, 28, 5);
+    ctx.fillRect(propX - 4, propY - 54, 8, 8);
     ctx.fillStyle = '#1E293B';
     ctx.strokeStyle = '#09040F';
     ctx.lineWidth = 2.5;
@@ -939,7 +962,10 @@ ctx.fill();
     ctx.fillRect(propX - 32, propY - 40, 28, 20);
     ctx.fillRect(propX + 4, propY - 40, 28, 20);
   } else if (def.id === 'it' || def.id === 'marketing') {
-    // Server columns & neon chart screens
+    // Server columns & neon chart screens (wall mount above frame)
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(propX - 14, propY - 66, 28, 5);
+    ctx.fillRect(propX - 4, propY - 62, 8, 8);
     ctx.fillStyle = '#0F172A';
     ctx.strokeStyle = '#09040F';
     ctx.lineWidth = 2.5;
@@ -957,19 +983,19 @@ ctx.fill();
     // Final room: the Boss sits behind the grand desk (background figure,
     // not playable). The room falls when its guards fall.
     const bossX = rx + ROOM_W - 90;
-    const bossY = ry + 118;
+    const bossY = ry + 158; // chair base line; desk base = floor back lane 206
     // High-back chair
     ctx.fillStyle = '#4A1030';
     ctx.strokeStyle = '#09040F';
     ctx.lineWidth = 3;
-    ctx.fillRect(bossX - 26, bossY - 58, 52, 66);
-    ctx.strokeRect(bossX - 26, bossY - 58, 52, 66);
+    ctx.fillRect(bossX - 26, bossY - 66, 52, 66);
+    ctx.strokeRect(bossX - 26, bossY - 66, 52, 66);
     // Shoulders + suit
     ctx.fillStyle = '#1F2937';
-    ctx.fillRect(bossX - 20, bossY - 26, 40, 30);
-    ctx.strokeRect(bossX - 20, bossY - 26, 40, 30);
+    ctx.fillRect(bossX - 20, bossY - 32, 40, 30);
+    ctx.strokeRect(bossX - 20, bossY - 32, 40, 30);
     ctx.fillStyle = '#E11D48';
-    ctx.fillRect(bossX - 3, bossY - 24, 6, 16);
+    ctx.fillRect(bossX - 3, bossY - 30, 6, 16);
     // Head
     ctx.fillStyle = '#F3C09A';
     ctx.beginPath();
@@ -989,27 +1015,36 @@ ctx.fill();
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    // Grand Treasury Vault & Walnut Desk (in front of the Boss)
+    // Grand Treasury Vault & Walnut Desk (in front of the Boss);
+    // desk base on the floor back lane (206), coins touch the top.
+    ctx.fillStyle = 'rgba(5,2,10,0.34)';
+    ctx.beginPath();
+    ctx.ellipse(bossX, ry + 208, 54, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = '#3B1E0D';
     ctx.strokeStyle = '#09040F';
     ctx.lineWidth = 3;
-    ctx.fillRect(rx + ROOM_W - 138, ry + 114, 96, 60);
-    ctx.strokeRect(rx + ROOM_W - 138, ry + 114, 96, 60);
+    ctx.fillRect(rx + ROOM_W - 138, ry + 146, 96, 60);
+    ctx.strokeRect(rx + ROOM_W - 138, ry + 146, 96, 60);
     ctx.fillStyle = '#FFB703';
     for (let i = 0; i < 4; i++) {
-      ctx.fillRect(rx + ROOM_W - 130 + i * 20, ry + 102, 16, 10);
-      ctx.strokeRect(rx + ROOM_W - 130 + i * 20, ry + 102, 16, 10);
+      ctx.fillRect(rx + ROOM_W - 130 + i * 20, ry + 136, 16, 10);
+      ctx.strokeRect(rx + ROOM_W - 130 + i * 20, ry + 136, 16, 10);
     }
   }
 
-  // Defensive Trap Object on left floor
-  const trapX = rx + 34;
-const trapY = ry + STAGE_BASELINE_Y - 38;
+  // Defensive Trap Object: low front-lane floor device (base 268)
+  const trapX = rx + 68;
+const trapY = ry + STAGE_BASELINE_Y - 36;
   const trapW = 54;
-  const trapH = 44;
+  const trapH = 36;
   const trapActive = trapState && trapState.triggerFlashUntil > timeSec;
 
   ctx.save();
+  ctx.fillStyle = 'rgba(5,2,10,0.34)';
+  ctx.beginPath();
+  ctx.ellipse(trapX + trapW / 2, trapY + trapH + 2, 30, 4.5, 0, 0, Math.PI * 2);
+  ctx.fill();
   ctx.fillStyle = trapActive ? def.trap.color : '#221338';
   ctx.strokeStyle = '#09040F';
   ctx.lineWidth = 2.5;
@@ -1021,7 +1056,7 @@ const trapY = ry + STAGE_BASELINE_Y - 38;
     ctx,
     `${t(lang, 'trapLabel')}${roomState.trapLevel}`,
     trapX + trapW / 2,
-    trapY + 27,
+    trapY + 22,
     '#FFD23F',
     '800 11px "SVN-Retron2000", sans-serif',
     2.5,
@@ -1031,7 +1066,7 @@ const trapY = ry + STAGE_BASELINE_Y - 38;
     ctx,
     getTrapEffectLocalized(lang, def.trap.effect),
     trapX + trapW / 2,
-    trapY + 39,
+    trapY + 33,
     '#E9D5FF',
     '700 9px "SVN-Retron2000", sans-serif',
     2,
@@ -1120,9 +1155,9 @@ export function renderHorizontalRooms(
       ctx.fillStyle = '#17102A';
       ctx.fillRect(rx, ry, ROOM_W, ROOM_H);
       ctx.fillStyle = '#1E1436';
-      ctx.fillRect(rx, ry + 24, ROOM_W, 150);
+      ctx.fillRect(rx, ry + 24, ROOM_W, 142);
       ctx.fillStyle = '#12081F';
-      ctx.fillRect(rx, ry + 262, ROOM_W, ROOM_H - 262);
+      ctx.fillRect(rx, ry + 166, ROOM_W, ROOM_H - 166);
       ctx.fillStyle = 'rgba(56,189,248,0.10)';
       for (let wi = 0; wi < 3; wi++) {
         ctx.fillRect(rx + 36 + wi * 150, ry + 44, 96, 86);
@@ -1133,8 +1168,8 @@ export function renderHorizontalRooms(
         ctx.strokeRect(rx + 36 + wi * 150, ry + 44, 96, 86);
       }
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
-      ctx.fillRect(rx + 60, ry + 216, 120, 46);
-      ctx.fillRect(rx + ROOM_W - 190, ry + 216, 120, 46);
+      ctx.fillRect(rx + 60, ry + 222, 120, 46);
+      ctx.fillRect(rx + ROOM_W - 190, ry + 222, 120, 46);
       ctx.strokeStyle = '#09040F';
       ctx.lineWidth = 3;
       ctx.strokeRect(rx, ry, ROOM_W, ROOM_H);
@@ -1276,10 +1311,17 @@ export function renderHorizontalRooms(
               deathWindow: 0.55,
               hpRatio: Math.max(0, s.hp / s.maxHp),
             });
-            drewRig = drawDirectionalCharacter(ctx, rigFolder, heading, sx, STAGE_BASELINE_Y, 110, rigState);
+            // Contact shadow at the staff member's own floor lane.
+            ctx.save();
+            ctx.fillStyle = 'rgba(5,2,10,0.4)';
+            ctx.beginPath();
+            ctx.ellipse(sx, feetY + 3, 33, 8, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+            drewRig = drawDirectionalCharacter(ctx, rigFolder, heading, sx, feetY, 110, rigState);
           }
           if (drewRig) {
-            drawActorBars(ctx, sx, STAGE_BASELINE_Y, 110, s.hp / s.maxHp, s.mana / 100, s.stacks, isSpecialty);
+            drawActorBars(ctx, sx, feetY, 110, s.hp / s.maxHp, s.mana / 100, s.stacks, isSpecialty);
             return;
           }
           const pose = selectPose({
