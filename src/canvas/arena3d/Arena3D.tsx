@@ -52,7 +52,17 @@ function loadMannequin(): Promise<{ scene: THREE.Object3D; animations: THREE.Ani
   if (!glbPromise) {
     // UAL1-low: decimated mannequin (scripts/decimate-ual.mjs) —
     // same rig/clips, 5,990 tris instead of 13,744.
-    glbPromise = new GLTFLoader().loadAsync('/models/UAL1-low.glb').then((g) => ({ scene: g.scene, animations: g.animations }));
+    // Offline demo (file://) embeds the GLB as base64 on
+    // window.__EMBEDDED_MODELS__ — fetch is blocked there.
+    const embedded = (globalThis as unknown as { __EMBEDDED_MODELS__?: Record<string, string> }).__EMBEDDED_MODELS__?.['UAL1-low'];
+    if (embedded) {
+      const bin = atob(embedded);
+      const buf = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      glbPromise = new GLTFLoader().parseAsync(buf.buffer, '').then((g) => ({ scene: g.scene, animations: g.animations }));
+    } else {
+      glbPromise = new GLTFLoader().loadAsync('/models/UAL1-low.glb').then((g) => ({ scene: g.scene, animations: g.animations }));
+    }
   }
   return glbPromise;
 }

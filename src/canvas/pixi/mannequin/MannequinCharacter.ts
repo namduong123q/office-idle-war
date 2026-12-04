@@ -249,11 +249,26 @@ export class MannequinCharacter {
     return this.dirs.size > 0;
   }
 
+  // Offline demo (file://) embeds rig + part textures as data URIs on
+  // window.__EMBEDDED_MANNEQUIN__[`${slug}/${facing}`] — fetch and WebGL
+  // texture upload from file:// images are blocked there.
+  private embeddedDir(facing: string): { rig: MannequinRigDef; tex: Record<string, string> } | undefined {
+    return (globalThis as unknown as {
+      __EMBEDDED_MANNEQUIN__?: Record<string, { rig: MannequinRigDef; tex: Record<string, string> }>;
+    }).__EMBEDDED_MANNEQUIN__?.[`${this.slug}/${facing}`];
+  }
+
   private async loadAll(): Promise<void> {
     await Promise.all(DIRECTIONS.map(async ({ facing }) => {
-      const res = await fetch(`${this.baseUrl}/${this.slug}/${facing}/rig.json`);
-      if (!res.ok) return;
-      const rig = (await res.json()) as MannequinRigDef;
+      const embedded = this.embeddedDir(facing);
+      let rig: MannequinRigDef;
+      if (embedded) {
+        rig = embedded.rig;
+      } else {
+        const res = await fetch(`${this.baseUrl}/${this.slug}/${facing}/rig.json`);
+        if (!res.ok) return;
+        rig = (await res.json()) as MannequinRigDef;
+      }
       const dir = await this.buildDir(rig);
       this.dirs.set(facing, dir);
       this.container.addChild(dir.container);
@@ -265,6 +280,8 @@ export class MannequinCharacter {
     const key = `${rig.facing}/${file}`;
     const atlas = this.atlasTextures?.get(key) ?? this.atlasTextures?.get(part.name);
     if (atlas && file === part.image) return Promise.resolve(atlas);
+    const dataUri = this.embeddedDir(rig.facing)?.tex[file];
+    if (dataUri) return Assets.load<Texture>(dataUri);
     return Assets.load<Texture>(`${this.baseUrl}/${this.slug}/${rig.facing}/${file}`);
   }
 
