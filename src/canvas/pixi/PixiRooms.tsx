@@ -666,19 +666,17 @@ export const PixiRooms: React.FC<PixiRoomsProps> = (props) => {
         }
         // Gate test-fit: preload the gate-room photo backdrop for buildRoomArt.
         await loadTextureLoose('rooms/gate_bg.png');
-  // Gate street ambient: preload car + walker props so buildRoomArt can use them.
-  await Promise.all([
-    'rooms/props/car_body.png',
-    'rooms/props/car_wheel.png',
-    'rooms/props/walk_0.png',
-    'rooms/props/walk_1.png',
-    'rooms/props/walk_2.png',
-    'rooms/props/walk_3.png',
-    'rooms/props/walk_4.png',
-    'rooms/props/walk_5.png',
-    'rooms/props/walk_6.png',
-    'rooms/props/walk_7.png',
-  ].map((p) => loadTextureLoose(p)));;
+        // Gate street ambient: preload walker frames so buildRoomArt can use them.
+        await Promise.all([
+          'rooms/props/walk_0.png',
+          'rooms/props/walk_1.png',
+          'rooms/props/walk_2.png',
+          'rooms/props/walk_3.png',
+          'rooms/props/walk_4.png',
+          'rooms/props/walk_5.png',
+          'rooms/props/walk_6.png',
+          'rooms/props/walk_7.png',
+        ].map((p) => loadTextureLoose(p)));
         await ensureBitmapFonts();
         if (cancelled) return;
         resizePixiApp(app, canvas);
