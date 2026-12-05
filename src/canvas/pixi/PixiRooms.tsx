@@ -676,6 +676,7 @@ export const PixiRooms: React.FC<PixiRoomsProps> = (props) => {
           'rooms/props/security_props_sheet.png',
           'rooms/reception_bg.png',
           'rooms/props/receptionist_sheet.png',
+          'rooms/props/reception_desk_front.png',
           'rooms/props/walk_0.png',
           'rooms/props/walk_1.png',
           'rooms/props/walk_2.png',
