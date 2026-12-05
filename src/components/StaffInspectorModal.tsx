@@ -8,7 +8,6 @@ import { ROOM_BY_ID, ROOMS } from '../data/rooms';
 import { EQUIP_BY_ID, EQUIPMENT_CATALOG, HEROES, HERO_BY_ID } from '../data/heroes';
 import {
   UNLOCK_GEMS,
-  UNLOCK_SHARDS,
   formatExactMoney,
   formatMoney,
   gemsForCash,
@@ -19,6 +18,7 @@ import {
   heroStarUpCash,
   heroStarUpShards,
   heroUnlockCash,
+  heroUnlockShardsNeeded,
   heroUpgradeCost,
   roomStaffCap,
   trapDamage,
@@ -91,7 +91,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
     for (let i = startIdx; i < RARITY_ORDER.length; i++) total += state.universalShards[RARITY_ORDER[i]] ?? 0;
     return total;
   })();
-  const unlockShardsNeeded = UNLOCK_SHARDS[selectedHero.rarity];
+  const unlockShardsNeeded = heroUnlockShardsNeeded(selectedHero.rarity);
   const unlockCashCost = heroUnlockCash(selectedHero.rarity, selectedHero.country);
   const unlockGemCost = UNLOCK_GEMS[selectedHero.rarity];
   const canUnlock = !selectedOwned && shardsAvail >= unlockShardsNeeded;
@@ -109,7 +109,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
       : state.cash < levelCashCost
         ? t(lang, 'needMoreCash').replace('{amount}', formatExactMoney(levelCashCost - state.cash, lang))
         : '';
-  const starShardsNeeded = selectedOwned ? heroStarUpShards(selectedOwned.stars) : 0;
+  const starShardsNeeded = selectedOwned ? heroStarUpShards(selectedOwned.stars, selectedHero.rarity) : 0;
   const starCashCost = selectedOwned ? heroStarUpCash(selectedHero.rarity, selectedOwned.stars, selectedHero.country) : 0;
   const starGemCost = gemsForCash(starCashCost, selectedHero.country);
   const canStarUp = Boolean(selectedOwned && selectedOwned.stars < 5 && shardsAvail >= starShardsNeeded);
@@ -266,7 +266,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                       <span className="text-[10px] font-bold text-[#FFD23F] leading-none">★ +25%</span>
                     ) : !o ? (
                       <span className="text-[10px] font-bold text-[#1CCAD8] leading-none tabular-nums">
-                        {state.heroShards[h.id] ?? 0}/{UNLOCK_SHARDS[h.rarity]}
+                        {state.heroShards[h.id] ?? 0}/{heroUnlockShardsNeeded(h.rarity)}
                       </span>
                     ) : (
                       <span className="text-[10px] text-[#94A3B8] leading-none">

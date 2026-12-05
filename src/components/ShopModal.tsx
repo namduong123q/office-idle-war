@@ -221,7 +221,9 @@ export const ShopModal: React.FC<ShopModalProps> = ({
     { id: slot3.id, label: lang === 'vi' ? slot3.labelVi : slot3.label, gems: slot3.gems, oldGems: slot3.kind === 'boost' ? 150 : slot3.kind === 'shards' ? 40 : 80, kind: slot3.kind === 'boost' ? 'boost24h' : slot3.kind },
   ];
 
-  const shardCandidates = HEROES.filter((h) => h.country === state.activeCountry)
+  // Rare (R) heroes need no shards at all (money-only unlock/upgrade), so they
+  // are never shard-shop candidates.
+  const shardCandidates = HEROES.filter((h) => h.country === state.activeCountry && h.rarity !== 'rare')
     .map((h) => {
       const owned = state.ownedHeroes[h.id];
       const have = state.heroShards[h.id] ?? 0;

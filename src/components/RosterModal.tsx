@@ -15,7 +15,6 @@ import { COUNTRIES, PETS, COUNTRY_BY_ID } from '../data/countries';
 import { ROOM_BY_ID } from '../data/rooms';
 import {
   UNLOCK_GEMS,
-  UNLOCK_SHARDS,
   formatExactMoney,
   formatMoney,
   gemsForCash,
@@ -26,6 +25,7 @@ import {
   heroStarUpCash,
   heroStarUpShards,
   heroUnlockCash,
+  heroUnlockShardsNeeded,
   heroUpgradeCost,
   roomStaffCap,
 } from '../utils/balance';
@@ -269,7 +269,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
               const stats = owned ? getHeroCombatStats(hero, owned) : null;
               const shardsOwned = heroShards[hero.id] ?? 0;
               const shardsAvail = shardsAvailable(hero.id, hero.rarity);
-              const unlockShardsNeeded = UNLOCK_SHARDS[hero.rarity];
+              const unlockShardsNeeded = heroUnlockShardsNeeded(hero.rarity);
               const isHighTier = hero.rarity === 'legendary' || hero.rarity === 'heroic';
               const inActiveRoom = owned?.assignedRoomId === activeRoomId;
               const isSignature = hero.id === activeRoomDef.signatureHeroId;
@@ -311,7 +311,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                           </span>
                         ) : (
                           <span>
-                            {getRoomName(lang, hero.specialtyRoom, ROOM_BY_ID[hero.specialtyRoom]?.defaultName ?? '')} · {shardsAvail}/{unlockShardsNeeded} Mảnh
+                            {getRoomName(lang, hero.specialtyRoom, ROOM_BY_ID[hero.specialtyRoom]?.defaultName ?? '')}{unlockShardsNeeded > 0 ? ` · ${shardsAvail}/${unlockShardsNeeded} Mảnh` : ''}
                           </span>
                         )}
                       </div>
@@ -442,7 +442,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
         const owned = ownedHeroes[hero.id];
         const stats = owned ? getHeroCombatStats(hero, owned) : null;
         const shardsAvail = shardsAvailable(hero.id, hero.rarity);
-        const unlockShardsNeeded = UNLOCK_SHARDS[hero.rarity];
+        const unlockShardsNeeded = heroUnlockShardsNeeded(hero.rarity);
         const unlockCashCost = heroUnlockCash(hero.rarity, hero.country);
         const unlockGemCost = UNLOCK_GEMS[hero.rarity];
         const canUnlock = !owned && shardsAvail >= unlockShardsNeeded;
@@ -463,7 +463,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
               : cash < levelCashCost
                 ? t(lang, 'needMoreCash').replace('{amount}', formatExactMoney(levelCashCost - cash, lang))
                 : '';
-        const starShardsNeeded = owned ? heroStarUpShards(owned.stars) : 0;
+        const starShardsNeeded = owned ? heroStarUpShards(owned.stars, hero.rarity) : 0;
         const starCashCost = owned ? heroStarUpCash(hero.rarity, owned.stars, hero.country) : 0;
         const canStarUp = Boolean(owned && owned.stars < 5 && shardsAvail >= starShardsNeeded);
         const isHighTier = hero.rarity === 'legendary' || hero.rarity === 'heroic';
@@ -490,7 +490,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                   </div>
                   <div className="flex items-center gap-2">
                     <ShardChip heroId={hero.id} count={heroShards[hero.id] ?? 0} size={22} />
-                    {!owned && <span className="text-[12px] font-bold text-[#1CCAD8]">{shardsAvail}/{unlockShardsNeeded}</span>}
+                    {!owned && unlockShardsNeeded > 0 && <span className="text-[12px] font-bold text-[#1CCAD8]">{shardsAvail}/{unlockShardsNeeded}</span>}
                   </div>
                 </div>
               </div>
@@ -560,7 +560,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                           onClick={() => onLevelUpHero(hero.id, 'cash')}
                           className="!px-2.5 !py-1 text-[12px]"
                         >
-                          <span className="inline-flex items-center gap-1 tabular-nums whitespace-nowrap"><GameIcon name="levelUp" className="w-3.5 h-3.5" />{levelTargetText} · {formatMoney(levelCashCost)} · {levelShardsNeeded} Mảnh</span>
+                          <span className="inline-flex items-center gap-1 tabular-nums whitespace-nowrap"><GameIcon name="levelUp" className="w-3.5 h-3.5" />{levelTargetText} · {formatMoney(levelCashCost)}{levelShardsNeeded > 0 ? ` · ${levelShardsNeeded} Mảnh` : ''}</span>
                         </TactileButton>
                         <TactileButton
                           variant={canLevelUp && gems >= levelGemCost ? 'gold' : 'gray'}
@@ -581,7 +581,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                           onClick={() => onStarUpHero(hero.id, 'cash')}
                           className="!px-2.5 !py-1 text-[12px]"
                         >
-                          <span className="inline-flex items-center gap-1 tabular-nums"><GameIcon name="star" className="w-3.5 h-3.5" />{t(lang, 'upgradeBtn')} ★ · {formatMoney(starCashCost)} · {starShardsNeeded} Mảnh</span>
+                          <span className="inline-flex items-center gap-1 tabular-nums"><GameIcon name="star" className="w-3.5 h-3.5" />{t(lang, 'upgradeBtn')} ★ · {formatMoney(starCashCost)}{starShardsNeeded > 0 ? ` · ${starShardsNeeded} Mảnh` : ''}</span>
                         </TactileButton>
                       )}
                     </div>

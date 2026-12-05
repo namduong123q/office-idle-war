@@ -744,12 +744,20 @@ export function heroUnlockCash(rarity: Rarity, countryId: CountryId): number {
   return Math.round(UNLOCK_CASH[rarity] * countryCostMultiplierFor(countryId));
   }
 
+// Rare (R) heroes sit OUTSIDE the shard economy (Bo chot 06/12/2026): they are
+// unlocked and upgraded with in-game money only, so every shard requirement
+// for them is 0. UNLOCK_SHARDS itself is NOT changed by this rule — campaign
+// stages still grant that many shards of a hero as a reward.
+export function heroUnlockShardsNeeded(rarity: Rarity): number {
+  return rarity === 'rare' ? 0 : UNLOCK_SHARDS[rarity];
+}
+
   export function heroLevelUpShards(level: number, rarity: Rarity): number {
-    return Math.ceil(level * LEVEL_SHARD_FACTOR[rarity]);
+    return rarity === 'rare' ? 0 : Math.ceil(level * LEVEL_SHARD_FACTOR[rarity]);
     }
 
-    export function heroStarUpShards(stars: number): number {
-      return STAR_SHARDS[stars - 1] ?? 0;
+    export function heroStarUpShards(stars: number, rarity?: Rarity): number {
+      return rarity === 'rare' ? 0 : (STAR_SHARDS[stars - 1] ?? 0);
       }
 
       export function heroStarUpCash(rarity: Rarity, stars: number, countryId: CountryId): number {

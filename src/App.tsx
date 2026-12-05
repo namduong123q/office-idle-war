@@ -106,6 +106,7 @@ import {
   heroStarUpCash,
   heroStarUpShards,
   heroUnlockCash,
+  heroUnlockShardsNeeded,
   rollCountryRarity,
   rollEventRarity,
   rollFreeDailyRarity,
@@ -2626,7 +2627,7 @@ if (breachedCompany || winWave) {
   const handleUnlockHero = (heroId: string, payWith: 'cash' | 'gems', assignRoom?: RoomId) => {
     const hero = HERO_BY_ID[heroId];
     if (!hero || state.ownedHeroes[heroId]) return;
-    const shardsNeeded = UNLOCK_SHARDS[hero.rarity];
+    const shardsNeeded = heroUnlockShardsNeeded(hero.rarity);
     if (shardsAvailable(hero) < shardsNeeded) { showToast(t(lang, 'err_insufficient_shards')); return; }
     const cashCost = heroUnlockCash(hero.rarity, hero.country);
     const gemCost = UNLOCK_GEMS[hero.rarity];
@@ -2694,7 +2695,7 @@ if (breachedCompany || winWave) {
     const hero = HERO_BY_ID[heroId];
     const owned = state.ownedHeroes[heroId];
     if (!hero || !owned || owned.stars >= 5) return;
-    const shardsNeeded = heroStarUpShards(owned.stars);
+    const shardsNeeded = heroStarUpShards(owned.stars, hero.rarity);
     if (shardsAvailable(hero) < shardsNeeded) { showToast(t(lang, 'err_insufficient_shards')); return; }
     const cashCost = heroStarUpCash(hero.rarity, owned.stars, hero.country);
     const gemCost = gemsForCash(cashCost, hero.country);
@@ -4016,7 +4017,7 @@ if (breachedCompany || winWave) {
                   if (h.country !== next.activeCountry) continue;
                   const owned = next.ownedHeroes[h.id];
                   const have = next.heroShards[h.id] ?? 0;
-                  const need = owned ? heroLevelUpShards(owned.level, h.rarity) : UNLOCK_SHARDS[h.rarity];
+                  const need = owned ? heroLevelUpShards(owned.level, h.rarity) : heroUnlockShardsNeeded(h.rarity);
                   const gap = need - have;
                   if (gap > 0 && gap < bestGap) {
                     bestGap = gap;
