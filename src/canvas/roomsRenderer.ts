@@ -926,11 +926,11 @@ function drawRoomBackgroundDecor(
   // Room partition wall: one clean, flat dark-wall strip. Each room paints
   // its side panel ROOM_GAP/2 past its own edge, so two neighbouring rooms
   // meet into a single seamless wall band — no pillar/bar pattern.
-  ctx.fillStyle = '#2A1842';
+  ctx.fillStyle = '#050507';
   ctx.fillRect(rx - ROOM_GAP / 2, ry, 8 + ROOM_GAP / 2, ROOM_H);
   ctx.fillRect(rx + ROOM_W - 8, ry, 8 + ROOM_GAP / 2, ROOM_H);
   ctx.fillRect(rx - ROOM_GAP / 2, ry, ROOM_W + ROOM_GAP, 8);
-  ctx.strokeStyle = '#2A1842';
+  ctx.strokeStyle = '#050507';
   ctx.lineWidth = 2;
   ctx.strokeRect(rx, ry, ROOM_W, ROOM_H);
 
@@ -1140,8 +1140,8 @@ export function renderHorizontalRooms(
 
   // Deep obsidian-plum backdrop
   const bg = ctx.createLinearGradient(0, 0, 0, viewH);
-  bg.addColorStop(0, '#090410');
-  bg.addColorStop(1, '#160B26');
+  bg.addColorStop(0, '#050507');
+  bg.addColorStop(1, '#050507');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, viewW, viewH);
 

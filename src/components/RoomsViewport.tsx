@@ -332,7 +332,7 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
   const isHighlightedTutorial = state.tutorialStep === 2 && activeDef.id === 'security';
 
   return (
-    <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden bg-[#0D0617]">
+    <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden bg-[#050507]">
       {/* HORIZONTAL ROOM CHAIN CANVAS */}
       <div ref={stageRef} className="relative flex-1 min-h-0 overflow-hidden">
         {USE_PIXI ? (

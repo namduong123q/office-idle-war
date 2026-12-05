@@ -58,7 +58,7 @@ async function createApp(canvas: HTMLCanvasElement): Promise<Application> {
     resolution: Math.min(window.devicePixelRatio || 1, 2),
     autoDensity: true,
     antialias: true,
-    background: 0x090410,
+    background: 0x050507,
     powerPreference: 'high-performance',
   });
   (app as unknown as { __rendererKind: string }).__rendererKind = rendererKind(app);

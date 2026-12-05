@@ -895,10 +895,10 @@ export function buildRoomArt(
   // rooms meet into ONE clean, flat dark-wall divider strip — no more
   // pillar bars between rooms.
   const fg = new Graphics();
-  box(fg, -ROOM_GAP / 2, 0, 8 + ROOM_GAP / 2, ROOM_H, 0x2a1842);
-  box(fg, ROOM_W - 8, 0, 8 + ROOM_GAP / 2, ROOM_H, 0x2a1842);
-  box(fg, -ROOM_GAP / 2, 0, ROOM_W + ROOM_GAP, 8, 0x2a1842);
-  fg.rect(0, 0, ROOM_W, ROOM_H).stroke({ width: 2, color: 0x2a1842 });
+  box(fg, -ROOM_GAP / 2, 0, 8 + ROOM_GAP / 2, ROOM_H, 0x050507);
+  box(fg, ROOM_W - 8, 0, 8 + ROOM_GAP / 2, ROOM_H, 0x050507);
+  box(fg, -ROOM_GAP / 2, 0, ROOM_W + ROOM_GAP, 8, 0x050507);
+  fg.rect(0, 0, ROOM_W, ROOM_H).stroke({ width: 2, color: 0x050507 });
   art.addForeground(fg);
 
   // Room name plaque
