@@ -129,6 +129,34 @@ const RECEPTION_DESK_FRONT_H = 57;
 // except a 3-step blink f1 -> f2 -> f1 closing the cycle.
 const RECEPTIONIST_BLINK_CYCLE = 22;
 
+// Sales room: two staff blink sheets (2480x560 = four 620x560 frames side
+// by side) + a desk-front occluder, following the reception pattern: both
+// staff sit at their desks in the photo backdrop and the desk-front strip
+// drawn over them hides their lower bodies for real.
+const SALES_FRAME_W = 620;
+const SALES_FRAME_H = 560;
+// Placement in the photo backdrop (photo frame 920x620 halved -> 460x310
+// logic): the man sits at the left desk, the woman at the right desk;
+// each frame's bottom rests at its baseY, behind the desks.
+const SALES_MALE_POS = { cx: 134, baseY: 218 } as const;
+const SALES_MALE_H = 112; // display height (logic units)
+const SALES_MALE_W = Math.round(SALES_MALE_H * (SALES_FRAME_W / SALES_FRAME_H)); // ~124, keeps the 620:560 ratio
+const SALES_FEMALE_POS = { cx: 350, baseY: 192 } as const;
+const SALES_FEMALE_H = 75; // display height (logic units)
+const SALES_FEMALE_W = Math.round(SALES_FEMALE_H * (SALES_FRAME_W / SALES_FRAME_H)); // ~83, keeps the 620:560 ratio
+// Desk-front occluder: a slice of the backdrop photo itself (photo x
+// 108-865, y 328-442 of the 920x620 backdrop -> logic x 54, y 164, size
+// 378x57), drawn AFTER both staff sprites so the desks genuinely cover
+// their lower bodies.
+const SALES_DESK_FRONT_POS = { x: 54, y: 164 } as const;
+const SALES_DESK_FRONT_W = 378;
+const SALES_DESK_FRONT_H = 57;
+// Blink cycle on the ~5fps step clock: same 22-step cycle as reception
+// (~4.4 s); the woman runs 11 steps out of phase with the man so the two
+// never blink in sync.
+const SALES_BLINK_CYCLE = 22;
+const SALES_FEMALE_BLINK_PHASE = 11;
+
 function sliceSheetRect(sheet: Texture, x: number, y: number, w: number, h: number): Texture {
   const sw = Math.max(1, sheet.width);
   const sh = Math.max(1, sheet.height);
@@ -250,6 +278,13 @@ class RoomArtImpl implements RoomArt {
   private receptionC: Container | null = null;
   private receptionistSpr: Sprite | null = null;
   private receptionistFrames: Texture[] = [];
+  // Sales room photo scenic (two staff blink, ~5fps quantized)
+  private salesPhoto = false;
+  private salesC: Container | null = null;
+  private salesMaleSpr: Sprite | null = null;
+  private salesMaleFrames: Texture[] = [];
+  private salesFemaleSpr: Sprite | null = null;
+  private salesFemaleFrames: Texture[] = [];
   private scenicLastTime = -1;
   private def: RoomDef;
   private country: CountryId;
@@ -300,6 +335,7 @@ class RoomArtImpl implements RoomArt {
     if (this.streetC) this.streetC.x = this.backC.x;
     if (this.securityC) this.securityC.x = this.backC.x;
     if (this.receptionC) this.receptionC.x = this.backC.x;
+    if (this.salesC) this.salesC.x = this.backC.x;
     this.frontC.x = clamp(rel * 0.03, 4);
   }
 
@@ -336,6 +372,8 @@ class RoomArtImpl implements RoomArt {
       this.updateSecurityScenic(g, time, alertActive);
     } else if (def.id === 'reception' && this.receptionPhoto) {
       this.updateReceptionScenic(time);
+    } else if (def.id === 'sales' && this.salesPhoto) {
+      this.updateSalesScenic(time);
     } else if (country === 'japan') {
       for (let sp = 0; sp < 14; sp++) {
         const px = (sp * 34 + time * 22) % ROOM_W;
@@ -380,7 +418,7 @@ class RoomArtImpl implements RoomArt {
     const def = this.def;
     const floorY = WALL_H;
 
-    if (this.country === 'global' && def.id !== 'gate' && !(def.id === 'security' && this.securityPhoto) && !(def.id === 'reception' && this.receptionPhoto)) {
+    if (this.country === 'global' && def.id !== 'gate' && !(def.id === 'security' && this.securityPhoto) && !(def.id === 'reception' && this.receptionPhoto) && !(def.id === 'sales' && this.salesPhoto)) {
       // Warm light pools under pendant lamps (over the floor plane)
       for (const pt of [0.3, 0.7]) {
         g.ellipse(ox + ROOM_W * pt, floorY + 26, 74, 16).fill({ color: 0xffb703, alpha: 0.1 });
@@ -410,9 +448,13 @@ class RoomArtImpl implements RoomArt {
     for (const tex of this.secMonFrames) tex.destroy(false);
     for (const tex of this.secLampFrames) tex.destroy(false);
     for (const tex of this.receptionistFrames) tex.destroy(false);
+    for (const tex of this.salesMaleFrames) tex.destroy(false);
+    for (const tex of this.salesFemaleFrames) tex.destroy(false);
     this.secMonFrames = [];
     this.secLampFrames = [];
     this.receptionistFrames = [];
+    this.salesMaleFrames = [];
+    this.salesFemaleFrames = [];
     this.container.destroy({ children: true });
   }
 
@@ -560,6 +602,91 @@ class RoomArtImpl implements RoomArt {
     const tex = this.receptionistFrames[frameIdx];
     if (tex && this.receptionistSpr.texture !== tex) {
       this.receptionistSpr.texture = tex;
+    }
+  }
+
+  // ---- Sales room scenic dynamics (~5fps quantized) ----
+
+  buildSalesScenic(): void {
+    this.salesPhoto = true;
+    const sal = new Container();
+    sal.label = 'sales-scenic';
+    const maleSheet = getTexture('rooms/props/sales_male_sheet.png');
+    if (maleSheet) {
+      for (let i = 0; i < 4; i++) {
+        this.salesMaleFrames.push(
+          sliceSheetRect(maleSheet, i * SALES_FRAME_W, 0, SALES_FRAME_W, SALES_FRAME_H)
+        );
+      }
+    }
+    const femaleSheet = getTexture('rooms/props/sales_female_sheet.png');
+    if (femaleSheet) {
+      for (let i = 0; i < 4; i++) {
+        this.salesFemaleFrames.push(
+          sliceSheetRect(femaleSheet, i * SALES_FRAME_W, 0, SALES_FRAME_W, SALES_FRAME_H)
+        );
+      }
+    }
+
+    if (this.salesMaleFrames.length > 0) {
+      const spr = new Sprite(this.salesMaleFrames[0]);
+      spr.label = 'sales-male';
+      spr.anchor.set(0.5, 1);
+      spr.position.set(SALES_MALE_POS.cx, SALES_MALE_POS.baseY);
+      spr.width = SALES_MALE_W;
+      spr.height = SALES_MALE_H;
+      sal.addChild(spr);
+      this.salesMaleSpr = spr;
+    }
+
+    if (this.salesFemaleFrames.length > 0) {
+      const spr = new Sprite(this.salesFemaleFrames[0]);
+      spr.label = 'sales-female';
+      spr.anchor.set(0.5, 1);
+      spr.position.set(SALES_FEMALE_POS.cx, SALES_FEMALE_POS.baseY);
+      spr.width = SALES_FEMALE_W;
+      spr.height = SALES_FEMALE_H;
+      sal.addChild(spr);
+      this.salesFemaleSpr = spr;
+    }
+
+    // Desk-front strip over both staff: a pixel-exact slice of the
+    // backdrop photo, so the seam is invisible and the desks truly hide
+    // their lower bodies. Skipped when the texture failed to load.
+    const deskFront = getTexture('rooms/props/sales_desk_front.png');
+    if (deskFront) {
+      const cover = new Sprite(deskFront);
+      cover.label = 'sales-desk-front';
+      cover.position.set(SALES_DESK_FRONT_POS.x, SALES_DESK_FRONT_POS.y);
+      cover.width = SALES_DESK_FRONT_W;
+      cover.height = SALES_DESK_FRONT_H;
+      sal.addChild(cover);
+    }
+
+    this.container.addChildAt(sal, 1);
+    this.salesC = sal;
+  }
+
+  private updateSalesScenic(time: number): void {
+    // Blink on the strictly quantized ~5fps step clock, same 22-step
+    // cycle as reception; the woman runs 11 steps out of phase so the
+    // two never blink in sync.
+    const step = Math.floor(time * 5);
+    this.applySalesBlink(this.salesMaleSpr, this.salesMaleFrames, step);
+    this.applySalesBlink(this.salesFemaleSpr, this.salesFemaleFrames, step + SALES_FEMALE_BLINK_PHASE);
+  }
+
+  private applySalesBlink(spr: Sprite | null, frames: Texture[], step: number): void {
+    if (!spr || frames.length === 0) return;
+    const phase = step % SALES_BLINK_CYCLE;
+    const frameIdx =
+      phase === SALES_BLINK_CYCLE - 3 ? 1
+      : phase === SALES_BLINK_CYCLE - 2 ? 2
+      : phase === SALES_BLINK_CYCLE - 1 ? 1
+      : 0;
+    const tex = frames[frameIdx];
+    if (tex && spr.texture !== tex) {
+      spr.texture = tex;
     }
   }
 
@@ -890,7 +1017,8 @@ export function buildRoomArt(
   const gatePhoto = def.id === 'gate' ? getTexture('rooms/gate_bg.png') : null;
   const securityPhoto = def.id === 'security' ? getTexture('rooms/security_bg.png') : null;
   const receptionPhoto = def.id === 'reception' ? getTexture('rooms/reception_bg.png') : null;
-  const backdropPhoto = gatePhoto ?? securityPhoto ?? receptionPhoto;
+  const salesPhoto = def.id === 'sales' ? getTexture('rooms/sales_bg.png') : null;
+  const backdropPhoto = gatePhoto ?? securityPhoto ?? receptionPhoto ?? salesPhoto;
   if (backdropPhoto) {
     const photo = new Sprite(backdropPhoto);
     photo.width = ROOM_W;
@@ -909,10 +1037,11 @@ export function buildRoomArt(
   if (def.id === 'gate') art.buildGateStreet(!!gatePhoto);
   if (def.id === 'security' && securityPhoto) art.buildSecurityScenic();
   if (def.id === 'reception' && receptionPhoto) art.buildReceptionScenic();
+  if (def.id === 'sales' && salesPhoto) art.buildSalesScenic();
 
   const g = new Graphics();
-  if (def.id !== 'gate' && !securityPhoto && !receptionPhoto) drawStageFurniture(g, country);
-  if (!securityPhoto && !receptionPhoto) drawSignatureProps(g, def);
+  if (def.id !== 'gate' && !securityPhoto && !receptionPhoto && !salesPhoto) drawStageFurniture(g, country);
+  if (!securityPhoto && !receptionPhoto && !salesPhoto) drawSignatureProps(g, def);
 
   // Foreground frame: partition wall + border (nearest plane). The side
   // panels reach ROOM_GAP/2 past the room's own edge, so two neighbouring
