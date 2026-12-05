@@ -13,10 +13,11 @@
 // single Graphics redrawn per frame; actors live in the stage's sorted
 // actor layer between 5 and 7.
 
-import { Container, Graphics, Text, TextStyle } from 'pixi.js';
+import { Container, Graphics, Sprite, Text, TextStyle } from 'pixi.js';
 import { CountryId, Language, RoomDef, RoomState } from '../../types/game';
 import { getRoomName, getRoomSignLocalized, getTrapEffectLocalized, t } from '../../utils/i18n';
 import { ROOM_H, ROOM_W, STAGE_BASELINE_Y, roomFloorY } from '../roomsRenderer';
+import { getTexture } from './atlas';
 
 export const INK = 0x09040f;
 // Floor/wall placement law: docs/room-floor-wall.md. Wall = y < 166,
@@ -128,7 +129,7 @@ class RoomArtImpl implements RoomArt {
   }
 
   /** Far scenic wall layer (parallax-lagged, hazed). */
-  addBack(g: Graphics): void {
+  addBack(g: Container): void {
     this.backC.addChild(g);
   }
   /** Mid layer: floor, furniture, signage, trap. */
@@ -484,7 +485,15 @@ export function buildRoomArt(
   // Far layer: scenic wall + distance haze (slightly faded so the
   // floor and actors read as nearer planes).
   const bg = new Graphics();
-  drawScenic(bg, art, def, country);
+  // Gate test-fit: photo backdrop as the bottom-most layer (fallback: code-drawn scenic).
+  const gatePhoto = def.id === 'gate' ? getTexture('rooms/gate_bg.png') : null;
+  if (gatePhoto) {
+    const photo = new Sprite(gatePhoto);
+    photo.width = ROOM_W;
+    photo.height = ROOM_H;
+    art.addBack(photo);
+  }
+  if (!gatePhoto) drawScenic(bg, art, def, country);
   if (def.id !== 'gate') {
     bg.rect(-16, 0, ROOM_W + 32, WALL_H).fill({ color: 0x3b2a5e, alpha: 0.15 });
     bg.rect(-16, WALL_H - 46, ROOM_W + 32, 46).fill({ color: 0x8f7fc0, alpha: 0.1 });

@@ -34,7 +34,7 @@ import {
   selectPose,
 } from '../artManifest';
 import { getPixiApp, releasePixiApp, resizePixiApp } from './PixiApp';
-import { getTexture, loadAtlas, atlasFrameCount } from './atlas';
+import { getTexture, loadAtlas, loadTextureLoose, atlasFrameCount } from './atlas';
 import { FLOAT_FONT, bitmapFontsReady, ensureBitmapFonts } from './bitmapFont';
 import { CharacterView, CharacterViewState } from './CharacterView';
 import { createCharacterView } from './createCharacterView';
@@ -662,6 +662,8 @@ export const PixiRooms: React.FC<PixiRoomsProps> = (props) => {
         } catch (err) {
           console.warn('Pixi atlas failed to load; placeholder art in use', err);
         }
+        // Gate test-fit: preload the gate-room photo backdrop for buildRoomArt.
+        await loadTextureLoose('rooms/gate_bg.png');
         await ensureBitmapFonts();
         if (cancelled) return;
         resizePixiApp(app, canvas);
