@@ -59,6 +59,13 @@ export const ROOM_W = 460;
 export const ROOM_H = 310;
 export const ROOM_GAP = 14;
 export const ROOM_STRIDE = ROOM_W + ROOM_GAP;
+
+/* Room stage scale (single source of truth): fit one 460x310 room inside the stage in both dimensions, so a narrow or short stage never clips the room. The camera and the Pixi renderer must share this value, or the room drifts off-centre. */
+export function roomStageScale(viewW: number, viewH: number): number {
+  const heightScale = (viewH - 6) / ROOM_H;
+  const widthScale = (viewW - 16) / ROOM_W;
+  return Math.min(1.3, Math.max(0.4, Math.min(heightScale, widthScale)));
+}
 export const STAGE_BASELINE_Y = 279;
 export const STAGE_STAFF_X = ROOM_W - 58;
 // Room floor band (high diagonal view): wall above y=166, floor below,
@@ -258,7 +265,7 @@ function drawPixelChar(
   }
 
   ctx.save();
-ctx.scale(opts.view === 'front' ? 1 : dir, 1);
+  ctx.scale(opts.view === 'front' ? 1 : dir, 1);
 
   // Legs
   ctx.fillStyle = a.pants || '#1B142E';
@@ -331,26 +338,26 @@ ctx.scale(opts.view === 'front' ? 1 : dir, 1);
     ctx.strokeRect(-7, -50 - totalBob, 14, 6);
   }
 
-// Eyes (side profile faces RIGHT; front view keeps both eyes)
-if (opts.view === 'front') {
-  ctx.fillStyle = '#FFFDF7';
-  ctx.fillRect(-5, -37 - totalBob, 4, 4);
-  ctx.fillRect(2, -37 - totalBob, 4, 4);
-  ctx.fillStyle = '#09040F';
-  ctx.fillRect(-3, -36 - totalBob, 2, 2);
-  ctx.fillRect(3, -36 - totalBob, 2, 2);
-} else {
-  ctx.fillStyle = a.hair;
-  ctx.fillRect(-9, -42 - totalBob, 5, 11);
-  ctx.fillStyle = opts.hitFlash ? '#FFFFFF' : a.skin;
-  ctx.fillRect(8, -38 - totalBob, 3, 4);
-  ctx.fillRect(-4, -38 - totalBob, 3, 4);
-  ctx.fillStyle = '#FFFDF7';
-  ctx.fillRect(2, -37 - totalBob, 4, 4);
-  ctx.fillStyle = '#09040F';
-  ctx.fillRect(3, -36 - totalBob, 2, 2);
-  ctx.fillRect(5, -31 - totalBob, 3, 2);
-}
+  // Eyes (side profile faces RIGHT; front view keeps both eyes)
+  if (opts.view === 'front') {
+    ctx.fillStyle = '#FFFDF7';
+    ctx.fillRect(-5, -37 - totalBob, 4, 4);
+    ctx.fillRect(2, -37 - totalBob, 4, 4);
+    ctx.fillStyle = '#09040F';
+    ctx.fillRect(-3, -36 - totalBob, 2, 2);
+    ctx.fillRect(3, -36 - totalBob, 2, 2);
+  } else {
+    ctx.fillStyle = a.hair;
+    ctx.fillRect(-9, -42 - totalBob, 5, 11);
+    ctx.fillStyle = opts.hitFlash ? '#FFFFFF' : a.skin;
+    ctx.fillRect(8, -38 - totalBob, 3, 4);
+    ctx.fillRect(-4, -38 - totalBob, 3, 4);
+    ctx.fillStyle = '#FFFDF7';
+    ctx.fillRect(2, -37 - totalBob, 4, 4);
+    ctx.fillStyle = '#09040F';
+    ctx.fillRect(3, -36 - totalBob, 2, 2);
+    ctx.fillRect(5, -31 - totalBob, 3, 2);
+  }
 
   ctx.restore();
 
@@ -425,13 +432,13 @@ function drawEnemy2D(
   ctx.strokeRect(2, -13 - bob, 5, 13);
 
   // Coat / Chassis
-ctx.fillStyle = timeSec < e.hitFlashUntil ? '#FFFFFF' : suitColor;
+  ctx.fillStyle = timeSec < e.hitFlashUntil ? '#FFFFFF' : suitColor;
   ctx.fillRect(-10, -30 - bob, 20, 17);
   ctx.strokeRect(-10, -30 - bob, 20, 17);
 
   // Tie
   ctx.fillStyle = accentColor;
-ctx.fillRect(3, -29 - bob, 4, 11);
+  ctx.fillRect(3, -29 - bob, 4, 11);
 
   // Head
   ctx.fillStyle = e.type === 'audit_robot' ? '#94A3B8' : '#E2E8F0';
@@ -440,11 +447,11 @@ ctx.fillRect(3, -29 - bob, 4, 11);
 
   // Evil red shades
   ctx.fillStyle = '#09040F';
-ctx.fillRect(0, -42 - bob, 9, 5);
+  ctx.fillRect(0, -42 - bob, 9, 5);
   ctx.fillStyle = '#EF4444';
-ctx.fillRect(2, -41 - bob, 5, 2);
-ctx.fillStyle = e.type === 'audit_robot' ? '#94A3B8' : '#E2E8F0';
-ctx.fillRect(8, -37 - bob, 3, 4);
+  ctx.fillRect(2, -41 - bob, 5, 2);
+  ctx.fillStyle = e.type === 'audit_robot' ? '#94A3B8' : '#E2E8F0';
+  ctx.fillRect(8, -37 - bob, 3, 4);
 
   // Tax Briefcase
   ctx.fillStyle = '#78350F';
@@ -491,65 +498,65 @@ function drawRoomBackgroundDecor(
     ctx.fillStyle = sky;
     ctx.fillRect(rx, ry, ROOM_W, wallH);
 
-// Company facade
-ctx.fillStyle = '#E2E8F0';
-ctx.fillRect(rx + 18, ry + 34, ROOM_W - 36, wallH - 34);
-ctx.fillStyle = '#94A3B8';
-ctx.fillRect(rx + 18, ry + 34, ROOM_W - 36, 10);
-// Windows and main door
-ctx.fillStyle = '#38BDF8';
-for (let w = 0; w < 6; w++) {
-  ctx.fillRect(rx + 30 + w * (ROOM_W - 60) / 6, ry + 56, 30, 26);
-  ctx.fillRect(rx + 30 + w * (ROOM_W - 60) / 6, ry + 94, 30, 26);
-  ctx.fillStyle = '#334155';
-  ctx.fillRect(rx + ROOM_W / 2 - 20, ry + wallH - 44, 40, 44);
+    // Company facade
+    ctx.fillStyle = '#E2E8F0';
+    ctx.fillRect(rx + 18, ry + 34, ROOM_W - 36, wallH - 34);
+    ctx.fillStyle = '#94A3B8';
+    ctx.fillRect(rx + 18, ry + 34, ROOM_W - 36, 10);
+    // Windows and main door
+    ctx.fillStyle = '#38BDF8';
+    for (let w = 0; w < 6; w++) {
+      ctx.fillRect(rx + 30 + w * (ROOM_W - 60) / 6, ry + 56, 30, 26);
+      ctx.fillRect(rx + 30 + w * (ROOM_W - 60) / 6, ry + 94, 30, 26);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(rx + ROOM_W / 2 - 20, ry + wallH - 44, 40, 44);
 
-}
-// Pavement runs deep toward the viewer; the street is a thin ground
-// band flush with the bottom frame edge (no dark strip under the
-// pavement edge).
-ctx.fillStyle = '#CBD5E1';
-ctx.fillRect(rx, floorY, ROOM_W, floorH - 12);
-ctx.fillStyle = '#475569';
-ctx.fillRect(rx, floorY + floorH - 12, ROOM_W, 12);
-ctx.fillStyle = '#F8FAFC';
-for (let d = 0; d < 7; d++) {
-  ctx.fillRect(rx + 12 + d * (ROOM_W - 24) / 7, floorY + floorH - 8, 34, 3);
-}
-// Barrier post: base on the pavement back lane (202) + shadow
-ctx.fillStyle = 'rgba(5,2,10,0.34)';
-ctx.beginPath();
-ctx.ellipse(rx + ROOM_W - 103, ry + 204, 14, 4.5, 0, 0, Math.PI * 2);
-ctx.fill();
-ctx.fillStyle = '#1E293B';
-ctx.fillRect(rx + ROOM_W - 108, floorY + 6, 10, 30);
-ctx.fillStyle = '#FACC15';
-ctx.fillRect(rx + ROOM_W - 108, floorY + 6, 10, 5);
-for (let b = 0; b < 4; b++) {
-  ctx.fillStyle = b % 2 ? '#F8FAFC' : '#DC2626';
-  ctx.fillRect(rx + ROOM_W - 98 + b * 16, floorY + 12, 16, 6);
-}
-// Camera pole: base on the pavement back lane (202) + shadow
-const camX = rx + 26;
-ctx.fillStyle = 'rgba(5,2,10,0.34)';
-ctx.beginPath();
-ctx.ellipse(camX + 2, ry + 204, 10, 4, 0, 0, Math.PI * 2);
-ctx.fill();
-ctx.fillStyle = '#334155';
-ctx.fillRect(camX, ry + 52, 5, 150);
-ctx.fillStyle = '#0F172A';
-ctx.fillRect(camX - 3, ry + 44, 12, 9);
-ctx.fillStyle = Math.sin(timeSec * 4) > 0 ? '#EF4444' : '#7F1D1D';
-ctx.fillRect(camX + 7, ry + 46, 4, 4);
-ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-ctx.beginPath();
-ctx.arc(rx + 90, ry + 18, 10, 0, Math.PI * 2);
-ctx.arc(rx + 104, ry + 20, 8, 0, Math.PI * 2);
-ctx.arc(rx + ROOM_W - 90, ry + 16, 9, 0, Math.PI * 2);
-ctx.fill();
+    }
+    // Pavement runs deep toward the viewer; the street is a thin ground
+    // band flush with the bottom frame edge (no dark strip under the
+    // pavement edge).
+    ctx.fillStyle = '#CBD5E1';
+    ctx.fillRect(rx, floorY, ROOM_W, floorH - 12);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(rx, floorY + floorH - 12, ROOM_W, 12);
+    ctx.fillStyle = '#F8FAFC';
+    for (let d = 0; d < 7; d++) {
+      ctx.fillRect(rx + 12 + d * (ROOM_W - 24) / 7, floorY + floorH - 8, 34, 3);
+    }
+    // Barrier post: base on the pavement back lane (202) + shadow
+    ctx.fillStyle = 'rgba(5,2,10,0.34)';
+    ctx.beginPath();
+    ctx.ellipse(rx + ROOM_W - 103, ry + 204, 14, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1E293B';
+    ctx.fillRect(rx + ROOM_W - 108, floorY + 6, 10, 30);
+    ctx.fillStyle = '#FACC15';
+    ctx.fillRect(rx + ROOM_W - 108, floorY + 6, 10, 5);
+    for (let b = 0; b < 4; b++) {
+      ctx.fillStyle = b % 2 ? '#F8FAFC' : '#DC2626';
+      ctx.fillRect(rx + ROOM_W - 98 + b * 16, floorY + 12, 16, 6);
+    }
+    // Camera pole: base on the pavement back lane (202) + shadow
+    const camX = rx + 26;
+    ctx.fillStyle = 'rgba(5,2,10,0.34)';
+    ctx.beginPath();
+    ctx.ellipse(camX + 2, ry + 204, 10, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(camX, ry + 52, 5, 150);
+    ctx.fillStyle = '#0F172A';
+    ctx.fillRect(camX - 3, ry + 44, 12, 9);
+    ctx.fillStyle = Math.sin(timeSec * 4) > 0 ? '#EF4444' : '#7F1D1D';
+    ctx.fillRect(camX + 7, ry + 46, 4, 4);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.beginPath();
+    ctx.arc(rx + 90, ry + 18, 10, 0, Math.PI * 2);
+    ctx.arc(rx + 104, ry + 20, 8, 0, Math.PI * 2);
+    ctx.arc(rx + ROOM_W - 90, ry + 16, 9, 0, Math.PI * 2);
+    ctx.fill();
 
   } else if (country === 'japan') {  // JAPAN: Cherry Blossom Engawa Deck + Pagoda + Mt. Fuji
-  
+
     const skyGrad = ctx.createLinearGradient(rx, ry, rx, ry + wallH);
     skyGrad.addColorStop(0, '#1E0E2B');
     skyGrad.addColorStop(0.7, '#4A153A');
@@ -1043,7 +1050,7 @@ ctx.fill();
 
   // Defensive Trap Object: low front-lane floor device (base 279)
   const trapX = rx + 68;
-const trapY = ry + STAGE_BASELINE_Y - 36;
+  const trapY = ry + STAGE_BASELINE_Y - 36;
   const trapW = 54;
   const trapH = 36;
   const trapActive = trapState && trapState.triggerFlashUntil > timeSec;
@@ -1137,7 +1144,7 @@ export function renderHorizontalRooms(
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, viewW, viewH);
 
-  const scale = Math.min(1.3, Math.max(0.4, (viewH - 6) / ROOM_H));
+  const scale = roomStageScale(viewW, viewH);
   // Bottom-anchored: the room floor sits flush on the stage frame's
   // bottom edge, never floating above a dark letterbox strip.
   const topOffset = Math.max(0, Math.round(viewH - ROOM_H * scale));
@@ -1367,21 +1374,21 @@ export function renderHorizontalRooms(
           const movingStaff = Math.abs(s.vx) > 2 && !s.knockedOut;
           let drew = slug
             ? drawPuppet(ctx, slug, s.dir === 1 ? 'right' : 'left', sx, feetY, casting ? 133 : 124, {
-                time: timeSec,
-                seed: (s.heroId.charCodeAt(0) ?? 0) * 1.37,
-                moving: movingStaff,
-                walkPhase: s.x * 0.055,
-                walkBlend: movingStaff ? 1 : 0,
-                attacking: timeSec < s.attackAnimUntil,
-                attackPhase: Math.min(1, Math.max(0, 1 - (s.attackAnimUntil - timeSec) / 0.25)),
-                casting,
-                castPhase: Math.min(1, Math.max(0, 1 - (s.castUntil - timeSec) / 0.45)),
-                hit: timeSec < s.hitFlashUntil ? Math.min(1, (s.hitFlashUntil - timeSec) / 0.15) : 0,
-                stunned: timeSec < s.stunUntil || timeSec < s.boundUntil,
-                death: s.knockedOut ? 1 : 0,
-                flash: timeSec < s.hitFlashUntil,
-                alpha: s.knockedOut ? 0.85 : 1,
-              })
+              time: timeSec,
+              seed: (s.heroId.charCodeAt(0) ?? 0) * 1.37,
+              moving: movingStaff,
+              walkPhase: s.x * 0.055,
+              walkBlend: movingStaff ? 1 : 0,
+              attacking: timeSec < s.attackAnimUntil,
+              attackPhase: Math.min(1, Math.max(0, 1 - (s.attackAnimUntil - timeSec) / 0.25)),
+              casting,
+              castPhase: Math.min(1, Math.max(0, 1 - (s.castUntil - timeSec) / 0.45)),
+              hit: timeSec < s.hitFlashUntil ? Math.min(1, (s.hitFlashUntil - timeSec) / 0.15) : 0,
+              stunned: timeSec < s.stunUntil || timeSec < s.boundUntil,
+              death: s.knockedOut ? 1 : 0,
+              flash: timeSec < s.hitFlashUntil,
+              alpha: s.knockedOut ? 0.85 : 1,
+            })
             : false;
           if (!drew && resolvedPose) {
             const isIdlePose =
@@ -1528,43 +1535,43 @@ export function renderHorizontalRooms(
       });
     }
 
-// Painter's algorithm on the floor: back (small y) first, front last, so
-// a character in front occludes the one behind at overlapping positions.
-actors.sort((a, b) => a.y - b.y);
-for (const a of actors) a.draw();
-for (const p of projectiles) {
-  if (isGate || p.roomIndex !== i) continue;
-  ctx.strokeStyle = p.color;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(p.x - p.dir * 12, p.y);
-  ctx.lineTo(p.x, p.y);
-  ctx.stroke();
-  ctx.fillStyle = p.color;
-  ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
-}
+    // Painter's algorithm on the floor: back (small y) first, front last, so
+    // a character in front occludes the one behind at overlapping positions.
+    actors.sort((a, b) => a.y - b.y);
+    for (const a of actors) a.draw();
+    for (const p of projectiles) {
+      if (isGate || p.roomIndex !== i) continue;
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(p.x - p.dir * 12, p.y);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+    }
 
-// Equipped pets wander the reception floor (mascots; battle pets fight in
-// Campaign/Arena via BattleCanvas).
-if (def.id === 'reception' && st.unlocked && petIds.length > 0) {
-  petIds.forEach((petId, pi) => {
-    const wander = (Math.sin(timeSec * 0.32 + pi * 2.3) * 0.5 + 0.5);
-    const px = rx + 70 + wander * (ROOM_W - 160);
-    // Pets wander across floor depths, not along one line.
-    const petY = roomFloorY(0.35 + 0.45 * (Math.sin(timeSec * 0.21 + pi * 1.7) * 0.5 + 0.5));
-    // Contact shadow planted on the pet's floor lane (the hop lifts
-    // the body only).
-    ctx.save();
-    ctx.fillStyle = 'rgba(5,2,10,0.4)';
-    ctx.beginPath();
-    ctx.ellipse(px, petY + 3, 20, 6, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-    const petPath = petSpritePath(petId, 'full-body');
-    const drew = petPath ? drawSprite(ctx, petPath, px, petY - Math.abs(Math.sin(timeSec * 7 + pi * 2)) * 2.4, 60, wander < 0.5) : false;
-    if (!drew) drawPetSpriteAt(ctx, px, petY, 1.6, petId, timeSec);
-  });
-}
+    // Equipped pets wander the reception floor (mascots; battle pets fight in
+    // Campaign/Arena via BattleCanvas).
+    if (def.id === 'reception' && st.unlocked && petIds.length > 0) {
+      petIds.forEach((petId, pi) => {
+        const wander = (Math.sin(timeSec * 0.32 + pi * 2.3) * 0.5 + 0.5);
+        const px = rx + 70 + wander * (ROOM_W - 160);
+        // Pets wander across floor depths, not along one line.
+        const petY = roomFloorY(0.35 + 0.45 * (Math.sin(timeSec * 0.21 + pi * 1.7) * 0.5 + 0.5));
+        // Contact shadow planted on the pet's floor lane (the hop lifts
+        // the body only).
+        ctx.save();
+        ctx.fillStyle = 'rgba(5,2,10,0.4)';
+        ctx.beginPath();
+        ctx.ellipse(px, petY + 3, 20, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        const petPath = petSpritePath(petId, 'full-body');
+        const drew = petPath ? drawSprite(ctx, petPath, px, petY - Math.abs(Math.sin(timeSec * 7 + pi * 2)) * 2.4, 60, wander < 0.5) : false;
+        if (!drew) drawPetSpriteAt(ctx, px, petY, 1.6, petId, timeSec);
+      });
+    }
   }
 
   // Skill FX rings

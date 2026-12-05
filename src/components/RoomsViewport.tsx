@@ -31,6 +31,7 @@ import {
   StageProjectile,
 
   renderHorizontalRooms,
+  roomStageScale,
 } from '../canvas/roomsRenderer';
 import { PixiRooms } from '../canvas/pixi/PixiRooms';
 import { USE_PIXI } from '../canvas/pixi/PixiApp';
@@ -87,6 +88,7 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
   onOpenArena,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const hitboxesRef = useRef<RoomHitbox[]>([]);
   const cameraXRef = useRef(0);
   const targetCamXRef = useRef(0);
@@ -104,16 +106,20 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
   // to leave room 0 parked off-center).
   useEffect(() => {
     const syncTarget = () => {
-      const viewW = canvasRef.current?.clientWidth ?? 900;
-      const scale = Math.min(1.3, Math.max(0.4, ((canvasRef.current?.clientHeight ?? 320) - 6) / 310));
+      const viewW = stageRef.current?.clientWidth ?? canvasRef.current?.clientWidth ?? 900;
+      const scale = roomStageScale(viewW, stageRef.current?.clientHeight ?? canvasRef.current?.clientHeight ?? 320);
       const centeredOffset = Math.max(0, (viewW / scale - ROOM_W) / 2);
       targetCamXRef.current = state.activeRoomIndex * ROOM_STRIDE - centeredOffset + 18;
     };
     syncTarget();
     const raf = requestAnimationFrame(syncTarget);
     window.addEventListener('resize', syncTarget);
+    const stageEl = stageRef.current;
+    const ro = stageEl ? new ResizeObserver(syncTarget) : null;
+    if (stageEl && ro) ro.observe(stageEl);
     return () => {
       cancelAnimationFrame(raf);
+      ro?.disconnect();
       window.removeEventListener('resize', syncTarget);
     };
   }, [state.activeRoomIndex]);
@@ -205,8 +211,8 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
     const dx = e.clientX - dragRef.current.startX;
     if (Math.abs(dx) > 6) dragRef.current.moved = true;
     const maxCam = (ROOMS.length - 1) * ROOM_STRIDE;
-    const viewW = canvasRef.current?.clientWidth ?? 900;
-    const scale = Math.min(1.3, Math.max(0.4, ((canvasRef.current?.clientHeight ?? 320) - 6) / 310));
+    const viewW = stageRef.current?.clientWidth ?? canvasRef.current?.clientWidth ?? 900;
+    const scale = roomStageScale(viewW, stageRef.current?.clientHeight ?? canvasRef.current?.clientHeight ?? 320);
     const minCam = -Math.max(0, (viewW / scale - ROOM_W) / 2) + 18;
     cameraXRef.current = Math.max(minCam, Math.min(maxCam + 40, dragRef.current.startCam - dx));
     targetCamXRef.current = cameraXRef.current;
@@ -218,8 +224,8 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
     dragRef.current.active = false;
     if (wasMoved) {
       // Snap active room index to nearest room center
-      const viewW = canvasRef.current?.clientWidth ?? 900;
-      const scale = Math.min(1.3, Math.max(0.4, ((canvasRef.current?.clientHeight ?? 320) - 6) / 310));
+      const viewW = stageRef.current?.clientWidth ?? canvasRef.current?.clientWidth ?? 900;
+      const scale = roomStageScale(viewW, stageRef.current?.clientHeight ?? canvasRef.current?.clientHeight ?? 320);
       const midWorldX = cameraXRef.current + viewW / (2 * scale);
       const nearest = Math.max(0, Math.min(ROOMS.length - 1, Math.round((midWorldX - ROOM_W / 2) / ROOM_STRIDE)));
       onSelectRoom(nearest);
@@ -314,7 +320,7 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
   return (
     <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden bg-[#0D0617]">
       {/* HORIZONTAL ROOM CHAIN CANVAS */}
-      <div className="relative flex-1 min-h-0 overflow-hidden">
+      <div ref={stageRef} className="relative flex-1 min-h-0 overflow-hidden">
         {USE_PIXI ? (
           <PixiRooms
             state={state}
