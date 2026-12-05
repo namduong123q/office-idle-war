@@ -669,7 +669,7 @@ export const PixiRooms: React.FC<PixiRoomsProps> = (props) => {
         } catch (err) {
           console.warn('Pixi atlas failed to load; placeholder art in use', err);
         }
-        // Preload gate, security & reception room photo backdrops and prop sheets for buildRoomArt.
+        // Preload gate, security, reception & sales room photo backdrops and prop sheets for buildRoomArt.
         await Promise.all([
           'rooms/gate_bg.png',
           'rooms/security_bg.png',
@@ -677,6 +677,10 @@ export const PixiRooms: React.FC<PixiRoomsProps> = (props) => {
           'rooms/reception_bg.png',
           'rooms/props/receptionist_sheet.png',
           'rooms/props/reception_desk_front.png',
+          'rooms/sales_bg.png',
+          'rooms/props/sales_male_sheet.png',
+          'rooms/props/sales_female_sheet.png',
+          'rooms/props/sales_desk_front.png',
           'rooms/props/walk_0.png',
           'rooms/props/walk_1.png',
           'rooms/props/walk_2.png',
