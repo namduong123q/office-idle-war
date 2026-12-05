@@ -117,11 +117,14 @@ const RECEPTIONIST_POS = { cx: 308, baseY: 210 } as const;
 const RECEPTIONIST_H = 82; // display height (logic units)
 const RECEPTIONIST_W = Math.round(RECEPTIONIST_H * (RECEPTIONIST_FRAME_W / RECEPTIONIST_FRAME_H)); // ~69, keeps the 316:377 ratio
 // Desk-front occluder: a slice of the backdrop photo itself (photo rows
-// 352-470 of the 920x620 backdrop -> logic x 0, y 176, size 460x59),
+// 356-470 of the 920x620 backdrop -> logic x 0, y 178, size 460x57),
 // drawn AFTER the receptionist so the desk genuinely covers his lower body.
-const RECEPTION_DESK_FRONT_POS = { x: 0, y: 176 } as const;
+// The strip starts exactly at the desk surface line: starting it higher
+// (row 352) left a sliver of wall between his body and the desk surface,
+// which made him look like he was floating behind the desk.
+const RECEPTION_DESK_FRONT_POS = { x: 0, y: 178 } as const;
 const RECEPTION_DESK_FRONT_W = 460;
-const RECEPTION_DESK_FRONT_H = 59;
+const RECEPTION_DESK_FRONT_H = 57;
 // Blink cycle on the ~5fps step clock: 22 steps ~= 4.4 s, eyes open (f0)
 // except a 3-step blink f1 -> f2 -> f1 closing the cycle.
 const RECEPTIONIST_BLINK_CYCLE = 22;
