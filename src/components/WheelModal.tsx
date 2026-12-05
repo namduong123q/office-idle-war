@@ -71,7 +71,7 @@ export const WheelModal: React.FC<WheelModalProps> = ({ state, onClose, onSpinSt
               transform: `rotate(${rotation}deg)`,
               transition: spinning ? 'transform 1.65s cubic-bezier(0.15, 0.85, 0.2, 1)' : undefined,
             }}
-            className="w-[178px] h-[178px] sm:w-[214px] sm:h-[214px] rounded-full border-[4px] border-[#09040F] shadow-[0_4px_0_#09040F] overflow-hidden relative bg-[#1D1030]"
+            className="w-[178px] h-[178px] sm:w-[214px] sm:h-[214px] rounded-full border-[4px] border-[#09040F] overflow-hidden relative bg-[#1D1030]"
           >
             {WHEEL_SLICES.map((s, idx) => {
               const deg = (360 / WHEEL_SLICES.length) * idx + 22.5;
@@ -93,16 +93,18 @@ export const WheelModal: React.FC<WheelModalProps> = ({ state, onClose, onSpinSt
                 <div
                   key={`${s.id}_lbl`}
                   style={{
-                    transform: `rotate(${deg}deg) translateY(-58px)`,
+                    transform: `rotate(${deg}deg) translateY(-66px)`,
                   }}
                   className="absolute inset-0 flex items-center justify-center pointer-events-none"
                 >
-                  <span className="font-display font-extrabold text-[10px] sm:text-[11px] text-white text-stroke-sm max-w-[56px] text-center leading-none whitespace-normal break-words">
+                  <span className="font-display font-extrabold text-[15px] sm:text-[16px] text-white text-stroke-sm max-w-[64px] text-center leading-none whitespace-normal break-words">
                     {sliceLabel(lang, s)}
                   </span>
                 </div>
               );
             })}
+            {/* Uniform rim ring: one even border thickness all the way around the wheel */}
+            <div className="pointer-events-none absolute inset-0 rounded-full border-[5px] border-[#09040F] z-10" />
             <div className="absolute inset-0 m-auto w-9 h-9 rounded-full bg-[#28173F] border-[2.5px] border-[#09040F] flex items-center justify-center text-[#FFD23F]">
               <Sparkles className="w-4 h-4" />
             </div>
