@@ -138,19 +138,19 @@ const SALES_FRAME_H = 560;
 // Placement in the photo backdrop (photo frame 920x620 halved -> 460x310
 // logic): the man sits at the left desk, the woman at the right desk;
 // each frame's bottom rests at its baseY, behind the desks.
-const SALES_MALE_POS = { cx: 134, baseY: 218 } as const;
-const SALES_MALE_H = 112; // display height (logic units)
-const SALES_MALE_W = Math.round(SALES_MALE_H * (SALES_FRAME_W / SALES_FRAME_H)); // ~124, keeps the 620:560 ratio
-const SALES_FEMALE_POS = { cx: 350, baseY: 192 } as const;
-const SALES_FEMALE_H = 75; // display height (logic units)
-const SALES_FEMALE_W = Math.round(SALES_FEMALE_H * (SALES_FRAME_W / SALES_FRAME_H)); // ~83, keeps the 620:560 ratio
+const SALES_MALE_POS = { cx: 94, baseY: 195 } as const;
+const SALES_MALE_H = 82; // display height (logic units)
+const SALES_MALE_W = Math.round(SALES_MALE_H * (SALES_FRAME_W / SALES_FRAME_H)); // ~91, keeps the 620:560 ratio
+const SALES_FEMALE_POS = { cx: 356, baseY: 161 } as const;
+const SALES_FEMALE_H = 55; // display height (logic units)
+const SALES_FEMALE_W = Math.round(SALES_FEMALE_H * (SALES_FRAME_W / SALES_FRAME_H)); // ~61, keeps the 620:560 ratio
 // Desk-front occluder: a slice of the backdrop photo itself (photo x
 // 108-865, y 328-442 of the 920x620 backdrop -> logic x 54, y 164, size
 // 378x57), drawn AFTER both staff sprites so the desks genuinely cover
 // their lower bodies.
-const SALES_DESK_FRONT_POS = { x: 54, y: 164 } as const;
-const SALES_DESK_FRONT_W = 378;
-const SALES_DESK_FRONT_H = 57;
+const SALES_DESK_FRONT_POS = { x: 91, y: 161 } as const;
+const SALES_DESK_FRONT_W = 342;
+const SALES_DESK_FRONT_H = 60;
 // Blink cycle on the ~5fps step clock: same 22-step cycle as reception
 // (~4.4 s); the woman runs 11 steps out of phase with the man so the two
 // never blink in sync.
