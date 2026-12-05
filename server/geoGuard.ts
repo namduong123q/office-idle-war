@@ -12,6 +12,12 @@
 // 147/2024/ND-CP), so every strong Vietnam-territory signal blocks
 // access to the online (G1) parts of the game. Decisions are pure and
 // deterministic so they can be unit-tested and audited from logs.
+//
+// DETECTION IS FULLY AUTOMATIC. Every signal below is collected by
+// the software itself (server-side IP scan, store/carrier APIs,
+// device readings). The player is NEVER asked to declare where they
+// are — a self-declaration proves nothing and is not used anywhere
+// in this system.
 
 export const BLOCKED_COUNTRY = 'VN';
 
@@ -27,8 +33,19 @@ export interface RegionSignals {
   storeCountry?: string | null;
   /** Country of the payment method / payments profile, if any. */
   paymentCountry?: string | null;
-  /** E.164 phone number given at registration, if any. +84 is VN. */
+  /** E.164 phone number given at registration, if any. +84 is VN.
+   *  Only counts after OTP verification — it is a verified credential
+   *  read by the system, not a declaration. */
   phoneNumber?: string | null;
+  /** Country of the mobile network the device is CURRENTLY connected
+   *  to (Android TelephonyManager getNetworkCountryIso), read by the
+   *  app automatically. This is a location signal: a device attached
+   *  to a Vietnamese carrier network is in Vietnam. */
+  networkCountry?: string | null;
+  /** Country of the SIM issuer (getSimCountryIso), read automatically.
+   *  WEAK signal only: diaspora users may keep a Vietnamese SIM in a
+   *  foreign phone. Never blocks alone. */
+  simCountry?: string | null;
   /** Device timezone, e.g. 'Asia/Saigon'. WEAK signal only: travellers
    *  and diaspora users may keep a home timezone. Never blocks alone. */
   deviceTimezone?: string | null;
@@ -40,7 +57,7 @@ export interface RegionSignals {
   selectedLanguage?: string | null;
 }
 
-export type RegionDecisionKind = 'allow' | 'block' | 'review';
+export type RegionDecisionKind = 'allow' | 'block' | 'verify';
 
 export interface RegionDecision {
   kind: RegionDecisionKind;
@@ -58,8 +75,10 @@ export interface GeoGuardConfig {
    *  block for development and QA. Keep this list as short as possible
    *  and review it monthly. */
   devWhitelistAccountIds: ReadonlySet<string>;
-  /** Weak-signal score at which an account is routed to residence
-   *  verification ('review') before online features unlock. */
+  /** Weak-signal score at which the system runs automatic
+   *  verification ('verify') before online features unlock. The
+   *  verification is machine-to-machine (fresh IP scan, store-country
+   *  API, carrier country) — the player is not asked anything. */
   reviewScoreThreshold: number;
 }
 
@@ -81,17 +100,21 @@ function phoneIsVN(phone: string | null | undefined): boolean {
 /**
  * Evaluate access for one login/session.
  *
- * Strong signals (any one blocks): IP country, store country, payment
- * country, phone country — each independently ties the access to the
- * territory of Vietnam.
+ * Strong signals (any one blocks): IP country, current carrier
+ * network country, store country, payment country, verified phone
+ * country — each independently ties the access to the territory of
+ * Vietnam, and each is read automatically by the software.
  *
- * Weak signals (score only): device timezone Asia/Saigon (+1),
- * device locale vi-VN (+1). Reaching the threshold does not block;
- * it requires residence verification (store-country check) before
- * multiplayer and payments unlock.
+ * Weak signals (score only): SIM issuer country VN (+1), device
+ * timezone Asia/Saigon (+1), device locale vi-VN (+1). Reaching the
+ * threshold does not block; it triggers AUTOMATIC verification
+ * (fresh IP scan + store-country API + carrier country) before
+ * multiplayer and payments unlock. The player declares nothing.
  *
- * No signals at all: 'review' — an unknown territory is never waved
- * through to online features, and never blocked outright either.
+ * No signals at all: 'verify' — an unknown territory is never waved
+ * through to online features; the system keeps verifying on its own
+ * and online features stay locked until a machine signal establishes
+ * a non-VN territory.
  */
 export function evaluateRegionAccess(
   signals: RegionSignals,
@@ -104,6 +127,7 @@ export function evaluateRegionAccess(
 
   const strong: string[] = [];
   if (isVN(signals.ipCountry)) strong.push('ip_country_vn');
+  if (isVN(signals.networkCountry)) strong.push('network_country_vn');
   if (isVN(signals.storeCountry)) strong.push('store_country_vn');
   if (isVN(signals.paymentCountry)) strong.push('payment_country_vn');
   if (phoneIsVN(signals.phoneNumber)) strong.push('phone_country_vn');
@@ -113,6 +137,10 @@ export function evaluateRegionAccess(
 
   let score = 0;
   const weak: string[] = [];
+  if (isVN(signals.simCountry)) {
+    score += 1;
+    weak.push('sim_country_vn');
+  }
   if (signals.deviceTimezone === 'Asia/Saigon') {
     score += 1;
     weak.push('tz_asia_saigon');
@@ -125,15 +153,15 @@ export function evaluateRegionAccess(
   const hasAnyTerritorySignal =
     signals.ipCountry != null || signals.storeCountry != null;
   if (!hasAnyTerritorySignal) {
-    return { kind: 'review', reasons: ['territory_unknown', ...weak], whitelisted: false };
+    return { kind: 'verify', reasons: ['territory_unknown_auto_verify', ...weak], whitelisted: false };
   }
   if (score >= config.reviewScoreThreshold) {
-    return { kind: 'review', reasons: ['weak_signal_score', ...weak], whitelisted: false };
+    return { kind: 'verify', reasons: ['weak_signal_auto_verify', ...weak], whitelisted: false };
   }
   return { kind: 'allow', reasons: ['territory_not_vn'], whitelisted: false };
 }
 
-/** One audit-log record. Log EVERY decision (allow, block and review),
+/** One audit-log record. Log EVERY decision (allow, block and verify),
  *  with the account id hashed — the log is the evidence that the
  *  block is applied consistently and in good faith. Retain 12 months. */
 export interface RegionAuditRecord {

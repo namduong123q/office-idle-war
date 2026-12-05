@@ -69,42 +69,70 @@ location /api/ { if ($blocked_vn) { return 451; } }
 Middleware `requireAllowedRegion` gắn vào MỌI route online: đăng
 nhập, ghép trận, chat, bảng xếp hạng, thanh toán. Quyết định dựa trên
 nhiều tín hiệu (mục 4), không chỉ IP. Client không tự quyết — chỉ
-server mới thấy IP thật (header `CF-IPCountry` từ edge tin cậy).
+server mới thấy IP thật và tự quét quốc gia của IP đó (header
+`CF-IPCountry` từ edge tin cậy, hoặc tự tra GeoIP khi không có
+header). Client còn tự quét lại định kỳ 5 phút/lần và mỗi khi mạng
+kết nối lại (`startRegionMonitor`) để bắt trường hợp đổi mạng/di
+chuyển giữa phiên chơi.
 
 ### Lớp 4 — Tài khoản & thanh toán (kiểm tra lại theo thời gian)
 - Khi người chơi đổi phương thức thanh toán, đổi số điện thoại, hoặc
   đăng nhập từ IP của một quốc gia khác hẳn quốc gia đăng ký: chạy lại
   `evaluateRegionAccess`. Tín hiệu mạnh VN xuất hiện lúc này → khóa
-  tính năng online và yêu cầu xác minh nơi cư trú.
+  tính năng online ngay; tín hiệu chưa rõ → hệ thống tự xác minh lại
+  bằng tín hiệu máy, không hỏi người chơi.
 - Google Play Billing / App Store tự từ chối giao dịch khi quốc gia
   tài khoản là VN vì game không phân phối tại VN (lớp 1) — lớp 4 là
   lưới dự phòng cho các kênh thanh toán khác.
 
 ## 4. Ma trận tín hiệu
 
+**Toàn bộ tín hiệu dưới đây do PHẦN MỀM TỰ QUÉT/TỰ ĐỌC** — server tự
+tra quốc gia của IP kết nối (header từ edge tin cậy hoặc tự tra cơ sở
+dữ liệu GeoIP theo IP socket thật), app tự đọc thông số nhà mạng/SIM/
+múi giờ/locale từ thiết bị, hệ thống tự đối chiếu quốc gia tài khoản
+store và thanh toán qua API. **Không có bất kỳ tín hiệu nào do người
+chơi tự khai báo nơi ở** — game không hỏi "bạn có ở Việt Nam không",
+và lời tự khai không có giá trị chứng minh nên không được dùng ở bất
+kỳ bước nào.
+
 **Tín hiệu mạnh — có bất kỳ một cái nào là CHẶN (HTTP 451):**
-| Tín hiệu | Nguồn | Mã lý do |
+| Tín hiệu | Nguồn (phần mềm tự đọc) | Mã lý do |
 |---|---|---|
-| Quốc gia IP = VN | CF-IPCountry / GeoIP tại server | `ip_country_vn` |
+| Quốc gia IP = VN | Server tự quét: CF-IPCountry / tự tra GeoIP theo IP thật | `ip_country_vn` |
+| Quốc gia nhà mạng HIỆN TẠI = VN | App tự đọc nhà mạng thiết bị đang bắt sóng (Android `getNetworkCountryIso`) | `network_country_vn` |
 | Quốc gia tài khoản store = VN | Google Play / App Store API | `store_country_vn` |
 | Quốc gia thanh toán = VN | Hồ sơ thanh toán | `payment_country_vn` |
-| SĐT đăng ký +84 | Người chơi khai khi đăng ký | `phone_country_vn` |
+| SĐT đăng ký +84 | Chỉ tính sau khi đã xác thực OTP — là thông tin hệ thống kiểm chứng được, không phải lời khai | `phone_country_vn` |
+
+Tín hiệu nhà mạng hiện tại là lớp bắt được cả trường hợp IP bị che
+bởi VPN: máy đang bắt sóng nhà mạng Việt Nam thì vị trí thực là Việt
+Nam, phần mềm tự đọc được mà không cần hỏi ai.
 
 **Tín hiệu yếu — chỉ cộng điểm rủi ro, KHÔNG bao giờ tự chặn:**
 | Tín hiệu | Điểm |
 |---|---|
+| Quốc gia SIM (nơi cấp SIM) = VN | +1 |
 | Múi giờ thiết bị Asia/Saigon | +1 |
 | Locale thiết bị vi-* | +1 |
 
+SIM chỉ là tín hiệu yếu vì người Việt ở nước ngoài hoàn toàn có thể
+giữ SIM Việt trong máy — test số 11 khóa cứng việc này (SIM VN đơn
+độc, IP/store Mỹ → vẫn được chơi).
+
 Đạt ngưỡng (mặc định 2 điểm) hoặc **không xác định được lãnh thổ** →
-trạng thái `review`: tính năng online bị khóa tạm, người chơi phải
-xác minh nơi cư trú (đối chiếu quốc gia tài khoản store). Đây là điểm
-cân bằng quan trọng: người Việt ở nước ngoài giữ múi giờ/locale quê
-nhà (rất phổ biến) chỉ bị *hỏi thêm*, không bị *cấm*.
+trạng thái `verify`: tính năng online bị khóa tạm trong lúc **hệ
+thống tự xác minh lại** bằng các tín hiệu máy (quét lại IP, đối chiếu
+quốc gia store qua API, đọc lại quốc gia nhà mạng). Người chơi không
+phải làm gì, không bị hỏi gì; khi tín hiệu máy chưa kết luận được
+lãnh thổ ngoài VN thì online tiếp tục khóa. Đây là điểm cân bằng quan
+trọng: người Việt ở nước ngoài giữ múi giờ/locale/SIM quê nhà (rất
+phổ biến) không bị *cấm*, chỉ phải chờ hệ thống tự kiểm chứng xong.
 
 **Không phải tín hiệu:** ngôn ngữ đã chọn trong game, quốc tịch, họ
-tên. Test số 2 và 3 trong `scripts/test-geo-guard.ts` khóa cứng hành
-vi này — sửa code làm hai test đó đỏ là sửa sai nguyên tắc pháp lý.
+tên, và mọi lời tự khai của người chơi. Test số 2, 3 và 11 trong
+`scripts/test-geo-guard.ts` khóa cứng hành vi này — sửa code làm các
+test đó đỏ là sửa sai nguyên tắc pháp lý.
 
 ## 5. Whitelist nhà phát triển (ngoại lệ duy nhất)
 
@@ -120,7 +148,7 @@ vi này — sửa code làm hai test đó đỏ là sửa sai nguyên tắc phá
 
 ## 6. Audit log — bằng chứng thiện chí
 
-Mọi quyết định (allow / block / review) đều ghi một bản ghi
+Mọi quyết định (allow / block / verify) đều ghi một bản ghi
 `RegionAuditRecord`: thời gian, account ID đã băm, quyết định, mã lý
 do, quốc gia IP, quốc gia store, cờ whitelist. Lưu **12 tháng**.
 
@@ -131,21 +159,28 @@ thay vì chỉ tuyên bố "tôi có chặn".
 
 ## 7. Điều khoản sử dụng (đưa vào ToS của game, hiển thị khi đăng ký)
 
-> **EN:** "This game is not offered or available in Vietnam. By
-> creating an account you confirm that you are located outside
-> Vietnam. Accounts accessed from Vietnam will be suspended, except
-> accounts expressly authorised by the developer for testing."
+ToS chỉ THÔNG BÁO cơ chế, không bắt người chơi tự khai hay cam kết
+nơi ở — việc xác định khu vực hoàn toàn do hệ thống tự động làm.
+
+> **EN:** "This game is not offered or available in Vietnam. Access
+> regions are determined automatically by our systems from technical
+> signals (including IP address, app-store account country and
+> carrier network country). Accounts detected as accessing the game
+> from Vietnam will be suspended, except accounts expressly
+> authorised by the developer for testing."
 
 > **VI (cho người chơi chọn tiếng Việt ở nước ngoài):** "Trò chơi này
-> không được cung cấp tại Việt Nam. Khi tạo tài khoản, bạn xác nhận
-> mình đang ở ngoài lãnh thổ Việt Nam. Tài khoản truy cập từ Việt Nam
-> sẽ bị tạm khóa, trừ tài khoản được nhà phát triển cấp phép riêng
-> cho mục đích kiểm thử."
+> không được cung cấp tại Việt Nam. Khu vực truy cập được hệ thống tự
+> động xác định qua các tín hiệu kỹ thuật (bao gồm địa chỉ IP, quốc
+> gia của tài khoản cửa hàng ứng dụng và quốc gia của nhà mạng đang
+> kết nối). Tài khoản bị hệ thống phát hiện truy cập từ Việt Nam sẽ
+> bị tạm khóa, trừ tài khoản được nhà phát triển cấp phép riêng cho
+> mục đích kiểm thử."
 
 Không hướng dẫn người chơi tại VN cách vượt chặn — trong game, trên
-store, trên kênh cộng đồng đều không. Phát hiện tài khoản thực tế
-truy cập từ VN (qua các tín hiệu mục 4) thì khóa theo ToS, không
-thương lượng từng trường hợp.
+store, trên kênh cộng đồng đều không. Hệ thống phát hiện tài khoản
+thực tế truy cập từ VN (qua các tín hiệu mục 4) thì khóa theo ToS,
+không thương lượng từng trường hợp.
 
 ## 8. Việc vận hành đi kèm (ngoài code)
 
@@ -157,7 +192,7 @@ thương lượng từng trường hợp.
 - [ ] Thu nhập từ Google/AdMob trả về VN: kê khai thuế thu nhập cá
       nhân theo quy định VN. Chặn thị trường gỡ được giấy phép game,
       không gỡ được nghĩa vụ thuế.
-- [ ] Hằng tháng: xem audit log (số lượt chặn, tài khoản review),
+- [ ] Hằng tháng: xem audit log (số lượt chặn, tài khoản verify),
       rà whitelist, kiểm tra Play Console còn đúng danh sách quốc gia.
 
 ## 9. Trạng thái tích hợp & bước tiếp theo
@@ -172,5 +207,5 @@ localStorage — xem ARCHITECTURE.md). Vì vậy cơ chế này được dựng 
 - `src/utils/regionGate.ts` → đặt cạnh `src/utils/i18n.ts`; gọi
   `checkRegionAccess()` trước màn hình đăng nhập online; khi
   `VITE_GAME_SERVER_URL` chưa cấu hình (bản demo offline) gate tự tắt.
-- Chạy `npx tsx scripts/test-geo-guard.ts` sau mỗi thay đổi — 9/9
-  test phải xanh, đặc biệt test diaspora số 2 và 3.
+- Chạy `npx tsx scripts/test-geo-guard.ts` sau mỗi thay đổi — 11/11
+  test phải xanh, đặc biệt test diaspora số 2, 3 và 11.

@@ -3,9 +3,14 @@
 //
 // The client NEVER decides access by itself — it asks the game server
 // (/api/region/check), because only the server sees the real IP
-// country. The client also sends NO territory claims of its own: the
-// timezone/locale in the payload are weak signals for the server's
-// risk score, and the selected language is context only.
+// country and scans it automatically. The client also sends NO
+// territory claims of its own: the timezone/locale in the payload are
+// values the app READS from the device (never typed in by the player),
+// used as weak signals for the server's risk score, and the selected
+// language is context only. Detection is 100% automatic — the player
+// is never asked where they are. startRegionMonitor re-runs the check
+// periodically so a player who moves into Vietnam (or switches to a
+// VN network/VPN exit) mid-session is caught by the software itself.
 //
 // Offline/demo builds (no VITE_GAME_SERVER_URL) are not gated: there
 // is no online service being provided to anyone. The gate activates
@@ -15,7 +20,7 @@ export type RegionGateState =
   | { mode: 'not_configured'; allowed: true }
   | { mode: 'allowed'; allowed: true }
   | { mode: 'blocked'; allowed: false; reasons: string[] }
-  | { mode: 'review'; allowed: false; reasons: string[] }
+  | { mode: 'verify'; allowed: false; reasons: string[] }
   | { mode: 'unreachable'; allowed: false };
 
 export async function checkRegionAccess(
@@ -40,7 +45,7 @@ export async function checkRegionAccess(
     if (data.decision === 'block') {
       return { mode: 'blocked', allowed: false, reasons: data.reasons ?? [] };
     }
-    return { mode: 'review', allowed: false, reasons: data.reasons ?? [] };
+    return { mode: 'verify', allowed: false, reasons: data.reasons ?? [] };
   } catch {
     // Fail closed for online features: if the region cannot be
     // verified, multiplayer stays locked (single-player content that
@@ -49,19 +54,57 @@ export async function checkRegionAccess(
   }
 }
 
+/**
+ * Periodic automatic re-scan. Re-runs the region check every
+ * `intervalMs` (default 5 minutes) and whenever the device comes back
+ * online, and invokes `onBlocked` as soon as a check comes back
+ * blocked — e.g. the player travelled into Vietnam or their network
+ * changed mid-session. Returns a stop function. No user interaction
+ * is involved at any point.
+ */
+export function startRegionMonitor(
+  onBlocked: (state: RegionGateState) => void,
+  intervalMs: number = 5 * 60 * 1000,
+  fetchFn: typeof fetch = fetch,
+): () => void {
+  let stopped = false;
+  const run = async (): Promise<void> => {
+    const state = await checkRegionAccess(fetchFn);
+    if (!stopped && state.mode === 'blocked') onBlocked(state);
+  };
+  const timer = setInterval(() => {
+    void run();
+  }, intervalMs);
+  const onOnline = (): void => {
+    void run();
+  };
+  if (typeof window !== 'undefined') {
+    window.addEventListener('online', onOnline);
+  }
+  return () => {
+    stopped = true;
+    clearInterval(timer);
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('online', onOnline);
+    }
+  };
+}
+
 /** Localised block notices. Shown in the player's SELECTED language —
  *  a Vietnamese speaker living abroad who is wrongly flagged still
  *  deserves to read the notice in Vietnamese; language is not the
- *  blocking criterion, territory is. Add the remaining game languages
- *  here following the same wording. */
+ *  blocking criterion, territory is. The wording states plainly that
+ *  the SYSTEM detected the territory automatically — it never asks
+ *  the player to confirm or declare where they are. Add the remaining
+ *  game languages here following the same wording. */
 export const REGION_BLOCK_MESSAGES: Record<string, { title: string; body: string }> = {
   vi: {
     title: 'Khu vực chưa được hỗ trợ',
-    body: 'Office Idle War hiện chưa cung cấp dịch vụ tại Việt Nam. Nếu bạn đang sinh sống ngoài Việt Nam và cho rằng đây là nhầm lẫn, hãy kiểm tra lại quốc gia trên tài khoản cửa hàng ứng dụng và phương thức thanh toán của bạn, hoặc liên hệ hỗ trợ.',
+    body: 'Hệ thống đã tự động phát hiện lần truy cập này đến từ Việt Nam qua địa chỉ IP và các tín hiệu kỹ thuật của thiết bị. Office Idle War hiện chưa cung cấp dịch vụ tại Việt Nam nên kết nối trực tuyến đã bị dừng. Nếu cho rằng hệ thống nhận diện nhầm, bạn có thể liên hệ bộ phận hỗ trợ.',
   },
   en: {
     title: 'Region not supported',
-    body: 'Office Idle War is not currently offered in Vietnam. If you live outside Vietnam and believe this is a mistake, please check the country of your app-store account and payment method, or contact support.',
+    body: 'Our system automatically detected this connection as coming from Vietnam, based on its IP address and the device\u2019s technical signals. Office Idle War is not currently offered in Vietnam, so online access has been stopped. If you believe the system misidentified your connection, you can contact support.',
   },
 };
 
