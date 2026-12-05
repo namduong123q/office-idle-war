@@ -13,7 +13,7 @@
 // single Graphics redrawn per frame; actors live in the stage's sorted
 // actor layer between 5 and 7.
 
-import { Container, Graphics, Sprite, Text, TextStyle } from 'pixi.js';
+import { Container, Graphics, Sprite, Text, TextStyle, Texture } from 'pixi.js';
 import { CountryId, Language, RoomDef, RoomState } from '../../types/game';
 import { getRoomName, getRoomSignLocalized, getTrapEffectLocalized, t } from '../../utils/i18n';
 import { ROOM_H, ROOM_W, STAGE_BASELINE_Y, roomFloorY } from '../roomsRenderer';
@@ -28,6 +28,22 @@ export const INK = 0x09040f;
 export const FURN_BASE_Y = 206;
 export const TRAP_BOX = { x: 68, y: STAGE_BASELINE_Y - 36, w: 54, h: 36 };
 const WALL_H = 166;
+
+// Gate street ambient tuning (logic units; photo frame 920x620 halved).
+const GATE_CAR_CYCLE = 5; // one car every 5 s while the gate room is visible
+const GATE_CAR_RUN = 4; // ...of which 4 s driving, 1 s rest
+const GATE_WALK_SECONDS = 11; // walker: one pass in ~11 s
+const GATE_STREET_CAR_Y_OFF = 0; // tune once in preview if the wheels float/sink
+
+// Mosquito drift under the street lamp: per-midge sine frequencies/phases
+// (continuous wander + flicker, computed from time only).
+const GATE_MIDGES = [
+  { fx: 0.9, fy: 1.3, gx: 2.7, gy: 3.1, fa: 2.1, px: 0.0, py: 1.7, qx: 2.9, qy: 0.4, pa: 0.8 },
+  { fx: 1.1, fy: 0.8, gx: 3.3, gy: 2.3, fa: 1.7, px: 2.1, py: 0.5, qx: 1.2, qy: 2.6, pa: 2.4 },
+  { fx: 0.7, fy: 1.6, gx: 2.1, gy: 2.9, fa: 2.6, px: 4.0, py: 3.3, qx: 0.7, qy: 1.9, pa: 4.1 },
+  { fx: 1.4, fy: 1.0, gx: 3.9, gy: 1.8, fa: 1.3, px: 1.1, py: 2.2, qx: 3.8, qy: 0.9, pa: 3.5 },
+  { fx: 1.0, fy: 1.2, gx: 2.4, gy: 3.6, fa: 1.9, px: 3.2, py: 4.4, qx: 2.0, qy: 3.1, pa: 1.6 },
+];
 
 /** Elliptical contact shadow under a floor object's base. */
 function contactShadow(g: Graphics, cx: number, baseY: number, rx: number): void {
@@ -101,6 +117,8 @@ export interface RoomArt {
   drawDynamic(g: Graphics, ox: number, time: number, trapFlash: boolean, active: boolean): void;
   /** Scenic dynamics between far wall and furniture (signage on top). */
   updateScenicDynamic(time: number): void;
+  /** Gate street walker: restart its one-pass walk when the gate room leaves the view. */
+  resetGateWalk?(): void;
   /**
    * Parallax: rel = room centre minus view centre (world px). The far
    * wall lags the camera, the foreground frame leads it slightly, the
@@ -117,6 +135,24 @@ class RoomArtImpl implements RoomArt {
   private backC = new Container();
   private dynC = new Graphics();
   private frontC = new Container();
+  // Gate street ambient (photo gate only; coordinates are logic units,
+  // i.e. photo frame 920x620 halved).
+  private streetC: Container | null = null;
+  private gatePhoto = false;
+  private carC: Container | null = null;
+  private carBodySpr: Sprite | null = null;
+  private carWheelL: Sprite | null = null;
+  private carWheelR: Sprite | null = null;
+  private carBodyTex: Texture | null = null;
+  private carWheelTex: Texture | null = null;
+  private carT = 0;
+  private carAngle = 0;
+  private walkSpr: Sprite | null = null;
+  private walkFrames: Texture[] = [];
+  private walkT = 0;
+  private walkDist = 0;
+  private walkDone = false;
+  private scenicLastTime = -1;
   private def: RoomDef;
   private country: CountryId;
   private cacheResolution: number;
@@ -163,17 +199,37 @@ class RoomArtImpl implements RoomArt {
     const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v));
     this.backC.x = clamp(-rel * 0.14, 12);
     this.dynC.x = this.backC.x;
+    if (this.streetC) this.streetC.x = this.backC.x;
     this.frontC.x = clamp(rel * 0.03, 4);
   }
 
   updateScenicDynamic(time: number): void {
+    const dt = this.scenicLastTime < 0 ? 0 : Math.min(0.1, time - this.scenicLastTime);
+    this.scenicLastTime = time;
+    if (this.streetC) this.updateGateStreet(dt);
     const g = this.dynC;
     g.clear();
     const def = this.def;
     const country = this.country;
 
     if (def.id === 'gate') {
-      g.rect(33, 46, 4, 4).fill(Math.sin(time * 4) > 0 ? 0xef4444 : 0x7f1d1d);
+      if (this.gatePhoto) {
+        // Camera dot on the photo: smooth sinusoidal blink, ~1.2 s period.
+        const blink = 0.55 + 0.45 * Math.sin((time * Math.PI * 2) / 1.2);
+        g.circle(387, 44, 2).fill({ color: 0xef4444, alpha: blink });
+        // Mosquitoes under the street lamp: warm dots wandering in an
+        // ellipse around (75, 27) (radii ~20 x 11) with sine drift + flicker.
+        for (let i = 0; i < GATE_MIDGES.length; i++) {
+          const s = GATE_MIDGES[i];
+          if (!s) continue;
+          const mx = 75 + 20 * Math.sin(time * s.fx + s.px) + 4 * Math.sin(time * s.gx + s.qx);
+          const my = 27 + 11 * Math.sin(time * s.fy + s.py) + 3 * Math.sin(time * s.gy + s.qy);
+          const ma = 0.45 + 0.35 * Math.sin(time * s.fa + s.pa);
+          g.circle(mx, my, 1.5).fill({ color: 0xfacc15, alpha: ma });
+        }
+      } else {
+        g.rect(33, 46, 4, 4).fill(Math.sin(time * 4) > 0 ? 0xef4444 : 0x7f1d1d);
+      }
     } else if (country === 'japan') {
       for (let sp = 0; sp < 14; sp++) {
         const px = (sp * 34 + time * 22) % ROOM_W;
@@ -242,12 +298,160 @@ class RoomArtImpl implements RoomArt {
     }
   }
 
-  destroy(): void {
+    destroy(): void {
     this.backC.cacheAsTexture(false);
     this.frontC.cacheAsTexture(false);
     this.container.destroy({ children: true });
   }
+
+  // ---- Gate street ambient (photo gate only) ----
+
+  /** Build the car + walker. Missing textures skip that object; the game keeps running. */
+  buildGateStreet(hasPhoto: boolean): void {
+    this.gatePhoto = hasPhoto;
+    const street = new Container();
+    street.label = 'gate-street';
+    // Wall-corner mask: the visible region is the polygon left of the wall
+    // line (photo frame [(0,0),(249,0),(221,620),(0,620)] halved).
+    const mask = new Graphics();
+    mask.poly([0, 0, 124.5, 0, 110.5, ROOM_H, 0, ROOM_H]).fill(0xffffff);
+    street.addChild(mask);
+    const bodyTex = getTexture('rooms/props/car_body.png');
+    const wheelTex = getTexture('rooms/props/car_wheel.png');
+    if (bodyTex && wheelTex) {
+      this.carBodyTex = bodyTex;
+      this.carWheelTex = wheelTex;
+      const car = new Container();
+      car.label = 'gate-car';
+      const bodySpr = new Sprite(bodyTex);
+      bodySpr.anchor.set(0.5, 0.5);
+      car.addChild(bodySpr);
+      this.carBodySpr = bodySpr;
+      const wl = new Sprite(wheelTex);
+      wl.anchor.set(0.5, 0.5);
+      const wr = new Sprite(wheelTex);
+      wr.anchor.set(0.5, 0.5);
+      car.addChild(wl, wr);
+      this.carWheelL = wl;
+      this.carWheelR = wr;
+      car.mask = mask;
+      street.addChild(car);
+      this.carC = car;
+      this.layoutCar(0);
+    }
+    const frames: Texture[] = [];
+    for (let i = 0; i < 8; i++) {
+      const t = getTexture(`rooms/props/walk_${i}.png`);
+      if (!t) break;
+      frames.push(t);
+    }
+    if (frames.length === 8) {
+      this.walkFrames = frames;
+      const spr = new Sprite(frames[0]);
+      spr.label = 'gate-walker';
+      spr.anchor.set(0.5, 1);
+      spr.mask = mask;
+      street.addChild(spr);
+      this.walkSpr = spr;
+      this.layoutWalker();
+    }
+    this.container.addChildAt(street, 1);
+    this.streetC = street;
+  }
+
+  /** Car pose for run progress p (0 = far end, 1 = near end). */
+  private layoutCar(p: number): void {
+    const car = this.carC;
+    const bodyTex = this.carBodyTex;
+    const wheelTex = this.carWheelTex;
+    if (!car || !bodyTex || !wheelTex) return;
+    // Path (photo frame halved): far (89.5,150) -> near (0,190.5).
+    const x = 89.5 + (0 - 89.5) * p;
+    const y = 150 + (190.5 - 150) * p + GATE_STREET_CAR_Y_OFF;
+    const w = 60 + (200 - 60) * p;
+    const bodyScale = w / bodyTex.width;
+    const bodyH = bodyTex.height * bodyScale;
+    this.carBodySpr?.scale.set(bodyScale);
+    const wheelW = 0.127 * w;
+    const wheelScale = wheelW / wheelTex.width;
+    const wl = this.carWheelL;
+    const wr = this.carWheelR;
+    if (wl) {
+      wl.scale.set(wheelScale);
+      wl.position.set((0.318 - 0.5) * w, (0.827 - 0.5) * bodyH);
+    }
+    if (wr) {
+      wr.scale.set(wheelScale);
+      wr.position.set((0.816 - 0.5) * w, (0.827 - 0.5) * bodyH);
+    }
+    car.position.set(x, y);
+  }
+
+  /** Walker pose for the current walk progress (feet on the foot path). */
+  private layoutWalker(): void {
+    const spr = this.walkSpr;
+    if (!spr || this.walkFrames.length === 0) return;
+    const tex0 = this.walkFrames[0];
+    if (!tex0) return;
+    const t = Math.min(1, this.walkT / GATE_WALK_SECONDS);
+    // Foot path (photo frame halved): near (73,233) -> far (109.5,169).
+    const x = 73 + (109.5 - 73) * t;
+    const y = 233 + (169 - 233) * t;
+    const h = 60 + (20 - 60) * t;
+    const scale = h / tex0.height;
+    // Frames advance with distance travelled: one frame per 9*scale units.
+    const step = 9 * scale;
+    const frame = step > 0 ? Math.floor(this.walkDist / step) % 8 : 0;
+    const ftex = this.walkFrames[frame] ?? tex0;
+    if (spr.texture !== ftex) spr.texture = ftex;
+    spr.scale.set(scale);
+    spr.position.set(x, y);
+  }
+
+  /** Per-frame street update (only called while the gate room is visible). */
+  private updateGateStreet(dt: number): void {
+    if (this.carC) {
+      this.carT += dt;
+      const phase = this.carT % GATE_CAR_CYCLE;
+      if (phase < GATE_CAR_RUN) {
+        const p = phase / GATE_CAR_RUN;
+        const pathLen = Math.hypot(89.5, 40.5);
+        const speed = pathLen / GATE_CAR_RUN;
+        const w = 60 + 140 * p;
+        const wheelR = (0.127 * w) / 2;
+        this.carAngle -= (speed / Math.max(1, wheelR)) * dt;
+        this.carC.visible = true;
+        this.layoutCar(p);
+        if (this.carWheelL) this.carWheelL.rotation = this.carAngle;
+        if (this.carWheelR) this.carWheelR.rotation = this.carAngle;
+      } else {
+        this.carC.visible = false;
+      }
+    }
+    if (this.walkSpr && !this.walkDone) {
+      this.walkT += dt;
+      const t = Math.min(1, this.walkT / GATE_WALK_SECONDS);
+      this.walkDist = Math.hypot(36.5, 64) * t;
+      this.layoutWalker();
+      if (t >= 1) {
+        this.walkDone = true;
+        this.walkSpr.visible = false;
+      }
+    }
+  }
+
+  /** One pass per viewing: restart the walker when the gate room leaves the view. */
+  resetGateWalk(): void {
+    this.walkT = 0;
+    this.walkDist = 0;
+    this.walkDone = false;
+    if (this.walkSpr) {
+      this.walkSpr.visible = true;
+      this.layoutWalker();
+    }
+  }
 }
+
 
 // ---------------------------------------------------------------------------
 // Static scenic wall + floor per country (port of the Canvas2D decor).
@@ -500,6 +704,7 @@ export function buildRoomArt(
     bg.rect(-16, 0, ROOM_W + 32, 26).fill({ color: 0x0d0617, alpha: 0.22 });
   }
   art.addBack(bg);
+  if (def.id === 'gate') art.buildGateStreet(!!gatePhoto);
 
   const g = new Graphics();
   if (def.id !== 'gate') drawStageFurniture(g, country);
