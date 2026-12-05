@@ -30,7 +30,7 @@ export type CountryId =
   | 'korea'
   | 'brazil' | 'russia' | 'india' | 'southafrica';
 
-// 8 indoor rooms (Chu 17:06, 3/12: Clerical, Meeting Room and Director's
+// 9 indoor rooms (Chu 17:06, 3/12: Clerical, Meeting Room and Director's
 // Office removed; Vice Director is the final room, the Boss sits there).
 export type RoomId =
   | 'security'
@@ -40,6 +40,7 @@ export type RoomId =
   | 'sales'
   | 'it'
   | 'marketing'
+  | 'pantry'
   | 'vice_director' | 'gate';
 
 export type RoomRank = 'copper' | 'silver' | 'gold' | 'platinum';
