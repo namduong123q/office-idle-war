@@ -5,7 +5,7 @@
 //
 // Layering inside one room (back -> front):
 //   1 backdrop / scenic wall      4 furniture + trap + boss figure
-//   2 floor + stage band          5 pillars, plaque, wall sign
+//   2 floor + stage band          5 partition wall, plaque, wall sign
 //   3 floor lane guides           6 animated decor (dynamic Graphics)
 //   7 warm lamp light (additive glow sprites)
 // Layers 1-5 are static and cached as one texture per room
@@ -16,7 +16,7 @@
 import { Container, Graphics, Rectangle, Sprite, Text, TextStyle, Texture } from 'pixi.js';
 import { CountryId, Language, RoomDef, RoomState } from '../../types/game';
 import { getRoomName, getRoomSignLocalized, getTrapEffectLocalized, t } from '../../utils/i18n';
-import { ROOM_H, ROOM_W, STAGE_BASELINE_Y, roomFloorY } from '../roomsRenderer';
+import { ROOM_GAP, ROOM_H, ROOM_W, STAGE_BASELINE_Y, roomFloorY } from '../roomsRenderer';
 import { getTexture } from './atlas';
 
 export const INK = 0x09040f;
@@ -27,10 +27,17 @@ export const INK = 0x09040f;
 // the trap is a low front-lane floor device (base 279).
 export const FURN_BASE_Y = 206;
 export const TRAP_BOX = { x: 68, y: STAGE_BASELINE_Y - 36, w: 54, h: 36 };
+// Tam an cho do hoa pixel moi: the code-drawn trap box and wall sign clash
+// with the new photo backdrops, so their in-room art is hidden in EVERY room
+// for now. The trap mechanism itself still runs and the room name plaque
+// stays — only the drawings are skipped. Flip back to true when proper
+// pixel art for traps/signs lands.
+const SHOW_TRAP_SIGN_ART = false;
 const WALL_H = 166;
 
 // Gate street ambient tuning (logic units; photo frame 920x620 halved).
 const GATE_WALK_SECONDS = 17; // walker: one slow pass in ~17 s
+const GATE_WALKER_SCALE = 1.4; // walker drawn 1.4x taller than the raw pass
 const GATE_WALK_SEGMENTS = 14; // ~14 zigzag segments on foot path
 const GATE_WALK_ZIGZAG = 1.5; // ±3px in 920 frame = ±1.5 logic units
 const GATE_WALK_DX = 109.5 - 73;
@@ -55,6 +62,13 @@ const GATE_MIDGES = [
   { fx: 0.7, fy: 1.6, gx: 2.1, gy: 2.9, fa: 2.6, px: 4.0, py: 3.3, qx: 0.7, qy: 1.9, pa: 4.1 },
   { fx: 1.4, fy: 1.0, gx: 3.9, gy: 1.8, fa: 1.3, px: 1.1, py: 2.2, qx: 3.8, qy: 0.9, pa: 3.5 },
   { fx: 1.0, fy: 1.2, gx: 2.4, gy: 3.6, fa: 1.9, px: 3.2, py: 4.4, qx: 2.0, qy: 3.1, pa: 1.6 },
+  { fx: 0.8, fy: 1.5, gx: 3.0, gy: 2.6, fa: 2.3, px: 5.1, py: 0.9, qx: 1.6, qy: 2.2, pa: 0.3 },
+  { fx: 1.3, fy: 0.9, gx: 2.2, gy: 3.4, fa: 1.5, px: 0.6, py: 5.3, qx: 3.1, qy: 1.1, pa: 2.9 },
+  { fx: 1.6, fy: 1.1, gx: 3.6, gy: 2.0, fa: 2.8, px: 2.8, py: 1.4, qx: 0.4, qy: 3.7, pa: 5.2 },
+  { fx: 0.6, fy: 1.8, gx: 2.8, gy: 3.0, fa: 1.1, px: 4.5, py: 2.7, qx: 2.4, qy: 0.2, pa: 1.9 },
+  { fx: 1.2, fy: 1.4, gx: 3.2, gy: 2.4, fa: 2.0, px: 1.9, py: 4.1, qx: 3.5, qy: 2.9, pa: 3.3 },
+  { fx: 1.5, fy: 0.7, gx: 2.5, gy: 3.8, fa: 2.5, px: 3.7, py: 0.2, qx: 1.0, qy: 4.2, pa: 4.6 },
+  { fx: 0.95, fy: 1.05, gx: 3.4, gy: 2.8, fa: 1.65, px: 5.6, py: 3.8, qx: 2.2, qy: 1.5, pa: 5.8 },
 ];
 
 // Security room props sheet (1376x768) & stepped ~5fps dynamic config.
@@ -68,18 +82,23 @@ const SECURITY_LAMP_COLS = [54, 220, 381, 553, 721, 887, 1053, 1220] as const;
 const SECURITY_LAMP_Y = 588;
 const SECURITY_LAMP_W = 97;
 const SECURITY_LAMP_H = 130; // y 588..717
-// Single square guard-desk/rack TV overlay (photo frame 920x620 halved -> 460x310 logic).
-const SECURITY_TV_RECT = { x: 144, y: 49, w: 46, h: 44 } as const;
-const SECURITY_CCTV_POS = { x: 330, y: 56 } as const;
-const SECURITY_HANG_LAMP_POS = { x: 384, y: 0 } as const;
-const SECURITY_BARRIER_POS = { x: 442, yTop: 88, yBottom: 214 } as const;
+// Single square TV overlay, moved down over the empty two-tier shelf block
+// on the right side of the monitor cabinet in the photo backdrop
+// (photo frame 920x620 halved -> 460x310 logic).
+const SECURITY_TV_RECT = { x: 190, y: 108, w: 56, h: 56 } as const;
+// Monitor sheet frames: 0 = dark/off screen, 1 = green patrol screen,
+// 2 = WARNING bright, 3 = WARNING dim.
+const SECURITY_MON_DARK = 0;
+const SECURITY_MON_GREEN = 1;
+const SECURITY_MON_WARNING_BRIGHT = 2;
+const SECURITY_MON_WARNING_DIM = 3;
+// Alarm lamp sheet frames: 0 = darkest (unlit); the lit cycle used on alert.
+const SECURITY_LAMP_DARK = 0;
+const SECURITY_LAMP_LIT_SEQ = [1, 2, 3, 2] as const;
+// One alarm lamp only, sitting on top of the small desk monitor.
 const SECURITY_ALARM_LAMPS = [
-  { x: 196, y: 42, w: 13, h: 17, phase: 0 },
-  { x: 215, y: 109, w: 13, h: 17, phase: 3 },
-  { x: 431, y: 74, w: 15, h: 20, phase: 5 },
+  { x: 225, y: 161, w: 15, h: 19, phase: 0 },
 ] as const;
-const SECURITY_MON_PATROL_SEQ = [2, 3, 10, 8, 4, 5, 1, 2] as const;
-const SECURITY_MON_ALERT_SEQ = [2, 7, 6, 3, 9, 11] as const;
 
 function sliceSheetRect(sheet: Texture, x: number, y: number, w: number, h: number): Texture {
   const sw = Math.max(1, sheet.width);
@@ -197,8 +216,6 @@ class RoomArtImpl implements RoomArt {
   private secMonFrames: Texture[] = [];
   private secLampSprs: { spr: Sprite; x: number; y: number; w: number; h: number; phase: number }[] = [];
   private secLampFrames: Texture[] = [];
-  private secLastTStep = -1;
-  private secPhase = 0;
   private scenicLastTime = -1;
   private def: RoomDef;
   private country: CountryId;
@@ -267,12 +284,13 @@ class RoomArtImpl implements RoomArt {
         if (tStep % 1.2 < 0.6) {
           g.circle(387, 44, 2).fill(0xef4444);
         }
-        // 5 mosquitoes under the street lamp: jump positions at ~5fps with integer coords.
+        // 12 mosquitoes spread wide around the street lamp head:
+        // jump positions at ~5fps with integer coords.
         for (let i = 0; i < GATE_MIDGES.length; i++) {
           const s = GATE_MIDGES[i];
           if (!s) continue;
-          const mx = Math.round(75 + 20 * Math.sin(tStep * s.fx + s.px) + 4 * Math.sin(tStep * s.gx + s.qx));
-          const my = Math.round(27 + 11 * Math.sin(tStep * s.fy + s.py) + 3 * Math.sin(tStep * s.gy + s.qy));
+          const mx = Math.round(75 + 36 * Math.sin(tStep * s.fx + s.px) + 7 * Math.sin(tStep * s.gx + s.qx));
+          const my = Math.round(27 + 20 * Math.sin(tStep * s.fy + s.py) + 5 * Math.sin(tStep * s.gy + s.qy));
           const ma = Math.sin(tStep * s.fa + s.pa) > -0.2 ? 0.85 : 0.4;
           g.circle(mx, my, 1.5).fill({ color: 0xfacc15, alpha: ma });
         }
@@ -337,8 +355,8 @@ class RoomArtImpl implements RoomArt {
       g.rect(ox + ROOM_W * 0.52 + 4, 132 - 40, 28, 20).fill(Math.sin(time * 5) > 0 ? 0x0ea5e9 : 0x1ccad8);
     }
 
-    // Trap trigger flash
-    if (trapFlash) {
+    // Trap trigger flash (suppressed while the trap art is hidden)
+    if (trapFlash && SHOW_TRAP_SIGN_ART) {
       g.roundRect(ox + TRAP_BOX.x, TRAP_BOX.y, TRAP_BOX.w, TRAP_BOX.h, 4)
         .fill({ color: hex(def.trap.color), alpha: 0.55 });
     }
@@ -378,7 +396,7 @@ class RoomArtImpl implements RoomArt {
     }
 
     if (this.secMonFrames.length > 0) {
-      const mon = new Sprite(this.secMonFrames[SECURITY_MON_PATROL_SEQ[0]]);
+      const mon = new Sprite(this.secMonFrames[SECURITY_MON_GREEN]);
       mon.label = 'security-warning-tv';
       mon.position.set(SECURITY_TV_RECT.x, SECURITY_TV_RECT.y);
       mon.width = SECURITY_TV_RECT.w;
@@ -400,110 +418,50 @@ class RoomArtImpl implements RoomArt {
       }
     }
 
-    this.addLamp(SECURITY_HANG_LAMP_POS.x, 34);
     this.container.addChildAt(sec, 1);
     this.securityC = sec;
   }
 
   private updateSecurityScenic(g: Graphics, time: number, alertActive: boolean): void {
-    // Strictly quantized to ~5fps steps; alertActive accelerates phase x2.1.
-    const tStep = Math.floor(time * 5) / 5;
-    if (this.secLastTStep < 0) {
-      this.secLastTStep = tStep;
-    } else if (tStep > this.secLastTStep) {
-      const stepDt = Math.min(1, tStep - this.secLastTStep);
-      this.secPhase += stepDt * (alertActive ? 2.1 : 1);
-      this.secLastTStep = tStep;
-    }
-    const p = this.secPhase;
+    // All security prop motion runs on a strictly quantized ~5fps step clock.
+    const step = Math.floor(time * 5);
 
-    // 1) monitor_flicker: single square TV overlay flickering WARNING (never split into 2 rects).
+    // 1) Square TV: idle shows the green patrol screen, blinking to the dark
+    //    screen for a single 0.2 s step every 7 s (34 green steps + 1 dark
+    //    step). During an alert the TV shows WARNING frames only, alternating
+    //    bright/dim every step — no green while alerted.
     if (this.secMonSpr && this.secMonFrames.length > 0) {
-      const seq = alertActive ? SECURITY_MON_ALERT_SEQ : SECURITY_MON_PATROL_SEQ;
-      const seqStep = Math.floor(p * (alertActive ? 4.2 : 2.6));
-      const frameIdx = seq[((seqStep % seq.length) + seq.length) % seq.length]!;
+      const frameIdx = alertActive
+        ? (step % 2 === 0 ? SECURITY_MON_WARNING_BRIGHT : SECURITY_MON_WARNING_DIM)
+        : (step % 35 === 34 ? SECURITY_MON_DARK : SECURITY_MON_GREEN);
       const ftex = this.secMonFrames[frameIdx];
       if (ftex && this.secMonSpr.texture !== ftex) {
         this.secMonSpr.texture = ftex;
       }
       this.secMonSpr.position.set(SECURITY_TV_RECT.x, SECURITY_TV_RECT.y);
       this.secMonSpr.width = SECURITY_TV_RECT.w;
-      this.secMonSpr.height = frameIdx < 6 ? SECURITY_TV_RECT.h : SECURITY_TV_RECT.h - 1;
-      const glowFrame = Math.floor(p * 3) % 3;
-      const glowAlpha = [0.06, 0.14, 0.22][glowFrame]!;
-      const glowColor = frameIdx === 1 ? 0x4ade80 : 0xfacc15;
+      this.secMonSpr.height = SECURITY_TV_RECT.h;
+      const glowAlpha = alertActive ? (step % 2 === 0 ? 0.22 : 0.1) : 0.12;
       g.rect(SECURITY_TV_RECT.x + 4, SECURITY_TV_RECT.y + 4, SECURITY_TV_RECT.w - 8, SECURITY_TV_RECT.h - 14)
-        .fill({ color: glowColor, alpha: glowAlpha });
+        .fill({ color: alertActive ? 0xfacc15 : 0x4ade80, alpha: glowAlpha });
     }
 
-    // 2) 8 alarm lamp frames: stepped blink, phase-shifted between lamps.
+    // 2) Single alarm lamp above the desk monitor: stays on the darkest
+    //    (unlit) frame while idle; only cycles its lit frames, stepped,
+    //    during an alert.
     if (this.secLampFrames.length > 0) {
-      const lampStep = Math.floor(p * (alertActive ? 4.8 : 3.0));
       for (const l of this.secLampSprs) {
-        const fIdx = ((lampStep + l.phase) % this.secLampFrames.length + this.secLampFrames.length) % this.secLampFrames.length;
+        const fIdx = alertActive
+          ? SECURITY_LAMP_LIT_SEQ[step % SECURITY_LAMP_LIT_SEQ.length]!
+          : SECURITY_LAMP_DARK;
         const ltex = this.secLampFrames[fIdx];
         if (ltex && l.spr.texture !== ltex) l.spr.texture = ltex;
         l.spr.position.set(Math.round(l.x), Math.round(l.y));
-        const lvl = fIdx % 4;
-        if (lvl >= 2) {
-          const r = lvl === 3 ? 13 : 9;
-          const a = lvl === 3 ? (alertActive ? 0.34 : 0.24) : 0.14;
-          g.circle(Math.round(l.x), Math.round(l.y - l.h / 2), r).fill({ color: 0xef4444, alpha: a });
+        if (alertActive && fIdx === 3) {
+          g.circle(Math.round(l.x), Math.round(l.y - l.h / 2), 12).fill({ color: 0xef4444, alpha: 0.3 });
         }
       }
     }
-
-    // 3) lamp_sway: hanging ceiling lamp swaying in 3 discrete stepped positions (no smooth sin).
-    const swayIdx = Math.floor(p * 2) % 4;
-    const swayDx = [0, 2, 0, -2][swayIdx]!;
-    const lx = Math.round(SECURITY_HANG_LAMP_POS.x + swayDx);
-    const ly = 32;
-    const coneFrame = Math.floor(p * 2.5) % 3;
-    const coneAlpha = [0.07, 0.11, 0.16][coneFrame]!;
-    g.moveTo(SECURITY_HANG_LAMP_POS.x, 8).lineTo(lx, ly - 4).stroke({ width: 2, color: INK });
-    g.moveTo(lx - 11, ly + 2).lineTo(lx + 11, ly + 2).lineTo(lx + 4, ly - 5).lineTo(lx - 4, ly - 5).closePath()
-      .fill(0x334155).stroke({ width: 1.5, color: INK });
-    g.circle(lx, ly + 3, 3).fill(alertActive ? 0xfb923c : 0xfacc15);
-    g.moveTo(lx - 8, ly + 4).lineTo(lx + 8, ly + 4).lineTo(lx + 34, WALL_H).lineTo(lx - 34, WALL_H).closePath()
-      .fill({ color: alertActive ? 0xef4444 : 0xffd23f, alpha: coneAlpha });
-
-    // 4) cctv_scan at (330, 56): stepped 3-angle scan cone + LED toggle inside wall y 0..166.
-    const scanIdx = Math.floor(p * 1.5) % 4;
-    const scanDir = [-1, 0, 1, 0][scanIdx]!;
-    const cx = Math.round(SECURITY_CCTV_POS.x);
-    const cy = Math.round(SECURITY_CCTV_POS.y);
-    const headDx = scanDir * 3;
-    const beamCenterX = Math.round(cx + scanDir * 24);
-    const beamAlpha = [0.07, 0.12, 0.17][Math.floor(p * 3) % 3]!;
-    const beamColor = alertActive ? 0xef4444 : 0x2dd4bf;
-    // Scan cone from lens down to wall base (164)
-    g.moveTo(cx + headDx, cy + 4)
-      .lineTo(beamCenterX - 24, WALL_H - 2)
-      .lineTo(beamCenterX + 24, WALL_H - 2)
-      .closePath()
-      .fill({ color: beamColor, alpha: beamAlpha });
-    // Mount bracket + housing + lens
-    box(g, cx - 5, cy - 8, 10, 4, 0x334155, 1.5, 1);
-    box(g, cx - 2, cy - 4, 4, 5, 0x475569);
-    box(g, cx - 9 + headDx, cy, 18, 9, 0x1e293b, 2, 2);
-    g.circle(cx + headDx + scanDir * 2, cy + 5, 2).fill(beamColor);
-    if (Math.floor(p * 2.5) % 2 === 0) {
-      g.circle(cx - 5 + headDx, cy + 3, 1.5).fill(0xef4444);
-    }
-
-    // 5) barrier_pulse: 3-frame stepped pulse barrier at doorway threshold.
-    const pulseIdx = Math.floor(p * 3) % 3;
-    const pulseW = [1, 2, 3][pulseIdx]!;
-    const pulseAlpha = [0.3, 0.6, 0.9][pulseIdx]!;
-    const barrierColor = alertActive ? 0xef4444 : 0x1ccad8;
-    const bx = Math.round(SECURITY_BARRIER_POS.x);
-    const bt = Math.round(SECURITY_BARRIER_POS.yTop);
-    const bb = Math.round(SECURITY_BARRIER_POS.yBottom);
-    box(g, bx - 3, bt - 3, 6, 5, 0x1e293b, 1.5, 1);
-    box(g, bx - 4, bb - 2, 8, 5, 0x1e293b, 1.5, 1);
-    g.rect(bx - Math.floor(pulseW / 2), bt + 2, pulseW, bb - bt - 4)
-      .fill({ color: barrierColor, alpha: pulseAlpha });
-    g.rect(bx - 12, bb, 14, 3).fill({ color: barrierColor, alpha: pulseAlpha * 0.6 });
   }
 
   // ---- Gate street ambient (photo gate only) ----
@@ -554,7 +512,7 @@ class RoomArtImpl implements RoomArt {
     const pB = GATE_WALK_POINTS[segIdx + 1]!;
     const x = Math.round(pA.x + (pB.x - pA.x) * localT);
     const y = Math.round(pA.y + (pB.y - pA.y) * localT);
-    const h = 60 + (20 - 60) * t;
+    const h = (60 + (20 - 60) * t) * GATE_WALKER_SCALE;
     const scale = h / tex0.height;
     // Frames advance with stepped distance travelled: one frame per 9*scale units.
     const step = 9 * scale;
@@ -855,12 +813,15 @@ export function buildRoomArt(
   if (def.id !== 'gate' && !securityPhoto) drawStageFurniture(g, country);
   if (!securityPhoto) drawSignatureProps(g, def);
 
-  // Foreground frame: partition pillars + border (nearest plane)
+  // Foreground frame: partition wall + border (nearest plane). The side
+  // panels reach ROOM_GAP/2 past the room's own edge, so two neighbouring
+  // rooms meet into ONE clean, flat dark-wall divider strip — no more
+  // pillar bars between rooms.
   const fg = new Graphics();
-  box(fg, -2, 0, 10, ROOM_H, 0x0d0617);
-  box(fg, ROOM_W - 8, 0, 10, ROOM_H, 0x0d0617);
-  box(fg, -2, 0, ROOM_W + 4, 8, 0x2a1842);
-  fg.rect(0, 0, ROOM_W, ROOM_H).stroke({ width: 3, color: INK });
+  box(fg, -ROOM_GAP / 2, 0, 8 + ROOM_GAP / 2, ROOM_H, 0x2a1842);
+  box(fg, ROOM_W - 8, 0, 8 + ROOM_GAP / 2, ROOM_H, 0x2a1842);
+  box(fg, -ROOM_GAP / 2, 0, ROOM_W + ROOM_GAP, 8, 0x2a1842);
+  fg.rect(0, 0, ROOM_W, ROOM_H).stroke({ width: 2, color: 0x2a1842 });
   art.addForeground(fg);
 
   // Room name plaque
@@ -871,7 +832,8 @@ export function buildRoomArt(
   art.addStatic(g);
   art.addStaticText(makeText(title, 12, 0xffd23f, 2.5, plaqueW - 10), ROOM_W / 2, 13);
 
-  // Humorous wall sign
+  // Humorous wall sign (art hidden for now — see SHOW_TRAP_SIGN_ART)
+  if (SHOW_TRAP_SIGN_ART) {
   const { signText, subSignText } = getRoomSignLocalized(lang, def.id, def.signText, def.subSignText);
   const sign = new Container();
   // Gate: sign sits on the facade's lower band, clear of the windows.
@@ -887,6 +849,7 @@ export function buildRoomArt(
   st2.position.set(0, 10);
   sign.addChild(st1, st2);
   art.addStaticChild(sign);
+  }
 
   // Korea neon sign texts (decorative, from legacy art)
   if (country === 'korea' && def.id !== 'gate') {
@@ -895,6 +858,8 @@ export function buildRoomArt(
   }
 
   // Trap box: low front-lane floor device with a contact shadow.
+  // (Art hidden for now — see SHOW_TRAP_SIGN_ART; the trap still works.)
+  if (SHOW_TRAP_SIGN_ART) {
   const tg = new Graphics();
   contactShadow(tg, TRAP_BOX.x + TRAP_BOX.w / 2, TRAP_BOX.y + TRAP_BOX.h, 30);
   box(tg, TRAP_BOX.x, TRAP_BOX.y, TRAP_BOX.w, TRAP_BOX.h, 0x221338, 2.5, 4);
@@ -910,6 +875,7 @@ export function buildRoomArt(
     TRAP_BOX.x + TRAP_BOX.w / 2,
     TRAP_BOX.y + 29
   );
+  }
 
   art.finishStatic();
   return art;

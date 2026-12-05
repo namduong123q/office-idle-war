@@ -923,14 +923,15 @@ function drawRoomBackgroundDecor(
     ctx.fillRect(deskX + 44, furnBaseY - 36, 6, 3);
   }
 
-  // Room Partition & Archway Pillars
-  ctx.fillStyle = '#0D0617';
-  ctx.fillRect(rx, ry, 8, ROOM_H);
-  ctx.fillRect(rx + ROOM_W - 8, ry, 8, ROOM_H);
+  // Room partition wall: one clean, flat dark-wall strip. Each room paints
+  // its side panel ROOM_GAP/2 past its own edge, so two neighbouring rooms
+  // meet into a single seamless wall band — no pillar/bar pattern.
   ctx.fillStyle = '#2A1842';
-  ctx.fillRect(rx, ry, ROOM_W, 8);
-  ctx.strokeStyle = '#09040F';
-  ctx.lineWidth = 3;
+  ctx.fillRect(rx - ROOM_GAP / 2, ry, 8 + ROOM_GAP / 2, ROOM_H);
+  ctx.fillRect(rx + ROOM_W - 8, ry, 8 + ROOM_GAP / 2, ROOM_H);
+  ctx.fillRect(rx - ROOM_GAP / 2, ry, ROOM_W + ROOM_GAP, 8);
+  ctx.strokeStyle = '#2A1842';
+  ctx.lineWidth = 2;
   ctx.strokeRect(rx, ry, ROOM_W, ROOM_H);
 
   // Top Metal-Cornered Room Name Plaque
