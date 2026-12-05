@@ -100,6 +100,21 @@ const SECURITY_ALARM_LAMPS = [
   { x: 225, y: 161, w: 15, h: 19, phase: 0 },
 ] as const;
 
+// Reception room: receptionist blink sheet (1264x377 = four 316x377 frames
+// side by side, bottoms aligned; each frame's bottom edge is the desk
+// surface line, so the sprite anchors by its bottom at the desk top edge).
+const RECEPTIONIST_FRAME_W = 316;
+const RECEPTIONIST_FRAME_H = 377;
+// Placement behind the desk in the photo backdrop (photo frame 920x620
+// halved -> 460x310 logic): the desk sits on the right side of the room;
+// the frame bottom (desk surface line) rests on the desk's top edge.
+const RECEPTIONIST_POS = { cx: 337, baseY: 208 } as const;
+const RECEPTIONIST_H = 62; // display height (logic units)
+const RECEPTIONIST_W = Math.round(RECEPTIONIST_H * (RECEPTIONIST_FRAME_W / RECEPTIONIST_FRAME_H)); // ~52, keeps the 316:377 ratio
+// Blink cycle on the ~5fps step clock: 22 steps ~= 4.4 s, eyes open (f0)
+// except a 3-step blink f1 -> f2 -> f1 closing the cycle.
+const RECEPTIONIST_BLINK_CYCLE = 22;
+
 function sliceSheetRect(sheet: Texture, x: number, y: number, w: number, h: number): Texture {
   const sw = Math.max(1, sheet.width);
   const sh = Math.max(1, sheet.height);
@@ -216,6 +231,11 @@ class RoomArtImpl implements RoomArt {
   private secMonFrames: Texture[] = [];
   private secLampSprs: { spr: Sprite; x: number; y: number; w: number; h: number; phase: number }[] = [];
   private secLampFrames: Texture[] = [];
+  // Reception room photo scenic (receptionist blink, ~5fps quantized)
+  private receptionPhoto = false;
+  private receptionC: Container | null = null;
+  private receptionistSpr: Sprite | null = null;
+  private receptionistFrames: Texture[] = [];
   private scenicLastTime = -1;
   private def: RoomDef;
   private country: CountryId;
@@ -265,6 +285,7 @@ class RoomArtImpl implements RoomArt {
     this.dynC.x = this.backC.x;
     if (this.streetC) this.streetC.x = this.backC.x;
     if (this.securityC) this.securityC.x = this.backC.x;
+    if (this.receptionC) this.receptionC.x = this.backC.x;
     this.frontC.x = clamp(rel * 0.03, 4);
   }
 
@@ -299,6 +320,8 @@ class RoomArtImpl implements RoomArt {
       }
     } else if (def.id === 'security' && this.securityPhoto) {
       this.updateSecurityScenic(g, time, alertActive);
+    } else if (def.id === 'reception' && this.receptionPhoto) {
+      this.updateReceptionScenic(time);
     } else if (country === 'japan') {
       for (let sp = 0; sp < 14; sp++) {
         const px = (sp * 34 + time * 22) % ROOM_W;
@@ -343,7 +366,7 @@ class RoomArtImpl implements RoomArt {
     const def = this.def;
     const floorY = WALL_H;
 
-    if (this.country === 'global' && def.id !== 'gate' && !(def.id === 'security' && this.securityPhoto)) {
+    if (this.country === 'global' && def.id !== 'gate' && !(def.id === 'security' && this.securityPhoto) && !(def.id === 'reception' && this.receptionPhoto)) {
       // Warm light pools under pendant lamps (over the floor plane)
       for (const pt of [0.3, 0.7]) {
         g.ellipse(ox + ROOM_W * pt, floorY + 26, 74, 16).fill({ color: 0xffb703, alpha: 0.1 });
@@ -372,8 +395,10 @@ class RoomArtImpl implements RoomArt {
     this.frontC.cacheAsTexture(false);
     for (const tex of this.secMonFrames) tex.destroy(false);
     for (const tex of this.secLampFrames) tex.destroy(false);
+    for (const tex of this.receptionistFrames) tex.destroy(false);
     this.secMonFrames = [];
     this.secLampFrames = [];
+    this.receptionistFrames = [];
     this.container.destroy({ children: true });
   }
 
@@ -461,6 +486,53 @@ class RoomArtImpl implements RoomArt {
           g.circle(Math.round(l.x), Math.round(l.y - l.h / 2), 12).fill({ color: 0xef4444, alpha: 0.3 });
         }
       }
+    }
+  }
+
+  // ---- Reception room scenic dynamics (~5fps quantized) ----
+
+  buildReceptionScenic(): void {
+    this.receptionPhoto = true;
+    const rec = new Container();
+    rec.label = 'reception-scenic';
+    const sheet = getTexture('rooms/props/receptionist_sheet.png');
+    if (sheet) {
+      for (let i = 0; i < 4; i++) {
+        this.receptionistFrames.push(
+          sliceSheetRect(sheet, i * RECEPTIONIST_FRAME_W, 0, RECEPTIONIST_FRAME_W, RECEPTIONIST_FRAME_H)
+        );
+      }
+    }
+
+    if (this.receptionistFrames.length > 0) {
+      const spr = new Sprite(this.receptionistFrames[0]);
+      spr.label = 'receptionist';
+      spr.anchor.set(0.5, 1);
+      spr.position.set(RECEPTIONIST_POS.cx, RECEPTIONIST_POS.baseY);
+      spr.width = RECEPTIONIST_W;
+      spr.height = RECEPTIONIST_H;
+      rec.addChild(spr);
+      this.receptionistSpr = spr;
+    }
+
+    this.container.addChildAt(rec, 1);
+    this.receptionC = rec;
+  }
+
+  private updateReceptionScenic(time: number): void {
+    // Blink on the strictly quantized ~5fps step clock: open eyes (f0) for
+    // most of the ~4.4 s cycle, then f1 -> f2 -> f1 for one step each.
+    if (!this.receptionistSpr || this.receptionistFrames.length === 0) return;
+    const step = Math.floor(time * 5);
+    const phase = step % RECEPTIONIST_BLINK_CYCLE;
+    const frameIdx =
+      phase === RECEPTIONIST_BLINK_CYCLE - 3 ? 1
+      : phase === RECEPTIONIST_BLINK_CYCLE - 2 ? 2
+      : phase === RECEPTIONIST_BLINK_CYCLE - 1 ? 1
+      : 0;
+    const tex = this.receptionistFrames[frameIdx];
+    if (tex && this.receptionistSpr.texture !== tex) {
+      this.receptionistSpr.texture = tex;
     }
   }
 
@@ -790,7 +862,8 @@ export function buildRoomArt(
   // Photo backdrops as the bottom-most layer of backC (fallback: code-drawn scenic).
   const gatePhoto = def.id === 'gate' ? getTexture('rooms/gate_bg.png') : null;
   const securityPhoto = def.id === 'security' ? getTexture('rooms/security_bg.png') : null;
-  const backdropPhoto = gatePhoto ?? securityPhoto;
+  const receptionPhoto = def.id === 'reception' ? getTexture('rooms/reception_bg.png') : null;
+  const backdropPhoto = gatePhoto ?? securityPhoto ?? receptionPhoto;
   if (backdropPhoto) {
     const photo = new Sprite(backdropPhoto);
     photo.width = ROOM_W;
@@ -808,10 +881,11 @@ export function buildRoomArt(
   art.addBack(bg);
   if (def.id === 'gate') art.buildGateStreet(!!gatePhoto);
   if (def.id === 'security' && securityPhoto) art.buildSecurityScenic();
+  if (def.id === 'reception' && receptionPhoto) art.buildReceptionScenic();
 
   const g = new Graphics();
-  if (def.id !== 'gate' && !securityPhoto) drawStageFurniture(g, country);
-  if (!securityPhoto) drawSignatureProps(g, def);
+  if (def.id !== 'gate' && !securityPhoto && !receptionPhoto) drawStageFurniture(g, country);
+  if (!securityPhoto && !receptionPhoto) drawSignatureProps(g, def);
 
   // Foreground frame: partition wall + border (nearest plane). The side
   // panels reach ROOM_GAP/2 past the room's own edge, so two neighbouring
