@@ -173,7 +173,6 @@ import {
   GameIcon,
   GameIconName,
   ResourceChip,
-  SegmentedBar,
   SkullCoinIcon,
   SpinWheelIcon,
   StatChip,
@@ -198,7 +197,6 @@ import { AlmanacModal } from './components/AlmanacModal';
 import { SettingsModal } from './components/SettingsModal';
 import { BranchChoiceModal, CompanyModal } from './components/CompanyModal';
 import { SecretaryGuide } from './components/SecretaryGuide';
-import { RichText } from './components/RichText';
 import { KeyRound, ShieldAlert } from 'lucide-react';
 
 const SAVE_KEY = 'office_idle_war_rooms_v3';
@@ -3540,8 +3538,6 @@ if (breachedCompany || winWave) {
     setState((p) => ({ ...p, secretary: { ...p.secretary, skipped: true } }));
   };
 
-  const xpNeeded = xpRequiredForLevel(state.playerLevel);
-  const xpPct = Math.min(100, Math.round((state.playerXp / xpNeeded) * 100));
   const totalKeys =
     (state.keys.wooden ?? 0) +
     (state.keys.metallic ?? 0) +
@@ -3577,31 +3573,24 @@ if (breachedCompany || winWave) {
       )}
 
       {/* SLIM TOP HUD BAR */}
-      <header className="hud-header shrink-0 z-20 px-2.5 sm:px-3 py-1 bg-gradient-to-b from-[#1A0D2E] to-[#11081D] border-b-[2px] border-[#09040F] flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        {/* Top-Left: Clickable Avatar + Level/XP Box (Opens Settings) + Simple Cash & Ruby */}
-        <div className="hud-left flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
+      <header className="hud-header shrink-0 z-20 px-2.5 sm:px-3 py-1 bg-gradient-to-b from-[#1A0D2E] to-[#11081D] border-b-[2px] border-[#09040F] flex flex-nowrap items-center justify-between gap-2">
+        {/* Top-Left: Clickable Avatar with Lv badge (Opens Settings) + Simple Cash & Ruby */}
+        <div className="hud-left flex flex-nowrap items-center gap-2 min-w-0">
           <button
             onClick={() => {
               sfx.click();
               setActiveModal('settings');
             }}
-            className="hud-avatar-btn flex items-center gap-2.5 px-2.5 py-1 bg-[#12081F] border-[2px] border-[#09040F] rounded-[10px] shadow-[0_2px_0_#09040F] cursor-pointer hover:brightness-120 transition shrink-0 overflow-visible"
+            className="hud-avatar-btn flex items-center px-2.5 py-1 bg-[#12081F] border-[2px] border-[#09040F] rounded-[10px] shadow-[0_2px_0_#09040F] cursor-pointer hover:brightness-120 transition shrink-0 overflow-visible"
             title={t(lang, 'settings')}
             aria-label={t(lang, 'settings')}
           >
-            <VipAvatar avatar={state.account.avatarId} image={state.account.avatarImage} frameLevel={state.vipFrameId} size={46} />
-            <div className="hud-avatar-box min-w-[140px] sm:min-w-[156px] pl-0.5">
-              <div className="hud-level-text flex flex-wrap items-center justify-between gap-1 text-[20px] font-display font-extrabold leading-tight mb-0.5">
-                <span className="text-[#E9D5FF] whitespace-nowrap">{t(lang, 'level')} {state.playerLevel}</span>
-                <span className="text-[#FFD23F]">{xpPct}%</span>
-              </div>
-              <SegmentedBar percent={xpPct} segments={5} heightClass="h-1.5" />
-              {state.vipLevel > 0 && (
-                <div className="text-[16px] font-display font-extrabold text-[#C4B5FD] leading-none mt-0.5">
-                  VIP {state.vipLevel} · {t(lang, `vipFrame${state.vipFrameId}`)}
-                </div>
-              )}
-            </div>
+            <span className="hud-avatar-wrap relative inline-flex shrink-0">
+              <VipAvatar avatar={state.account.avatarId} image={state.account.avatarImage} frameLevel={state.vipFrameId} size={46} />
+              <span className="hud-lv-badge absolute -top-1.5 -right-2 px-1.5 py-px rounded-full bg-[#2A1B4A] border-[1.5px] border-[#09040F] font-display font-extrabold text-[13px] leading-tight text-[#E9D5FF] whitespace-nowrap">
+                Lv{state.playerLevel}
+              </span>
+            </span>
           </button>
 
           {/* Cash display: total $/s + click for per-room breakdown */}
@@ -3687,7 +3676,7 @@ if (breachedCompany || winWave) {
         </div>
 
         {/* Top-Right: small icon buttons beside Spin + LIVE + Keys + Settings (far corner) */}
-        <div className="hud-right flex flex-wrap items-center justify-end gap-1 sm:gap-1.5 shrink-0">
+        <div className="hud-right flex flex-nowrap items-center justify-end gap-1.5 shrink-0">
           {([
             { modal: 'shop' as const, icon: 'cart' as GameIconName, labelKey: 'navShop' },
             { modal: 'roster' as const, icon: 'idCard' as GameIconName, labelKey: 'navRoster' },
@@ -3796,36 +3785,12 @@ if (breachedCompany || winWave) {
         </div>
       </header>
 
-      {/* GUIDED FIRST-MINUTE CHECKLIST BANNER */}
-      {enteredGame && state.tutorialStep < 3 && !secretaryScript && (
-        <div className="tut-banner shrink-0 bg-gradient-to-r from-[#3D2514] via-[#2B173D] to-[#3D2514] border-b-2 border-[#FFB703] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[19px]">
-          <span className="font-display font-extrabold text-[#FFD23F] break-words leading-tight min-w-0 flex-1">
-            {state.tutorialStep === 0 ? (
-              <RichText text={t(lang, 'tutStep0')} />
-            )
-              : state.tutorialStep === 1
-              ? t(lang, 'tutStep1')
-              : t(lang, 'tutStep2')}
-          </span>
-          {state.tutorialStep === 0 && (
-            <TactileButton
-              variant={state.cash >= 50 ? 'green' : 'gold'}
-              onClick={() => {
-                if (state.cash >= 50) {
-                  handleRecruitHero('iron_gate', 50, 'security');
-                } else {
-                  setActiveModal('roster');
-                }
-              }}
-              className="!px-3 !py-1.5 text-[18px]"
-            >
-              {state.cash >= 50 ? t(lang, 'hireIronGateBtn') : t(lang, 'viewRosterBtn')}
-            </TactileButton>
-          )}
-        </div>
-      )}
+      {/* The guided checklist banner that used to sit under the HUD is
+          removed — it ate stage height. Its step-0 action button survives
+          as a floating chip over the stage (see below RoomsViewport). */}
 
       {/* MAIN HORIZONTAL ROOMS PLAYABLE VIEWPORT (FULL-HEIGHT OPEN VIEW) */}
+      <div className="relative flex-1 min-h-0 flex flex-col">
       <RoomsViewport
         state={state}
         staffSimsRef={staffSimsRef}
@@ -3846,6 +3811,26 @@ if (breachedCompany || winWave) {
         onOpenCampaign={() => setActiveModal('campaign')}
         onOpenArena={() => setActiveModal('arena')}
       />
+      {/* Tutorial step-0 hire / view-staff action, floated as a small chip
+          at the stage's top-right corner (its banner home is gone). */}
+      {enteredGame && state.tutorialStep === 0 && !secretaryScript && (
+        <div className="absolute top-2 right-2 z-30">
+          <TactileButton
+            variant={state.cash >= 50 ? 'green' : 'gold'}
+            onClick={() => {
+              if (state.cash >= 50) {
+                handleRecruitHero('iron_gate', 50, 'security');
+              } else {
+                setActiveModal('roster');
+              }
+            }}
+            className="!px-2.5 !py-1 text-[15px]"
+          >
+            {state.cash >= 50 ? t(lang, 'hireIronGateBtn') : t(lang, 'viewRosterBtn')}
+          </TactileButton>
+        </div>
+      )}
+      </div>
 
       {/* BELOW-FRAME ENTRY BAR: Campaign + Arena (normal size, never overlaying the scene) */}
       <div className="entry-bar shrink-0 px-2 py-1.5 bg-[#1B1030] border-t-2 border-[#3B2A5A] flex flex-wrap items-center justify-center gap-2">
@@ -4244,14 +4229,14 @@ if (breachedCompany || winWave) {
           maxWidth="max-w-sm"
           lang={lang}
         >
-          <div className="text-center space-y-4 py-2">
-            <p className="text-[25px] text-[#B8A6D9] font-semibold">{t(lang, 'offlineDesc')}</p>
-            <div className="card-gold-glow p-4 flex flex-col items-center gap-1">
-              <div className="text-[21px] font-bold text-[#FFD23F] uppercase">
+          <div className="text-center space-y-2.5 py-1">
+            <p className="text-[18px] text-[#B8A6D9] font-semibold">{t(lang, 'offlineDesc')}</p>
+            <div className="card-gold-glow p-3 flex flex-col items-center gap-1">
+              <div className="text-[15px] font-bold text-[#FFD23F] uppercase">
                 {offlinePopup.hours}h · {offlinePopup.ratePct}% {t(lang, 'offlineVaultNote')}
               </div>
-              <div className="flex items-center gap-2 font-display font-extrabold text-3xl text-[#34D399] text-stroke-dark mt-1 tabular-nums">
-                <SkullCoinIcon className="w-7 h-7" />+{formatExactMoney(offlinePopup.earned, lang)}
+              <div className="flex items-center gap-2 font-display font-extrabold text-[24px] text-[#34D399] text-stroke-dark mt-1 tabular-nums">
+                <SkullCoinIcon className="w-6 h-6" />+{formatExactMoney(offlinePopup.earned, lang)}
               </div>
             </div>
             <TactileButton
@@ -4261,12 +4246,12 @@ if (breachedCompany || winWave) {
                 sfx.coin();
                 setOfflinePopup(null);
               }}
-              className="w-full text-[28px]"
+              className="w-full text-[20px]"
             >
               {t(lang, 'claim')}
             </TactileButton>
-            <div className="text-[18px] font-bold text-[#8F7CC9]">{t(lang, 'offlineGrantedNote')}</div>
-            <div className="text-[18px] font-bold text-[#8F7CC9]">{t(lang, 'offline_cap_note')}</div>
+            <div className="text-[13px] font-bold text-[#8F7CC9]">{t(lang, 'offlineGrantedNote')}</div>
+            <div className="text-[13px] font-bold text-[#8F7CC9]">{t(lang, 'offline_cap_note')}</div>
           </div>
         </WoodModal>
       )}
