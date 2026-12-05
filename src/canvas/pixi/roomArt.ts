@@ -103,17 +103,25 @@ const SECURITY_ALARM_LAMPS = [
   { x: 222, y: 138, w: 15, h: 19, phase: 0 },
 ] as const;
 
-// Reception room: receptionist blink sheet (1264x315 = four 316x315 frames
-// side by side, bottoms aligned; each frame's bottom edge is the desk
-// surface line, so the sprite anchors by its bottom at the desk top edge).
+// Reception room: receptionist blink sheet (1264x377 = four 316x377 frames
+// side by side, bottoms aligned). Each frame is the FULL standing figure;
+// the lower body is hidden for real by the desk-front strip drawn over it
+// (see buildReceptionScenic), not by cropping the sprite at the waist.
 const RECEPTIONIST_FRAME_W = 316;
-const RECEPTIONIST_FRAME_H = 315;
+const RECEPTIONIST_FRAME_H = 377;
 // Placement behind the desk in the photo backdrop (photo frame 920x620
 // halved -> 460x310 logic): the desk sits on the right side of the room;
-// the frame bottom (desk surface line) rests on the desk's top edge.
-const RECEPTIONIST_POS = { cx: 308, baseY: 180 } as const;
-const RECEPTIONIST_H = 52; // display height (logic units)
-const RECEPTIONIST_W = Math.round(RECEPTIONIST_H * (RECEPTIONIST_FRAME_W / RECEPTIONIST_FRAME_H)); // ~52, keeps the 316:315 ratio
+// the figure's feet (frame bottom) rest at logic y 210, behind the desk,
+// so the desk surface and front occlude everything below them.
+const RECEPTIONIST_POS = { cx: 308, baseY: 210 } as const;
+const RECEPTIONIST_H = 82; // display height (logic units)
+const RECEPTIONIST_W = Math.round(RECEPTIONIST_H * (RECEPTIONIST_FRAME_W / RECEPTIONIST_FRAME_H)); // ~69, keeps the 316:377 ratio
+// Desk-front occluder: a slice of the backdrop photo itself (photo rows
+// 352-470 of the 920x620 backdrop -> logic x 0, y 176, size 460x59),
+// drawn AFTER the receptionist so the desk genuinely covers his lower body.
+const RECEPTION_DESK_FRONT_POS = { x: 0, y: 176 } as const;
+const RECEPTION_DESK_FRONT_W = 460;
+const RECEPTION_DESK_FRONT_H = 59;
 // Blink cycle on the ~5fps step clock: 22 steps ~= 4.4 s, eyes open (f0)
 // except a 3-step blink f1 -> f2 -> f1 closing the cycle.
 const RECEPTIONIST_BLINK_CYCLE = 22;
@@ -516,6 +524,19 @@ class RoomArtImpl implements RoomArt {
       spr.height = RECEPTIONIST_H;
       rec.addChild(spr);
       this.receptionistSpr = spr;
+    }
+
+    // Desk-front strip over the receptionist: a pixel-exact slice of the
+    // backdrop photo, so the seam is invisible and the desk truly hides
+    // his lower body. Skipped when the texture failed to load.
+    const deskFront = getTexture('rooms/props/reception_desk_front.png');
+    if (deskFront) {
+      const cover = new Sprite(deskFront);
+      cover.label = 'reception-desk-front';
+      cover.position.set(RECEPTION_DESK_FRONT_POS.x, RECEPTION_DESK_FRONT_POS.y);
+      cover.width = RECEPTION_DESK_FRONT_W;
+      cover.height = RECEPTION_DESK_FRONT_H;
+      rec.addChild(cover);
     }
 
     this.container.addChildAt(rec, 1);
