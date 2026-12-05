@@ -82,10 +82,10 @@ const SECURITY_LAMP_COLS = [54, 220, 381, 553, 721, 887, 1053, 1220] as const;
 const SECURITY_LAMP_Y = 588;
 const SECURITY_LAMP_W = 97;
 const SECURITY_LAMP_H = 130; // y 588..717
-// Single square TV overlay, moved down over the empty two-tier shelf block
-// on the right side of the monitor cabinet in the photo backdrop
-// (photo frame 920x620 halved -> 460x310 logic).
-const SECURITY_TV_RECT = { x: 190, y: 108, w: 56, h: 56 } as const;
+// Single TV overlay covering the empty two-tier shelf block on the right
+// side of the monitor cabinet in the photo backdrop, measured on the photo:
+// px x 250..394, y 188..340 (photo frame 920x620 halved -> 460x310 logic).
+const SECURITY_TV_RECT = { x: 125, y: 94, w: 72, h: 76 } as const;
 // Monitor sheet frames: 0 = dark/off screen, 1 = green patrol screen,
 // 2 = WARNING bright, 3 = WARNING dim.
 const SECURITY_MON_DARK = 0;
@@ -95,9 +95,12 @@ const SECURITY_MON_WARNING_DIM = 3;
 // Alarm lamp sheet frames: 0 = darkest (unlit); the lit cycle used on alert.
 const SECURITY_LAMP_DARK = 0;
 const SECURITY_LAMP_LIT_SEQ = [1, 2, 3, 2] as const;
-// One alarm lamp only, sitting on top of the small desk monitor.
+// One alarm lamp only, sitting on top of the desk monitor in the photo
+// backdrop: the monitor's top edge is at photo y ~275 and its centre at
+// photo x ~443 (halved -> logic y 138, x 222). The sprite anchors by its
+// bottom-centre, so its base rests exactly on that top edge.
 const SECURITY_ALARM_LAMPS = [
-  { x: 225, y: 161, w: 15, h: 19, phase: 0 },
+  { x: 222, y: 138, w: 15, h: 19, phase: 0 },
 ] as const;
 
 // Reception room: receptionist blink sheet (1264x377 = four 316x377 frames
