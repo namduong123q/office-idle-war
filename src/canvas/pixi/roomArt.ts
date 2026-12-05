@@ -103,17 +103,17 @@ const SECURITY_ALARM_LAMPS = [
   { x: 222, y: 138, w: 15, h: 19, phase: 0 },
 ] as const;
 
-// Reception room: receptionist blink sheet (1264x299 = four 316x299 frames
+// Reception room: receptionist blink sheet (1264x315 = four 316x315 frames
 // side by side, bottoms aligned; each frame's bottom edge is the desk
 // surface line, so the sprite anchors by its bottom at the desk top edge).
 const RECEPTIONIST_FRAME_W = 316;
-const RECEPTIONIST_FRAME_H = 299;
+const RECEPTIONIST_FRAME_H = 315;
 // Placement behind the desk in the photo backdrop (photo frame 920x620
 // halved -> 460x310 logic): the desk sits on the right side of the room;
 // the frame bottom (desk surface line) rests on the desk's top edge.
 const RECEPTIONIST_POS = { cx: 308, baseY: 180 } as const;
-const RECEPTIONIST_H = 49; // display height (logic units)
-const RECEPTIONIST_W = Math.round(RECEPTIONIST_H * (RECEPTIONIST_FRAME_W / RECEPTIONIST_FRAME_H)); // ~52, keeps the 316:299 ratio
+const RECEPTIONIST_H = 52; // display height (logic units)
+const RECEPTIONIST_W = Math.round(RECEPTIONIST_H * (RECEPTIONIST_FRAME_W / RECEPTIONIST_FRAME_H)); // ~52, keeps the 316:315 ratio
 // Blink cycle on the ~5fps step clock: 22 steps ~= 4.4 s, eyes open (f0)
 // except a 3-step blink f1 -> f2 -> f1 closing the cycle.
 const RECEPTIONIST_BLINK_CYCLE = 22;
