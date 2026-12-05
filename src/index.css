@@ -54,10 +54,10 @@
 @layer base {
   body {
     font-family: var(--font-body);
-    font-size: 1.75rem; /* chữ phụ thu 12% so với mốc gấp đôi (Chu: bé lại một tẹo) */
-    /* Retron2000 has a tall ascender (Vietnamese stacked tones) — 1.4 keeps
-       diacritics and descenders unclipped in single-line/truncated text. */
-    line-height: 1.4;
+    font-size: 0.9375rem;
+    /* Retron2000 has a tall ascender (Vietnamese stacked tones) — 1.35 keeps
+       diacritics and descenders unclipped in compact UI. */
+    line-height: 1.35;
     background-color: #0F081A;
     color: #F4ECFF;
     margin: 0;
@@ -70,8 +70,7 @@
 
 .font-display {
   font-family: var(--font-display);
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+  letter-spacing: 0.015em;
 }
 
 .font-body {
@@ -288,8 +287,8 @@ button, input, select, textarea { line-height: 1.2; }
    stage (docs/room-floor-wall.md) gets the height back; controls
    stay >=36px so everything remains tappable. */
 @media (max-height: 480px) {
-  .hud-header { flex-wrap: nowrap !important; padding-top: 2px; padding-bottom: 2px; gap: 2px 6px; }
-  .hud-left { flex-wrap: nowrap !important; gap: 4px !important; }
+  .hud-header { flex-wrap: nowrap !important; padding-top: 2px; padding-bottom: 2px; gap: 4px; overflow: hidden; }
+  .hud-left { flex-wrap: nowrap !important; gap: 4px !important; min-width: 0; overflow: hidden; }
   .hud-avatar-btn { padding: 2px 6px !important; gap: 6px !important; }
   .hud-avatar-btn > span { width: 36px !important; height: 36px !important; }
   .hud-avatar-box { min-width: 96px !important; }
@@ -302,7 +301,8 @@ button, input, select, textarea { line-height: 1.2; }
   .hud-stats { gap: 8px !important; flex-shrink: 0; }
   .hud-chip-hide { display: none !important; }
   .hud-chip-text { font-size: 17px !important; }
-  .hud-right { flex-wrap: nowrap !important; gap: 3px !important; flex-shrink: 0; }
+  .hud-right { flex-wrap: nowrap !important; gap: 3px !important; flex-shrink: 1; min-width: 0; overflow-x: auto; max-width: 52vw; scrollbar-width: none; }
+  .hud-right::-webkit-scrollbar { display: none; }
   .hud-icon-btn { width: 36px !important; height: 36px !important; flex-shrink: 0; }
   .hud-icon-btn svg { width: 22px !important; height: 22px !important; }
   .hud-pill-btn { min-height: 36px !important; padding: 3px 8px !important; font-size: 15px !important; white-space: nowrap !important; flex-shrink: 0; }
@@ -326,7 +326,14 @@ button, input, select, textarea { line-height: 1.2; }
   .battle-sub { font-size: 15px !important; }
   .battle-btn { min-height: 36px !important; padding: 3px 9px !important; font-size: 16px !important; }
   .battle-prep { max-height: 40dvh !important; padding: 6px 8px !important; }
-  .arena-stage { height: 232px !important; }
+  .arena-stage { height: 210px !important; }
   .arena-support-btn { padding-top: 2px !important; padding-bottom: 2px !important; }
+  .wood-modal-wrap { padding: 4px !important; }
+  .wood-modal-panel { max-height: 96dvh !important; border-width: 2.5px !important; }
+  .wood-modal-head { padding: 4px 10px !important; }
+  .wood-modal-title { font-size: 16px !important; }
+  .wood-modal-close { width: 30px !important; height: 30px !important; }
+  .wood-modal-body { padding: 8px 10px 10px !important; }
+  .tactile-btn { min-height: 32px !important; padding: 4px 10px !important; font-size: 13px !important; }
 }
 

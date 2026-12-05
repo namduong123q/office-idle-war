@@ -68,31 +68,31 @@ export const ArenaChat: React.FC<{
   }
 
   return (
-    <div className="absolute bottom-14 right-2 z-30 w-[300px] max-w-[86vw] panel-angular border-2 border-[#09040F] shadow-[0_6px_0_#09040F] flex flex-col overflow-hidden">
-      <div className="flex items-center justify-between px-2.5 py-1.5 bg-gradient-to-r from-[#3A1E5B] to-[#32194F] border-b-2 border-[#09040F]">
-        <span className="font-display font-extrabold text-[19px] text-[#FFD23F]">💬 {t(lang, 'arenaChatBtn')}</span>
+    <div className="absolute bottom-12 right-2 z-30 w-[260px] max-w-[84vw] panel-angular border-2 border-[#09040F] shadow-[0_6px_0_#09040F] flex flex-col overflow-hidden">
+      <div className="flex items-center justify-between px-2 py-1 bg-gradient-to-r from-[#3A1E5B] to-[#32194F] border-b-2 border-[#09040F]">
+        <span className="font-display font-extrabold text-[14px] text-[#FFD23F]">💬 {t(lang, 'arenaChatBtn')}</span>
         <span className="flex items-center gap-1.5">
           <button
             onClick={() => onToggleEnabled(!chatEnabled)}
-            className="text-[13px] font-bold text-[#B8A6D9] underline cursor-pointer"
+            className="text-[11px] font-bold text-[#B8A6D9] underline cursor-pointer"
           >
             {chatEnabled ? t(lang, 'arenaChatMute') : t(lang, 'arenaChatUnmute')}
           </button>
           <button
             onClick={() => setOpen(false)}
-            className="w-7 h-7 bg-[#D92B2B] border-2 border-[#09040F] text-white font-extrabold cursor-pointer btn-3d"
+            className="w-6 h-6 bg-[#D92B2B] border-2 border-[#09040F] text-white text-[12px] font-extrabold cursor-pointer btn-3d"
             aria-label={t(lang, 'closeBtn')}
           >
             ✕
           </button>
         </span>
       </div>
-      <div ref={listRef} className="h-[110px] overflow-y-auto parchment-scroll p-2 space-y-1.5 bg-[#160C26]">
-        {messages.length === 0 && <div className="text-[15px] text-[#8B7BB5]">{t(lang, 'arenaChatEmpty')}</div>}
+      <div ref={listRef} className="h-[96px] overflow-y-auto parchment-scroll p-1.5 space-y-1 bg-[#160C26]">
+        {messages.length === 0 && <div className="text-[12px] text-[#8B7BB5]">{t(lang, 'arenaChatEmpty')}</div>}
         {messages.slice(-30).map((m, i) => (
           <div key={i} className={`flex ${m.from === 'me' ? 'justify-end' : 'justify-start'}`}>
             <span
-              className={`max-w-[85%] px-2 py-1 text-[15px] font-bold break-words border-2 border-[#09040F] ${
+              className={`max-w-[85%] px-1.5 py-0.5 text-[12px] font-bold break-words border border-[#09040F] ${
                 m.from === 'me' ? 'bg-[#B45309] text-white' : 'bg-[#2E1B4E] text-[#E9D5FF]'
               }`}
             >
@@ -101,13 +101,13 @@ export const ArenaChat: React.FC<{
           </div>
         ))}
       </div>
-      <div className="p-2 space-y-1.5 bg-[#1E1233]">
+      <div className="p-1.5 space-y-1 bg-[#1E1233]">
         <div className="flex gap-1">
           {ARENA_CHAT_EMOTES.map((e) => (
             <button
               key={e}
               onClick={() => send(e)}
-              className="flex-1 h-8 bg-[#2E1B4E] border-2 border-[#09040F] text-[16px] cursor-pointer btn-3d"
+              className="flex-1 h-7 bg-[#2E1B4E] border border-[#09040F] text-[14px] cursor-pointer btn-3d"
             >
               {e}
             </button>
@@ -118,7 +118,7 @@ export const ArenaChat: React.FC<{
             <button
               key={k}
               onClick={() => send(t(lang, k))}
-              className="px-2 py-1 bg-[#2E1B4E] border-2 border-[#09040F] text-[13px] font-bold text-[#E9D5FF] cursor-pointer btn-3d"
+              className="px-1.5 py-0.5 bg-[#2E1B4E] border border-[#09040F] text-[11px] font-bold text-[#E9D5FF] cursor-pointer btn-3d"
             >
               {t(lang, k)}
             </button>
@@ -132,12 +132,12 @@ export const ArenaChat: React.FC<{
               if (e.key === 'Enter') send(input);
             }}
             placeholder={t(lang, 'arenaChatPlaceholder')}
-            className="flex-1 min-w-0 bg-[#12081F] border-2 border-[#09040F] px-2 py-1 text-[15px] text-white outline-none"
+            className="flex-1 min-w-0 bg-[#12081F] border-2 border-[#09040F] px-2 py-0.5 text-[12px] text-white outline-none"
             maxLength={80}
           />
           <button
             onClick={() => send(input)}
-            className="px-3 py-1 bg-gradient-to-b from-[#FFD23F] to-[#D97706] border-2 border-[#09040F] shadow-[0_3px_0_#09040F] text-[#241533] font-display font-extrabold text-[17px] cursor-pointer btn-3d"
+            className="px-2.5 py-0.5 bg-gradient-to-b from-[#FFD23F] to-[#D97706] border-2 border-[#09040F] shadow-[0_2px_0_#09040F] text-[#241533] font-display font-extrabold text-[12px] cursor-pointer btn-3d"
           >
             {t(lang, 'arenaChatSend')}
           </button>

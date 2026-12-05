@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
-import { HeroDef, HeroRole, Language, RoomRole } from '../types/game';
-import { RARITY_LABELS, ROLE_LABELS, ROOM_ROLE_LABELS, getRoleName, getRoomRoleName, t } from '../utils/i18n';
+import { HeroDef, HeroRole, Language, OwnedHero, Rarity, RoomRole } from '../types/game';
+import { RARITY_LABELS, ROLE_LABELS, ROOM_ROLE_LABELS, getRarityName, getRoleName, getRoomRoleName, t } from '../utils/i18n';
 import { assetUrl, heroAvatarPath, heroSpritePath } from '../canvas/artManifest';
 import { getPortraitCrop, hasSpritePose, resolveSpriteSlug } from '../canvas/spriteManifest';
 import { sfx } from '../utils/sound';
@@ -605,7 +605,7 @@ export const StatChip: React.FC<{
   iconClass?: string;
   textClass?: string;
   className?: string;
-}> = ({ icon, value, label, color = '#FFF4D6', iconClass = 'w-6 h-6', textClass = 'text-[16px]', className = '' }) => (
+}> = ({ icon, value, label, color = '#FFF4D6', iconClass = 'w-4 h-4', textClass = 'text-[13px]', className = '' }) => (
   <span
     className={`inline-flex items-center gap-1 tabular-nums font-extrabold ${className}`}
     style={{ color }}
@@ -630,8 +630,8 @@ export const ResourceChip: React.FC<{
     title={label}
     aria-label={label}
   >
-    <GameIcon name={icon} className="w-7 h-7 sm:w-8 sm:h-8" />
-    <span className="text-[21px] sm:text-[25px] leading-none">{value}</span>
+    <GameIcon name={icon} className="w-6 h-6 sm:w-7 sm:h-7" />
+    <span className="text-[18px] sm:text-[21px] leading-none">{value}</span>
   </span>
 );
 
@@ -709,20 +709,20 @@ export const WoodModal: React.FC<{
 }> = ({ title, onClose, children, maxWidth = 'max-w-3xl', lang = 'en' }) => {
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-[#07030D]/80 backdrop-blur-[2px] p-2 sm:p-4"
+      className="wood-modal-wrap fixed inset-0 z-[60] flex items-center justify-center bg-[#07030D]/80 backdrop-blur-[2px] p-1.5 sm:p-3"
       onClick={onClose}
     >
       <div
-        className={`relative w-full ${maxWidth} max-h-[94dvh] flex flex-col panel-angular overflow-hidden`}
+        className={`wood-modal-panel relative w-full ${maxWidth} max-h-[94dvh] flex flex-col panel-angular overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Clean gold rivets (smooth dots, Chu 3 Dec 2026) */}
-        <span className="pointer-events-none absolute top-2 left-2 w-2.5 h-2.5 rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFE89E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
-        <span className="pointer-events-none absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFE89E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
-        <span className="pointer-events-none absolute bottom-2 left-2 w-2.5 h-2.5 rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFE89E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
-        <span className="pointer-events-none absolute bottom-2 right-2 w-2.5 h-2.5 rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFE89E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
-        <div className="flex items-center justify-between gap-2 px-3 py-2 sm:px-4 bg-gradient-to-r from-[#3A1E5B] via-[#4C2673] to-[#32194F] border-b-[3px] border-[#09040F]">
-          <h2 className="font-display font-extrabold text-xl sm:text-2xl text-[#FFD23F] text-stroke-dark break-words leading-tight min-w-0">
+        <span className="pointer-events-none absolute top-1.5 left-1.5 w-2 h-2 rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFE89E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
+        <span className="pointer-events-none absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFE89E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
+        <span className="pointer-events-none absolute bottom-1.5 left-1.5 w-2 h-2 rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFE89E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
+        <span className="pointer-events-none absolute bottom-1.5 right-1.5 w-2 h-2 rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFE89E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
+        <div className="wood-modal-head flex items-center justify-between gap-2 px-3 py-1.5 sm:px-4 sm:py-2 bg-gradient-to-r from-[#3A1E5B] via-[#4C2673] to-[#32194F] border-b-[3px] border-[#09040F]">
+          <h2 className="wood-modal-title font-display font-extrabold text-base sm:text-lg text-[#FFD23F] text-stroke-dark break-words leading-tight min-w-0">
             {title}
           </h2>
           <button
@@ -730,13 +730,13 @@ export const WoodModal: React.FC<{
               sfx.click();
               onClose();
             }}
-            className="w-11 h-11 bg-[#D92B2B] border-[2.5px] border-[#09040F] shadow-[0_3px_0_#09040F] rounded-[10px] flex items-center justify-center text-white hover:brightness-115 btn-3d cursor-pointer shrink-0"
+            className="wood-modal-close w-8 h-8 sm:w-9 sm:h-9 bg-[#D92B2B] border-[2px] border-[#09040F] shadow-[0_2px_0_#09040F] rounded-[8px] flex items-center justify-center text-white hover:brightness-115 btn-3d cursor-pointer shrink-0"
             aria-label={t(lang, 'closeBtn')}
           >
-            <X className="w-5 h-5 stroke-[3.5]" />
+            <X className="w-4 h-4 stroke-[3.5]" />
           </button>
         </div>
-        <div className="p-3 sm:p-4 pb-6 overflow-y-auto parchment-scroll flex-1 min-h-0 text-[#F4ECFF]">
+        <div className="wood-modal-body p-2.5 sm:p-3.5 pb-4 overflow-y-auto parchment-scroll flex-1 min-h-0 text-[#F4ECFF]">
           {children}
         </div>
       </div>
@@ -752,11 +752,11 @@ export const TactileButton: React.FC<{
   children: React.ReactNode;
 }> = ({ onClick, disabled, variant = 'green', className = '', children }) => {
   const styles: Record<string, string> = {
-    green: 'bg-[#2FA84F] border-[#09040F] shadow-[0_4px_0_#09040F,inset_0_2px_0_rgba(255,255,255,0.35),inset_0_-7px_0_rgba(0,0,0,0.22)] text-white text-stroke-sm',
-    gold: 'bg-[#F6B93B] border-[#09040F] shadow-[0_4px_0_#09040F,inset_0_2px_0_rgba(255,255,255,0.4),inset_0_-7px_0_rgba(120,60,0,0.25)] text-white text-stroke-sm',
-    red: 'bg-[#E5483F] border-[#09040F] shadow-[0_4px_0_#09040F,inset_0_2px_0_rgba(255,255,255,0.35),inset_0_-7px_0_rgba(0,0,0,0.22)] text-white text-stroke-sm',
-    blue: 'bg-[#5E3A8E] border-[#09040F] shadow-[0_4px_0_#09040F,inset_0_2px_0_rgba(255,255,255,0.3),inset_0_-7px_0_rgba(0,0,0,0.25)] text-[#FFE89E] text-stroke-sm',
-    gray: 'bg-[#454E63] border-[#09040F] shadow-[0_4px_0_#09040F,inset_0_2px_0_rgba(255,255,255,0.22),inset_0_-7px_0_rgba(0,0,0,0.22)] text-[#CBD5E1]',
+    green: 'bg-[#2FA84F] border-[#09040F] shadow-[0_3px_0_#09040F,inset_0_2px_0_rgba(255,255,255,0.35),inset_0_-5px_0_rgba(0,0,0,0.22)] text-white text-stroke-sm',
+    gold: 'bg-[#F6B93B] border-[#09040F] shadow-[0_3px_0_#09040F,inset_0_2px_0_rgba(255,255,255,0.4),inset_0_-5px_0_rgba(120,60,0,0.25)] text-white text-stroke-sm',
+    red: 'bg-[#E5483F] border-[#09040F] shadow-[0_3px_0_#09040F,inset_0_2px_0_rgba(255,255,255,0.35),inset_0_-5px_0_rgba(0,0,0,0.22)] text-white text-stroke-sm',
+    blue: 'bg-[#5E3A8E] border-[#09040F] shadow-[0_3px_0_#09040F,inset_0_2px_0_rgba(255,255,255,0.3),inset_0_-5px_0_rgba(0,0,0,0.25)] text-[#FFE89E] text-stroke-sm',
+    gray: 'bg-[#454E63] border-[#09040F] shadow-[0_3px_0_#09040F,inset_0_2px_0_rgba(255,255,255,0.22),inset_0_-5px_0_rgba(0,0,0,0.22)] text-[#CBD5E1]',
   };
   const activeStyle = disabled ? styles.gray : styles[variant];
 
@@ -769,7 +769,7 @@ export const TactileButton: React.FC<{
         }
       }}
       disabled={disabled}
-      className={`inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-11 border-[2.5px] rounded-[10px] font-display font-extrabold leading-tight text-center whitespace-normal break-words max-w-full btn-3d cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed ${activeStyle} ${className}`}
+      className={`tactile-btn inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[36px] border-[2px] rounded-[9px] font-display font-extrabold text-[14px] leading-tight text-center whitespace-normal break-words max-w-full btn-3d cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed ${activeStyle} ${className}`}
     >
       {children}
     </button>
@@ -884,17 +884,16 @@ export const HeroPixelPortrait: React.FC<{
   locked?: boolean;
   isNew?: boolean;
   goldGlow?: boolean;
-}> = ({ hero, size = 56, locked = false, isNew = false, goldGlow = false }) => {
+  showRole?: boolean;
+}> = ({ hero, size = 56, locked = false, isNew = false, goldGlow = false, showRole = false }) => {
   // Avatar = close-up face crop (avatar.webp). Never the full-body art:
   // full-body is only for the room stage and battles. Fallback chain:
   // avatar.webp → portrait.webp (top-cropped) → procedural SVG.
   const avatar = hero?.id ? heroAvatarPath(hero.id) : null;
   const portrait = hero?.id ? heroSpritePath(hero.id, 'portrait') : null;
   const [imgStage, setImgStage] = useState<0 | 1 | 2>(avatar ? 0 : portrait ? 1 : 2);
-  const [imgLoaded, setImgLoaded] = useState(false);
   useEffect(() => {
     setImgStage(avatar ? 0 : portrait ? 1 : 2);
-    setImgLoaded(false);
   }, [hero?.id, avatar, portrait]);
 
   // Defensive: stale saves / data gaps must never black-screen the UI.
@@ -902,7 +901,7 @@ export const HeroPixelPortrait: React.FC<{
     return (
       <div
         style={{ width: size, height: size }}
-        className="relative border-[2.5px] border-[#09040F] rounded-[12px] bg-[#160D24] flex items-center justify-center shrink-0"
+        className="relative border-[2px] border-[#09040F] rounded-[10px] bg-[#160D24] flex items-center justify-center shrink-0"
       >
         <span className="font-display font-extrabold text-[#8B7BB8]" style={{ fontSize: size * 0.4 }}>?</span>
       </div>
@@ -925,40 +924,20 @@ export const HeroPixelPortrait: React.FC<{
           : `linear-gradient(180deg, ${rar.border}55 0%, #190C2B 100%)`,
         boxShadow: locked ? undefined : RARITY_PORTRAIT_GLOW[hero.rarity],
       }}
-      className={`relative border-[2.5px] rounded-[12px] flex items-center justify-center overflow-visible shrink-0 ${!locked && hero.rarity === 'heroic' ? 'rarity-portrait-heroic' : ''}`}
+      className={`relative border-[2px] sm:border-[2.5px] rounded-[10px] flex items-center justify-center shrink-0 ${!locked && hero.rarity === 'heroic' ? 'rarity-portrait-heroic' : ''}`}
     >
       {sprite ? (
-        <>
-          {/* Procedural face shows until the real avatar finishes loading,
-              so the frame is never blank on slow asset loads. */}
-          {!imgLoaded && (
-            <svg
-              viewBox="0 0 24 24" strokeLinejoin="round" strokeLinecap="round"
-              className={`absolute inset-0 w-full h-full pixelated rounded-[9px] ${locked ? 'grayscale-[65%] brightness-75 opacity-80' : ''}`}
-              aria-hidden="true"
-            >
-              <path d="M4 24 L5.6 16.4 Q5.8 15 7.2 15 L16.8 15 Q18.2 15 18.4 16.4 L20 24 Z" fill={a.shirt} stroke="#09040F" strokeWidth="1.4" />
-              <path d="M6 7 Q6 5.6 7.4 5.6 L16.6 5.6 Q18 5.6 18 7 L17.4 14.6 Q17.2 16.2 15.6 16.2 L8.4 16.2 Q6.8 16.2 6.6 14.6 Z" fill={a.skin} stroke="#09040F" strokeWidth="1.4" />
-              <path d="M5 8.4 C5.4 4.6 8 2.4 12 2.4 C16 2.4 18.6 4.6 19 8.4 L17.2 6.4 Q12 5.2 6.8 6.4 Z" fill={a.hair} stroke="#09040F" strokeWidth="1.1" />
-              <rect x="8" y="9" width="3" height="3" rx="0.8" fill="#FFFDF7" stroke="#09040F" strokeWidth="0.8" />
-              <rect x="13" y="9" width="3" height="3" rx="0.8" fill="#FFFDF7" stroke="#09040F" strokeWidth="0.8" />
-              <rect x="9.5" y="10" width="1.5" height="1.8" rx="0.5" fill="#09040F" />
-              <rect x="13.5" y="10" width="1.5" height="1.8" rx="0.5" fill="#09040F" />
-            </svg>
-          )}
-          <img
-            src={sprite}
-            alt=""
-            draggable={false}
-            onLoad={() => setImgLoaded(true)}
-            onError={() => { setImgLoaded(false); setImgStage((s) => (s === 0 && portrait ? 1 : 2)); }}
-            className={`relative w-full h-full object-cover rounded-[9px] ${imgStage === 1 ? 'object-top' : ''} ${locked ? 'grayscale-[65%] brightness-75 opacity-80' : ''} ${imgLoaded ? '' : 'opacity-0'}`}
-          />
-        </>
+        <img
+          src={sprite}
+          alt=""
+          draggable={false}
+          onError={() => setImgStage((s) => (s === 0 && portrait ? 1 : 2))}
+          className={`w-full h-full object-cover rounded-[7px] ${imgStage === 1 ? 'object-top' : ''} ${locked ? 'grayscale-[65%] brightness-75 opacity-80' : ''}`}
+        />
       ) : (
       <svg
         viewBox="0 0 24 24" strokeLinejoin="round" strokeLinecap="round"
-        className={`w-full h-full pixelated rounded-[9px] ${locked ? 'grayscale-[65%] brightness-75 opacity-80' : ''}`}
+        className={`w-full h-full pixelated rounded-[7px] ${locked ? 'grayscale-[65%] brightness-75 opacity-80' : ''}`}
       >
         <path
           d="M4 24 L5.6 16.4 Q5.8 15 7.2 15 L16.8 15 Q18.2 15 18.4 16.4 L20 24 Z"
@@ -1003,11 +982,20 @@ export const HeroPixelPortrait: React.FC<{
         )}
       </svg>
       )}
-      <span className="absolute -bottom-1.5 -left-1.5 pointer-events-none">
-        <RarityShield rarity={hero.rarity} size={Math.max(16, Math.round(size * 0.34))} />
-      </span>
+      {showRole && hero.role && size >= 22 ? (
+        <span
+          className="absolute top-0.5 right-0.5 pointer-events-none z-10"
+          title={`${getRoleName('vi', hero.role)}: ${getRoleAdvice(hero.role, 'vi')}`}
+        >
+          <RoleBadge role={hero.role} size={Math.max(13, Math.min(18, Math.round(size * 0.36)))} />
+        </span>
+      ) : (
+        <span className="absolute bottom-0.5 left-0.5 pointer-events-none z-10">
+          <RarityShield rarity={hero.rarity} size={Math.max(12, Math.round(size * 0.32))} />
+        </span>
+      )}
       {isNew && !locked && (
-        <span className="absolute -top-3 -right-3 px-1.5 py-0.5 text-[18px] font-display font-extrabold tag-new leading-tight pointer-events-none">
+        <span className="absolute top-0.5 left-0.5 px-1 py-0 text-[8px] font-display font-extrabold tag-new leading-tight pointer-events-none z-20 rounded-[3px]">
           NEW!
         </span>
       )}
@@ -1015,14 +1003,206 @@ export const HeroPixelPortrait: React.FC<{
   );
 };
 
-export const RoleTag: React.FC<{ role: string; lang: Language }> = ({ role, lang }) => {
+export const ROLE_ICONS: Record<HeroRole, React.ReactNode> = {
+  tank: (
+    <>
+      <path
+        d="M12 2 C16.5 3.4 19.5 4.3 21 5 C21 11.5 19.5 17 12 22 C4.5 17 3 11.5 3 5 C4.5 4.3 7.5 3.4 12 2 Z"
+        fill="#38BDF8"
+        stroke="#09040F"
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M12 5 L12 19 M6.5 10.5 L17.5 10.5"
+        fill="none"
+        stroke="#09040F"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      <ellipse cx="8.5" cy="7" rx="1.8" ry="1" transform="rotate(-25 8.5 7)" fill="#FFF4D6" opacity="0.8" />
+    </>
+  ),
+  marksman: (
+    <>
+      <circle cx="12" cy="12" r="8.2" fill="#FFD23F" stroke="#09040F" strokeWidth="2.2" />
+      <circle cx="12" cy="12" r="4.8" fill="#3A2A10" stroke="#09040F" strokeWidth="1.6" />
+      <path
+        d="M12 2.2 L12 7 M12 17 L12 21.8 M2.2 12 L7 12 M17 12 L21.8 12"
+        fill="none"
+        stroke="#09040F"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+      <circle cx="12" cy="12" r="2" fill="#FFD23F" stroke="#09040F" strokeWidth="1.2" />
+    </>
+  ),
+  mage: (
+    <>
+      <path
+        d="M5 19 L13 11"
+        stroke="#09040F"
+        strokeWidth="3.6"
+        strokeLinecap="round"
+      />
+      <path
+        d="M5 19 L13 11"
+        stroke="#F5D0FE"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      <path
+        d="M17 2.5 L18.3 6.8 L22 8 L18.3 9.2 L17 13.5 L15.7 9.2 L12 8 L15.7 6.8 Z"
+        fill="#C084FC"
+        stroke="#09040F"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <circle cx="17" cy="8" r="1.8" fill="#FFF" />
+      <circle cx="8" cy="8" r="1.2" fill="#C084FC" />
+      <circle cx="12" cy="4" r="0.9" fill="#F5D0FE" />
+    </>
+  ),
+  brawler: (
+    <>
+      <path
+        d="M4 20 L7 17 M6.5 17.5 L18.5 5.5 L20.5 3.5 L18.5 3.5 L6.5 15.5"
+        fill="#FF6B4A"
+        stroke="#09040F"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M20 20 L17 17 M17.5 17.5 L5.5 5.5 L3.5 3.5 L5.5 3.5 L17.5 15.5"
+        fill="#FFA07A"
+        stroke="#09040F"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <circle cx="12" cy="12" r="2.5" fill="#FFE5D9" stroke="#09040F" strokeWidth="1.4" />
+    </>
+  ),
+  assassin: (
+    <>
+      <path
+        d="M6 19 L9 16 L10 11 L17 4 L19 6 L12 13 L7 14 Z"
+        fill="#FB7185"
+        stroke="#09040F"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M18 19 L15 16 L14 11 L7 4 L5 6 L12 13 L17 14 Z"
+        fill="#FDA4AF"
+        stroke="#09040F"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <circle cx="12" cy="15" r="1.5" fill="#FFF" />
+    </>
+  ),
+  support: (
+    <>
+      <rect x="9.5" y="3" width="5" height="18" rx="2" fill="#34D399" stroke="#09040F" strokeWidth="2" />
+      <rect x="3" y="9.5" width="18" height="5" rx="2" fill="#34D399" stroke="#09040F" strokeWidth="2" />
+      <circle cx="12" cy="12" r="2.6" fill="#FFF4D6" stroke="#09040F" strokeWidth="1.2" />
+      <ellipse cx="8" cy="7" rx="1.5" ry="0.8" transform="rotate(-25 8 7)" fill="#FFF" opacity="0.8" />
+    </>
+  ),
+};
+
+export function getRoleAdvice(role: HeroRole, lang: Language = 'vi'): string {
+  switch (role) {
+    case 'tank':
+      return lang === 'vi' ? 'Hàng đầu (Đỡ đòn)' : 'Front row (Tank)';
+    case 'brawler':
+      return lang === 'vi' ? 'Hàng đầu / giữa (Cận chiến)' : 'Front/Mid (Brawler)';
+    case 'marksman':
+      return lang === 'vi' ? 'Hàng sau (Xạ thủ)' : 'Back row (Shooter)';
+    case 'mage':
+      return lang === 'vi' ? 'Hàng sau (Pháp sư)' : 'Back row (Mage)';
+    case 'assassin':
+      return lang === 'vi' ? 'Cánh (Sát thủ)' : 'Flank (Assassin)';
+    case 'support':
+      return lang === 'vi' ? 'Hàng sau (Trợ thủ)' : 'Back row (Support)';
+    default:
+      return '';
+  }
+}
+
+export const RoleIcon: React.FC<{ role: string; size?: number; className?: string }> = ({
+  role,
+  size = 18,
+  className = '',
+}) => {
+  const safeRole = (role in ROLE_ICONS ? role : 'brawler') as HeroRole;
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      style={{ width: size, height: size }}
+      className={`shrink-0 inline-block align-middle ${className}`}
+      strokeLinejoin="round"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      {ROLE_ICONS[safeRole]}
+    </svg>
+  );
+};
+
+export const RoleBadge: React.FC<{
+  role: string;
+  size?: number;
+  showLabel?: boolean;
+  lang?: Language;
+  className?: string;
+}> = ({ role, size = 18, showLabel = false, lang = 'vi', className = '' }) => {
+  const safeRole = (role in ROLE_LABELS ? role : 'brawler') as HeroRole;
+  const info = ROLE_LABELS[safeRole] ?? ROLE_LABELS.brawler;
+  return (
+    <span
+      className={`inline-flex items-center gap-1 shrink-0 ${className}`}
+      title={`${getRoleName(lang, safeRole)} · ${getRoleAdvice(safeRole, lang)}`}
+    >
+      <span
+        style={{
+          width: size,
+          height: size,
+          backgroundColor: '#160B24',
+          borderColor: info.color,
+          boxShadow: `0 0 3px ${info.color}66`,
+        }}
+        className="relative inline-flex items-center justify-center rounded-full border-[1.5px] overflow-hidden shrink-0"
+      >
+        <RoleIcon role={safeRole} size={Math.round(size * 0.72)} />
+      </span>
+      {showLabel && (
+        <span
+          style={{ color: info.color }}
+          className="font-display font-extrabold text-[10px] sm:text-[11px] leading-none whitespace-nowrap"
+        >
+          {getRoleName(lang, safeRole)}
+        </span>
+      )}
+    </span>
+  );
+};
+
+export const RoleTag: React.FC<{ role: string; lang: Language; showIcon?: boolean; size?: number }> = ({
+  role,
+  lang,
+  showIcon = true,
+  size = 16,
+}) => {
   const safeRole = (role in ROLE_LABELS ? role : 'brawler') as HeroRole;
   const info = ROLE_LABELS[safeRole];
   return (
     <span
       style={{ color: info.color }}
-      className="font-display font-extrabold text-[24px] uppercase tracking-normal leading-tight break-words text-stroke-sm"
+      className="inline-flex items-center gap-1 font-display font-extrabold text-[12px] sm:text-[13px] tracking-normal leading-tight break-words text-stroke-sm"
+      title={getRoleAdvice(safeRole, lang)}
     >
+      {showIcon && <RoleIcon role={safeRole} size={size} />}
       {getRoleName(lang, safeRole)}
     </span>
   );
@@ -1034,9 +1214,207 @@ export const RoomRoleTag: React.FC<{ roomRole: string; lang: Language }> = ({ ro
   return (
     <span
       style={{ borderColor: info.color, color: info.color }}
-      className="inline-flex items-center justify-center px-2.5 py-1 text-[20px] leading-tight text-center break-words border rounded-full bg-[#12081F] font-display font-extrabold uppercase tracking-normal"
+      className="inline-flex items-center justify-center px-2 py-0.5 text-[11px] leading-tight text-center break-words border rounded-full bg-[#12081F] font-display font-extrabold tracking-normal"
     >
       {getRoomRoleName(lang, safeRoomRole)}
     </span>
   );
 };
+
+export const HeroFilterToolbar: React.FC<{
+  rarity: 'all' | Rarity;
+  role: 'all' | HeroRole;
+  onRarityChange: (r: 'all' | Rarity) => void;
+  onRoleChange: (r: 'all' | HeroRole) => void;
+  lang?: Language;
+  compact?: boolean;
+  className?: string;
+  countText?: string;
+}> = ({
+  rarity,
+  role,
+  onRarityChange,
+  onRoleChange,
+  lang = 'vi',
+  compact = false,
+  className = '',
+  countText,
+}) => {
+  const rarities: ('all' | Rarity)[] = ['all', 'heroic', 'legendary', 'epic', 'rare'];
+  const roles: ('all' | HeroRole)[] = ['all', 'tank', 'marksman', 'mage', 'brawler', 'assassin', 'support'];
+  const hasFilter = rarity !== 'all' || role !== 'all';
+
+  return (
+    <div className={`flex flex-col gap-1 p-1 sm:p-1.5 bg-[#170C26] border border-[#09040F] rounded-[8px] ${className}`}>
+      {/* Rarity Filter Strip */}
+      <div className="flex items-center justify-between gap-1 flex-wrap">
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5">
+          <span className="text-[10px] font-bold text-[#FFD23F] shrink-0 mr-0.5">
+            {lang === 'vi' ? 'Hạng:' : 'Rarity:'}
+          </span>
+          {rarities.map((r) => {
+            const active = rarity === r;
+            const info = r !== 'all' ? RARITY_LABELS[r] : null;
+            return (
+              <button
+                key={r}
+                type="button"
+                onClick={() => {
+                  sfx.click();
+                  onRarityChange(active && r !== 'all' ? 'all' : r);
+                }}
+                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] border font-display font-extrabold text-[10px] leading-tight cursor-pointer transition shrink-0 ${
+                  active
+                    ? 'border-[#FFD23F] bg-[#3A2209] text-[#FFD23F] shadow-[0_0_6px_#FFD23F88]'
+                    : 'border-[#09040F] bg-[#24133A] text-[#B8A6D9] hover:text-white'
+                }`}
+                title={r === 'all' ? (lang === 'vi' ? 'Tất cả phẩm chất' : 'All rarities') : getRarityName(lang, r)}
+              >
+                {r === 'all' ? (
+                  <span>{t(lang, 'allLabel')}</span>
+                ) : (
+                  <>
+                    <span
+                      style={{ backgroundColor: info?.border }}
+                      className="w-1.5 h-1.5 rounded-full shrink-0"
+                    />
+                    <span>{getRarityName(lang, r)}</span>
+                  </>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {hasFilter && (
+          <button
+            type="button"
+            onClick={() => {
+              sfx.click();
+              onRarityChange('all');
+              onRoleChange('all');
+            }}
+            className="text-[10px] font-bold text-[#F87171] hover:underline px-1 py-0.5 shrink-0 cursor-pointer"
+          >
+            ✕ {lang === 'vi' ? 'Xóa lọc' : 'Reset'}
+          </button>
+        )}
+      </div>
+
+      {/* Role Filter Strip */}
+      <div className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5">
+        <span className="text-[10px] font-bold text-[#38BDF8] shrink-0 mr-0.5">
+          {lang === 'vi' ? 'Vai trò:' : 'Role:'}
+        </span>
+        {roles.map((ro) => {
+          const active = role === ro;
+          return (
+            <button
+              key={ro}
+              type="button"
+              onClick={() => {
+                sfx.click();
+                onRoleChange(active && ro !== 'all' ? 'all' : ro);
+              }}
+              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] border font-display font-extrabold text-[10px] leading-tight cursor-pointer transition shrink-0 ${
+                active
+                  ? 'border-[#38BDF8] bg-[#0E2C44] text-[#7DD3FC] shadow-[0_0_6px_#38BDF888]'
+                  : 'border-[#09040F] bg-[#24133A] text-[#B8A6D9] hover:text-white'
+              }`}
+              title={ro === 'all' ? (lang === 'vi' ? 'Tất cả vai trò' : 'All roles') : `${getRoleName(lang, ro)}: ${getRoleAdvice(ro, lang)}`}
+            >
+              {ro === 'all' ? (
+                <span>{t(lang, 'allLabel')}</span>
+              ) : (
+                <>
+                  <RoleIcon role={ro} size={11} />
+                  <span>{getRoleName(lang, ro)}</span>
+                </>
+              )}
+            </button>
+          );
+        })}
+        {countText && (
+          <span className="ml-auto text-[10px] font-bold text-[#A7F3D0] shrink-0 tabular-nums">
+            {countText}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export function sortHeroesStable(
+  heroes: HeroDef[],
+  ownedHeroes: Record<string, OwnedHero> = {},
+  options?: {
+    prioritizeRoomId?: string;
+    prioritizeTeamIds?: string[];
+    statPowerGetter?: (h: HeroDef) => number;
+  }
+): HeroDef[] {
+  const RARITY_WEIGHT: Record<string, number> = {
+    heroic: 4,
+    legendary: 3,
+    epic: 2,
+    rare: 1,
+  };
+
+  return [...heroes].sort((a, b) => {
+    const ownedA = ownedHeroes[a.id];
+    const ownedB = ownedHeroes[b.id];
+
+    // 1. Room priority (specialty hero and currently assigned hero first)
+    if (options?.prioritizeRoomId) {
+      const isSpecA = a.specialtyRoom === options.prioritizeRoomId ? 1 : 0;
+      const isSpecB = b.specialtyRoom === options.prioritizeRoomId ? 1 : 0;
+      if (isSpecA !== isSpecB) return isSpecB - isSpecA;
+
+      const inRoomA = ownedA?.assignedRoomId === options.prioritizeRoomId ? 1 : 0;
+      const inRoomB = ownedB?.assignedRoomId === options.prioritizeRoomId ? 1 : 0;
+      if (inRoomA !== inRoomB) return inRoomB - inRoomA;
+    }
+
+    // 2. Team priority (if in arena lineup)
+    if (options?.prioritizeTeamIds) {
+      const inTeamA = options.prioritizeTeamIds.includes(a.id) ? 1 : 0;
+      const inTeamB = options.prioritizeTeamIds.includes(b.id) ? 1 : 0;
+      if (inTeamA !== inTeamB) return inTeamB - inTeamA;
+    }
+
+    // 3. Owned before unowned
+    const isOwnedA = ownedA ? 1 : 0;
+    const isOwnedB = ownedB ? 1 : 0;
+    if (isOwnedA !== isOwnedB) return isOwnedB - isOwnedA;
+
+    // 4. Rarity descending (Heroic > Legendary > Epic > Rare)
+    const rwA = RARITY_WEIGHT[a.rarity] ?? 0;
+    const rwB = RARITY_WEIGHT[b.rarity] ?? 0;
+    if (rwA !== rwB) return rwB - rwA;
+
+    // 5. Level descending
+    const lvlA = ownedA?.level ?? 0;
+    const lvlB = ownedB?.level ?? 0;
+    if (lvlA !== lvlB) return lvlB - lvlA;
+
+    // 6. Stars descending
+    const starA = ownedA?.stars ?? 0;
+    const starB = ownedB?.stars ?? 0;
+    if (starA !== starB) return starB - starA;
+
+    // 7. Power descending (if custom power getter provided)
+    if (options?.statPowerGetter) {
+      const pA = options.statPowerGetter(a);
+      const pB = options.statPowerGetter(b);
+      if (pA !== pB) return pB - pA;
+    }
+
+    // 8. Unlock level ascending (earlier unlocks first for unowned)
+    if (!ownedA && !ownedB && a.unlockLevel !== b.unlockLevel) {
+      return a.unlockLevel - b.unlockLevel;
+    }
+
+    // 9. Stable fallback: alphabetical by ID
+    return a.id.localeCompare(b.id);
+  });
+}

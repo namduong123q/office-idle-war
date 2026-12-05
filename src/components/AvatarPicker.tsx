@@ -67,8 +67,8 @@ export const AvatarPicker: React.FC<AvatarPickerProps> = ({
 
   return (
     <div className="space-y-2">
-      <div className="text-[20px] font-display font-extrabold text-[#B8A6D9]">{t(lang, 'avatarPresets')}</div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="text-[13px] font-display font-extrabold text-[#B8A6D9]">{t(lang, 'avatarPresets')}</div>
+      <div className="flex flex-wrap items-center gap-1.5">
         {AVATAR_PRESETS.map((a) => {
           const active = !avatarImage && avatarId === a;
           return (
@@ -78,7 +78,7 @@ export const AvatarPicker: React.FC<AvatarPickerProps> = ({
                 sfx.click();
                 onPickPreset(a);
               }}
-              className={`w-11 h-11 rounded-full border-[2.5px] flex items-center justify-center text-[19px] cursor-pointer btn-3d ${
+              className={`w-9 h-9 rounded-full border-[2px] flex items-center justify-center text-[16px] cursor-pointer btn-3d ${
                 active ? 'card-gold-glow border-[#FFD23F]' : 'card-plum border-[#09040F]'
               }`}
               aria-label={a}
@@ -92,9 +92,9 @@ export const AvatarPicker: React.FC<AvatarPickerProps> = ({
             sfx.click();
             fileRef.current?.click();
           }}
-          className="flex items-center gap-1.5 px-3 py-2 border-[2.5px] border-[#09040F] bg-[#2A1B4A] hover:brightness-125 font-display font-extrabold text-[20px] text-[#E9D5FF] cursor-pointer btn-3d"
+          className="flex items-center gap-1 px-2.5 py-1.5 border-[2px] border-[#09040F] bg-[#2A1B4A] hover:brightness-125 font-display font-extrabold text-[13px] text-[#E9D5FF] cursor-pointer btn-3d"
         >
-          <Upload className="w-4 h-4" /> {t(lang, 'uploadPhoto')}
+          <Upload className="w-3.5 h-3.5" /> {t(lang, 'uploadPhoto')}
         </button>
         <input
           ref={fileRef}
@@ -107,7 +107,7 @@ export const AvatarPicker: React.FC<AvatarPickerProps> = ({
           }}
         />
       </div>
-      {localError && <div className="text-[18px] text-[#FB7185] font-bold">{localError}</div>}
+      {localError && <div className="text-[12px] text-[#FB7185] font-bold">{localError}</div>}
       {cropSrc && (
         <AvatarCropModal
           lang={lang}
@@ -248,8 +248,8 @@ const AvatarCropModal: React.FC<AvatarCropModalProps> = ({ lang, src, onCancel, 
             }}
           />
         </div>
-        <div className="text-center text-[16px] text-[#B8A6D9]">{t(lang, 'dragToMove')}</div>
-        <label className="flex items-center gap-2 text-[20px] font-display font-extrabold text-[#E9D5FF]">
+        <div className="text-center text-[12px] text-[#B8A6D9]">{t(lang, 'dragToMove')}</div>
+        <label className="flex items-center gap-2 text-[13px] font-display font-extrabold text-[#E9D5FF]">
           {t(lang, 'zoomLabel')}
           <input
             type="range"
@@ -261,7 +261,7 @@ const AvatarCropModal: React.FC<AvatarCropModalProps> = ({ lang, src, onCancel, 
             className="flex-1 accent-[#FFB703]"
           />
         </label>
-        <TactileButton variant="green" onClick={handleConfirm} className="w-full !py-2 text-[21px]">
+        <TactileButton variant="green" onClick={handleConfirm} className="w-full !py-1.5 text-[14px]">
           {t(lang, 'confirmLabel')}
         </TactileButton>
       </div>

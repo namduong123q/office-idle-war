@@ -176,7 +176,7 @@ export const Arena3D: React.FC<Props> = ({ lang, board, player, enemy, relics, s
       const h = wrap.clientHeight || 218;
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
-      const tilt = THREE.MathUtils.degToRad(57);
+      const tilt = THREE.MathUtils.degToRad(40);
       const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
       const vFit = (boardD * Math.cos(tilt) + CHAR_H * 1.12) / 2 / tanHalf;
       const hFit = (boardW / 2) * 1.04 / (tanHalf * camera.aspect);
@@ -311,10 +311,7 @@ export const Arena3D: React.FC<Props> = ({ lang, board, player, enemy, relics, s
       barEl.style.cssText =
         'position:absolute;transform:translate(-50%,-100%);width:44px;pointer-events:none;text-align:center;';
       const nameEl = document.createElement('div');
-      // Secondary text −12% (Chu 4/12): names/HP numbers at 88%.
-      nameEl.style.cssText = 'font:700 8.8px sans-serif;color:#fff4d6;text-shadow:0 1px 2px #09040f,0 0 3px #09040f;line-height:1.1;white-space:nowrap;';
-      const hero = HERO_BY_ID[u.heroId];
-      nameEl.textContent = hero ? ((propsRef.current.lang === 'vi' ? hero.nameVi : hero.name) ?? hero.name ?? '') : (u.heroId ?? '');
+      nameEl.style.display = 'none';
       const track = document.createElement('div');
       track.style.cssText = 'height:5px;background:#09040f;border:1px solid #09040f;border-radius:2px;overflow:hidden;margin-top:1px;';
       const barFill = document.createElement('div');
@@ -332,11 +329,13 @@ export const Arena3D: React.FC<Props> = ({ lang, board, player, enemy, relics, s
       const pillEl = document.createElement('div');
       pillEl.style.cssText =
         'position:absolute;transform:translate(-50%,-100%);padding:1px 7px;background:rgba(9,4,15,.88);border:2px solid #ffd23f;border-radius:9px;font:800 11px sans-serif;color:#ffd23f;white-space:nowrap;pointer-events:none;display:none;z-index:3;';
+      pillEl.style.display = 'none';
       overlay.appendChild(pillEl);
       // Stem linking a staggered pill back to its caster's head.
       const stemEl = document.createElement('div');
       stemEl.style.cssText =
         'position:absolute;width:2px;background:rgba(255,210,63,.75);pointer-events:none;display:none;transform:translateX(-50%);z-index:2;';
+      stemEl.style.display = 'none';
       overlay.appendChild(stemEl);
       return { barEl, barFill, manaFill, nameEl, pillEl, stemEl };
     };

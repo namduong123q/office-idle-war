@@ -1,3 +1,4 @@
+// sync checkpoint 2026-12-05
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActiveModal,
@@ -3975,8 +3976,15 @@ if (breachedCompany || winWave) {
           waveActive={waveActive}
           shredderUsed={shredderUsed}
           shredderRebuyCost={shredderRebuyCost(activeAuditWaveRef.current?.waveGoldEstimate ?? 90)}
-          onClose={() => setActiveModal(null)}
-          onGoCampaign={() => setActiveModal('campaign')}
+          onClose={() => {
+            setChestResult(null);
+            setActiveModal(null);
+          }}
+          onClearChestResult={() => setChestResult(null)}
+          onGoCampaign={() => {
+            setChestResult(null);
+            setActiveModal('campaign');
+          }}
           onOpenChest={handleOpenChest}
           onCallNow={() => {
             handleCallAuditNow();

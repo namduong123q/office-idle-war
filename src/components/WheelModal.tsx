@@ -4,8 +4,7 @@ import { WHEEL_SLICES, WheelSlice, rollWheelSlice } from '../data/shop';
 import { t } from '../utils/i18n';
 import { TactileButton, WoodModal } from './ChunkyUI';
 import { sfx } from '../utils/sound';
-import { RotateCw, Sparkles } from 'lucide-react';
-
+import { List, RotateCw, Sparkles } from 'lucide-react';
 
 function sliceLabel(lang: GameState['language'], s: WheelSlice): string {
   switch (s.kind) {
@@ -30,6 +29,7 @@ export const WheelModal: React.FC<WheelModalProps> = ({ state, onClose, onSpinSt
   const [spinning, setSpinning] = useState(false);
   const [rotation, setRotation] = useState(0);
   const [wonSlice, setWonSlice] = useState<WheelSlice | null>(null);
+  const [showSlices, setShowSlices] = useState(false);
 
   const lang = state.language;
   const maxSpins = state.vipLevel >= 1 ? 6 : 5;
@@ -38,16 +38,12 @@ export const WheelModal: React.FC<WheelModalProps> = ({ state, onClose, onSpinSt
   const handleSpin = () => {
     if (spinning || spinsLeft <= 0) return;
     sfx.click();
-    onSpinStart(); // consume the daily spin immediately
+    onSpinStart();
     setSpinning(true);
     setWonSlice(null);
-    // Weighted pick (shop.ts weights); animation lands on the same slice.
     const picked = rollWheelSlice();
     const pickedIdx = WHEEL_SLICES.findIndex((s) => s.id === picked.id);
     const sliceAngle = 360 / WHEEL_SLICES.length;
-    // Slice i is centered at i*sliceAngle + sliceAngle/2 (see render below).
-    // Land that center exactly under the top pointer, accounting for the
-    // wheel's current rotation so the result never drifts between spins.
     const centerAngle = pickedIdx * sliceAngle + sliceAngle / 2;
     const desiredMod = (360 - centerAngle) % 360;
     const currentMod = ((rotation % 360) + 360) % 360;
@@ -64,22 +60,20 @@ export const WheelModal: React.FC<WheelModalProps> = ({ state, onClose, onSpinSt
   };
 
   return (
-    <WoodModal title={t(lang, 'wheelTitle')} onClose={onClose} maxWidth="max-w-2xl" lang={lang}>
-      <div className="flex flex-col sm:flex-row items-center gap-4">
-        {/* Pointer + Animated Wheel */}
-        <div className="relative shrink-0 w-[280px] h-[280px] max-w-full flex items-center justify-center">
-          <div className="absolute -top-2 left-1/2 -translate-x-1/2 z-20 w-0 h-0 border-l-[10px] border-r-[10px] border-t-[18px] border-l-transparent border-r-transparent border-t-[#FFD23F] drop-shadow-[0_3px_0_#09040F]" />
+    <WoodModal title={t(lang, 'wheelTitle')} onClose={onClose} maxWidth="max-w-xl" lang={lang}>
+      <div className="flex flex-row items-center gap-3 sm:gap-4">
+        {/* Pointer + Compact Animated Wheel */}
+        <div className="relative shrink-0 w-[188px] h-[188px] sm:w-[224px] sm:h-[224px] flex items-center justify-center">
+          <div className="absolute -top-1.5 left-1/2 -translate-x-1/2 z-20 w-0 h-0 border-l-[8px] border-r-[8px] border-t-[14px] border-l-transparent border-r-transparent border-t-[#FFD23F] drop-shadow-[0_2px_0_#09040F]" />
 
           <div
             style={{
               transform: `rotate(${rotation}deg)`,
               transition: spinning ? 'transform 1.65s cubic-bezier(0.15, 0.85, 0.2, 1)' : undefined,
             }}
-            className="w-[264px] h-[264px] max-w-full rounded-full border-[5px] border-[#09040F] shadow-[0_6px_0_#09040F] overflow-hidden relative bg-[#1D1030]"
+            className="w-[178px] h-[178px] sm:w-[214px] sm:h-[214px] rounded-full border-[4px] border-[#09040F] shadow-[0_4px_0_#09040F] overflow-hidden relative bg-[#1D1030]"
           >
             {WHEEL_SLICES.map((s, idx) => {
-              // Wedge i is centered at i*45 + 22.5 degrees (clip wedge is
-              // centered on the top axis, so rotate by the center angle).
               const deg = (360 / WHEEL_SLICES.length) * idx + 22.5;
               return (
                 <div
@@ -99,46 +93,67 @@ export const WheelModal: React.FC<WheelModalProps> = ({ state, onClose, onSpinSt
                 <div
                   key={`${s.id}_lbl`}
                   style={{
-                    transform: `rotate(${deg}deg) translateY(-88px)`,
+                    transform: `rotate(${deg}deg) translateY(-58px)`,
                   }}
                   className="absolute inset-0 flex items-center justify-center pointer-events-none"
                 >
-                  <span className="font-display font-extrabold text-[18px] text-white text-stroke-sm max-w-[76px] text-center leading-none whitespace-normal break-words">
+                  <span className="font-display font-extrabold text-[10px] sm:text-[11px] text-white text-stroke-sm max-w-[56px] text-center leading-none whitespace-normal break-words">
                     {sliceLabel(lang, s)}
                   </span>
                 </div>
               );
             })}
-            <div className="absolute inset-0 m-auto w-12 h-12 rounded-full bg-[#28173F] border-[3px] border-[#09040F] flex items-center justify-center text-[#FFD23F]">
-              <Sparkles className="w-5 h-5" />
+            <div className="absolute inset-0 m-auto w-9 h-9 rounded-full bg-[#28173F] border-[2.5px] border-[#09040F] flex items-center justify-center text-[#FFD23F]">
+              <Sparkles className="w-4 h-4" />
             </div>
           </div>
         </div>
 
-        <div className="flex-1 w-full space-y-3 text-center sm:text-left">
-          <p className="text-[21px] text-[#E9D5FF] leading-tight break-words">
-            {t(lang, 'wheelDesc')} ({spinsLeft}/{maxSpins} {t(lang, 'spinsReady')})
+        <div className="flex-1 min-w-0 space-y-2 text-left">
+          <p className="text-[12px] sm:text-[13px] text-[#E9D5FF] leading-snug break-words">
+            {t(lang, 'wheelDesc')}
           </p>
-
-        {wonSlice && (
-          <div className="card-gold-glow p-3 font-display font-extrabold text-lg text-[#FFD23F] text-stroke-sm break-words leading-tight text-center">
-            {t(lang, 'boostActivated')}: {sliceLabel(lang, wonSlice)}!
+          <div className="text-[13px] font-display font-extrabold text-[#FFD23F]">
+            {spinsLeft}/{maxSpins} {t(lang, 'spinsReady')}
           </div>
-        )}
 
-        <TactileButton
-          variant={spinsLeft > 0 ? 'green' : 'gray'}
-          disabled={spinning || spinsLeft <= 0}
-          onClick={handleSpin}
-          className="w-full py-3 text-[36px]"
-        >
-          <span className="flex items-center justify-center gap-2">
-            <RotateCw className={`w-5 h-5 ${spinning ? 'animate-spin' : ''}`} />
-            {spinning ? t(lang, 'spinningLabel') : spinsLeft > 0 ? t(lang, 'spinNow') : t(lang, 'dailySpinsUsed')}
-          </span>
-        </TactileButton>
+          {wonSlice && (
+            <div className="card-gold-glow p-2 font-display font-extrabold text-[13px] text-[#FFD23F] text-stroke-sm break-words leading-tight">
+              {t(lang, 'boostActivated')}: {sliceLabel(lang, wonSlice)}!
+            </div>
+          )}
+
+          <div className="flex flex-col gap-1.5 pt-1">
+            <TactileButton
+              variant={spinsLeft > 0 ? 'green' : 'gray'}
+              disabled={spinning || spinsLeft <= 0}
+              onClick={handleSpin}
+              className="w-full !py-2 text-[16px]"
+            >
+              <span className="flex items-center justify-center gap-1.5">
+                <RotateCw className={`w-4 h-4 ${spinning ? 'animate-spin' : ''}`} />
+                {spinning ? t(lang, 'spinningLabel') : spinsLeft > 0 ? t(lang, 'spinNow') : t(lang, 'dailySpinsUsed')}
+              </span>
+            </TactileButton>
+            <TactileButton variant="blue" onClick={() => setShowSlices(true)} className="w-full !py-1 text-[12px]">
+              <List className="w-3.5 h-3.5" /> {lang === 'vi' ? 'Xem phần thưởng' : 'View rewards'}
+            </TactileButton>
+          </div>
         </div>
       </div>
+
+      {showSlices && (
+        <WoodModal title={t(lang, 'wheelTitle')} onClose={() => setShowSlices(false)} maxWidth="max-w-sm" lang={lang}>
+          <div className="grid grid-cols-2 gap-1.5">
+            {WHEEL_SLICES.map((s) => (
+              <div key={s.id} className="card-plum p-2 flex items-center gap-2 text-[12px] font-bold">
+                <span className="w-3 h-3 rounded-full border border-[#09040F] shrink-0" style={{ backgroundColor: s.color }} />
+                <span className="text-[#F4ECFF] truncate">{sliceLabel(lang, s)}</span>
+              </div>
+            ))}
+          </div>
+        </WoodModal>
+      )}
     </WoodModal>
   );
 };

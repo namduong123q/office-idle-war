@@ -80,15 +80,15 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
 
   if (step === 'lang') {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-gradient-to-b from-[#090410] via-[#1B0E2E] to-[#0D0617] p-4">
-        <div className="w-full max-w-2xl max-h-[96dvh] overflow-y-auto parchment-scroll panel-angular p-3 sm:p-4 space-y-3">
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-gradient-to-b from-[#090410] via-[#1B0E2E] to-[#0D0617] p-3">
+        <div className="w-full max-w-lg max-h-[96dvh] overflow-y-auto parchment-scroll panel-angular p-3 space-y-2.5">
           <div className="flex items-center justify-center gap-2 text-[#FFD23F]">
-            <Globe className="w-6 h-6" />
-            <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-stroke-dark">
+            <Globe className="w-5 h-5" />
+            <h1 className="font-display font-extrabold text-lg sm:text-xl text-stroke-dark">
               {t(lang, 'chooseLangTitle')}
             </h1>
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 gap-1.5">
             {SUPPORTED_LANGUAGES.map((opt) => {
               const active = opt.code === state.language;
               return (
@@ -99,15 +99,15 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
                     onSelectLanguage(opt.code);
                     setStep('splash');
                   }}
-                  className={`p-2 flex flex-col items-center gap-0.5 cursor-pointer btn-3d border-[2.5px] ${
+                  className={`p-1.5 flex flex-col items-center gap-0.5 cursor-pointer btn-3d border-2 ${
                     active ? 'card-gold-glow' : 'card-plum hover:brightness-115'
                   }`}
                 >
-                  <span className="text-xl leading-none">{opt.flag}</span>
-                  <span className="font-display font-extrabold text-[20px] text-[#F4ECFF] text-center break-words leading-tight">
+                  <span className="text-lg leading-none">{opt.flag}</span>
+                  <span className="font-display font-extrabold text-[13px] text-[#F4ECFF] text-center break-words leading-tight">
                     {opt.nativeName}
                   </span>
-                  {active && <Check className="w-3.5 h-3.5 text-[#FFD23F]" />}
+                  {active && <Check className="w-3 h-3 text-[#FFD23F]" />}
                 </button>
               );
             })}
@@ -119,24 +119,24 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
 
   if (step === 'splash') {
     return (
-      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-gradient-to-b from-[#090410] via-[#22103A] to-[#0D0617] p-4 sm:p-6 text-center overflow-y-auto">
-        <div className="max-w-md w-full space-y-5 my-auto">
-          <div className="flex flex-col items-center gap-2">
-            <SkullCoinIcon className="w-16 h-16" />
-            <h1 className="font-display font-extrabold text-4xl sm:text-5xl text-[#FFD23F] text-stroke-dark tracking-wider">
+      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-gradient-to-b from-[#090410] via-[#22103A] to-[#0D0617] p-4 text-center overflow-y-auto">
+        <div className="max-w-md w-full space-y-3 my-auto">
+          <div className="flex flex-col items-center gap-1.5">
+            <SkullCoinIcon className="w-12 h-12" />
+            <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[#FFD23F] text-stroke-dark tracking-wide">
               {t(lang, 'gameTitle')}
             </h1>
-            <p className="text-[24px] font-display font-extrabold text-[#1CCAD8] tracking-normal break-words leading-tight">
+            <p className="text-[14px] font-display font-extrabold text-[#1CCAD8] tracking-normal break-words leading-tight">
               {t(lang, 'taglineSub')}
             </p>
           </div>
-          <div className="space-y-2">
-            <SegmentedBar percent={splashPct} segments={10} heightClass="h-4" />
-            <div className="text-[24px] font-display font-extrabold text-[#E9D5FF]">
+          <div className="space-y-1.5">
+            <SegmentedBar percent={splashPct} segments={10} heightClass="h-3.5" />
+            <div className="text-[14px] font-display font-extrabold text-[#E9D5FF]">
               {t(lang, 'loadingRooms')} {Math.min(100, splashPct)}%
             </div>
           </div>
-          <div className="card-plum p-3 text-[21px] text-[#FFE89E] font-semibold">
+          <div className="card-plum p-2.5 text-[13px] text-[#FFE89E] font-semibold">
             {t(lang, 'tipLabel')}: {splashTips[tipIdx]}
           </div>
         </div>
@@ -145,13 +145,14 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
   }
 
   if (step === 'title') {
+    const langObj = SUPPORTED_LANGUAGES.find((l) => l.code === lang);
     return (
-      <div className="fixed inset-0 z-50 flex flex-col justify-between bg-gradient-to-b from-[#090410] via-[#2A1546] to-[#0F081A] p-4 sm:p-5 overflow-y-auto">
+      <div className="fixed inset-0 z-50 flex flex-col justify-between bg-gradient-to-b from-[#090410] via-[#2A1546] to-[#0F081A] p-3 sm:p-4 overflow-y-auto">
         {/* Top Account & Settings Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="card-plum px-3 py-2 flex flex-wrap items-center gap-2 text-[21px] leading-tight">
+          <div className="card-plum px-2.5 py-1.5 flex flex-wrap items-center gap-1.5 text-[13px] leading-tight">
             {state.account.avatarImage ? (
-              <img src={state.account.avatarImage} alt="" className="w-8 h-8 rounded-full object-cover border-2 border-[#09040F]" />
+              <img src={state.account.avatarImage} alt="" className="w-6 h-6 rounded-full object-cover border-2 border-[#09040F]" />
             ) : (
               <span>{state.account.avatarId}</span>
             )}
@@ -159,16 +160,16 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
               {state.account.loggedIn ? state.account.managerName : t(lang, 'notSignedIn')}
             </span>
             <Cloud className="w-3.5 h-3.5 text-[#34D399]" />
-            <span className="text-[#34D399] font-bold">
+            <span className="text-[#34D399] font-bold text-[12px]">
               {state.account.cloudStatus === 'saved' ? t(lang, 'savedStatus') : t(lang, 'syncingStatus')}
             </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <button
               onClick={() => setStep('lang')}
-              className="px-3 py-1.5 card-plum font-display font-extrabold text-[24px] text-[#E9D5FF] cursor-pointer hover:brightness-120"
+              className="px-2.5 py-1 card-plum font-display font-extrabold text-[13px] text-[#E9D5FF] cursor-pointer hover:brightness-120"
             >
-              {SUPPORTED_LANGUAGES.find((l) => l.code === lang)?.flag} {lang.toUpperCase()}
+              {langObj?.flag} {langObj?.nativeName ?? lang}
             </button>
             <button
               onClick={onOpenSettings}
@@ -181,22 +182,22 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
         </div>
 
         {/* Center Game Emblem */}
-        <div className="flex flex-col items-center text-center space-y-5 my-auto">
-          <div className="card-gold-glow px-5 py-5 sm:px-8 sm:py-6 max-w-lg w-full space-y-3">
-            <div className="flex items-center justify-center gap-3">
-              <SkullCoinIcon className="w-12 h-12" />
-              <h1 className="font-display font-extrabold text-4xl sm:text-5xl text-[#FFD23F] text-stroke-dark">
+        <div className="flex flex-col items-center text-center space-y-3 my-auto py-2">
+          <div className="card-gold-glow px-4 py-4 sm:px-6 sm:py-5 max-w-md w-full space-y-2.5">
+            <div className="flex items-center justify-center gap-2.5">
+              <SkullCoinIcon className="w-10 h-10" />
+              <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[#FFD23F] text-stroke-dark">
                 {t(lang, 'gameTitle')}
               </h1>
             </div>
-            <p className="text-[25px] text-[#E9D5FF] font-semibold">
+            <p className="text-[14px] text-[#E9D5FF] font-semibold">
               {t(lang, 'heroSummaryLine')}
             </p>
-            <div className="pt-2">
+            <div className="pt-1">
               <TactileButton
                 variant="green"
                 onClick={handlePlayPress}
-                className="w-full py-3.5 text-2xl tracking-wider"
+                className="w-full py-2.5 text-lg tracking-wide"
               >
                 {state.account.loggedIn && state.introSeen
                   ? t(lang, 'continueGame')
@@ -206,7 +207,7 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
           </div>
         </div>
 
-        <div className="text-center text-[19px] text-[#94A3B8] font-bold leading-tight break-words">
+        <div className="text-center text-[12px] text-[#94A3B8] font-bold leading-tight break-words">
           {t(lang, 'footerMotto')}
         </div>
       </div>
@@ -215,16 +216,16 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
 
   if (step === 'login') {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#090410]/95 p-4">
-        <div className="w-full max-w-md max-h-[94dvh] overflow-y-auto parchment-scroll panel-angular p-4 sm:p-5 space-y-4">
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#090410]/95 p-3">
+        <div className="w-full max-w-sm max-h-[94dvh] overflow-y-auto parchment-scroll panel-angular p-3 sm:p-4 space-y-2.5">
           <div className="flex items-center gap-2 text-[#FFD23F]">
-            <UserCheck className="w-6 h-6" />
-            <h2 className="font-display font-extrabold text-2xl text-stroke-dark">
+            <UserCheck className="w-5 h-5" />
+            <h2 className="font-display font-extrabold text-lg text-stroke-dark">
               {t(lang, 'loginTitle')}
             </h2>
           </div>
 
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             {(
               [
                 { id: 'google' as AuthProvider, label: t(lang, 'signInGoogle'), variant: 'blue' as const },
@@ -239,7 +240,7 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
                   setSelectedProvider(p.id);
                   setStep('setup');
                 }}
-                className="w-full py-2.5 text-[28px]"
+                className="w-full py-2 text-[15px]"
               >
                 {p.label}
               </TactileButton>
@@ -248,15 +249,15 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
             <TactileButton
               variant="gold"
               onClick={() => setGuestWarnOpen(true)}
-              className="w-full py-2.5 text-[28px]"
+              className="w-full py-2 text-[15px]"
             >
               {t(lang, 'guestBtn')}
             </TactileButton>
           </div>
 
           {guestWarnOpen && (
-            <div className="card-plum border-[#D92B2B] p-3 space-y-2">
-              <div className="flex items-center gap-2 text-[#FB7185] font-display font-extrabold text-[24px]">
+            <div className="card-plum border-[#D92B2B] p-2.5 space-y-2">
+              <div className="flex items-center gap-2 text-[#FB7185] font-display font-extrabold text-[13px]">
                 <ShieldAlert className="w-4 h-4 shrink-0" />
                 <span>{t(lang, 'guestWarning')}</span>
               </div>
@@ -264,7 +265,7 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
                 <TactileButton
                   variant="gray"
                   onClick={() => setGuestWarnOpen(false)}
-                  className="flex-1 text-[21px]"
+                  className="flex-1 text-[13px]"
                 >
                   {t(lang, 'backBtn')}
                 </TactileButton>
@@ -274,7 +275,7 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
                     setSelectedProvider('guest');
                     setStep('setup');
                   }}
-                  className="flex-1 text-[21px]"
+                  className="flex-1 text-[13px]"
                 >
                   {t(lang, 'continueGuestBtn')}
                 </TactileButton>
@@ -288,14 +289,14 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
 
   if (step === 'setup') {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#090410]/95 p-4">
-        <div className="w-full max-w-md max-h-[94dvh] overflow-y-auto parchment-scroll panel-angular p-3 sm:p-4 space-y-2.5">
-          <h2 className="font-display font-extrabold text-2xl text-[#FFD23F] text-stroke-dark">
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#090410]/95 p-3">
+        <div className="w-full max-w-sm max-h-[94dvh] overflow-y-auto parchment-scroll panel-angular p-3 space-y-2">
+          <h2 className="font-display font-extrabold text-lg text-[#FFD23F] text-stroke-dark">
             {t(lang, 'managerSetupTitle')}
           </h2>
 
-          <div className="space-y-2">
-            <label className="text-[24px] font-display font-extrabold text-[#B8A6D9]">
+          <div className="space-y-1">
+            <label className="text-[13px] font-display font-extrabold text-[#B8A6D9]">
               {t(lang, 'managerNameLabel')}
             </label>
             <input
@@ -303,12 +304,12 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
               maxLength={18}
               value={managerName}
               onChange={(e) => setManagerName(e.target.value)}
-              className="w-full px-3 py-1.5 bg-[#0C0514] border-[2.5px] border-[#09040F] text-[#FFD23F] font-display font-extrabold text-[28px] outline-none focus:border-[#FFB703]"
+              className="w-full px-2.5 py-1.5 bg-[#0C0514] border-2 border-[#09040F] text-[#FFD23F] font-display font-extrabold text-[16px] outline-none focus:border-[#FFB703]"
             />
           </div>
 
-          <div className="space-y-1.5">
-            <div className="text-[24px] font-display font-extrabold text-[#B8A6D9]">
+          <div className="space-y-1">
+            <div className="text-[13px] font-display font-extrabold text-[#B8A6D9]">
               {t(lang, 'avatarEmblem')}
             </div>
             <AvatarPicker
@@ -323,7 +324,7 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
               onPickImage={(dataUrl) => setAvatarImage(dataUrl)}
               onError={(msg) => setAvatarError(msg)}
             />
-            {avatarError && <div className="text-[18px] text-[#FB7185] font-bold">{avatarError}</div>}
+            {avatarError && <div className="text-[12px] text-[#FB7185] font-bold">{avatarError}</div>}
           </div>
 
           <TactileButton
@@ -333,7 +334,7 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
               if (!state.introSeen) setStep('intro');
               else onReadyToPlay();
             }}
-            className="w-full py-2 text-[28px] sticky bottom-0"
+            className="w-full py-2 text-[15px] sticky bottom-0"
           >
             {t(lang, 'startCareerBtn')}
           </TactileButton>
@@ -363,21 +364,21 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
   const slide = SLIDES[introSlide];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#090410]/95 p-4">
-      <div className="w-full max-w-md max-h-[94dvh] overflow-y-auto parchment-scroll panel-angular p-4 sm:p-5 space-y-4 text-center">
-        <div className="text-[24px] font-display font-extrabold text-[#1CCAD8]">{slide.badge}</div>
-        <h2 className="font-display font-extrabold text-2xl text-[#FFD23F] text-stroke-dark">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#090410]/95 p-3">
+      <div className="w-full max-w-sm max-h-[94dvh] overflow-y-auto parchment-scroll panel-angular p-3 sm:p-4 space-y-2.5 text-center">
+        <div className="text-[13px] font-display font-extrabold text-[#1CCAD8]">{slide.badge}</div>
+        <h2 className="font-display font-extrabold text-lg text-[#FFD23F] text-stroke-dark">
           {slide.title}
         </h2>
-        <p className="text-[25px] text-[#E9D5FF] leading-relaxed">{slide.body}</p>
-        <div className="flex flex-wrap gap-2 pt-2">
+        <p className="text-[13px] text-[#E9D5FF] leading-relaxed">{slide.body}</p>
+        <div className="flex flex-wrap gap-2 pt-1">
           <TactileButton
             variant="gray"
             onClick={() => {
               onFinishIntro();
               onReadyToPlay();
             }}
-            className="px-4 text-[21px]"
+            className="px-3 text-[13px]"
           >
             {t(lang, 'skipBtn')}
           </TactileButton>
@@ -391,7 +392,7 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
                 onReadyToPlay();
               }
             }}
-            className="flex-1 text-[28px]"
+            className="flex-1 text-[15px]"
           >
             {introSlide < SLIDES.length - 1 ? t(lang, 'nextBtn') : t(lang, 'startCareerBtn')}
           </TactileButton>

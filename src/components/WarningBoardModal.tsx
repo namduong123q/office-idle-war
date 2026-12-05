@@ -38,63 +38,65 @@ export const WarningBoardModal: React.FC<WarningBoardModalProps> = ({ lang, enem
   return (
     <div
       data-testid="warning-board"
-      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-4"
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-3"
       role="alertdialog"
       aria-label={t(lang, 'warn_title')}
     >
       <div
-        className={`relative w-full max-w-md max-h-[94dvh] overflow-y-auto parchment-scroll rounded-2xl border-4 ${isBoss ? 'border-red-500' : 'border-amber-400'} bg-[#2A0A0A] p-4 shadow-[0_0_40px_rgba(239,68,68,0.45)]`}
+        className={`relative w-full max-w-sm max-h-[94dvh] overflow-y-auto parchment-scroll rounded-xl border-4 ${isBoss ? 'border-red-500' : 'border-amber-400'} bg-[#2A0A0A] p-3 shadow-[0_0_40px_rgba(239,68,68,0.45)]`}
       >
-        <div className="text-center font-display text-3xl font-black tracking-wide text-red-400">
+        <div className="text-center font-display text-[20px] font-black tracking-wide text-red-400">
           {t(lang, 'warn_title')}
         </div>
-        <div className="mt-3 flex items-center gap-4">
+        <div className="mt-2 flex items-center gap-3">
           {portrait && !imgFailed ? (
             <img
               src={portrait}
               alt={name}
               onError={() => setImgFailed(true)}
-              className={`h-28 w-24 shrink-0 rounded-xl border-2 ${isBoss ? 'border-red-400' : 'border-amber-300'} object-cover object-top bg-[#1B0B2E]`}
+              className={`h-20 w-16 shrink-0 rounded-lg border-2 ${isBoss ? 'border-red-400' : 'border-amber-300'} object-cover object-top bg-[#1B0B2E]`}
             />
           ) : (
-            <div className="flex h-28 w-24 shrink-0 items-center justify-center rounded-xl border-2 border-amber-300 bg-[#1B0B2E] text-5xl">
+            <div className="flex h-20 w-16 shrink-0 items-center justify-center rounded-lg border-2 border-amber-300 bg-[#1B0B2E] text-3xl">
               ⚠️
             </div>
           )}
           <div className="min-w-0">
-            <div className="font-display text-2xl font-black leading-tight text-white">{name}</div>
-            <div
-              className={`mt-1 inline-block rounded-full px-2 py-0.5 text-sm font-bold text-white ${isBoss ? 'bg-red-600/90' : 'bg-amber-600/90'}`}
-            >
-              {t(lang, isBoss ? 'warn_danger_high' : 'warn_danger_med')}
+            <div className="font-display text-[17px] font-black leading-tight text-white">{name}</div>
+            <div className="mt-1 flex flex-wrap gap-1">
+              <span
+                className={`inline-block rounded px-1.5 py-0.5 text-[11px] font-bold text-white ${isBoss ? 'bg-red-600/90' : 'bg-amber-600/90'}`}
+              >
+                {t(lang, isBoss ? 'warn_danger_high' : 'warn_danger_med')}
+              </span>
+              {skill && (
+                <span className="inline-block rounded bg-red-600/80 px-1.5 py-0.5 text-[11px] font-bold text-white">
+                  ★ {skill}
+                </span>
+              )}
             </div>
-            {skill && (
-              <div className="mt-1 inline-block rounded-full bg-red-600/80 px-2 py-0.5 text-sm font-bold text-white">
-                ★ {skill}
-              </div>
-            )}
           </div>
         </div>
-        <div className="mt-3 rounded-xl bg-black/40 p-3">
-          <div className="text-sm font-black uppercase tracking-wider text-amber-300">{t(lang, 'warnDanger')}</div>
-          <p className="mt-1 text-base leading-snug text-red-100">
+        <div className="mt-2 rounded-lg bg-black/40 p-2">
+          <div className="text-[12px] font-black tracking-wide text-amber-300">{t(lang, 'warnDanger')}</div>
+          <p className="mt-0.5 text-[12px] leading-snug text-red-100">
             {warnProse ? <RichText text={warnProse} /> : t(lang, `warn_${enemyType}_danger`)}
           </p>
           {skillProse && (
-            <p className="mt-2 text-base leading-snug text-red-100">
+            <p className="mt-1 text-[12px] leading-snug text-red-100">
               <span className="font-bold text-amber-200">{t(lang, 'signatureLabel')}: </span>
               <RichText text={skillProse} />
             </p>
           )}
         </div>
-        <div className="mt-2 rounded-xl bg-black/40 p-3">
-          <div className="text-sm font-black uppercase tracking-wider text-emerald-300">{t(lang, 'warnCounter')}</div>
-          <p className="mt-1 text-base leading-snug text-emerald-100">{t(lang, `warn_${enemyType}_counter`)}</p>
+        <div className="mt-1.5 rounded-lg bg-black/40 p-2">
+          <div className="text-[12px] font-black tracking-wide text-emerald-300">{t(lang, 'warnCounter')}</div>
+          <p className="mt-0.5 text-[12px] leading-snug text-emerald-100">{t(lang, `warn_${enemyType}_counter`)}</p>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="mt-4 w-full rounded-xl border-b-4 border-red-900 bg-red-600 px-4 py-3 font-display text-xl font-black text-white active:translate-y-0.5"
+          className="mt-2.5 w-full rounded-lg border-b-4 border-red-900 bg-red-600 px-3 py-2 font-display text-[15px] font-black text-white active:translate-y-0.5 cursor-pointer"
         >
           {t(lang, 'warn_close')}
         </button>
