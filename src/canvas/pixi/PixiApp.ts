@@ -46,8 +46,8 @@ async function createApp(canvas: HTMLCanvasElement): Promise<Application> {
   const forceWebGL = searchParams().get('renderer') === 'webgl';
   const app = new Application();
   const parent = canvas.parentElement;
-  const width = canvas.clientWidth || parent?.clientWidth || DESIGN_W;
-  const height = canvas.clientHeight || parent?.clientHeight || DESIGN_H;
+  const width = parent?.clientWidth || canvas.clientWidth || DESIGN_W;
+  const height = parent?.clientHeight || canvas.clientHeight || DESIGN_H;
   await app.init({
     canvas,
     // WebGPU when the platform offers it, WebGL otherwise (v8 falls
@@ -121,8 +121,8 @@ export function releasePixiApp(canvas: HTMLCanvasElement): void {
 /** Resize the renderer to the canvas's current CSS size. */
 export function resizePixiApp(app: Application, canvas: HTMLCanvasElement): void {
   const parent = canvas.parentElement;
-  const w = canvas.clientWidth || parent?.clientWidth || DESIGN_W;
-  const h = canvas.clientHeight || parent?.clientHeight || DESIGN_H;
+  const w = parent?.clientWidth || canvas.clientWidth || DESIGN_W;
+  const h = parent?.clientHeight || canvas.clientHeight || DESIGN_H;
   if (w > 0 && h > 0 && (app.screen.width !== w || app.screen.height !== h)) {
     app.renderer.resize(w, h);
   }

@@ -268,6 +268,8 @@ class PixiRoomsScene {
   update(dt: number, time: number): void {
     if (this.destroyed) return;
     const p = this.props;
+    const canvasEl = p.canvasRef.current;
+    if (canvasEl) resizePixiApp(this.app, canvasEl);
     const state = this.getState();
     const viewW = this.app.screen.width;
     const viewH = this.app.screen.height;
@@ -279,9 +281,8 @@ class PixiRoomsScene {
     }
     const cameraX = p.cameraXRef.current;
     const scale = roomStageScale(viewW, viewH);
-    // Bottom-anchored: the room floor sits flush on the stage
-    // frame's bottom edge, never floating above a dark strip.
-    const topOffset = Math.max(0, Math.round(viewH - ROOM_H * scale));
+    // Center vertically inside the free stage area between top and bottom bars.
+    const topOffset = Math.max(0, Math.round((viewH - ROOM_H * scale) / 2));
     this.world.scale.set(scale, scale);
     this.world.position.set(-cameraX * scale, topOffset);
 
@@ -655,6 +656,9 @@ export const PixiRooms: React.FC<PixiRoomsProps> = (props) => {
     let app: Application | null = null;
     let tickFn: ((ticker: { deltaMS: number }) => void) | null = null;
     let ro: ResizeObserver | null = null;
+    const onResize = () => {
+      if (app) resizePixiApp(app, canvas);
+    };
 
     (async () => {
       try {
@@ -697,10 +701,9 @@ export const PixiRooms: React.FC<PixiRoomsProps> = (props) => {
           }
         };
         app.ticker.add(tickFn);
-        ro = new ResizeObserver(() => {
-          if (app) resizePixiApp(app, canvas);
-        });
+        ro = new ResizeObserver(onResize);
         if (canvas.parentElement) ro.observe(canvas.parentElement);
+        window.addEventListener('resize', onResize);
         (window as unknown as { __pixiRooms?: unknown }).__pixiRooms = {
           app,
           scene,
@@ -713,6 +716,7 @@ export const PixiRooms: React.FC<PixiRoomsProps> = (props) => {
 
     return () => {
       cancelled = true;
+      window.removeEventListener('resize', onResize);
       ro?.disconnect();
       if (app && tickFn) app.ticker.remove(tickFn);
       scene?.destroy();

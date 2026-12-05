@@ -62,9 +62,9 @@ export const ROOM_STRIDE = ROOM_W + ROOM_GAP;
 
 /* Room stage scale (single source of truth): fit one 460x310 room inside the stage in both dimensions, so a narrow or short stage never clips the room. The camera and the Pixi renderer must share this value, or the room drifts off-centre. */
 export function roomStageScale(viewW: number, viewH: number): number {
-  const heightScale = (viewH - 6) / ROOM_H;
-  const widthScale = (viewW - 16) / ROOM_W;
-  return Math.min(1.3, Math.max(0.4, Math.min(heightScale, widthScale)));
+  const heightScale = Math.max(1, viewH - 6) / ROOM_H;
+  const widthScale = Math.max(1, viewW - 16) / ROOM_W;
+  return Math.min(1.3, Math.max(0.2, Math.min(heightScale, widthScale)));
 }
 export const STAGE_BASELINE_Y = 279;
 export const STAGE_STAFF_X = ROOM_W - 58;
@@ -1145,9 +1145,8 @@ export function renderHorizontalRooms(
   ctx.fillRect(0, 0, viewW, viewH);
 
   const scale = roomStageScale(viewW, viewH);
-  // Bottom-anchored: the room floor sits flush on the stage frame's
-  // bottom edge, never floating above a dark letterbox strip.
-  const topOffset = Math.max(0, Math.round(viewH - ROOM_H * scale));
+  // Center vertically inside the free stage viewport between top and bottom bars.
+  const topOffset = Math.max(0, Math.round((viewH - ROOM_H * scale) / 2));
 
   ctx.save();
   ctx.scale(scale, scale);

@@ -101,26 +101,40 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
 
   const [, setCamTick] = useState(0);
 
+  const camInitializedRef = useRef(false);
+
   // Sync camera target whenever activeRoomIndex changes or the canvas
-  // resizes (the first mount can run before layout settles, which used
-  // to leave room 0 parked off-center).
+  // resizes (snap immediately on mount/resize so rooms never clip left/right).
   useEffect(() => {
-    const syncTarget = () => {
+    const computeTarget = () => {
       const viewW = stageRef.current?.clientWidth ?? canvasRef.current?.clientWidth ?? 900;
-      const scale = roomStageScale(viewW, stageRef.current?.clientHeight ?? canvasRef.current?.clientHeight ?? 320);
+      const viewH = stageRef.current?.clientHeight ?? canvasRef.current?.clientHeight ?? 320;
+      const scale = roomStageScale(viewW, viewH);
       const centeredOffset = Math.max(0, (viewW / scale - ROOM_W) / 2);
-      targetCamXRef.current = state.activeRoomIndex * ROOM_STRIDE - centeredOffset + 18;
+      return state.activeRoomIndex * ROOM_STRIDE - centeredOffset + 18;
     };
-    syncTarget();
-    const raf = requestAnimationFrame(syncTarget);
-    window.addEventListener('resize', syncTarget);
+    const syncSnap = () => {
+      const target = computeTarget();
+      targetCamXRef.current = target;
+      cameraXRef.current = target;
+    };
+    const target = computeTarget();
+    targetCamXRef.current = target;
+    if (!camInitializedRef.current) {
+      cameraXRef.current = target;
+      camInitializedRef.current = true;
+    }
+    const raf = requestAnimationFrame(() => {
+      targetCamXRef.current = computeTarget();
+    });
+    window.addEventListener('resize', syncSnap);
     const stageEl = stageRef.current;
-    const ro = stageEl ? new ResizeObserver(syncTarget) : null;
+    const ro = stageEl ? new ResizeObserver(syncSnap) : null;
     if (stageEl && ro) ro.observe(stageEl);
     return () => {
       cancelAnimationFrame(raf);
       ro?.disconnect();
-      window.removeEventListener('resize', syncTarget);
+      window.removeEventListener('resize', syncSnap);
     };
   }, [state.activeRoomIndex]);
 
@@ -255,7 +269,7 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
     }
 
     // Clicking empty room space selects that room
-    const scale = Math.min(1.3, Math.max(0.4, (rect.height - 6) / 310));
+    const scale = roomStageScale(rect.width, rect.height);
     const worldX = cameraXRef.current + cx / scale - 18;
     const roomIdx = Math.max(0, Math.min(ROOMS.length - 1, Math.floor(worldX / ROOM_STRIDE)));
     onSelectRoom(roomIdx);
