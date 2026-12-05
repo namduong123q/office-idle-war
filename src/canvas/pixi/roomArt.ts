@@ -111,7 +111,7 @@ const RECEPTIONIST_FRAME_H = 377;
 // Placement behind the desk in the photo backdrop (photo frame 920x620
 // halved -> 460x310 logic): the desk sits on the right side of the room;
 // the frame bottom (desk surface line) rests on the desk's top edge.
-const RECEPTIONIST_POS = { cx: 337, baseY: 208 } as const;
+const RECEPTIONIST_POS = { cx: 308, baseY: 194 } as const;
 const RECEPTIONIST_H = 62; // display height (logic units)
 const RECEPTIONIST_W = Math.round(RECEPTIONIST_H * (RECEPTIONIST_FRAME_W / RECEPTIONIST_FRAME_H)); // ~52, keeps the 316:377 ratio
 // Blink cycle on the ~5fps step clock: 22 steps ~= 4.4 s, eyes open (f0)
