@@ -13,7 +13,7 @@
 // single Graphics redrawn per frame; actors live in the stage's sorted
 // actor layer between 5 and 7.
 
-import { Container, Graphics, Sprite, Text, TextStyle, Texture } from 'pixi.js';
+import { Container, Graphics, Rectangle, Sprite, Text, TextStyle, Texture } from 'pixi.js';
 import { CountryId, Language, RoomDef, RoomState } from '../../types/game';
 import { getRoomName, getRoomSignLocalized, getTrapEffectLocalized, t } from '../../utils/i18n';
 import { ROOM_H, ROOM_W, STAGE_BASELINE_Y, roomFloorY } from '../roomsRenderer';
@@ -56,6 +56,40 @@ const GATE_MIDGES = [
   { fx: 1.4, fy: 1.0, gx: 3.9, gy: 1.8, fa: 1.3, px: 1.1, py: 2.2, qx: 3.8, qy: 0.9, pa: 3.5 },
   { fx: 1.0, fy: 1.2, gx: 2.4, gy: 3.6, fa: 1.9, px: 3.2, py: 4.4, qx: 2.0, qy: 3.1, pa: 1.6 },
 ];
+
+// Security room props sheet (1376x768) & stepped ~5fps dynamic config.
+const SECURITY_MON_COLS = [40, 258, 478, 697, 914, 1134] as const;
+const SECURITY_MON_ROWS = [
+  { y: 42, h: 224 }, // y 42..265
+  { y: 309, h: 216 }, // y 309..524
+] as const;
+const SECURITY_MON_W = 202;
+const SECURITY_LAMP_COLS = [54, 220, 381, 553, 721, 887, 1053, 1220] as const;
+const SECURITY_LAMP_Y = 588;
+const SECURITY_LAMP_W = 97;
+const SECURITY_LAMP_H = 130; // y 588..717
+// Single square guard-desk/rack TV overlay (photo frame 920x620 halved -> 460x310 logic).
+const SECURITY_TV_RECT = { x: 144, y: 49, w: 46, h: 44 } as const;
+const SECURITY_CCTV_POS = { x: 330, y: 56 } as const;
+const SECURITY_HANG_LAMP_POS = { x: 384, y: 0 } as const;
+const SECURITY_BARRIER_POS = { x: 442, yTop: 88, yBottom: 214 } as const;
+const SECURITY_ALARM_LAMPS = [
+  { x: 196, y: 42, w: 13, h: 17, phase: 0 },
+  { x: 215, y: 109, w: 13, h: 17, phase: 3 },
+  { x: 431, y: 74, w: 15, h: 20, phase: 5 },
+] as const;
+const SECURITY_MON_PATROL_SEQ = [2, 3, 10, 8, 4, 5, 1, 2] as const;
+const SECURITY_MON_ALERT_SEQ = [2, 7, 6, 3, 9, 11] as const;
+
+function sliceSheetRect(sheet: Texture, x: number, y: number, w: number, h: number): Texture {
+  const sw = Math.max(1, sheet.width);
+  const sh = Math.max(1, sheet.height);
+  const cx = Math.max(0, Math.min(sw - 1, Math.round(x)));
+  const cy = Math.max(0, Math.min(sh - 1, Math.round(y)));
+  const cw = Math.max(1, Math.min(sw - cx, Math.round(w)));
+  const ch = Math.max(1, Math.min(sh - cy, Math.round(h)));
+  return new Texture({ source: sheet.source, frame: new Rectangle(cx, cy, cw, ch) });
+}
 
 /** Elliptical contact shadow under a floor object's base. */
 function contactShadow(g: Graphics, cx: number, baseY: number, rx: number): void {
@@ -128,7 +162,7 @@ export interface RoomArt {
    */
   drawDynamic(g: Graphics, ox: number, time: number, trapFlash: boolean, active: boolean): void;
   /** Scenic dynamics between far wall and furniture (signage on top). */
-  updateScenicDynamic(time: number): void;
+  updateScenicDynamic(time: number, alertActive?: boolean): void;
   /** Gate street walker: restart its one-pass walk when the gate room leaves the view. */
   resetGateWalk?(): void;
   /**
@@ -156,6 +190,15 @@ class RoomArtImpl implements RoomArt {
   private walkT = 0;
   private walkDist = 0;
   private walkDone = false;
+  // Security room photo scenic dynamics (~5fps quantized)
+  private securityPhoto = false;
+  private securityC: Container | null = null;
+  private secMonSpr: Sprite | null = null;
+  private secMonFrames: Texture[] = [];
+  private secLampSprs: { spr: Sprite; x: number; y: number; w: number; h: number; phase: number }[] = [];
+  private secLampFrames: Texture[] = [];
+  private secLastTStep = -1;
+  private secPhase = 0;
   private scenicLastTime = -1;
   private def: RoomDef;
   private country: CountryId;
@@ -204,10 +247,11 @@ class RoomArtImpl implements RoomArt {
     this.backC.x = clamp(-rel * 0.14, 12);
     this.dynC.x = this.backC.x;
     if (this.streetC) this.streetC.x = this.backC.x;
+    if (this.securityC) this.securityC.x = this.backC.x;
     this.frontC.x = clamp(rel * 0.03, 4);
   }
 
-  updateScenicDynamic(time: number): void {
+  updateScenicDynamic(time: number, alertActive = false): void {
     const dt = this.scenicLastTime < 0 ? 0 : Math.min(0.1, time - this.scenicLastTime);
     this.scenicLastTime = time;
     if (this.streetC) this.updateGateStreet(dt);
@@ -235,6 +279,8 @@ class RoomArtImpl implements RoomArt {
       } else {
         g.rect(33, 46, 4, 4).fill(Math.sin(time * 4) > 0 ? 0xef4444 : 0x7f1d1d);
       }
+    } else if (def.id === 'security' && this.securityPhoto) {
+      this.updateSecurityScenic(g, time, alertActive);
     } else if (country === 'japan') {
       for (let sp = 0; sp < 14; sp++) {
         const px = (sp * 34 + time * 22) % ROOM_W;
@@ -279,14 +325,14 @@ class RoomArtImpl implements RoomArt {
     const def = this.def;
     const floorY = WALL_H;
 
-    if (this.country === 'global' && def.id !== 'gate') {
+    if (this.country === 'global' && def.id !== 'gate' && !(def.id === 'security' && this.securityPhoto)) {
       // Warm light pools under pendant lamps (over the floor plane)
       for (const pt of [0.3, 0.7]) {
         g.ellipse(ox + ROOM_W * pt, floorY + 26, 74, 16).fill({ color: 0xffb703, alpha: 0.1 });
       }
     }
 
-    if (def.id === 'security') {
+    if (def.id === 'security' && !this.securityPhoto) {
       g.rect(ox + ROOM_W * 0.52 - 32, 132 - 40, 28, 20).fill(Math.sin(time * 5) > 0 ? 0x1ccad8 : 0x0ea5e9);
       g.rect(ox + ROOM_W * 0.52 + 4, 132 - 40, 28, 20).fill(Math.sin(time * 5) > 0 ? 0x0ea5e9 : 0x1ccad8);
     }
@@ -303,10 +349,161 @@ class RoomArtImpl implements RoomArt {
     }
   }
 
-    destroy(): void {
+  destroy(): void {
     this.backC.cacheAsTexture(false);
     this.frontC.cacheAsTexture(false);
+    for (const tex of this.secMonFrames) tex.destroy(false);
+    for (const tex of this.secLampFrames) tex.destroy(false);
+    this.secMonFrames = [];
+    this.secLampFrames = [];
     this.container.destroy({ children: true });
+  }
+
+  // ---- Security room scenic dynamics (~5fps quantized) ----
+
+  buildSecurityScenic(): void {
+    this.securityPhoto = true;
+    const sec = new Container();
+    sec.label = 'security-scenic';
+    const sheet = getTexture('rooms/props/security_props_sheet.png');
+    if (sheet) {
+      for (const row of SECURITY_MON_ROWS) {
+        for (const x of SECURITY_MON_COLS) {
+          this.secMonFrames.push(sliceSheetRect(sheet, x, row.y, SECURITY_MON_W, row.h));
+        }
+      }
+      for (const x of SECURITY_LAMP_COLS) {
+        this.secLampFrames.push(sliceSheetRect(sheet, x, SECURITY_LAMP_Y, SECURITY_LAMP_W, SECURITY_LAMP_H));
+      }
+    }
+
+    if (this.secMonFrames.length > 0) {
+      const mon = new Sprite(this.secMonFrames[SECURITY_MON_PATROL_SEQ[0]]);
+      mon.label = 'security-warning-tv';
+      mon.position.set(SECURITY_TV_RECT.x, SECURITY_TV_RECT.y);
+      mon.width = SECURITY_TV_RECT.w;
+      mon.height = SECURITY_TV_RECT.h;
+      sec.addChild(mon);
+      this.secMonSpr = mon;
+    }
+
+    if (this.secLampFrames.length > 0) {
+      for (const cfg of SECURITY_ALARM_LAMPS) {
+        const spr = new Sprite(this.secLampFrames[cfg.phase % this.secLampFrames.length]);
+        spr.label = 'security-alarm-lamp';
+        spr.anchor.set(0.5, 1);
+        spr.position.set(cfg.x, cfg.y);
+        spr.width = cfg.w;
+        spr.height = cfg.h;
+        sec.addChild(spr);
+        this.secLampSprs.push({ spr, ...cfg });
+      }
+    }
+
+    this.addLamp(SECURITY_HANG_LAMP_POS.x, 34);
+    this.container.addChildAt(sec, 1);
+    this.securityC = sec;
+  }
+
+  private updateSecurityScenic(g: Graphics, time: number, alertActive: boolean): void {
+    // Strictly quantized to ~5fps steps; alertActive accelerates phase x2.1.
+    const tStep = Math.floor(time * 5) / 5;
+    if (this.secLastTStep < 0) {
+      this.secLastTStep = tStep;
+    } else if (tStep > this.secLastTStep) {
+      const stepDt = Math.min(1, tStep - this.secLastTStep);
+      this.secPhase += stepDt * (alertActive ? 2.1 : 1);
+      this.secLastTStep = tStep;
+    }
+    const p = this.secPhase;
+
+    // 1) monitor_flicker: single square TV overlay flickering WARNING (never split into 2 rects).
+    if (this.secMonSpr && this.secMonFrames.length > 0) {
+      const seq = alertActive ? SECURITY_MON_ALERT_SEQ : SECURITY_MON_PATROL_SEQ;
+      const seqStep = Math.floor(p * (alertActive ? 4.2 : 2.6));
+      const frameIdx = seq[((seqStep % seq.length) + seq.length) % seq.length]!;
+      const ftex = this.secMonFrames[frameIdx];
+      if (ftex && this.secMonSpr.texture !== ftex) {
+        this.secMonSpr.texture = ftex;
+      }
+      this.secMonSpr.position.set(SECURITY_TV_RECT.x, SECURITY_TV_RECT.y);
+      this.secMonSpr.width = SECURITY_TV_RECT.w;
+      this.secMonSpr.height = frameIdx < 6 ? SECURITY_TV_RECT.h : SECURITY_TV_RECT.h - 1;
+      const glowFrame = Math.floor(p * 3) % 3;
+      const glowAlpha = [0.06, 0.14, 0.22][glowFrame]!;
+      const glowColor = frameIdx === 1 ? 0x4ade80 : 0xfacc15;
+      g.rect(SECURITY_TV_RECT.x + 4, SECURITY_TV_RECT.y + 4, SECURITY_TV_RECT.w - 8, SECURITY_TV_RECT.h - 14)
+        .fill({ color: glowColor, alpha: glowAlpha });
+    }
+
+    // 2) 8 alarm lamp frames: stepped blink, phase-shifted between lamps.
+    if (this.secLampFrames.length > 0) {
+      const lampStep = Math.floor(p * (alertActive ? 4.8 : 3.0));
+      for (const l of this.secLampSprs) {
+        const fIdx = ((lampStep + l.phase) % this.secLampFrames.length + this.secLampFrames.length) % this.secLampFrames.length;
+        const ltex = this.secLampFrames[fIdx];
+        if (ltex && l.spr.texture !== ltex) l.spr.texture = ltex;
+        l.spr.position.set(Math.round(l.x), Math.round(l.y));
+        const lvl = fIdx % 4;
+        if (lvl >= 2) {
+          const r = lvl === 3 ? 13 : 9;
+          const a = lvl === 3 ? (alertActive ? 0.34 : 0.24) : 0.14;
+          g.circle(Math.round(l.x), Math.round(l.y - l.h / 2), r).fill({ color: 0xef4444, alpha: a });
+        }
+      }
+    }
+
+    // 3) lamp_sway: hanging ceiling lamp swaying in 3 discrete stepped positions (no smooth sin).
+    const swayIdx = Math.floor(p * 2) % 4;
+    const swayDx = [0, 2, 0, -2][swayIdx]!;
+    const lx = Math.round(SECURITY_HANG_LAMP_POS.x + swayDx);
+    const ly = 32;
+    const coneFrame = Math.floor(p * 2.5) % 3;
+    const coneAlpha = [0.07, 0.11, 0.16][coneFrame]!;
+    g.moveTo(SECURITY_HANG_LAMP_POS.x, 8).lineTo(lx, ly - 4).stroke({ width: 2, color: INK });
+    g.moveTo(lx - 11, ly + 2).lineTo(lx + 11, ly + 2).lineTo(lx + 4, ly - 5).lineTo(lx - 4, ly - 5).closePath()
+      .fill(0x334155).stroke({ width: 1.5, color: INK });
+    g.circle(lx, ly + 3, 3).fill(alertActive ? 0xfb923c : 0xfacc15);
+    g.moveTo(lx - 8, ly + 4).lineTo(lx + 8, ly + 4).lineTo(lx + 34, WALL_H).lineTo(lx - 34, WALL_H).closePath()
+      .fill({ color: alertActive ? 0xef4444 : 0xffd23f, alpha: coneAlpha });
+
+    // 4) cctv_scan at (330, 56): stepped 3-angle scan cone + LED toggle inside wall y 0..166.
+    const scanIdx = Math.floor(p * 1.5) % 4;
+    const scanDir = [-1, 0, 1, 0][scanIdx]!;
+    const cx = Math.round(SECURITY_CCTV_POS.x);
+    const cy = Math.round(SECURITY_CCTV_POS.y);
+    const headDx = scanDir * 3;
+    const beamCenterX = Math.round(cx + scanDir * 24);
+    const beamAlpha = [0.07, 0.12, 0.17][Math.floor(p * 3) % 3]!;
+    const beamColor = alertActive ? 0xef4444 : 0x2dd4bf;
+    // Scan cone from lens down to wall base (164)
+    g.moveTo(cx + headDx, cy + 4)
+      .lineTo(beamCenterX - 24, WALL_H - 2)
+      .lineTo(beamCenterX + 24, WALL_H - 2)
+      .closePath()
+      .fill({ color: beamColor, alpha: beamAlpha });
+    // Mount bracket + housing + lens
+    box(g, cx - 5, cy - 8, 10, 4, 0x334155, 1.5, 1);
+    box(g, cx - 2, cy - 4, 4, 5, 0x475569);
+    box(g, cx - 9 + headDx, cy, 18, 9, 0x1e293b, 2, 2);
+    g.circle(cx + headDx + scanDir * 2, cy + 5, 2).fill(beamColor);
+    if (Math.floor(p * 2.5) % 2 === 0) {
+      g.circle(cx - 5 + headDx, cy + 3, 1.5).fill(0xef4444);
+    }
+
+    // 5) barrier_pulse: 3-frame stepped pulse barrier at doorway threshold.
+    const pulseIdx = Math.floor(p * 3) % 3;
+    const pulseW = [1, 2, 3][pulseIdx]!;
+    const pulseAlpha = [0.3, 0.6, 0.9][pulseIdx]!;
+    const barrierColor = alertActive ? 0xef4444 : 0x1ccad8;
+    const bx = Math.round(SECURITY_BARRIER_POS.x);
+    const bt = Math.round(SECURITY_BARRIER_POS.yTop);
+    const bb = Math.round(SECURITY_BARRIER_POS.yBottom);
+    box(g, bx - 3, bt - 3, 6, 5, 0x1e293b, 1.5, 1);
+    box(g, bx - 4, bb - 2, 8, 5, 0x1e293b, 1.5, 1);
+    g.rect(bx - Math.floor(pulseW / 2), bt + 2, pulseW, bb - bt - 4)
+      .fill({ color: barrierColor, alpha: pulseAlpha });
+    g.rect(bx - 12, bb, 14, 3).fill({ color: barrierColor, alpha: pulseAlpha * 0.6 });
   }
 
   // ---- Gate street ambient (photo gate only) ----
@@ -632,26 +829,31 @@ export function buildRoomArt(
   // Far layer: scenic wall + distance haze (slightly faded so the
   // floor and actors read as nearer planes).
   const bg = new Graphics();
-  // Gate test-fit: photo backdrop as the bottom-most layer (fallback: code-drawn scenic).
+  // Photo backdrops as the bottom-most layer of backC (fallback: code-drawn scenic).
   const gatePhoto = def.id === 'gate' ? getTexture('rooms/gate_bg.png') : null;
-  if (gatePhoto) {
-    const photo = new Sprite(gatePhoto);
+  const securityPhoto = def.id === 'security' ? getTexture('rooms/security_bg.png') : null;
+  const backdropPhoto = gatePhoto ?? securityPhoto;
+  if (backdropPhoto) {
+    const photo = new Sprite(backdropPhoto);
     photo.width = ROOM_W;
     photo.height = ROOM_H;
     art.addBack(photo);
   }
-  if (!gatePhoto) drawScenic(bg, art, def, country);
-  if (def.id !== 'gate') {
-    bg.rect(-16, 0, ROOM_W + 32, WALL_H).fill({ color: 0x3b2a5e, alpha: 0.15 });
-    bg.rect(-16, WALL_H - 46, ROOM_W + 32, 46).fill({ color: 0x8f7fc0, alpha: 0.1 });
-    bg.rect(-16, 0, ROOM_W + 32, 26).fill({ color: 0x0d0617, alpha: 0.22 });
+  if (!backdropPhoto) {
+    drawScenic(bg, art, def, country);
+    if (def.id !== 'gate') {
+      bg.rect(-16, 0, ROOM_W + 32, WALL_H).fill({ color: 0x3b2a5e, alpha: 0.15 });
+      bg.rect(-16, WALL_H - 46, ROOM_W + 32, 46).fill({ color: 0x8f7fc0, alpha: 0.1 });
+      bg.rect(-16, 0, ROOM_W + 32, 26).fill({ color: 0x0d0617, alpha: 0.22 });
+    }
   }
   art.addBack(bg);
   if (def.id === 'gate') art.buildGateStreet(!!gatePhoto);
+  if (def.id === 'security' && securityPhoto) art.buildSecurityScenic();
 
   const g = new Graphics();
-  if (def.id !== 'gate') drawStageFurniture(g, country);
-  drawSignatureProps(g, def);
+  if (def.id !== 'gate' && !securityPhoto) drawStageFurniture(g, country);
+  if (!securityPhoto) drawSignatureProps(g, def);
 
   // Foreground frame: partition pillars + border (nearest plane)
   const fg = new Graphics();

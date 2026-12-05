@@ -297,6 +297,7 @@ class PixiRoomsScene {
     this.fxG.clear();
     const starSpots: { x: number; y: number }[] = [];
 
+    const alertActive = p.enemySimsRef.current.some((e) => e.hp > 0);
     for (let i = 0; i < ROOMS.length; i++) {
       const def = ROOMS[i];
       const st = state.rooms[i];
@@ -320,7 +321,7 @@ class PixiRoomsScene {
         );
         art.container.visible = true;
         art.setParallax(rel);
-        art.updateScenicDynamic(time);
+        art.updateScenicDynamic(time, alertActive);
         art.drawDynamic(this.dynG, rx, time, false, i === state.activeRoomIndex);
         this.syncRoomLights(i, rx, [], time);
         hitboxes.push({
@@ -343,7 +344,7 @@ class PixiRoomsScene {
       );
       art.container.visible = true;
       art.setParallax(rel);
-      art.updateScenicDynamic(time);
+      art.updateScenicDynamic(time, alertActive);
       art.drawDynamic(this.dynG, rx, time, !!trap && trap.triggerFlashUntil > time, i === state.activeRoomIndex);
       this.syncRoomLights(i, rx, art.lampPoints, time);
       const lampsWorld = art.lampPoints.map((pt) => ({ x: rx + pt.x, y: 120 }));
@@ -664,10 +665,11 @@ export const PixiRooms: React.FC<PixiRoomsProps> = (props) => {
         } catch (err) {
           console.warn('Pixi atlas failed to load; placeholder art in use', err);
         }
-        // Gate test-fit: preload the gate-room photo backdrop for buildRoomArt.
-        await loadTextureLoose('rooms/gate_bg.png');
-        // Gate street ambient: preload walker frames so buildRoomArt can use them.
+        // Preload gate & security room photo backdrops and prop sheets for buildRoomArt.
         await Promise.all([
+          'rooms/gate_bg.png',
+          'rooms/security_bg.png',
+          'rooms/props/security_props_sheet.png',
           'rooms/props/walk_0.png',
           'rooms/props/walk_1.png',
           'rooms/props/walk_2.png',
