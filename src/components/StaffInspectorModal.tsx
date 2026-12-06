@@ -21,8 +21,6 @@ import {
   heroUnlockShardsNeeded,
   heroUpgradeCost,
   roomStaffCap,
-  trapDamage,
-  trapUpgradeCost,
 } from '../utils/balance';
 import { getHeroLocalized, getRoomName, RARITY_LABELS, t } from '../utils/i18n';
 import { getHeroSkill, renderPassiveDesc, renderSkillDescSegments } from '../utils/passives';
@@ -51,7 +49,6 @@ interface StaffInspectorModalProps {
   onLevelUpHero: (heroId: string, payWith: 'cash' | 'gems') => void;
   onStarUpHero: (heroId: string, payWith: 'cash' | 'gems') => void;
   onEquipItem: (heroId: string, slot: EquipSlot, equipId: string | undefined) => void;
-  onUpgradeTrap: (roomId: RoomId) => void;
 }
 
 export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
@@ -65,7 +62,6 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
   onLevelUpHero,
   onStarUpHero,
   onEquipItem,
-  onUpgradeTrap,
 }) => {
   const lang = state.language;
   const roomDef = ROOM_BY_ID[roomId] ?? ROOMS.find((r) => r.id === roomId) ?? ROOMS[0];
@@ -73,7 +69,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
   const assigned = getAssignedStaffForRoom(roomId, state.ownedHeroes);
   const staffCap = roomStaffCap(roomDef, roomState.level);
 
-  const [tab, setTab] = useState<'staff' | 'trap'>(initialTab);
+  const [tab, setTab] = useState<'staff' | 'trap'>('staff');
   const [detailTab, setDetailTab] = useState<'actions' | 'stats' | 'gear'>('actions');
   const [selectedHeroId, setSelectedHeroId] = useState<string>(
     initialHeroId ?? assigned[0]?.heroId ?? roomDef.signatureHeroId
@@ -117,10 +113,6 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
   const passiveTier =
     (selectedOwned?.level ?? 1) >= 10 ? 3 : (selectedOwned?.level ?? 1) >= 5 ? 2 : 1;
 
-  const discount = getCostDiscountRatio(state);
-  const tCost = trapUpgradeCost(roomDef, roomState.trapLevel, discount, state.activeCountry);
-  const tDmg = trapDamage(roomDef, roomState.trapLevel);
-  const tNextDmg = trapDamage(roomDef, roomState.trapLevel + 1);
   const candidateHeroes = (() => {
     const seen = new Set<string>();
     const list: typeof HEROES = [];
@@ -147,7 +139,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
       lang={lang}
     >
       <div className="space-y-2">
-        {/* Sub-Tabs: Room Staff vs Room Trap */}
+        {/* Sub-Tab: Room Staff (trap tab removed together with traps, 2026-12-06) */}
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex gap-1.5">
             <button
@@ -159,17 +151,6 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
               }`}
             >
               {t(lang, 'staff')}{assigned[0] ? ' — ' + (HERO_BY_ID[assigned[0].heroId] ? getHeroLocalized(lang, HERO_BY_ID[assigned[0].heroId]).name : '') + ' Lv.' + assigned[0].level : ''}
-            </button>
-            <button
-              onClick={() => setTab('trap')}
-              className={`px-3 py-1 border-2 border-[#09040F] font-display font-bold text-[13px] cursor-pointer btn-3d flex items-center gap-1 ${
-                tab === 'trap'
-                  ? 'bg-gradient-to-b from-[#FFB703] to-[#D97706] text-[#09040F]'
-                  : 'bg-[#28173F] text-[#E9D5FF]'
-              }`}
-            >
-              <Wrench className="w-3.5 h-3.5" />
-              {t(lang, 'defenseTrap')} (Lv.{roomState.trapLevel})
             </button>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-[11px]">
@@ -184,58 +165,6 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
           </div>
         </div>
 
-        {tab === 'trap' ? (
-          <div className="card-gold-glow p-3 space-y-2.5">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div>
-                <div className="font-display font-bold text-[16px] text-[#FFD23F]">
-                  {lang === 'vi' ? roomDef.trap.nameVi : roomDef.trap.name} · Lv.{roomState.trapLevel}
-                </div>
-                <p className="text-[12px] text-[#E9D5FF] mt-0.5 leading-snug">
-                  {lang === 'vi' ? roomDef.trap.descVi : roomDef.trap.desc}
-                </p>
-              </div>
-              <span
-                style={{ borderColor: roomDef.trap.color, color: roomDef.trap.color }}
-                className="px-2.5 py-1 border-2 bg-[#12081F] font-display font-bold text-[12px] leading-tight"
-              >
-                {roomDef.trap.effect} · CD {roomDef.trap.cooldownSec}s
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 text-center">
-              <div className="card-plum p-2">
-                <div className="text-[11px] text-[#B8A6D9] font-semibold">{t(lang, 'currentDamage')}</div>
-                <div className="font-display font-extrabold text-lg text-[#FB7185]">
-                  {tDmg} DMG
-                </div>
-              </div>
-              <div className="card-plum p-2">
-                <div className="text-[11px] text-[#B8A6D9] font-semibold">{t(lang, 'nextLevel')}</div>
-                <div className="font-display font-extrabold text-lg text-[#34D399]">
-                  {tNextDmg} DMG
-                </div>
-              </div>
-            </div>
-
-            <TactileButton
-              variant={state.cash >= tCost ? 'green' : 'gray'}
-              disabled={state.cash < tCost}
-              onClick={() => onUpgradeTrap(roomId)}
-              className="w-full !py-1.5 text-[14px]"
-            >
-              <span className="flex items-center justify-center gap-1.5 tabular-nums">
-                <SkullCoinIcon className="w-4 h-4" />
-                {t(lang, 'upgradeTrap')} {t(lang, 'upgradeToLevel').replace('{from}', String(roomState.trapLevel)).replace('{to}', String(roomState.trapLevel + 1))} ({formatMoney(tCost)})
-              </span>
-            </TactileButton>
-            {state.cash < tCost && (
-              <div className="text-center text-[11px] font-semibold leading-tight text-[#FB7185]">
-                {t(lang, 'needMoreCash').replace('{amount}', formatExactMoney(tCost - state.cash, lang))}
-              </div>
-            )}
-          </div>
-        ) : (
           <div className="space-y-2">
             {/* Slim Horizontal Candidate Strip */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 parchment-scroll">
@@ -573,7 +502,6 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
               )}
             </div>
           </div>
-        )}
       </div>
     </WoodModal>
     </div>

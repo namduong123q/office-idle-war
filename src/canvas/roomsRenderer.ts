@@ -14,7 +14,6 @@ import { ENEMY_BY_ID } from '../data/enemies';
 import {
   getRoomName,
   getRoomSignLocalized,
-  getTrapEffectLocalized,
   t,
 } from '../utils/i18n';
 import { ENEMY_SPRITE_FOLDER, HERO_SPRITE_FOLDER, PET_SPRITE_FOLDER, drawSprite, enemySpritePath, heroSpritePath, petSpritePath, resolveAvailablePose, selectPose } from './artManifest';
@@ -1049,47 +1048,6 @@ function drawRoomBackgroundDecor(
     }
   }
 
-  // Defensive Trap Object: low front-lane floor device (base 279)
-  const trapX = rx + 68;
-  const trapY = ry + STAGE_BASELINE_Y - 36;
-  const trapW = 54;
-  const trapH = 36;
-  const trapActive = trapState && trapState.triggerFlashUntil > timeSec;
-
-  ctx.save();
-  ctx.fillStyle = 'rgba(5,2,10,0.34)';
-  ctx.beginPath();
-  ctx.ellipse(trapX + trapW / 2, trapY + trapH + 2, 30, 4.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = trapActive ? def.trap.color : '#221338';
-  ctx.strokeStyle = '#09040F';
-  ctx.lineWidth = 2.5;
-  ctx.fillRect(trapX, trapY, trapW, trapH);
-  ctx.strokeRect(trapX, trapY, trapW, trapH);
-  ctx.fillStyle = def.trap.color;
-  ctx.fillRect(trapX + 4, trapY + 4, trapW - 8, 8);
-  drawOutlinedText(
-    ctx,
-    `${t(lang, 'trapLabel')}${roomState.trapLevel}`,
-    trapX + trapW / 2,
-    trapY + 22,
-    '#FFD23F',
-    '800 11px "SVN-Retron2000", sans-serif',
-    2.5,
-    trapW - 10
-  );
-  drawOutlinedText(
-    ctx,
-    getTrapEffectLocalized(lang, def.trap.effect),
-    trapX + trapW / 2,
-    trapY + 33,
-    '#E9D5FF',
-    '700 9px "SVN-Retron2000", sans-serif',
-    2,
-    trapW - 10
-  );
-  ctx.restore();
-
   // Animated Ambient Weather Particles
   if (country === 'japan') {
     // Drifting Sakura Blossom Petals!
@@ -1112,7 +1070,7 @@ function drawRoomBackgroundDecor(
     }
   }
 
-  return { trapBox: { x: trapX, y: trapY, w: trapW, h: trapH } };
+  return { trapBox: { x: 0, y: 0, w: 0, h: 0 } }; // traps removed 2026-12-06; shape kept for the caller
 }
 
 export function renderHorizontalRooms(
@@ -1240,7 +1198,7 @@ export function renderHorizontalRooms(
       continue;
     }
 
-    const { trapBox } = drawRoomBackgroundDecor(
+    drawRoomBackgroundDecor(
       ctx,
       def,
       st,
@@ -1251,16 +1209,6 @@ export function renderHorizontalRooms(
       country,
       trapSims[def.id]
     );
-
-    hitboxes.push({
-      kind: 'trap',
-      roomId: def.id,
-      roomIndex: i,
-      screenX: (trapBox.x - cameraX) * scale,
-      screenY: topOffset + trapBox.y * scale,
-      w: trapBox.w * scale,
-      h: trapBox.h * scale,
-    });
 
     // Floor lane guides: faint depth lines so floor positions read clearly.
     ctx.save();

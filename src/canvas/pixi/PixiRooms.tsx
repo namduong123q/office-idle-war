@@ -39,7 +39,7 @@ import { getTexture, loadAtlas, loadTextureLoose, atlasFrameCount } from './atla
 import { FLOAT_FONT, bitmapFontsReady, ensureBitmapFonts } from './bitmapFont';
 import { CharacterView, CharacterViewState } from './CharacterView';
 import { createCharacterView } from './createCharacterView';
-import { RoomArt, TRAP_BOX, buildLockedRoomArt, buildRoomArt } from './roomArt';
+import { RoomArt, buildLockedRoomArt, buildRoomArt } from './roomArt';
 
 export interface PixiRoomsProps {
   state: GameState;
@@ -414,7 +414,6 @@ class PixiRoomsScene {
         continue;
       }
 
-      const trap = p.trapSimsRef.current[def.id];
       const art = this.ensureRoomArt(
         i,
         `room|${country}|${lang}|${st.trapLevel}`,
@@ -423,20 +422,10 @@ class PixiRoomsScene {
       art.container.visible = true;
       art.setParallax(rel);
       art.updateScenicDynamic(time, alertActive);
-      art.drawDynamic(this.dynG, rx, time, !!trap && trap.triggerFlashUntil > time, i === state.activeRoomIndex);
+      art.drawDynamic(this.dynG, rx, time, false, i === state.activeRoomIndex);
       this.syncRoomLights(i, rx, art.lampPoints, time);
       this.drawMoneyBar(rx, def.basePayout, st.moneyBarAccrued ?? 0, p.roomRatesRef?.current[i] ?? 0, time);
       const lampsWorld = art.lampPoints.map((pt) => ({ x: rx + pt.x, y: 120 }));
-
-      hitboxes.push({
-        kind: 'trap',
-        roomId: def.id,
-        roomIndex: i,
-        screenX: (rx + TRAP_BOX.x - cameraX) * scale,
-        screenY: topOffset + TRAP_BOX.y * scale,
-        w: TRAP_BOX.w * scale,
-        h: TRAP_BOX.h * scale,
-      });
 
       const isGate = def.id === 'gate';
       if (isGate) continue;

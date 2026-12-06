@@ -89,8 +89,6 @@ import {
   roomUnlockCost,
   stageWinBonusGold,
   stageXpReward,
-  trapDamage,
-  trapUpgradeCost,
   vipDailyGems,
   vipWaveWaitMult,
   xpRequiredForLevel,
@@ -601,7 +599,7 @@ function rollArenaSeason(state: GameState, now: number): GameState {
 }
 
 // Offline Arena raids: roughly one raid per 3h of absence (max 3 per check).
-// Defense power = top-5 heroes + room traps; losses steal 10% of stored cash.
+// Defense power = top-5 heroes; losses steal 10% of stored cash.
 function simulateDefenseRaids(state: GameState, now: number): GameState {
   if (state.testMode) return { ...state, defenseSimLastAt: now };
   const elapsedH = (now - (state.defenseSimLastAt ?? now)) / 3600000;
@@ -616,8 +614,7 @@ function simulateDefenseRaids(state: GameState, now: number): GameState {
       })
       .sort((a, b) => b - a)
       .slice(0, 5)
-      .reduce((a, b) => a + b, 0) +
-    state.rooms.reduce((a, r) => a + (r.unlocked ? trapDamage(ROOM_BY_ID[r.id], r.trapLevel) : 0), 0);
+      .reduce((a, b) => a + b, 0);
   const names = ['KenjiDev', 'MartaOps', 'PixelBoss', 'LedgerFox', 'NoodleNina', 'CaptainCash', 'SofiaRuns', 'DeskDragon', 'TuanTrade', 'MomoWorks'];
   const logs = [...state.arenaDefenseLogs];
   let cups = state.arenaCups;
@@ -1631,56 +1628,7 @@ export default function App() {
           }
         }
 
-        // Traps tick inside each occupied room
-        for (let rIdx = 0; rIdx <= highestUnlockedIdx; rIdx++) {
-          const roomDef = ROOMS[rIdx];
-          const roomState = cur.rooms[rIdx];
-          const inRoom = enemySimsRef.current.filter((e) => e.roomIndex === rIdx && e.hp > 0);
-          if (inRoom.length === 0) continue;
-
-          const trap = trapSimsRef.current[roomDef.id] ?? { cooldown: 0, triggerFlashUntil: 0 };
-          trap.cooldown -= dt;
-          if (trap.cooldown <= 0) {
-            trap.cooldown = roomDef.trap.cooldownSec;
-            trap.triggerFlashUntil = timeSec + 0.45;
-            const dmg = trapDamage(roomDef, roomState.trapLevel);
-            for (const target of inRoom) {
-              target.hp -= dmg * enemyArmorMult(target.type, target.hp, target.maxHp, target.mech.elitePassive);
-              target.hitFlashUntil = timeSec + 0.14;
-              if (roomDef.trap.effect === 'slow') {
-                target.slowUntil = timeSec + 2.6 * slowResistMult(target.type);
-                target.slowPct = 45 * slowResistMult(target.type);
-              }
-              if (roomDef.trap.effect === 'stun') target.stunUntil = timeSec + 1.4;
-              if (roomDef.trap.effect === 'burn') {
-                target.burnUntil = timeSec + 3.0;
-                target.burnDps = Math.max(2, target.maxHp * 0.025);
-              }
-              if (roomDef.trap.effect === 'shock') {
-                // Shock trap: chain zap — main target + nearest neighbor.
-                target.stunUntil = Math.max(target.stunUntil, timeSec + 0.4);
-                const neighbor = inRoom.find((o) => o !== target && Math.abs(o.worldX - target.worldX) < 90);
-                if (neighbor) neighbor.hp -= dmg * 0.5;
-              }
-              if (roomDef.trap.effect === 'knockback') target.worldX = Math.max(rIdx * ROOM_STRIDE + 10, target.worldX - 38);
-              floatsRef.current.push({
-                worldX: target.worldX,
-                y: target.y - 44,
-                text: `-${Math.round(dmg)} TRAP`,
-                color: roomDef.trap.color,
-                age: 0,
-              });
-            }
-            ringsRef.current.push({
-              worldX: rIdx * ROOM_STRIDE + 62,
-              y: 226,
-              r: 16,
-              color: roomDef.trap.color,
-              age: 0,
-            });
-          }
-          trapSimsRef.current[roomDef.id] = trap;
-        }
+        // Traps removed 2026-12-06: no trap logic runs in rooms anymore.
 
 // Shared damage application: staff taking hits (shield absorb, mana +5,
 // tank block stacks) and enemies taking hits (armor, stamp shield, reflect).
@@ -2776,20 +2724,6 @@ if (breachedCompany || winWave) {
         },
       };
     });
-  };
-
-  const handleUpgradeTrap = (roomId: RoomId) => {
-    const def = ROOM_BY_ID[roomId];
-    const roomState = state.rooms.find((r) => r.id === roomId);
-    if (!roomState) return;
-    const cost = trapUpgradeCost(def, roomState.trapLevel, getCostDiscountRatio(state), state.activeCountry);
-    if (state.cash < cost) return;
-    sfx.place();
-    setState((prev) => ({
-      ...prev,
-      cash: prev.cash - cost,
-      rooms: prev.rooms.map((r) => (r.id === roomId ? { ...r, trapLevel: r.trapLevel + 1 } : r)),
-    }));
   };
 
   // Spin count is consumed the moment the spin starts (prevents closing
@@ -4312,7 +4246,6 @@ if (breachedCompany || winWave) {
           onLevelUpHero={handleLevelUpHero}
           onStarUpHero={handleStarUpHero}
           onEquipItem={handleEquipItem}
-          onUpgradeTrap={handleUpgradeTrap}
         />
         </ErrorBoundary>
       )}

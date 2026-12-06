@@ -21,17 +21,6 @@ export const ROOMS: RoomDef[] = [
     accentColor: '#1CCAD8',
     signText: 'AUDIT ALARM',
     subSignText: 'BADGE OR DIE',
-    trap: {
-      id: 'taser_gate',
-      name: 'Shock Turnstile',
-      nameVi: 'Cổng Xung Điện',
-      desc: 'Zaps incoming auditors entering the gate.',
-      descVi: 'Giật điện thanh tra bước vào cổng.',
-      baseDamage: 18,
-      cooldownSec: 4.5,
-      effect: 'shock',
-      color: '#1CCAD8',
-    },
   },
   {
     id: 'reception',
@@ -53,17 +42,6 @@ export const ROOMS: RoomDef[] = [
     accentColor: '#F472B6',
     signText: 'TAKE A NUMBER',
     subSignText: 'WAIT: 999 YRS',
-    trap: {
-      id: 'velvet_snare',
-      name: 'Velvet Rope Snare',
-      nameVi: 'Bẫy Dây Nhung',
-      desc: 'Slows auditors trying to skip the queue.',
-      descVi: 'Làm chậm thanh tra chen hàng.',
-      baseDamage: 24,
-      cooldownSec: 5.0,
-      effect: 'slow',
-      color: '#F472B6',
-    },
   },
   {
     id: 'accounting',
@@ -85,17 +63,6 @@ export const ROOMS: RoomDef[] = [
     accentColor: '#34D399',
     signText: '2 + 2 = 5',
     subSignText: 'DO NOT AUDIT',
-    trap: {
-      id: 'abacus_mine',
-      name: 'Ledger Bomb',
-      nameVi: 'Bom Sổ Cái',
-      desc: 'Detonates explosive tax write-offs.',
-      descVi: 'Kích nổ sổ cái gây choáng.',
-      baseDamage: 70,
-      cooldownSec: 5.5,
-      effect: 'stun',
-      color: '#34D399',
-    },
   },
   {
     id: 'hr',
@@ -117,17 +84,6 @@ export const ROOMS: RoomDef[] = [
     accentColor: '#FB7185',
     signText: 'MANDATORY FUN',
     subSignText: 'SMILE OR ELSE',
-    trap: {
-      id: 'contract_clamp',
-      name: 'NDA Clamp',
-      nameVi: 'Kẹp Hợp Đồng',
-      desc: 'Pins intruders in endless HR onboarding.',
-      descVi: 'Kẹp chặt thanh tra vào thủ tục.',
-      baseDamage: 150,
-      cooldownSec: 5.2,
-      effect: 'slow',
-      color: '#FB7185',
-    },
   },
   {
     id: 'sales',
@@ -149,17 +105,6 @@ export const ROOMS: RoomDef[] = [
     accentColor: '#FF7A00',
     signText: 'COFFEE FOR',
     subSignText: 'CLOSERS ONLY',
-    trap: {
-      id: 'hot_espresso_jet',
-      name: 'Boiling Espresso Jet',
-      nameVi: 'Vòi Cà Phê Sôi',
-      desc: 'Scalds auditors with blazing roast jets.',
-      descVi: 'Phun cà phê sôi gây bỏng.',
-      baseDamage: 280,
-      cooldownSec: 4.8,
-      effect: 'burn',
-      color: '#FF7A00',
-    },
   },
   {
     id: 'it',
@@ -181,17 +126,6 @@ export const ROOMS: RoomDef[] = [
     accentColor: '#38BDF8',
     signText: 'IT WORKS ON',
     subSignText: 'MY MACHINE',
-    trap: {
-      id: 'firewall_coil',
-      name: 'Firewall Tesla Coil',
-      nameVi: 'Cuộn Tường Lửa',
-      desc: 'Arcs high-voltage packets across the room.',
-      descVi: 'Phóng điện cao áp xuyên phòng.',
-      baseDamage: 560,
-      cooldownSec: 4.5,
-      effect: 'shock',
-      color: '#38BDF8',
-    },
   },
   {
     id: 'marketing',
@@ -213,17 +147,6 @@ export const ROOMS: RoomDef[] = [
     accentColor: '#C084FC',
     signText: 'MAKE LOGO',
     subSignText: '200% BIGGER',
-    trap: {
-      id: 'flash_billboard',
-      name: 'Strobe Billboard',
-      nameVi: 'Biển Đèn Chớp',
-      desc: 'Blinds and stuns tax squads with neon ads.',
-      descVi: 'Đèn chớp làm choáng thanh tra.',
-      baseDamage: 1050,
-      cooldownSec: 5.0,
-      effect: 'stun',
-      color: '#C084FC',
-    },
   },
   {
     id: 'pantry',
@@ -245,17 +168,6 @@ export const ROOMS: RoomDef[] = [
     accentColor: '#F59E0B',
     signText: 'FRESH COFFEE',
     subSignText: 'BREAK TIME',
-    trap: {
-      id: 'pantry_placeholder',
-      name: 'TBD',
-      nameVi: 'Chưa thiết kế',
-      desc: 'Trap not designed yet.',
-      descVi: 'Bẫy chưa thiết kế.',
-      baseDamage: 0,
-      cooldownSec: 5.0,
-      effect: 'slow',
-      color: '#F59E0B',
-    },
   },
   {
     // Re-added 6/12 (the room was removed on 3/12; the graphics spec
@@ -286,17 +198,6 @@ export const ROOMS: RoomDef[] = [
     accentColor: '#FBBF24',
     signText: 'DIRECTOR',
     subSignText: 'SYNERGY & VISION',
-    trap: {
-      id: 'executive_shock_chair',
-      name: 'Executive Shock Chair',
-      nameVi: 'Ghế Quyền Lực',
-      desc: 'The boss chair fries intruders who wander too close.',
-      descVi: 'Ghế sếp phóng điện kẻ xâm nhập tới gần.',
-      baseDamage: 7600,
-      cooldownSec: 4.6,
-      effect: 'shock',
-      color: '#FBBF24',
-    },
   },
 ];
 
@@ -307,4 +208,4 @@ export const ROOM_BY_ID: Record<RoomId, RoomDef> = ROOMS.reduce(
   },
   {} as Record<RoomId, RoomDef>
 );
-;const GATE_ROOM: RoomDef={id:'gate',order:0,nameKey:'room_gate',defaultName:'Company Gate',signatureHeroId:'gate_keeper',preferredRole:'tank',basePayout:5,baseCycleSec:4.0,upgradeBaseCost:8,unlockCost:0,baseStaffCap:0,wallColorTop:'#94A3B8',wallColorBottom:'#475569',floorColorA:'#64748B',floorColorB:'#334155',lightColor:'rgba(56, 189, 248, 0.22)',accentColor:'#38BDF8',signText:'COMPANY GATE',subSignText:'CAMERA ON',trap:{id:'gate_camera',name:'Gate Camera',nameVi:'Camera Cổng',desc:'A watchful camera zaps intruders at the gate.',descVi:'Camera giám sát phóng điện kẻ xâm nhập tại cổng.',baseDamage:12,cooldownSec:5.0,effect:'shock',color:'#38BDF8'}};ROOMS.forEach((r)=>{r.order+=1;});ROOMS.push(GATE_ROOM);ROOMS.sort((a,b)=>a.order-b.order);(ROOM_BY_ID as any)['gate']=GATE_ROOM;
+;const GATE_ROOM: RoomDef={id:'gate',order:0,nameKey:'room_gate',defaultName:'Company Gate',signatureHeroId:'gate_keeper',preferredRole:'tank',basePayout:5,baseCycleSec:4.0,upgradeBaseCost:8,unlockCost:0,baseStaffCap:0,wallColorTop:'#94A3B8',wallColorBottom:'#475569',floorColorA:'#64748B',floorColorB:'#334155',lightColor:'rgba(56, 189, 248, 0.22)',accentColor:'#38BDF8',signText:'COMPANY GATE',subSignText:'CAMERA ON'};ROOMS.forEach((r)=>{r.order+=1;});ROOMS.push(GATE_ROOM);ROOMS.sort((a,b)=>a.order-b.order);(ROOM_BY_ID as any)['gate']=GATE_ROOM;

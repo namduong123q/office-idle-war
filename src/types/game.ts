@@ -167,7 +167,10 @@ export interface RoomDef {
   accentColor: string;
   signText: string;
   subSignText: string;
-  trap: RoomTrapDef;
+  // Traps removed 2026-12-06 on the owner's order (they self-fired in
+  // every room without ever being installed); a redesign comes later,
+  // so the def type stays but no room carries a trap anymore.
+  trap?: RoomTrapDef;
 }
 
 export interface RoomState {

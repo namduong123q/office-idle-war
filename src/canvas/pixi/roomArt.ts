@@ -15,7 +15,7 @@
 
 import { Container, Graphics, Rectangle, Sprite, Text, TextStyle, Texture } from 'pixi.js';
 import { CountryId, Language, RoomDef, RoomState } from '../../types/game';
-import { getRoomName, getRoomSignLocalized, getTrapEffectLocalized, t } from '../../utils/i18n';
+import { getRoomName, getRoomSignLocalized, t } from '../../utils/i18n';
 import { ROOM_GAP, ROOM_H, ROOM_W, STAGE_BASELINE_Y, roomFloorY } from '../roomsRenderer';
 import { getTexture } from './atlas';
 
@@ -27,11 +27,10 @@ export const INK = 0x09040f;
 // the trap is a low front-lane floor device (base 279).
 export const FURN_BASE_Y = 206;
 export const TRAP_BOX = { x: 68, y: STAGE_BASELINE_Y - 36, w: 54, h: 36 };
-// Tam an cho do hoa pixel moi: the code-drawn trap box and wall sign clash
-// with the new photo backdrops, so their in-room art is hidden in EVERY room
-// for now. The trap mechanism itself still runs and the room name plaque
-// stays — only the drawings are skipped. Flip back to true when proper
-// pixel art for traps/signs lands.
+// Tam an cho do hoa pixel moi: the code-drawn wall sign clashes with the
+// new photo backdrops, so its in-room art is hidden in EVERY room for now.
+// (Traps were removed entirely on 2026-12-06; TRAP_BOX above remains only
+// as the geometry reference for a future redesign.)
 const SHOW_TRAP_SIGN_ART = false;
 const WALL_H = 166;
 
@@ -639,12 +638,6 @@ class RoomArtImpl implements RoomArt {
     if (def.id === 'security' && !this.securityPhoto) {
       g.rect(ox + ROOM_W * 0.52 - 32, 132 - 40, 28, 20).fill(Math.sin(time * 5) > 0 ? 0x1ccad8 : 0x0ea5e9);
       g.rect(ox + ROOM_W * 0.52 + 4, 132 - 40, 28, 20).fill(Math.sin(time * 5) > 0 ? 0x0ea5e9 : 0x1ccad8);
-    }
-
-    // Trap trigger flash (suppressed while the trap art is hidden)
-    if (trapFlash && SHOW_TRAP_SIGN_ART) {
-      g.roundRect(ox + TRAP_BOX.x, TRAP_BOX.y, TRAP_BOX.w, TRAP_BOX.h, 4)
-        .fill({ color: hex(def.trap.color), alpha: 0.55 });
     }
 
     // Active-room highlight
@@ -1733,26 +1726,6 @@ export function buildRoomArt(
   if (country === 'korea' && def.id !== 'gate') {
     art.addStaticText(makeText('카페', 11.4, 0x38bdf8, 2, 42), ROOM_W - 107, 38);
     art.addStaticText(makeText('치킨', 11.4, 0xff8ec4, 2, 52), ROOM_W - 46, 38);
-  }
-
-  // Trap box: low front-lane floor device with a contact shadow.
-  // (Art hidden for now — see SHOW_TRAP_SIGN_ART; the trap still works.)
-  if (SHOW_TRAP_SIGN_ART) {
-  const tg = new Graphics();
-  contactShadow(tg, TRAP_BOX.x + TRAP_BOX.w / 2, TRAP_BOX.y + TRAP_BOX.h, 30);
-  box(tg, TRAP_BOX.x, TRAP_BOX.y, TRAP_BOX.w, TRAP_BOX.h, 0x221338, 2.5, 4);
-  box(tg, TRAP_BOX.x + 4, TRAP_BOX.y + 4, TRAP_BOX.w - 8, 8, hex(def.trap.color), 0, 2);
-  art.addStatic(tg);
-  art.addStaticText(
-    makeText(`${t(lang, 'trapLabel')}${roomState.trapLevel}`, 9.7, 0xffd23f, 2.5, TRAP_BOX.w - 10),
-    TRAP_BOX.x + TRAP_BOX.w / 2,
-    TRAP_BOX.y + 19
-  );
-  art.addStaticText(
-    makeText(getTrapEffectLocalized(lang, def.trap.effect), 7.9, 0xe9d5ff, 2, TRAP_BOX.w - 10),
-    TRAP_BOX.x + TRAP_BOX.w / 2,
-    TRAP_BOX.y + 29
-  );
   }
 
   art.finishStatic();

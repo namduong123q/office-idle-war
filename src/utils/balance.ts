@@ -562,6 +562,8 @@ return Math.max(25, Math.round(def.upgradeBaseCost * 2.4 * Math.pow(1.18, trapLe
 
 
 export function trapDamage(def: RoomDef, trapLevel: number): number {
+  // Traps removed 2026-12-06: no room defines a trap anymore, so 0.
+  if (!def.trap) return 0;
   return Math.round(def.trap.baseDamage * Math.pow(1.24, trapLevel - 1));
 }
 
