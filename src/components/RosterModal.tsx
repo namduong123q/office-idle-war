@@ -127,7 +127,9 @@ export const RosterModal: React.FC<RosterModalProps> = ({
   const activeRoomDef = ROOM_BY_ID[activeRoomId];
   const activeAssigned = getAssignedStaffForRoom(activeRoomId, ownedHeroes);
   const activeCap = roomStaffCap(activeRoomDef, activeRoomLevel);
-  const needFirstGuard = !ownedHeroes['iron_gate'];
+  // Heroes wiped 07/12/2026: the first-hire card only exists while the
+  // 'iron_gate' hero definition does — it returns with the roster rebuild.
+  const needFirstGuard = Boolean(HERO_BY_ID['iron_gate']) && !ownedHeroes['iron_gate'];
   const ownedCount = Object.keys(ownedHeroes).length;
   const ownedInCompany = HEROES.filter((h) => h.country === activeCountry && ownedHeroes[h.id]).length;
   const maxPets = vipLevel >= 5 ? 3 : 2;

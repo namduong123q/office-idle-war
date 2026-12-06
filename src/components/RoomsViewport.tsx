@@ -37,7 +37,7 @@ import {
 } from '../canvas/roomsRenderer';
 import { PixiRooms } from '../canvas/pixi/PixiRooms';
 import { USE_PIXI } from '../canvas/pixi/PixiApp';
-import { BanknoteIcon, GameIcon, HeroPixelPortrait, StatChip, TactileButton } from './ChunkyUI';
+import { BanknoteIcon, GameIcon, HeroPixelPortrait, TactileButton } from './ChunkyUI';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { sfx } from '../utils/sound';
 
@@ -481,8 +481,25 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
           <div className="max-w-5xl mx-auto flex flex-row flex-nowrap items-center gap-2">
             {/* Portrait opens the stacked room-detail frame */}
             <button onClick={() => { sfx.click(); onTapStaff(activeDef.id, assignedStaff[0]?.heroId); }} className="relative cursor-pointer shrink-0 hover:brightness-110" title={t(lang, 'roomDetail')}>
-              {portraitHero && <HeroPixelPortrait hero={portraitHero} size={32} locked={!roomPerson} goldGlow={assignedStaff.length > 0} />}
+              {portraitHero ? (
+                <HeroPixelPortrait hero={portraitHero} size={32} locked={!roomPerson} goldGlow={assignedStaff.length > 0} />
+              ) : (
+                /* Empty room → default avatar in the slot (owner rule
+                   07/12/2026); the rarity frame takes the assigned hero's
+                   colour again once a hero is stationed here. */
+                <span className="relative border-[2px] border-[#09040F] rounded-[10px] bg-gradient-to-b from-[#2A1B4A] to-[#190C2B] flex items-center justify-center shrink-0" style={{ width: 32, height: 32 }}>
+                  <span style={{ fontSize: 17, lineHeight: 1 }}>🦁</span>
+                </span>
+              )}
               {!roomPerson && activeState.unlocked && <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#D92B2B] border border-[#09040F] animate-pulse" />}
+              {/* Room level lives ON the portrait as a badge (owner order
+                  07/12/2026) — same style as the HUD player Lv badge,
+                  number only, bottom-right corner. */}
+              {activeState.unlocked && (
+                <span className="absolute -bottom-1 -right-1 z-10 px-1 py-px rounded-full bg-[#2A1B4A] border-[1.5px] border-[#09040F] font-display font-extrabold text-[10px] leading-tight text-[#E9D5FF] whitespace-nowrap">
+                  {activeState.level}
+                </span>
+              )}
             </button>
             {activeState.unlocked ? (
               <>
@@ -491,7 +508,6 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
                     <button onClick={() => { sfx.click(); onTapStaff(activeDef.id); }} className="room-name-text font-display font-extrabold text-[15px] leading-tight text-[#38BDF8] text-stroke-dark truncate cursor-pointer text-left min-w-0">
                       {getRoomName(lang, activeDef.id, activeDef.defaultName)}
                     </button>
-                    <span className="px-1.5 py-0.5 bg-[#09040F] shrink-0 inline-flex items-center"><StatChip icon="levelUp" value={activeState.level} label={lang === 'vi' ? 'Cấp phòng' : 'Room level'} color="#FFD23F" iconClass="w-4 h-4" textClass="room-level-chip-text text-[12px]" /></span>
                     <span className="hidden min-[700px]:inline text-[12px] font-display font-bold text-[#B8A6D9] shrink-0">→{notches.nextMilestone}</span>
                   </div>
                   <div className="flex flex-nowrap items-center gap-2">

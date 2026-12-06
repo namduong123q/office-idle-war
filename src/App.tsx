@@ -26,7 +26,7 @@ import { COUNTRIES, COUNTRY_BY_ID, PET_BY_ID } from './data/countries';
 import { getStageDisplayName, stageEnemyCounts } from './data/stages';
 import { EQUIPMENT_CATALOG, HEROES, HERO_BY_ID } from './data/heroes';
 import { ROOMS, ROOM_BY_ID } from './data/rooms';
-import { ENEMY_BY_ID, buildScheduledAuditSquad, getScheduledChestTier } from './data/enemies';
+import { ENEMIES, ENEMY_BY_ID, buildScheduledAuditSquad, getScheduledChestTier } from './data/enemies';
 import {
   BATTLE_PASS_DAILY_MISSIONS,
   BATTLE_PASS_TIERS,
@@ -207,7 +207,7 @@ import { AlmanacModal } from './components/AlmanacModal';
 import { SettingsModal } from './components/SettingsModal';
 import { BranchChoiceModal, CompanyModal } from './components/CompanyModal';
 import { SecretaryGuide } from './components/SecretaryGuide';
-import { KeyRound, ShieldAlert } from 'lucide-react';
+import { ShieldAlert } from 'lucide-react';
 
 const SAVE_KEY = 'office_idle_war_rooms_v3';
 export const SAVE_VERSION = 4;
@@ -261,7 +261,10 @@ export function createInitialState(testMode: boolean, lang: Language = detectDev
   for (const c of COUNTRIES) {
     branches[c.id] = {
       country: c.id,
-      unlocked: testMode ? true : c.id === 'global',
+      // Owner order 07/12/2026: every country/branch of Global HQ is open
+      // from the start — the branch `unlocked` flag is the game's own
+      // mechanism, set here at creation (load path forces it too).
+      unlocked: true,
       branchLevel: testMode ? 10 : 1,
       branchXp: 0,
       equippedPets: testMode && c.id === 'global' ? ['pepper', 'pico'] : [],
@@ -285,7 +288,9 @@ export function createInitialState(testMode: boolean, lang: Language = detectDev
     languageChosen: false,
     language: lang,
     introSeen: testMode,
-    tutorialStep: testMode ? 3 : 0,
+    // Heroes are wiped (07/12/2026): the step-0 "hire a guard" beat can
+    // never complete, so fresh careers start at the collect-money step.
+    tutorialStep: testMode ? 3 : 1,
     soundEnabled: true,
     sfxVolume: 80,
     musicVolume: 0, // nhạc nền tắt mặc định (Chu: đau đầu) — tự bật trong Cài đặt
@@ -776,17 +781,10 @@ export function loadSavedState(): GameState {
       const migratedActiveRoomIndex = Math.max(0, migratedRooms.findIndex((r) => r.id === newActiveRoomId));
 const branches = { ...freshState.branches, ...(parsed.branches ?? {})
           };
-// --- Branch gate repair: re-lock branches unlocked before 30/30 was earned ---
-// (legacy/test saves). Branches with real progress are kept untouched.
-let relockedActive = false;
-if (!parsed.testMode) {
-  for (const c of COUNTRIES) {
-    if (shouldRelockBranch(branches as GameState['branches'], c.id)) {
-      branches[c.id] = { ...branches[c.id], unlocked: false };
-      if ((parsed.activeCountry ?? 'global') === c.id) relockedActive = true;
-    }
-  }
-}
+// --- Branch gate: REMOVED 07/12/2026 (owner order) ---
+// Branches are never re-locked anymore: every country of Global HQ stays
+// open (the finalization pass below forces `unlocked` on every branch).
+const relockedActive = false;
           // Roster-24 migration: retired Global hero ids map to their
           // designed successors, keeping level/stars/shards/room.
           const HERO_ID_MIGRATION: Record<string, string> = {
@@ -1059,15 +1057,29 @@ let finalState = rollArenaSeason(rollBattlePassSeason(migratedState, nowTs), now
 finalState = applyDailySystems(finalState, nowTs).state;
 finalState = simulateDefenseRaids(finalState, nowTs);
 // Kept (non-active) companies earned 50% while away, capped 12h (24h with Monthly Card).
-if (TEST_UNLOCK_ALL) {
-  // TEST MODE (switch in utils/balance.ts): force every room open in
-  // the loaded save too, so visual QA never has to re-grind unlocks.
-  // Nothing else about the save is touched.
-  for (const r of finalState.rooms) r.unlocked = true;
-  for (const b of Object.values(finalState.branches)) {
-    for (const r of b.rooms ?? []) r.unlocked = true;
-  }
+// --- Owner orders 07/12/2026: open world + hero/enemy wipe ---
+// Unconditional (NOT the TEST_UNLOCK_ALL switch): every loaded save gets
+// all 10 rooms open in the active company and in every branch, and every
+// country/branch of Global HQ open. Heroes and enemies are wiped from the
+// save: no owned heroes, no hero shards/levels anywhere, no arena teams,
+// opponents or defense records, no seen-enemy unlocks. The structures stay
+// in place as empty framework for the rebuild.
+for (const r of finalState.rooms) r.unlocked = true;
+for (const b of Object.values(finalState.branches)) {
+  b.unlocked = true;
+  for (const r of b.rooms ?? []) r.unlocked = true;
+  b.heroLevels = {};
+  b.levelShardsSpent = {};
 }
+finalState.ownedHeroes = {};
+finalState.heroShards = {};
+finalState.levelShardsSpent = {};
+finalState.seenEnemies = [];
+finalState.arenaTeams = freshState.arenaTeams;
+finalState.arenaDefenseLogs = [];
+finalState.arenaHistory = [];
+finalState.arenaRun = { ...freshState.arenaRun };
+if (finalState.tutorialStep === 0) finalState.tutorialStep = 1;
 return accruePassiveIncome(finalState, nowTs);
           } catch {
     return createInitialState(false);
@@ -1475,6 +1487,9 @@ export default function App() {
   const [shredderUsed, setShredderUsed] = useState(false);
 
   const launchAuditWave = (earlyCall = false) => {
+    // Enemies are wiped (07/12/2026): with no enemy definitions there is
+    // nothing to spawn — audit waves never start (scheduled or manual).
+    if (ENEMIES.length === 0) return;
     const cur = stateRef.current;
     if (activeAuditWaveRef.current.active) return;
     const streakTarget = cur.auditStreak + 1;
@@ -2823,6 +2838,9 @@ if (breachedCompany || winWave) {
   };
 
   const handleOpenChest = (tier: AuditChestTier) => {
+    // Heroes are wiped (07/12/2026): chests yielded hero shards — with no
+    // heroes defined a chest grants nothing and consumes no key.
+    if (HEROES.length === 0) return;
     if ((state.keys[tier] ?? 0) <= 0) return;
     sfx.victory();
     // Chests do NOT advance pack pity (monetization §2.1); picks are random
@@ -2909,6 +2927,10 @@ if (breachedCompany || winWave) {
   };
 
   const handleOpenPackKind = (kind: PackKind): PackCardResult[] => {
+    // Heroes are wiped (07/12/2026): packs only ever yielded hero cards /
+    // hero shards — with no heroes defined a pack opens nothing and
+    // charges nothing.
+    if (HEROES.length === 0) return [];
     if (kind === 'event') return handleOpenEventPack();
     const def = PACK_DEFS[kind];
     const today = localDayKey(Date.now());
@@ -2969,6 +2991,8 @@ if (breachedCompany || winWave) {
   };
 
   const handleOpenEventPack = (): PackCardResult[] => {
+    // Heroes are wiped (07/12/2026): event packs yield hero cards only.
+    if (HEROES.length === 0) return [];
     const now = Date.now();
     // Season rollover while playing
     let seasonStart = state.eventSeasonStart;
@@ -3921,20 +3945,27 @@ if (breachedCompany || winWave) {
           (centre) + roster (bottom-right) — Bố 07/12/2026 moved the chest
           and hero-roster buttons down here from the top HUD. */}
       <div className="entry-bar pixel-zone shrink-0 px-2 py-1.5 bg-[#1B1030] border-t-2 border-[#3B2A5A] flex flex-nowrap items-center gap-2">
-        {/* Bottom-left corner: chest / keys (moved down from the HUD) */}
-        <TactileButton
-          variant={totalKeys > 0 ? 'gold' : 'gray'}
+        {/* Bottom-left corner: chest (moved down from the HUD). Bố
+            07/12/2026: the button is JUST the chest image — no key count
+            on the button; the key count shows inside the chest panel.
+            Bố 07/12/2026 (later): NO tile/box behind the chest either —
+            the chest itself is the button, same .hud-icon-shade treatment
+            as the spin wheel / top-right HUD icons. Has-keys state is read
+            from the chest glyph's own brightness: no keys → dimmed. */}
+        <button
           onClick={() => {
+            sfx.click();
             setChestResult(null);
             setActiveModal('chest_open');
           }}
-          className="hud-pill-btn !px-3 !py-1.5 text-[19px] shrink-0"
+          data-active={activeModal === 'chest_open'}
+          className="hud-icon-btn hud-icon-shade relative w-12 h-9 shrink-0 flex items-center justify-center cursor-pointer transition-transform hover:scale-110 active:scale-95"
         >
-          <span className="flex items-center gap-1">
-            <KeyRound className="w-5 h-5" />
-            {totalKeys}
-          </span>
-        </TactileButton>
+          <GameIcon
+            name="chest"
+            className={`w-7 h-7 ${totalKeys > 0 ? '' : 'opacity-50 saturate-50'}`}
+          />
+        </button>
         <div className="flex-1 min-w-0 flex flex-wrap items-center justify-center gap-2">
           <button
             onClick={() => { sfx.click(); setActiveModal('campaign'); }}

@@ -656,7 +656,7 @@ export const ARENA_RANKS: ArenaRankDef[] = [
   { id: 'director', index: 8, cupsRequired: 2200, nameEn: 'Director', nameVi: 'Giám Đốc', material: 'platinum', icon: '🏢' },
   { id: 'ceo', index: 9, cupsRequired: 3200, nameEn: 'CEO', nameVi: 'Tổng Giám Đốc', material: 'diamond', icon: '👔' },
   { id: 'chairman', index: 10, cupsRequired: 4600, nameEn: 'Chairman', nameVi: 'Chủ Tịch', material: 'royal', icon: '👑' },
-  { id: 'overlord', index: 11, cupsRequired: 6500, nameEn: 'Office Overlord', nameVi: 'Ông Trùm Công Sở', material: 'legendary', icon: '🔥' },
+  { id: 'overlord', index: 11, cupsRequired: 6500, nameEn: 'TRÙM', nameVi: 'TRÙM', material: 'legendary', icon: '🔥' },
 ];
 
 export function getArenaRank(cups: number): ArenaRankDef {
@@ -716,8 +716,10 @@ export function formatCycleTimer(seconds: number): string {
 export function createDefaultRooms(): RoomState[] {
   return ROOMS.map((r) => ({
     id: r.id,
-    // Fresh company: outdoor Gate + Security room open (rooms-redesign first minute).
-    unlocked: r.id === 'gate' || r.id === 'security',
+    // Owner order 07/12/2026: ALL 10 rooms open from the start — every fresh
+    // company, new branch and reset uses this factory, so unlocking lives
+    // here at the data layer (not in any test switch).
+    unlocked: true,
     level: 1,
     cycleProgressSec: 0,
     trapLevel: 1,

@@ -1,25 +1,31 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { ARENA_RANKS } from '../../utils/balance';
 
 export interface RankTierConfig {
   id: number;
   code: string;
+  /** Tên CẤP hiển thị (lấy từ ARENA_RANKS — nguồn chuẩn duy nhất). */
   nameVi: string;
+  /** Tên CÚP chính thức của cấp đó — chỉ giữ trong dữ liệu, KHÔNG hiển thị ở bảng xếp hạng. */
+  trophyNameVi: string;
   color: string;
 }
 
-// Danh sách đủ 11 bậc cúp theo đúng thứ tự từ trái sang phải của 2 ảnh
+// Danh sách đủ 11 bậc cúp theo đúng thứ tự từ trái sang phải của 2 ảnh.
+// Tier id i tương ứng ARENA_RANKS[i] (cấp index i+1): nameVi = tên cấp để
+// hiển thị/tra cứu; trophyNameVi = tên riêng của mẫu cúp thuộc cấp đó.
 export const RANK_TIERS_11: RankTierConfig[] = [
-  { id: 0,  code: 'MUG_GRASS',    nameVi: 'Tập Sự Cốc Sắt',       color: '#A3A3A3' },
-  { id: 1,  code: 'BRICK_BROKEN', nameVi: 'Gạch Vụn Công Trường', color: '#D97742' },
-  { id: 2,  code: 'BRONZE_CRACK', nameVi: 'Đồng Rạn Nứt',         color: '#C87D4B' },
-  { id: 3,  code: 'BRONZE_WING',  nameVi: 'Đồng Cánh Chim',       color: '#E09356' },
-  { id: 4,  code: 'SILVER_WING',  nameVi: 'Bạc Khiên Băng',       color: '#CBD5E1' },
-  { id: 5,  code: 'GOLD_STAR',    nameVi: 'Vàng Ngôi Sao',        color: '#FACC15' },
-  { id: 6,  code: 'SILVER_SWORD', nameVi: 'Bạch Kim Thanh Kiếm',  color: '#F1F5F9' },
-  { id: 7,  code: 'IRON_FIST',    nameVi: 'Hắc Thiết Nắm Đấm',    color: '#94A3B8' },
-  { id: 8,  code: 'DIAMOND_ICE',  nameVi: 'Kim Cương Băng Giá',   color: '#38BDF8' },
-  { id: 9,  code: 'ROYAL_PURPLE', nameVi: 'Tử Tinh Vương Miện',   color: '#C084FC' },
-  { id: 10, code: 'INFERNO_LORD', nameVi: 'Hỏa Ngục Chí Tôn',     color: '#FB923C' },
+  { id: 0,  code: 'MUG_GRASS',    nameVi: ARENA_RANKS[0].nameVi,  trophyNameVi: 'Tập Sự Cốc Sắt',       color: '#A3A3A3' },
+  { id: 1,  code: 'BRICK_BROKEN', nameVi: ARENA_RANKS[1].nameVi,  trophyNameVi: 'Gạch Vụn Công Trường', color: '#D97742' },
+  { id: 2,  code: 'BRONZE_CRACK', nameVi: ARENA_RANKS[2].nameVi,  trophyNameVi: 'Đồng Rạn Nứt',         color: '#C87D4B' },
+  { id: 3,  code: 'BRONZE_WING',  nameVi: ARENA_RANKS[3].nameVi,  trophyNameVi: 'Đồng Cánh Chim',       color: '#E09356' },
+  { id: 4,  code: 'SILVER_WING',  nameVi: ARENA_RANKS[4].nameVi,  trophyNameVi: 'Bạc Khiên Băng',       color: '#CBD5E1' },
+  { id: 5,  code: 'GOLD_STAR',    nameVi: ARENA_RANKS[5].nameVi,  trophyNameVi: 'Vàng Ngôi Sao',        color: '#FACC15' },
+  { id: 6,  code: 'SILVER_SWORD', nameVi: ARENA_RANKS[6].nameVi,  trophyNameVi: 'Bạch Kim Thanh Kiếm',  color: '#F1F5F9' },
+  { id: 7,  code: 'IRON_FIST',    nameVi: ARENA_RANKS[7].nameVi,  trophyNameVi: 'Hắc Thiết Nắm Đấm',    color: '#94A3B8' },
+  { id: 8,  code: 'DIAMOND_ICE',  nameVi: ARENA_RANKS[8].nameVi,  trophyNameVi: 'Kim Cương Băng Giá',   color: '#38BDF8' },
+  { id: 9,  code: 'ROYAL_PURPLE', nameVi: ARENA_RANKS[9].nameVi,  trophyNameVi: 'Tử Tinh Vương Miện',   color: '#C084FC' },
+  { id: 10, code: 'INFERNO_LORD', nameVi: ARENA_RANKS[10].nameVi, trophyNameVi: 'Hỏa Ngục Chí Tôn',     color: '#FB923C' },
 ];
 
 // Cache toàn cục để chỉ tách nền 1 lần duy nhất cho toàn bộ game
@@ -143,12 +149,12 @@ async function prepareAll11Trophies(): Promise<string[]> {
     const w1 = img1.width;
     const h1 = img1.height;
     const slices1 = [
-      [0, 0.168],     // 0: Tập Sự Cốc Sắt
-      [0.168, 0.337], // 1: Gạch Vụn Công Trường
-      [0.337, 0.476], // 2: Đồng Rạn Nứt
-      [0.476, 0.653], // 3: Đồng Cánh Chim
-      [0.653, 0.813], // 4: Bạc Khiên Băng
-      [0.813, 1.0],   // 5: Vàng Ngôi Sao
+      [0, 0.168],     // 0: Lao Công
+      [0.168, 0.337], // 1: Thực Tập Sinh
+      [0.337, 0.476], // 2: Nhân Viên Mới
+      [0.476, 0.653], // 3: Nhân Viên Chính Thức
+      [0.653, 0.813], // 4: Tổ Trưởng
+      [0.813, 1.0],   // 5: Trưởng Phòng
     ];
 
     for (const [startRatio, endRatio] of slices1) {
@@ -162,11 +168,11 @@ async function prepareAll11Trophies(): Promise<string[]> {
     const w2 = img2.width;
     const h2 = img2.height;
     const slices2 = [
-      [0, 0.198],     // 6: Bạch Kim Thanh Kiếm
-      [0.198, 0.39],  // 7: Hắc Thiết Nắm Đấm
-      [0.405, 0.605], // 8: Kim Cương Băng Giá
-      [0.605, 0.791], // 9: Tử Tinh Vương Miện
-      [0.791, 1.0],   // 10: Hỏa Ngục Chí Tôn
+      [0, 0.198],     // 6: Phó Giám Đốc
+      [0.198, 0.39],  // 7: Giám Đốc
+      [0.405, 0.605], // 8: Tổng Giám Đốc
+      [0.605, 0.791], // 9: Chủ Tịch
+      [0.791, 1.0],   // 10: TRÙM
     ];
 
     for (const [startRatio, endRatio] of slices2) {

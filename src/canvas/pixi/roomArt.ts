@@ -765,6 +765,7 @@ class RoomArtImpl implements RoomArt {
         }
       }
     }
+
   }
 
   // ---- Reception room scenic dynamics (~5fps quantized) ----
@@ -1695,11 +1696,11 @@ export function buildRoomArt(
   fg.rect(0, 0, ROOM_W, ROOM_H).stroke({ width: 2, color: 0x050507 });
   art.addForeground(fg);
 
-  // Room name plaque
+  // Room name plaque: code-drawn plaque at the room's top edge.
+  const title = `${def.order + 1}. ${getRoomName(lang, def.id, def.defaultName)}`.toUpperCase();
   const plaqueW = 160;
   box(g, ROOM_W / 2 - plaqueW / 2, 2, plaqueW, 20, 0x221338, 0, 4);
   g.roundRect(ROOM_W / 2 - plaqueW / 2, 2, plaqueW, 20, 4).stroke({ width: 1.8, color: 0xffb703 });
-  const title = `${def.order + 1}. ${getRoomName(lang, def.id, def.defaultName)}`.toUpperCase();
   art.addStatic(g);
   art.addStaticText(makeText(title, 12, 0xffd23f, 2.5, plaqueW - 10), ROOM_W / 2, 13);
 
