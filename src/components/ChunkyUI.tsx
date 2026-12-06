@@ -707,6 +707,11 @@ export const WoodModal: React.FC<{
   maxWidth?: string;
   lang?: Language;
 }> = ({ title, onClose, children, maxWidth = 'max-w-3xl', lang = 'en' }) => {
+  /* One-line plaque title: the font shrinks with title length so a
+     long title stays on a single line inside the nameplate instead
+     of wrapping and stretching the plaque (Bố 06/12/2026). */
+  const titleSizeClass =
+    title.length <= 16 ? 'text-lg' : title.length <= 26 ? 'text-base' : title.length <= 38 ? 'text-sm' : 'text-xs';
   return (
     <div
       className="wood-modal-wrap fixed inset-0 z-[60] flex items-center justify-center bg-[#07030D]/80 backdrop-blur-[2px] px-1.5 pb-1.5 pt-7 sm:px-3 sm:pb-3 sm:pt-8"
@@ -723,7 +728,7 @@ export const WoodModal: React.FC<{
             The panel frame and bottom-edge diamond are .panel-angular
             (pasted /ui/panel_frame.png + /ui/panel_diamond.png). */}
         <div className="wood-nameplate">
-          <h2 className="wood-modal-title font-display font-extrabold text-base sm:text-lg text-[#FFE9B0] text-stroke-dark text-center break-words leading-tight">
+          <h2 className={`wood-modal-title font-display font-extrabold ${titleSizeClass} text-[#FFE9B0] text-stroke-dark text-center whitespace-nowrap leading-tight`}>
             {title}
           </h2>
         </div>

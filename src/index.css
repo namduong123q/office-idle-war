@@ -115,9 +115,10 @@
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
 }
 
-/* Lavender diamond straddling the middle of the bottom frame edge:
-   pasted artwork (public/ui/panel_diamond.png, transparent PNG),
-   centred on the edge line, half in / half out. */
+/* Lavender diamond on the middle of the bottom frame edge: pasted
+   artwork (public/ui/panel_diamond.png, transparent PNG), centred on
+   the edge line and lowered (Bố 06/12/2026) so most of it hangs below
+   the frame instead of half in / half out. */
 .panel-angular::after {
   content: '';
   position: absolute;
@@ -125,17 +126,20 @@
   left: 50%;
   width: 92px;
   height: 33px;
-  transform: translate(-50%, 50%);
+  transform: translate(-50%, 72%);
   background: url('/ui/panel_diamond.png') center / contain no-repeat;
   z-index: 30;
   pointer-events: none;
 }
 
-/* Wooden name plaque for modal titles: PASTED ARTWORK
-   (public/ui/nameplate.png, transparent PNG; the wood interior spans
-   roughly x 4%-96%, y 12%-88% of the image). Padding keeps the title
-   text inside the wood. WoodModal centres it over the panel's top
-   edge, half in / half out, like the sheet. */
+/* Wooden name plaque for modal titles: PASTED ARTWORK as a 9-slice
+   border-image (public/ui/nameplate.png, 2386x511; gold corner
+   brackets ~160px at each end, gold rails ~70px top/bottom). Slicing
+   keeps the gold corners true at any plaque size — the old
+   background-size: 100% 100% stretched the whole image and warped
+   them. Padding keeps the title text inside the wood. WoodModal
+   centres it over the panel's top edge, half in / half out, like
+   the sheet. */
 .wood-nameplate {
   position: absolute;
   top: 0;
@@ -143,10 +147,12 @@
   transform: translate(-50%, -50%);
   z-index: 40;
   max-width: 88%;
-  background-image: url('/ui/nameplate.png');
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
-  padding: 12px 36px;
+  border-style: solid;
+  border-width: 10px 24px;
+  border-image-source: url('/ui/nameplate.png');
+  border-image-slice: 70 160 70 160 fill;
+  border-image-repeat: stretch;
+  padding: 8px 26px;
   pointer-events: none;
 }
 
@@ -376,8 +382,7 @@ button, input, select, textarea { line-height: 1.2; }
   .arena-support-btn { padding-top: 2px !important; padding-bottom: 2px !important; }
   .wood-modal-wrap { padding: 22px 4px 4px !important; }
   .wood-modal-panel { max-height: 96dvh !important; }
-  .wood-nameplate { padding-top: 8px !important; padding-bottom: 9px !important; }
-  .wood-modal-title { font-size: 16px !important; }
+  .wood-nameplate { padding-top: 6px !important; padding-bottom: 7px !important; }
   .wood-modal-close { width: 30px !important; height: 30px !important; }
   .wood-modal-body { padding: 20px 10px 10px !important; }
   .tactile-btn { min-height: 32px !important; padding: 4px 10px !important; font-size: 13px !important; }
