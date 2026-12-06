@@ -23,8 +23,8 @@ import { RankBadge, RankIcon } from './RankBadge';
 import { VipAvatar } from './VipFrames';
 import { RichText } from './RichText';
 import { ArenaChat, ArenaChatMessage } from './ArenaChat';
-import { OfficePixelPanel } from '../ui/components/OfficePixelUI';
-import { ArenaRankShowcase } from '../ui/components/ArenaRankBadges';
+import { GoldDiamond, GoldRivet, OfficePixelPanel, PlaqueCorner } from '../ui/components/OfficePixelUI';
+import { RankLadder11ModalContent, RankTrophy11 } from '../ui/components/RankTrophy11';
 import { ArenaTeamBuilder, mainsOf, normalizePreset } from './ArenaTeamBuilder';
 import { ArenaBattleCanvas, ArenaBattleHandle } from '../canvas/ArenaBattleCanvas';
 import { Arena3D, preloadMannequin } from '../canvas/arena3d/Arena3D';
@@ -93,6 +93,58 @@ function remapEnemyCells(
   return out;
 }
 
+/* Nền của "trang" nội dung Arena — dấu tệp đang chọn dùng đúng nền này để
+   hòa liền vào trang ở chỗ nối. */
+const ARENA_PAGE_BG = '#1B1433';
+
+/* Dấu tệp kiểu GIẤY NHỚ đánh dấu trang: thò ra từ mép trái của trang.
+   - Đang chọn: cùng nền với trang, nằm ĐÈ LÊN mép trang (z cao hơn) và không có
+     viền ở cạnh trong → dấu và trang là một mảnh liền mạch, đầu ngoài bo tròn.
+   - Chưa chọn: ngắn + tối/mờ hơn, nằm DƯỚI trang (z thấp hơn) nên phần trong bị
+     mép trang che — chỉ còn đầu ngoài thò ra như giấy nhớ kẹp sau trang.
+   Chỉ hiện icon ở đầu ngoài — tiêu đề trang nằm ở plaque gỗ đầu vùng nội dung. */
+const StickyTabButton: React.FC<{
+  active: boolean;
+  onClick: () => void;
+  label: string;
+  badge?: boolean;
+  top: number;
+  tint: string;
+  activeIconColor: string;
+  tilt?: number;
+  children: React.ReactNode;
+}> = ({ active, onClick, label, badge, top, tint, activeIconColor, tilt = 0, children }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    aria-label={label}
+    title={label}
+    className="absolute flex items-center cursor-pointer"
+    style={{
+      top,
+      left: active ? -32 : -26,
+      width: active ? 46 : 42,
+      height: 38,
+      paddingLeft: active ? 7 : 5,
+      background: active ? ARENA_PAGE_BG : tint,
+      border: '2px solid #09040F',
+      borderRight: 'none',
+      borderTopLeftRadius: 10,
+      borderBottomLeftRadius: 10,
+      color: active ? activeIconColor : 'rgba(14,9,22,0.68)',
+      boxShadow: active ? 'none' : '-2px 2px 0 rgba(9,8,16,0.5)',
+      transform: active ? 'none' : `rotate(${tilt}deg)`,
+      transformOrigin: 'right center',
+      zIndex: active ? 2 : 0,
+    }}
+  >
+    {children}
+    {badge && (
+      <span className="absolute -top-[5px] left-[3px] w-2.5 h-2.5 bg-[#34D399] border border-[#09040F]" />
+    )}
+  </button>
+);
+
 export const ArenaScreen: React.FC<Props> = ({
   state,
   onClose,
@@ -125,6 +177,7 @@ export const ArenaScreen: React.FC<Props> = ({
 
   const [phase, setPhase] = useState<Phase>('home');
   const [homeTab, setHomeTab] = useState<'overview' | 'history' | 'defense'>('overview');
+  const [showLadder, setShowLadder] = useState(false);
   const [draft, setDraft] = useState<ArenaTeamPreset>(preset);
   const [matchMode, setMatchMode] = useState<'quick' | 'run'>('quick');
   const [opponent, setOpponent] = useState<ArenaOpponent | null>(null);
@@ -712,49 +765,96 @@ export const ArenaScreen: React.FC<Props> = ({
     .reduce((acc, l) => acc + l.cashReward, 0);
   const synergyLines = computeSynergies(mainsOf(preset)).lines.filter((l) => l.tier > 0);
 
+  const pageTitle =
+    homeTab === 'overview'
+      ? lang === 'vi'
+        ? 'ĐẤU TRƯỜNG'
+        : 'ARENA'
+      : homeTab === 'history'
+        ? `${t(lang, 'arenaHistoryTitle')} (${state.arenaHistory.length})`.toUpperCase()
+        : `${t(lang, 'defenseLogsTitle')} (${state.arenaDefenseLogs.length})`.toUpperCase();
+  const pageTitleSize = pageTitle.length <= 16 ? 'text-lg' : pageTitle.length <= 26 ? 'text-base' : 'text-sm';
+
   return (
-    <div className="space-y-2">
-      {/* Compact top sub-tabs so Arena fits in 1 screen without scrolling */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        <button
-          onClick={() => setHomeTab('overview')}
-          className={`px-2.5 py-1 border-2 border-[#09040F] font-display font-bold text-[12px] cursor-pointer btn-3d ${
-            homeTab === 'overview' ? 'bg-[#3D245E] text-[#FFD23F] border-[#FFD23F]' : 'bg-[#1D0F2E] text-[#B8A6D9]'
-          }`}
-        >
-          <Swords className="w-3.5 h-3.5 inline mr-1" />
-          {lang === 'vi' ? 'Đấu trường' : 'Arena'}
-        </button>
-        <button
-          onClick={() => setHomeTab('history')}
-          className={`px-2.5 py-1 border-2 border-[#09040F] font-display font-bold text-[12px] cursor-pointer btn-3d ${
-            homeTab === 'history' ? 'bg-[#3D245E] text-[#FFD23F] border-[#FFD23F]' : 'bg-[#1D0F2E] text-[#B8A6D9]'
-          }`}
-        >
-          <Trophy className="w-3.5 h-3.5 inline mr-1" />
-          {t(lang, 'arenaHistoryTitle')} ({state.arenaHistory.length})
-        </button>
-        <button
-          onClick={() => setHomeTab('defense')}
-          className={`relative px-2.5 py-1 border-2 border-[#09040F] font-display font-bold text-[12px] cursor-pointer btn-3d ${
-            homeTab === 'defense' ? 'bg-[#3D245E] text-[#FFD23F] border-[#FFD23F]' : 'bg-[#1D0F2E] text-[#B8A6D9]'
-          }`}
-        >
-          <Shield className="w-3.5 h-3.5 inline mr-1" />
-          {t(lang, 'defenseLogsTitle')} ({state.arenaDefenseLogs.length})
-          {pendingDefenseCash > 0 && (
-            <span className="ml-1.5 px-1 bg-[#34D399] text-[#09040F] font-extrabold text-[10px]">
-              +{formatMoney(pendingDefenseCash)}
-            </span>
-          )}
-        </button>
-      </div>
+    <div className="relative" style={{ marginLeft: 30 }}>
+      {/* Dấu tệp giấy nhớ — thò ra từ mép trái trang, xếp dọc lệch nhau.
+          Dấu đang chọn gắn liền với trang; dấu chưa chọn lùi sau mép trang. */}
+      <StickyTabButton
+        active={homeTab === 'overview'}
+        onClick={() => setHomeTab('overview')}
+        label={lang === 'vi' ? 'Đấu trường' : 'Arena'}
+        top={64}
+        tint="#B08D4F"
+        activeIconColor="#FFD23F"
+        tilt={-1.5}
+      >
+        <Swords className="w-5 h-5" />
+      </StickyTabButton>
+      <StickyTabButton
+        active={homeTab === 'history'}
+        onClick={() => setHomeTab('history')}
+        label={t(lang, 'arenaHistoryTitle')}
+        top={112}
+        tint="#7E6BA8"
+        activeIconColor="#C4B5FD"
+        tilt={1.5}
+      >
+        <Trophy className="w-5 h-5" />
+      </StickyTabButton>
+      <StickyTabButton
+        active={homeTab === 'defense'}
+        onClick={() => setHomeTab('defense')}
+        label={t(lang, 'defenseLogsTitle')}
+        badge={pendingDefenseCash > 0}
+        top={160}
+        tint="#5E7F86"
+        activeIconColor="#6EE7B7"
+        tilt={-1}
+      >
+        <Shield className="w-5 h-5" />
+      </StickyTabButton>
+
+      {/* TRANG nội dung — dấu đang chọn cùng nền, đè lên mép trái và hòa liền vào trang.
+          min-h giữ trang đủ cao để cả 3 dấu tệp (dấu cuối kết thúc ở 198px) luôn
+          nằm gọn dọc mép trái, kể cả khi nội dung tab ngắn (Nhật ký trống). */}
+      <div
+        className="relative min-w-0 space-y-2 border-2 border-[#09040F] px-2.5 pb-2.5 pt-1 min-h-[212px]"
+        style={{ zIndex: 1, background: ARENA_PAGE_BG, boxShadow: 'inset 0 0 0 2px #2A1F4D, 3px 3px 0 #090810' }}
+      >
+        {/* Tiêu đề trang đang chọn — plaque gỗ chuẩn .wood-nameplate */}
+        <div className="relative h-[36px] mb-0.5">
+          <div className="wood-nameplate" style={{ top: '50%' }}>
+            <PlaqueCorner position="top-left" />
+            <PlaqueCorner position="top-right" />
+            <PlaqueCorner position="bottom-left" />
+            <PlaqueCorner position="bottom-right" />
+            <GoldDiamond className="absolute left-1/2 -translate-x-1/2 -top-[5px] z-10" size={8} />
+            <GoldRivet className="absolute left-[6px] top-1/2 -translate-y-1/2" />
+            <GoldRivet className="absolute right-[6px] top-1/2 -translate-y-1/2" />
+            <GoldDiamond className="mr-2 shrink-0" />
+            <GoldRivet className="mr-2.5 shrink-0" />
+            <h2 className={`wood-modal-title font-display font-extrabold ${pageTitleSize} text-[#FFE9B0] text-stroke-dark text-center whitespace-nowrap leading-tight`}>
+              {pageTitle}
+            </h2>
+            <GoldRivet className="ml-2.5 shrink-0" />
+            <GoldDiamond className="ml-2 shrink-0" />
+          </div>
+        </div>
 
       {homeTab === 'overview' && (
         <div className="space-y-2">
           {/* Player rank & quick actions */}
           <div className="card-gold-glow p-2.5 flex flex-wrap items-center gap-2.5">
             <VipAvatar avatar={state.account.avatarId} image={state.account.avatarImage} frameLevel={state.vipFrameId} size={42} />
+            {/* Cúp bậc hiện tại — bấm vào cúp mở bảng xếp hạng Arena */}
+            <button
+              type="button"
+              onClick={() => setShowLadder(true)}
+              className="shrink-0 cursor-pointer p-0 bg-transparent border-0"
+              title={lang === 'vi' ? 'Bấm vào cúp để xem bảng xếp hạng Arena' : 'Tap the trophy to view the Arena rank ladder'}
+            >
+              <RankTrophy11 tierIndex={rank.index - 1} size={96} showTitle={false} />
+            </button>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <RankBadge cups={state.arenaCups} lang={lang} size={30} showCups={false} />
@@ -790,13 +890,6 @@ export const ArenaScreen: React.FC<Props> = ({
                 <Search className="w-3.5 h-3.5 inline" /> {t(lang, 'findMatch')}
               </TactileButton>
             </div>
-          </div>
-
-          {/* Pixel rank showcase — full 11-rank ladder, one cup design per rank id */}
-          <div className="pt-4">
-            <OfficePixelPanel title="RANK BADGES">
-              <ArenaRankShowcase currentRankId={rank.id} lang={lang} />
-            </OfficePixelPanel>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -872,7 +965,6 @@ export const ArenaScreen: React.FC<Props> = ({
 
       {homeTab === 'history' && (
         <div className="card-plum p-2.5">
-          <div className="font-display font-extrabold text-[15px] text-[#34D399] mb-1.5">{t(lang, 'arenaHistoryTitle')}</div>
           {state.arenaHistory.length === 0 ? (
             <div className="text-[12px] text-[#94A3B8]">{t(lang, 'arenaHistoryEmpty')}</div>
           ) : (
@@ -900,16 +992,13 @@ export const ArenaScreen: React.FC<Props> = ({
 
       {homeTab === 'defense' && (
         <div className="card-plum p-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-            <div className="font-display font-extrabold text-[15px] text-[#34D399] flex items-center gap-1.5">
-              <Shield className="w-4 h-4" /> {t(lang, 'defenseLogsTitle')}
-            </div>
-            {pendingDefenseCash > 0 && (
+          {pendingDefenseCash > 0 && (
+            <div className="flex flex-wrap items-center justify-end gap-2 mb-1.5">
               <TactileButton variant="green" onClick={onClaimDefenseRewards} className="!px-2.5 !py-1 text-[12px]">
                 {t(lang, 'claim')} +{formatMoney(pendingDefenseCash)}
               </TactileButton>
-            )}
-          </div>
+            </div>
+          )}
           {state.arenaDefenseLogs.length === 0 ? (
             <div className="text-[12px] text-[#94A3B8]">{t(lang, 'defenseLogsEmpty')}</div>
           ) : (
@@ -951,6 +1040,21 @@ export const ArenaScreen: React.FC<Props> = ({
               ))}
             </div>
           )}
+        </div>
+      )}
+      </div>
+
+      {/* Bảng xếp hạng Arena — mở khi bấm vào cúp trong thẻ rank */}
+      {showLadder && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-3"
+          onClick={() => setShowLadder(false)}
+        >
+          <div className="w-full max-w-[480px] pt-[18px]" onClick={(e) => e.stopPropagation()}>
+            <OfficePixelPanel title="BẢNG XẾP HẠNG ARENA" onClose={() => setShowLadder(false)}>
+              <RankLadder11ModalContent currentTierIndex={rank.index - 1} />
+            </OfficePixelPanel>
+          </div>
         </div>
       )}
     </div>

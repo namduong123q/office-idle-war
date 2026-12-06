@@ -554,6 +554,15 @@ button, input, select, textarea { line-height: 1.2; }
    (Lucide stroke 5 at 20px). Ink outline rides in drop-shadow filters
    because clip-path (3px stepped corners) clips outer box-shadows. */
 .wood-modal-panel .wood-modal-close {
+  /* Position (Bố 07/12/2026): the X hangs FULLY OUTSIDE the panel's
+     top-right corner, detached — bottom edge 8px above the panel's
+     top edge, left edge 8px past the panel's right edge, so it never
+     touches the frame or the title plaque. bottom/left calc(100% + …)
+     keeps the 8px gap exact at every button size (30/32/36px). */
+  top: auto;
+  right: auto;
+  bottom: calc(100% + 8px);
+  left: calc(100% + 8px);
   border-radius: 0 !important;
   border: 3px solid transparent !important;
   background:

@@ -750,7 +750,7 @@ export const WoodModal: React.FC<{
             sfx.click();
             onClose();
           }}
-          className="wood-modal-close absolute -top-[14px] right-3 z-40 w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-white btn-3d cursor-pointer shrink-0"
+          className="wood-modal-close absolute z-40 w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-white btn-3d cursor-pointer shrink-0"
           aria-label={t(lang, 'closeBtn')}
         >
           <X className="w-5 h-5 stroke-[5]" />
