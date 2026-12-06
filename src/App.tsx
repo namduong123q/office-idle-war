@@ -709,9 +709,13 @@ function applyDailySystems(state: GameState, now: number): { state: GameState; n
 // the fallback room (REMOVED_ROOM_FALLBACK via normalizeRoomStaff).
 // The Director's Office came back on 6/12, so it is no longer refunded
 // here — migrateRoomList simply carries its old state over again.
+// Vice Director was removed on 6/12 on the owner's order and is
+// refunded the same way (its own last prices below); its staff fall
+// back to the Pantry.
 const REMOVED_ROOM_OLD_PRICES: Record<string, { unlockCost: number; upgradeBaseCost: number }> = {
   admin: { unlockCost: 420, upgradeBaseCost: 240 },
   meeting: { unlockCost: 2400000, upgradeBaseCost: 920000 },
+  vice_director: { unlockCost: 42000000, upgradeBaseCost: 14500000 },
 };
 
 function migrateRoomList(
@@ -746,8 +750,9 @@ export function loadSavedState(): GameState {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return createInitialState(false); // Fresh Career by default!
     const parsed = JSON.parse(raw) as GameState;
-    // Accepted room counts: 9/11/12 = legacy layouts, 10 = the layout
-    // just before the Director room came back (6/12), 11 = current.
+    // Accepted room counts: 9/11/12 = legacy layouts, 11 = the layout
+    // with Vice Director (removed 6/12 — migrateRoomList drops it by id
+    // and refunds it), 10 = current (Director is the final room).
     if (!parsed || !Array.isArray(parsed.rooms) || ![9, 10, 11, 12].includes(parsed.rooms.length)) {
       return createInitialState(false);
       }

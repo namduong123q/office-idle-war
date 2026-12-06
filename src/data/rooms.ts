@@ -258,38 +258,6 @@ export const ROOMS: RoomDef[] = [
     },
   },
   {
-    id: 'vice_director',
-    order: 8,
-    nameKey: 'room_vice_director',
-    defaultName: 'Vice Director',
-    signatureHeroId: 'steel_umbrella',
-    preferredRole: 'tank',
-    basePayout: 2400000,
-    baseCycleSec: 26.0,
-    upgradeBaseCost: 14500000,
-    unlockCost: 42000000,
-    baseStaffCap: 1,
-    wallColorTop: '#331722',
-    wallColorBottom: '#1B0B11',
-    floorColorA: '#542638',
-    floorColorB: '#3D1A28',
-    lightColor: 'rgba(225, 29, 72, 0.26)',
-    accentColor: '#E11D48',
-    signText: 'FINAL VAULT',
-    subSignText: 'BOSS INSIDE',
-    trap: {
-      id: 'crimson_vault_door',
-      name: 'Iron Guillotine',
-      nameVi: 'Cửa Chém Thép',
-      desc: 'Slams armored steel down on advancing foes.',
-      descVi: 'Cửa thép sập mạnh xuống địch.',
-      baseDamage: 6800,
-      cooldownSec: 4.6,
-      effect: 'burn',
-      color: '#E11D48',
-    },
-  },
-  {
     // Re-added 6/12 (the room was removed on 3/12; the graphics spec
     // lists it as room 10). TEMPORARY numbers, pending balance pass:
     // unlockCost follows the graphics spec ($45,000) as instructed —
@@ -300,7 +268,7 @@ export const ROOMS: RoomDef[] = [
     // signature hero 'ceo_boss' does not exist in the roster, so the
     // existing heroic 'aegis_director' stands in for now.
     id: 'director',
-    order: 9,
+    order: 8,
     nameKey: 'room_director',
     defaultName: 'Director',
     signatureHeroId: 'aegis_director',

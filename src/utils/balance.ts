@@ -98,9 +98,12 @@ export function roomStaffCap(def: RoomDef, level: number): number {
 // Rooms removed on 3/12 (Chu 17:06) and where their staff land in old
 // saves. ('director' was removed then too, but the room came back on
 // 6/12, so it is no longer a removed room and has no fallback.)
+// Vice Director was removed on 6/12 on the owner's order; its staff
+// land in the Pantry, the room right before it.
 export const REMOVED_ROOM_FALLBACK: Record<string, RoomId> = {
   admin: 'reception',
   meeting: 'sales',
+  vice_director: 'pantry',
 };
 
 export function getCostDiscountRatio(_state: Pick<GameState, 'relics' | 'vipLevel'>): number {

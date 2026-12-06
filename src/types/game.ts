@@ -30,8 +30,9 @@ export type CountryId =
   | 'korea'
   | 'brazil' | 'russia' | 'india' | 'southafrica';
 
-// 10 indoor rooms (Chu 17:06, 3/12: Clerical and Meeting Room removed;
-// Director's Office was removed too but re-added 6/12 as the final room).
+// 9 indoor rooms (Chu 17:06, 3/12: Clerical and Meeting Room removed;
+// Director's Office was removed too but re-added 6/12 as the final room.
+// Vice Director removed 6/12 on the owner's order; Director is last.)
 export type RoomId =
   | 'security'
   | 'reception'
@@ -41,7 +42,6 @@ export type RoomId =
   | 'it'
   | 'marketing'
   | 'pantry'
-  | 'vice_director'
   | 'director' | 'gate';
 
 export type RoomRank = 'copper' | 'silver' | 'gold' | 'platinum';
@@ -466,9 +466,9 @@ export interface GameState {
   playerLevel: number;
   playerXp: number;
 
-  // Progression & Rooms (gate + 8 horizontal rooms Security -> Vice Director)
+  // Progression & Rooms (gate + 9 horizontal rooms Security -> Director)
   rooms: RoomState[];
-  activeRoomIndex: number; // 0..8
+  activeRoomIndex: number; // 0..9
   upgradeBatch: UpgradeBatch;
 
   // Prestige & Relics
