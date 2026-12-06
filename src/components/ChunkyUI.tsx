@@ -775,6 +775,7 @@ export const TactileButton: React.FC<{
         }
       }}
       disabled={disabled}
+      data-variant={disabled ? 'gray' : variant}
       className={`tactile-btn inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[36px] border-[2px] rounded-[9px] font-display font-extrabold text-[14px] leading-tight text-center whitespace-normal break-words max-w-full btn-3d cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed ${activeStyle} ${className}`}
     >
       {children}

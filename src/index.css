@@ -384,6 +384,83 @@ button, input, select, textarea { line-height: 1.2; }
     inset 0 -2px 0 rgba(0, 0, 0, 0.32),
     inset -2px 0 0 rgba(0, 0, 0, 0.22) !important;
 }
+/* TRIAL — spec-token pixel buttons inside modals (owner trial 6 Dec,
+   tokens from the Gemini UI handover spec): TactileButtons rendered
+   inside a WoodModal panel (.wood-modal-panel) are restyled by the
+   data-variant attribute ChunkyUI stamps on them, and the modal close
+   button takes the Cancel tokens. Flat tones, 2px token borders, a
+   carved 3px top-light / 3px bottom-shade inset, a hard 0 4px 0 outer
+   shadow and square corners. Scoped to .wood-modal-panel only: buttons
+   outside modals and the .pixel-zone trial keep their current look.
+   The pasted-art panel frame (.panel-angular) and the wooden name
+   plaque are NOT touched. The Menu token set ships no highlight/shade
+   pair, so its carving reuses the spec's own carved-frame palette
+   (#4A436B light / #120F1F dark — the same pair the gray tokens use). */
+.wood-modal-panel {
+  -webkit-font-smoothing: none;
+}
+.wood-modal-panel .tactile-btn[data-variant] {
+  border-radius: 0 !important;
+  border-width: 2px !important;
+  border-style: solid !important;
+  background-image: none !important;
+}
+/* OK / confirm (green) */
+.wood-modal-panel .tactile-btn[data-variant="green"] {
+  background-color: #3B7A3E !important;
+  border-color: #D8E2DC !important;
+  box-shadow:
+    inset 0 3px 0 #63B367,
+    inset 0 -3px 0 #214A23,
+    0 4px 0 #0C0A14 !important;
+}
+/* Cancel (red) */
+.wood-modal-panel .tactile-btn[data-variant="red"] {
+  background-color: #B8292F !important;
+  border-color: #E2D6D5 !important;
+  box-shadow:
+    inset 0 3px 0 #E85D63,
+    inset 0 -3px 0 #751418,
+    0 4px 0 #0C0A14 !important;
+}
+/* Menu (blue + gold variants): plum body, gold frame, 4 gold corner studs */
+.wood-modal-panel .tactile-btn[data-variant="blue"],
+.wood-modal-panel .tactile-btn[data-variant="gold"] {
+  background-color: #46384E !important;
+  border-color: #F6D365 !important;
+  background-image:
+    radial-gradient(circle, #F6D365 2px, transparent 2.6px),
+    radial-gradient(circle, #F6D365 2px, transparent 2.6px),
+    radial-gradient(circle, #F6D365 2px, transparent 2.6px),
+    radial-gradient(circle, #F6D365 2px, transparent 2.6px) !important;
+  background-size: 6px 6px !important;
+  background-position: left 3px top 3px, right 3px top 3px, left 3px bottom 3px, right 3px bottom 3px !important;
+  background-repeat: no-repeat !important;
+  box-shadow:
+    inset 0 3px 0 #4A436B,
+    inset 0 -3px 0 #120F1F,
+    0 4px 0 #0C0A14 !important;
+}
+/* Disabled / gray */
+.wood-modal-panel .tactile-btn[data-variant="gray"] {
+  background-color: #2A2438 !important;
+  border-color: #0C0A14 !important;
+  box-shadow:
+    inset 0 3px 0 #4A436B,
+    inset 0 -3px 0 #120F1F,
+    0 4px 0 #0C0A14 !important;
+}
+/* Modal close (X) takes the Cancel tokens */
+.wood-modal-panel .wood-modal-close {
+  border-radius: 0 !important;
+  background-color: #B8292F !important;
+  background-image: none !important;
+  border: 2px solid #E2D6D5 !important;
+  box-shadow:
+    inset 0 3px 0 #E85D63,
+    inset 0 -3px 0 #751418,
+    0 4px 0 #0C0A14 !important;
+}
 .rank-mat-bronze { background: linear-gradient(160deg, #D89A5B 0%, #A96A33 55%, #7C4A21 100%); }
 .rank-mat-silver { background: linear-gradient(160deg, #F2F5F9 0%, #C3CDD9 55%, #8D99A8 100%); }
 .rank-mat-gold { background: linear-gradient(160deg, #FFE873 0%, #FFD23F 55%, #C9930A 100%); }
