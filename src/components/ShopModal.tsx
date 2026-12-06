@@ -76,9 +76,9 @@ interface ShopModalProps {
   onBuyShards: (heroId: string) => void;
   onBuyDailyDeal: (dealId: string, gemCost: number, kind: 'standard' | 'premium' | 'country' | 'event' | 'boost24h' | 'cash' | 'shards') => void;
   onClaimBattlePassTier: (level: number, track: 'free' | 'premium') => void;
-  // HUD / stage-edge launch focus: when focusNonce changes, the shop jumps
-  // to the requested tab (and pack sub-tab / VIP sub-panel) — this is how
-  // tapping cash/gems/avatar on the HUD or a stage-edge cell lands the
+  // HUD launch focus: when focusNonce changes, the shop jumps to the
+  // requested tab (and pack sub-tab / VIP sub-panel) — this is how tapping
+  // cash/gems/avatar on the HUD or the Battle Pass edge cell lands the
   // player on exactly the right shop section.
   focusTab?: ShopTab;
   focusPackSubTab?: 'standard' | 'event' | 'shards';
@@ -181,6 +181,10 @@ export const ShopModal: React.FC<ShopModalProps> = ({
 
   const triggerPull = (kind: PackKind) => {
     if (packAnim === 'shaking') return;
+    // Packs also surface inside the gems tab (Bố 07/12/2026): buying one
+    // there jumps back to the packs tab so the reveal panel shows.
+    setTab('packs');
+    setPackSubTab('standard');
     sfx.click();
     if (skipAnim) {
       presentResults(onOpenPackKind(kind));
@@ -198,6 +202,8 @@ export const ShopModal: React.FC<ShopModalProps> = ({
   const triggerEventPull = () => {
     if (packAnim === 'shaking') return;
     if (state.eventFreePacks <= 0 && state.gems < EVENT_PACK_GEMS) return;
+    setTab('packs');
+    setPackSubTab('event');
     sfx.click();
     if (skipAnim) {
       presentResults(onOpenEventPack());
@@ -261,6 +267,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
   })();
 
   const starterOffer = SPECIAL_OFFERS.find((o) => o.kind === 'starter');
+  const monthlyOffer = SPECIAL_OFFERS.find((o) => o.kind === 'monthly');
   const starterHoursLeft =
     state.starterOfferExpiresAt > Date.now()
       ? Math.max(0, Math.ceil((state.starterOfferExpiresAt - Date.now()) / 3600000))
@@ -293,6 +300,102 @@ export const ShopModal: React.FC<ShopModalProps> = ({
       </TactileButton>
     );
   };
+
+  // Card-pack blocks shared by the packs tab AND the gems tab (Bố
+  // 07/12/2026: the packs were added into the gems section too — same
+  // data, same buy handlers; the packs tab itself is unchanged).
+  const standardPackGrid = (
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div className="card-plum p-2.5 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <h4 className="font-display font-bold text-[14px] text-[#F4ECFF]">{t(lang, 'standardPackTitle')}</h4>
+                      <p className="text-[11px] text-[#B8A6D9] leading-snug">{STANDARD_PACK_CARDS} {t(lang, 'cardsLabel')} · {t(lang, 'standardPackDesc')}</p>
+                    </div>
+                    {packButton('standard', STANDARD_PACK_GEMS, state.freePacks.standard, t(lang, 'standardPackTitle'))}
+                  </div>
+                  <div className="relative card-gold-glow p-2.5 flex items-center justify-between gap-2">
+                    <span className="absolute -top-2 left-2 px-1.5 py-0.5 text-[10px] leading-tight font-display font-bold tag-new">-10%</span>
+                    <div className="min-w-0">
+                      <h4 className="font-display font-bold text-[14px] text-[#FFD23F]">{t(lang, 'tenPackTitle')}</h4>
+                      <p className="text-[11px] text-[#E9D5FF] leading-snug">{STANDARD_PACK_CARDS * 10} {t(lang, 'cardsLabel')} · {t(lang, 'tenPackDesc')}</p>
+                    </div>
+                    {packButton('standard10', STANDARD_X10_GEMS, 0, t(lang, 'tenPackTitle'))}
+                  </div>
+                  <div className="card-plum p-2.5 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <h4 className="font-display font-bold text-[14px] text-[#F4ECFF]">{t(lang, 'premiumPackTitle')}</h4>
+                      <p className="text-[11px] text-[#B8A6D9] leading-snug">{PREMIUM_PACK_CARDS} {t(lang, 'cardsLabel')} · {t(lang, 'premiumPackDesc')}</p>
+                    </div>
+                    {packButton('premium', PREMIUM_PACK_GEMS, state.freePacks.premium, t(lang, 'premiumPackTitle'))}
+                  </div>
+                  <div className="card-plum p-2.5 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <h4 className="font-display font-bold text-[14px] text-[#F4ECFF]">{t(lang, 'countryPackTitle')}</h4>
+                      <p className="text-[11px] text-[#B8A6D9] leading-snug">{COUNTRY_PACK_CARDS} {t(lang, 'cardsLabel')} · {t(lang, 'countryPackDesc')}</p>
+                    </div>
+                    {packButton('country', COUNTRY_PACK_GEMS, state.freePacks.country, t(lang, 'countryPackTitle'))}
+                  </div>
+                </div>
+  );
+
+  const eventPackCard = (
+<div className="relative card-gold-glow p-3 pt-5 space-y-2 mt-2">
+                <span className="absolute -top-2.5 left-2.5 px-2 py-0.5 text-[11px] leading-tight font-display font-bold tag-new">
+                  {t(lang, 'eventPackTag')} · {seasonDaysLeft} {t(lang, 'daysLeftLabel')}
+                </span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    {limitedHero && <HeroPixelPortrait hero={limitedHero} size={48} goldGlow />}
+                    <div>
+                      <h4 className="font-display font-bold text-[15px] text-[#FFD23F]">{t(lang, 'eventPackTitle')}</h4>
+                      <p className="text-[12px] text-[#E9D5FF]">
+                        {t(lang, 'limitedHeroicLabel')}: {limitedHero ? getHeroLocalized(lang, limitedHero).name : ''} · {EVENT_PACK_CARDS} {t(lang, 'cardsLabel')}
+                      </p>
+                      <p className="text-[11px] text-[#B8A6D9]">{t(lang, 'eventRatesLabel')}</p>
+                    </div>
+                  </div>
+                  <TactileButton
+                    variant={state.eventFreePacks > 0 || state.gems >= EVENT_PACK_GEMS ? 'gold' : 'gray'}
+                    disabled={state.eventFreePacks <= 0 && state.gems < EVENT_PACK_GEMS}
+                    onClick={triggerEventPull}
+                    className="!px-3 !py-1.5 text-[13px]"
+                  >
+                    {state.eventFreePacks > 0 ? (
+                      <span>{t(lang, 'freePackLabel')} ×{state.eventFreePacks}</span>
+                    ) : (
+                      <span className="flex items-center gap-1 tabular-nums">
+                        <PinkGemIcon className="w-3.5 h-3.5" />
+                        {EVENT_PACK_GEMS}
+                      </span>
+                    )}
+                  </TactileButton>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[12px]">
+                  <div className="bg-[#12081F] border border-[#09040F] p-2 space-y-1">
+                    <div className="font-display font-bold text-[#FF8EC4]">
+                      {t(lang, 'eventPityLabel')}: {Math.max(0, PITY_EVENT_HARD - state.eventPity)} {t(lang, 'cardsLabel')}
+                    </div>
+                    <SegmentedBar percent={Math.min(100, (state.eventPity / PITY_EVENT_HARD) * 100)} segments={5} heightClass="h-1.5" />
+                  </div>
+                  <div className="bg-[#12081F] border border-[#09040F] p-2">
+                    <div className="font-display font-bold text-[#34D399]">
+                      {t(lang, 'eventMilestoneLabel')}: {state.eventPacksOpened}{nextMilestone ? ` / ${nextMilestone}` : ' ✓'}
+                    </div>
+                    <div className="text-[11px] text-[#B8A6D9] flex flex-wrap gap-x-2.5 tabular-nums">
+                      <span>20 → 2 Rương</span>
+                      <span>50 → +50 Mảnh</span>
+                      <span>100 → +100 Mảnh</span>
+                    </div>
+                  </div>
+                </div>
+                {limitedHero && (
+                  <div className="text-[12px] text-[#E9D5FF] flex items-center gap-2">
+                    <span>{getHeroLocalized(lang, limitedHero).name}:</span>
+                    <StatChip icon="shard" value={`${state.heroShards[limitedHero.id] ?? 0}/${UNLOCK_SHARDS[limitedHero.rarity]}`} label={t(lang, 'shardsLabel')} color="#1CCAD8" iconClass="w-3.5 h-3.5" textClass="text-[12px]" />
+                  </div>
+                )}
+              </div>
+  );
 
   return (
     <WoodModal title={t(lang, 'shopTitle')} onClose={onClose} maxWidth="max-w-3xl" lang={lang}>
@@ -551,98 +654,11 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   </TactileButton>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <div className="card-plum p-2.5 flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <h4 className="font-display font-bold text-[14px] text-[#F4ECFF]">{t(lang, 'standardPackTitle')}</h4>
-                      <p className="text-[11px] text-[#B8A6D9] leading-snug">{STANDARD_PACK_CARDS} {t(lang, 'cardsLabel')} · {t(lang, 'standardPackDesc')}</p>
-                    </div>
-                    {packButton('standard', STANDARD_PACK_GEMS, state.freePacks.standard, t(lang, 'standardPackTitle'))}
-                  </div>
-                  <div className="relative card-gold-glow p-2.5 flex items-center justify-between gap-2">
-                    <span className="absolute -top-2 left-2 px-1.5 py-0.5 text-[10px] leading-tight font-display font-bold tag-new">-10%</span>
-                    <div className="min-w-0">
-                      <h4 className="font-display font-bold text-[14px] text-[#FFD23F]">{t(lang, 'tenPackTitle')}</h4>
-                      <p className="text-[11px] text-[#E9D5FF] leading-snug">{STANDARD_PACK_CARDS * 10} {t(lang, 'cardsLabel')} · {t(lang, 'tenPackDesc')}</p>
-                    </div>
-                    {packButton('standard10', STANDARD_X10_GEMS, 0, t(lang, 'tenPackTitle'))}
-                  </div>
-                  <div className="card-plum p-2.5 flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <h4 className="font-display font-bold text-[14px] text-[#F4ECFF]">{t(lang, 'premiumPackTitle')}</h4>
-                      <p className="text-[11px] text-[#B8A6D9] leading-snug">{PREMIUM_PACK_CARDS} {t(lang, 'cardsLabel')} · {t(lang, 'premiumPackDesc')}</p>
-                    </div>
-                    {packButton('premium', PREMIUM_PACK_GEMS, state.freePacks.premium, t(lang, 'premiumPackTitle'))}
-                  </div>
-                  <div className="card-plum p-2.5 flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <h4 className="font-display font-bold text-[14px] text-[#F4ECFF]">{t(lang, 'countryPackTitle')}</h4>
-                      <p className="text-[11px] text-[#B8A6D9] leading-snug">{COUNTRY_PACK_CARDS} {t(lang, 'cardsLabel')} · {t(lang, 'countryPackDesc')}</p>
-                    </div>
-                    {packButton('country', COUNTRY_PACK_GEMS, state.freePacks.country, t(lang, 'countryPackTitle'))}
-                  </div>
-                </div>
+                {standardPackGrid}
               </div>
             )}
 
-            {packSubTab === 'event' && (
-              <div className="relative card-gold-glow p-3 pt-5 space-y-2 mt-2">
-                <span className="absolute -top-2.5 left-2.5 px-2 py-0.5 text-[11px] leading-tight font-display font-bold tag-new">
-                  {t(lang, 'eventPackTag')} · {seasonDaysLeft} {t(lang, 'daysLeftLabel')}
-                </span>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    {limitedHero && <HeroPixelPortrait hero={limitedHero} size={48} goldGlow />}
-                    <div>
-                      <h4 className="font-display font-bold text-[15px] text-[#FFD23F]">{t(lang, 'eventPackTitle')}</h4>
-                      <p className="text-[12px] text-[#E9D5FF]">
-                        {t(lang, 'limitedHeroicLabel')}: {limitedHero ? getHeroLocalized(lang, limitedHero).name : ''} · {EVENT_PACK_CARDS} {t(lang, 'cardsLabel')}
-                      </p>
-                      <p className="text-[11px] text-[#B8A6D9]">{t(lang, 'eventRatesLabel')}</p>
-                    </div>
-                  </div>
-                  <TactileButton
-                    variant={state.eventFreePacks > 0 || state.gems >= EVENT_PACK_GEMS ? 'gold' : 'gray'}
-                    disabled={state.eventFreePacks <= 0 && state.gems < EVENT_PACK_GEMS}
-                    onClick={triggerEventPull}
-                    className="!px-3 !py-1.5 text-[13px]"
-                  >
-                    {state.eventFreePacks > 0 ? (
-                      <span>{t(lang, 'freePackLabel')} ×{state.eventFreePacks}</span>
-                    ) : (
-                      <span className="flex items-center gap-1 tabular-nums">
-                        <PinkGemIcon className="w-3.5 h-3.5" />
-                        {EVENT_PACK_GEMS}
-                      </span>
-                    )}
-                  </TactileButton>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[12px]">
-                  <div className="bg-[#12081F] border border-[#09040F] p-2 space-y-1">
-                    <div className="font-display font-bold text-[#FF8EC4]">
-                      {t(lang, 'eventPityLabel')}: {Math.max(0, PITY_EVENT_HARD - state.eventPity)} {t(lang, 'cardsLabel')}
-                    </div>
-                    <SegmentedBar percent={Math.min(100, (state.eventPity / PITY_EVENT_HARD) * 100)} segments={5} heightClass="h-1.5" />
-                  </div>
-                  <div className="bg-[#12081F] border border-[#09040F] p-2">
-                    <div className="font-display font-bold text-[#34D399]">
-                      {t(lang, 'eventMilestoneLabel')}: {state.eventPacksOpened}{nextMilestone ? ` / ${nextMilestone}` : ' ✓'}
-                    </div>
-                    <div className="text-[11px] text-[#B8A6D9] flex flex-wrap gap-x-2.5 tabular-nums">
-                      <span>20 → 2 Rương</span>
-                      <span>50 → +50 Mảnh</span>
-                      <span>100 → +100 Mảnh</span>
-                    </div>
-                  </div>
-                </div>
-                {limitedHero && (
-                  <div className="text-[12px] text-[#E9D5FF] flex items-center gap-2">
-                    <span>{getHeroLocalized(lang, limitedHero).name}:</span>
-                    <StatChip icon="shard" value={`${state.heroShards[limitedHero.id] ?? 0}/${UNLOCK_SHARDS[limitedHero.rarity]}`} label={t(lang, 'shardsLabel')} color="#1CCAD8" iconClass="w-3.5 h-3.5" textClass="text-[12px]" />
-                  </div>
-                )}
-              </div>
-            )}
+            {packSubTab === 'event' && eventPackCard}
 
             {packSubTab === 'shards' && (
               <div className="card-plum p-2.5 space-y-2">
@@ -751,6 +767,17 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   ))}
                 </div>
               </div>
+            </div>
+
+            {/* Card packs ALSO live in the gems section (Bố 07/12/2026) —
+                same blocks/handlers as the packs tab, which stays as-is. */}
+            <div className="space-y-2 pt-1">
+              <div className="flex items-center gap-2">
+                <span className="font-display font-bold text-[13px] text-[#FFD23F]">{t(lang, 'tabPacks')}</span>
+                <span className="flex-1 h-[2px] bg-[#3B2161]" />
+              </div>
+              {standardPackGrid}
+              {eventPackCard}
             </div>
           </div>
         )}
@@ -1013,6 +1040,70 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   <SegmentedBar percent={Math.min(100, (state.purchasedGemsTotal / nextVip.minGems) * 100)} segments={5} heightClass="h-1.5" />
                 </div>
               )}
+            </div>
+            {/* Avatar-panel quick links (Bố 07/12/2026): the sections that
+                used to sit as stage-edge cells now live here — one compact
+                row each, jumping to the exact same shop tab/sub-tab the
+                edge cells opened. */}
+            <div className="card-plum p-2 space-y-1">
+              <div className="font-display font-bold text-[12px] text-[#FFD23F] px-0.5">
+                {vi ? 'Lối tắt cửa hàng' : 'Shop Shortcuts'}
+              </div>
+              {freeDailyAvailable && (
+                <button
+                  onClick={() => { sfx.click(); setShowVipModal(false); setTab('packs'); setPackSubTab('standard'); }}
+                  className="w-full flex items-center gap-2 px-2 py-1.5 bg-[#14532D]/60 border border-[#09040F] cursor-pointer hover:brightness-125 text-left"
+                >
+                  <GameIcon name="ticket" className="w-4 h-4 shrink-0" />
+                  <span className="flex-1 min-w-0 truncate text-[12px] font-bold text-[#BBF7D0]">{t(lang, 'freeDailyTitle')}</span>
+                  <span className="text-[12px] font-display font-extrabold text-[#34D399] shrink-0">{t(lang, 'claimFree')}</span>
+                </button>
+              )}
+              {dailyDeals.map((d) => {
+                const bought = state.dailyDealsPurchased.includes(d.id);
+                return (
+                  <button
+                    key={d.id}
+                    disabled={bought}
+                    onClick={() => { sfx.click(); setShowVipModal(false); setTab('deals'); }}
+                    className="w-full flex items-center gap-2 px-2 py-1.5 bg-[#12081F] border border-[#09040F] cursor-pointer hover:brightness-125 text-left disabled:opacity-45 disabled:cursor-default"
+                  >
+                    <GameIcon name="ticket" className="w-4 h-4 shrink-0" />
+                    <span className="flex-1 min-w-0 truncate text-[12px] font-bold text-[#E9D5FF]">{d.label}</span>
+                    <span className="inline-flex items-center gap-1 text-[12px] font-display font-extrabold text-[#FF8EC4] tabular-nums shrink-0">
+                      {bought ? '✓' : (<><GameIcon name="gem" className="w-3.5 h-3.5" />{d.gems.toLocaleString()}</>)}
+                    </span>
+                  </button>
+                );
+              })}
+              {starterVisible && starterOffer && (
+                <button
+                  onClick={() => { sfx.click(); setShowVipModal(false); setTab('offers'); setOfferSubTab('special'); }}
+                  className="w-full flex items-center gap-2 px-2 py-1.5 bg-[#3A2A05]/70 border border-[#09040F] cursor-pointer hover:brightness-125 text-left"
+                >
+                  <GameIcon name="star" className="w-4 h-4 shrink-0" />
+                  <span className="flex-1 min-w-0 truncate text-[12px] font-bold text-[#FEF08A]">{starterOffer.title}</span>
+                  <span className="text-[12px] font-display font-extrabold text-[#FFD23F] shrink-0">${starterOffer.priceUsd.toFixed(2)}</span>
+                </button>
+              )}
+              {monthlyOffer && (
+                <button
+                  onClick={() => { sfx.click(); setShowVipModal(false); setTab('offers'); setOfferSubTab('special'); }}
+                  className="w-full flex items-center gap-2 px-2 py-1.5 bg-[#12081F] border border-[#09040F] cursor-pointer hover:brightness-125 text-left"
+                >
+                  <GameIcon name="crown" className="w-4 h-4 shrink-0" />
+                  <span className="flex-1 min-w-0 truncate text-[12px] font-bold text-[#E9D5FF]">{monthlyOffer.title}</span>
+                  <span className="text-[12px] font-display font-extrabold text-[#C084FC] shrink-0">{hasMonthly ? 'ON' : `$${monthlyOffer.priceUsd.toFixed(2)}`}</span>
+                </button>
+              )}
+              <button
+                onClick={() => { sfx.click(); setShowVipModal(false); setTab('packs'); setPackSubTab('shards'); }}
+                className="w-full flex items-center gap-2 px-2 py-1.5 bg-[#12081F] border border-[#09040F] cursor-pointer hover:brightness-125 text-left"
+              >
+                <GameIcon name="shard" className="w-4 h-4 shrink-0" />
+                <span className="flex-1 min-w-0 truncate text-[12px] font-bold text-[#E9D5FF]">{t(lang, 'shardShopTitle')}</span>
+                <span className="text-[12px] font-display font-extrabold text-[#1CCAD8] shrink-0">›</span>
+              </button>
             </div>
             <div className="grid grid-cols-5 gap-1.5">
               {VIP_PERKS.map((p) => {

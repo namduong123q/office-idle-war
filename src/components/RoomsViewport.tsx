@@ -414,17 +414,19 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
         {/* Campaign/Arena entry lives ONLY in the App bottom bar below the
             main frame — no duplicate set on the gate scene. */}
 
-        {/* LEFT / RIGHT CAMERA SLIDE BUTTONS */}
+        {/* LEFT / RIGHT CAMERA SLIDE BUTTONS — frameless (Bố 07/12/2026):
+            no box/bg/border around them, just a thick bold chevron glyph.
+            The invisible hit area keeps its old size (w-9 h-14). */}
         <button
           disabled={state.activeRoomIndex <= 0}
           onClick={() => {
             sfx.click();
             onSelectRoom(Math.max(0, state.activeRoomIndex - 1));
           }}
-          className="absolute left-1.5 top-1/2 -translate-y-1/2 w-9 h-14 bg-[#241338]/70 backdrop-blur-sm opacity-90 hover:opacity-100 border-[2.5px] border-[#E8A91C] shadow-[0_4px_0_#09040F,0_0_0_1px_#09040F,inset_0_0_0_1px_rgba(255,211,77,0.45)] flex items-center justify-center text-[#FFD23F] disabled:opacity-30 cursor-pointer hover:brightness-120 btn-3d z-10"
+          className="absolute left-1.5 top-1/2 -translate-y-1/2 w-9 h-14 flex items-center justify-center text-[#FFD23F] disabled:opacity-30 cursor-pointer hover:brightness-125 z-10"
           aria-label={t(lang, 'prevRoom')}
         >
-          <ChevronLeft className="w-6 h-6 stroke-[3]" />
+          <ChevronLeft className="w-8 h-8 stroke-[4] [filter:drop-shadow(0_2px_2px_rgba(0,0,0,0.85))]" />
         </button>
         <button
           disabled={state.activeRoomIndex >= ROOMS.length - 1}
@@ -432,10 +434,10 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
             sfx.click();
             onSelectRoom(Math.min(ROOMS.length - 1, state.activeRoomIndex + 1));
           }}
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-14 bg-[#241338]/70 backdrop-blur-sm opacity-90 hover:opacity-100 border-[2.5px] border-[#E8A91C] shadow-[0_4px_0_#09040F,0_0_0_1px_#09040F,inset_0_0_0_1px_rgba(255,211,77,0.45)] flex items-center justify-center text-[#FFD23F] disabled:opacity-30 cursor-pointer hover:brightness-120 btn-3d z-10"
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-14 flex items-center justify-center text-[#FFD23F] disabled:opacity-30 cursor-pointer hover:brightness-125 z-10"
           aria-label={t(lang, 'nextRoom')}
         >
-          <ChevronRight className="w-6 h-6 stroke-[3]" />
+          <ChevronRight className="w-8 h-8 stroke-[4] [filter:drop-shadow(0_2px_2px_rgba(0,0,0,0.85))]" />
         </button>
 
         {/* SELL COMPANY: sits in the empty slot after the last room */}

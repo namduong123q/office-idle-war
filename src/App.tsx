@@ -33,12 +33,9 @@ import {
   BATTLE_PASS_WEEKLY_POINTS,
   BATTLE_PASS_WEEKLY_TARGET,
   BOOSTS,
-  DAILY_DEAL_SLOT2,
-  DAILY_DEAL_SLOT3,
   DAILY_GEM_MISSIONS,
   GEM_PACKS,
   LOGIN_REWARDS,
-  SPECIAL_OFFERS,
   RELIC_BY_ID,
   SHARD_SHOP_PER_BUY,
   SHARD_SHOP_PRICES,
@@ -1090,8 +1087,8 @@ export default function App() {
     else setModalStack((s) => (s[s.length - 1] === m ? s : [...s, m]));
   };
   // Streamlined shop entry (Bố 07/12/2026): HUD cash/gems/avatar and the
-  // stage-edge cells open the shop pre-focused on one section instead of
-  // burying everything behind the cart icon.
+  // lone stage-edge cell (Battle Pass) open the shop pre-focused on one
+  // section instead of burying everything behind the cart icon.
   const [shopFocus, setShopFocus] = useState<{
     tab: ShopTab;
     packSubTab?: 'standard' | 'event' | 'shards';
@@ -3550,27 +3547,6 @@ if (breachedCompany || winWave) {
     (state.keys.super ?? 0);
   const activeRoom = state.rooms[state.activeRoomIndex];
 
-  // Stage-edge shop cells (Bố 07/12/2026): the shop's remaining sections
-  // surface as small cells pinned to the stage edges; each opens the shop
-  // pre-focused on that exact section. Data mirrors ShopModal's own math.
-  const edgeDayOfYear = Math.floor(
-    (Date.now() - new Date(new Date().getFullYear(), 0, 0).getTime()) / (24 * 3600 * 1000)
-  );
-  const edgeDealSlot2 = DAILY_DEAL_SLOT2[edgeDayOfYear % DAILY_DEAL_SLOT2.length];
-  const edgeDealSlot3 = DAILY_DEAL_SLOT3[edgeDayOfYear % DAILY_DEAL_SLOT3.length];
-  const edgeDailyDeals: { id: string; label: string; gems: number }[] = [
-    { id: 'deal_standard', label: t(lang, 'standardPackTitle'), gems: 70 },
-    { id: edgeDealSlot2.id, label: lang === 'vi' ? edgeDealSlot2.labelVi : edgeDealSlot2.label, gems: edgeDealSlot2.gems },
-    { id: edgeDealSlot3.id, label: lang === 'vi' ? edgeDealSlot3.labelVi : edgeDealSlot3.label, gems: edgeDealSlot3.gems },
-  ];
-  const edgeFreeDailyAvailable = state.freeDailyLastDay !== localDayKey(Date.now());
-  const edgeStarterVisible =
-    !state.starterPackBought &&
-    state.starterOfferExpiresAt > Date.now();
-  const edgeStarterOffer = SPECIAL_OFFERS.find((o) => o.kind === 'starter');
-  const edgeMonthlyOffer = SPECIAL_OFFERS.find((o) => o.kind === 'monthly');
-  const edgeHasMonthly = state.monthlyCardExpiresAt > Date.now();
-
   return (
     <div className="relative w-screen h-[100dvh] flex flex-col overflow-hidden bg-[#0F081A] pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
       {/* ENTRY FLOW (LANGUAGE -> SPLASH -> TITLE -> AUTH -> INTRO) */}
@@ -3827,100 +3803,23 @@ if (breachedCompany || winWave) {
         </div>
       )}
 
-      {/* STAGE-EDGE SHOP CELLS (Bố 07/12/2026): the shop's remaining
-          sections pinned as small cells on the stage's left/right edges —
-          just inside the camera arrows so the arrows stay clickable, over
-          the rooms' outer edge only, never the middle. Each cell opens the
-          shop pre-focused on its own section. */}
+      {/* STAGE-EDGE CELL (Bố 07/12/2026, chỉnh lần 2): ONLY the Battle
+          Pass (Thẻ Mùa) cell stays on the stage edge — right side, as
+          before. Every other edge cell (Free Daily, packs, shard shop,
+          daily deals, starter, monthly card) moved into the avatar panel
+          inside ShopModal. */}
       {enteredGame && (
-        <>
-          <div className="absolute left-12 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1 pointer-events-none">
-            {edgeFreeDailyAvailable && (
-              <button
-                onClick={() => openShopAt('packs', { packSubTab: 'standard' })}
-                className="edge-cell pointer-events-auto w-[74px] px-1 py-1 bg-[#14532D]/90 backdrop-blur-sm border-2 border-[#34D399] shadow-[0_2px_0_#09040F] flex flex-col items-center gap-0.5 cursor-pointer hover:brightness-125"
-                title={t(lang, 'freeDailyTitle')}
-              >
-                <GameIcon name="ticket" className="w-5 h-5" />
-                <span className="text-[9px] font-display font-bold leading-[1.05] text-center text-[#BBF7D0]">{t(lang, 'freeDailyTitle')}</span>
-                <span className="text-[10px] font-display font-extrabold leading-none text-[#34D399]">{t(lang, 'claimFree')}</span>
-              </button>
-            )}
-            {([
-              { icon: 'ticket' as GameIconName, label: t(lang, 'standardPackTitle'), gems: STANDARD_PACK_GEMS, sub: 'standard' as const },
-              { icon: 'star' as GameIconName, label: t(lang, 'premiumPackTitle'), gems: PREMIUM_PACK_GEMS, sub: 'standard' as const },
-              { icon: 'globe' as GameIconName, label: t(lang, 'countryPackTitle'), gems: COUNTRY_PACK_GEMS, sub: 'standard' as const },
-              { icon: 'megaphone' as GameIconName, label: t(lang, 'eventPackTitle'), gems: EVENT_PACK_GEMS, sub: 'event' as const },
-              { icon: 'shard' as GameIconName, label: t(lang, 'shardShopTitle'), gems: null, sub: 'shards' as const },
-            ]).map((c) => (
-              <button
-                key={c.label}
-                onClick={() => openShopAt('packs', { packSubTab: c.sub })}
-                className="edge-cell pointer-events-auto w-[74px] px-1 py-1 bg-[#1B1030]/88 backdrop-blur-sm border-2 border-[#E8A91C]/70 shadow-[0_2px_0_#09040F] flex flex-col items-center gap-0.5 cursor-pointer hover:brightness-125"
-                title={c.label}
-              >
-                <GameIcon name={c.icon} className="w-5 h-5" />
-                <span className="text-[9px] font-display font-bold leading-[1.05] text-center text-[#E9D5FF] line-clamp-2">{c.label}</span>
-                {c.gems !== null && (
-                  <span className="inline-flex items-center gap-0.5 text-[10px] font-display font-extrabold leading-none text-[#FF8EC4] tabular-nums">
-                    <GameIcon name="gem" className="w-3 h-3" />
-                    {c.gems.toLocaleString()}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-
-          <div className="absolute right-12 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1 pointer-events-none">
-            {edgeDailyDeals.map((d) => (
-              <button
-                key={d.id}
-                onClick={() => openShopAt('deals')}
-                disabled={state.dailyDealsPurchased.includes(d.id)}
-                className="edge-cell pointer-events-auto w-[74px] px-1 py-1 bg-[#1B1030]/88 backdrop-blur-sm border-2 border-[#38BDF8]/70 shadow-[0_2px_0_#09040F] flex flex-col items-center gap-0.5 cursor-pointer hover:brightness-125 disabled:opacity-45 disabled:cursor-default"
-                title={d.label}
-              >
-                <GameIcon name="ticket" className="w-5 h-5" />
-                <span className="text-[9px] font-display font-bold leading-[1.05] text-center text-[#E9D5FF] line-clamp-2">{d.label}</span>
-                <span className="inline-flex items-center gap-0.5 text-[10px] font-display font-extrabold leading-none text-[#FF8EC4] tabular-nums">
-                  <GameIcon name="gem" className="w-3 h-3" />
-                  {d.gems.toLocaleString()}
-                </span>
-              </button>
-            ))}
-            {edgeStarterVisible && edgeStarterOffer && (
-              <button
-                onClick={() => openShopAt('offers')}
-                className="edge-cell pointer-events-auto w-[74px] px-1 py-1 bg-[#3A2A05]/90 backdrop-blur-sm border-2 border-[#FFD23F] shadow-[0_2px_0_#09040F] flex flex-col items-center gap-0.5 cursor-pointer hover:brightness-125"
-                title={edgeStarterOffer.title}
-              >
-                <GameIcon name="star" className="w-5 h-5" />
-                <span className="text-[9px] font-display font-bold leading-[1.05] text-center text-[#FEF08A] line-clamp-2">{edgeStarterOffer.title}</span>
-                <span className="text-[10px] font-display font-extrabold leading-none text-[#FFD23F]">${edgeStarterOffer.priceUsd.toFixed(2)}</span>
-              </button>
-            )}
-            {edgeMonthlyOffer && (
-              <button
-                onClick={() => openShopAt('offers')}
-                className="edge-cell pointer-events-auto w-[74px] px-1 py-1 bg-[#1B1030]/88 backdrop-blur-sm border-2 border-[#C084FC]/70 shadow-[0_2px_0_#09040F] flex flex-col items-center gap-0.5 cursor-pointer hover:brightness-125"
-                title={edgeMonthlyOffer.title}
-              >
-                <GameIcon name="crown" className="w-5 h-5" />
-                <span className="text-[9px] font-display font-bold leading-[1.05] text-center text-[#E9D5FF] line-clamp-2">{edgeMonthlyOffer.title}</span>
-                <span className="text-[10px] font-display font-extrabold leading-none text-[#C084FC]">{edgeHasMonthly ? 'ON' : `$${edgeMonthlyOffer.priceUsd.toFixed(2)}`}</span>
-              </button>
-            )}
-            <button
-              onClick={() => openShopAt('pass')}
-              className="edge-cell pointer-events-auto w-[74px] px-1 py-1 bg-[#1B1030]/88 backdrop-blur-sm border-2 border-[#F97316]/70 shadow-[0_2px_0_#09040F] flex flex-col items-center gap-0.5 cursor-pointer hover:brightness-125"
-              title={t(lang, 'tabPass')}
-            >
-              <GameIcon name="trophy" className="w-5 h-5" />
-              <span className="text-[9px] font-display font-bold leading-[1.05] text-center text-[#E9D5FF] line-clamp-2">{t(lang, 'tabPass')}</span>
-              <span className="text-[10px] font-display font-extrabold leading-none text-[#FDBA74] tabular-nums">{state.battlePass.points} pt</span>
-            </button>
-          </div>
-        </>
+        <div className="absolute right-12 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1 pointer-events-none">
+          <button
+            onClick={() => openShopAt('pass')}
+            className="edge-cell pointer-events-auto w-[74px] px-1 py-1 bg-[#1B1030]/88 backdrop-blur-sm border-2 border-[#F97316]/70 shadow-[0_2px_0_#09040F] flex flex-col items-center gap-0.5 cursor-pointer hover:brightness-125"
+            title={t(lang, 'tabPass')}
+          >
+            <GameIcon name="trophy" className="w-5 h-5" />
+            <span className="text-[9px] font-display font-bold leading-[1.05] text-center text-[#E9D5FF] line-clamp-2">{t(lang, 'tabPass')}</span>
+            <span className="text-[10px] font-display font-extrabold leading-none text-[#FDBA74] tabular-nums">{state.battlePass.points} pt</span>
+          </button>
+        </div>
       )}
       </div>
 
