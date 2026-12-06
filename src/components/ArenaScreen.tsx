@@ -23,6 +23,8 @@ import { RankBadge, RankIcon } from './RankBadge';
 import { VipAvatar } from './VipFrames';
 import { RichText } from './RichText';
 import { ArenaChat, ArenaChatMessage } from './ArenaChat';
+import { OfficePixelPanel } from '../ui/components/OfficePixelUI';
+import { ArenaRankShowcase, ArenaRankTier } from '../ui/components/ArenaRankBadges';
 import { ArenaTeamBuilder, mainsOf, normalizePreset } from './ArenaTeamBuilder';
 import { ArenaBattleCanvas, ArenaBattleHandle } from '../canvas/ArenaBattleCanvas';
 import { Arena3D, preloadMannequin } from '../canvas/arena3d/Arena3D';
@@ -788,6 +790,19 @@ export const ArenaScreen: React.FC<Props> = ({
                 <Search className="w-3.5 h-3.5 inline" /> {t(lang, 'findMatch')}
               </TactileButton>
             </div>
+          </div>
+
+          {/* Trial (Gemini handover): pixel rank showcase — current tier mapped from the real rank material */}
+          <div className="pt-4">
+            <OfficePixelPanel title="RANK BADGES">
+              <ArenaRankShowcase
+                currentTier={
+                  (rank.material === 'royal' || rank.material === 'legendary'
+                    ? 'LEGEND'
+                    : rank.material.toUpperCase()) as ArenaRankTier
+                }
+              />
+            </OfficePixelPanel>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
