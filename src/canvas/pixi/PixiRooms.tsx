@@ -48,6 +48,7 @@ export interface PixiRoomsProps {
   enemySimsRef: React.MutableRefObject<LiveEnemySim[]>;
   trapSimsRef: React.MutableRefObject<Record<string, TrapSim>>;
   floatsRef: React.MutableRefObject<RoomFloatText[]>;
+  roomRatesRef?: React.MutableRefObject<number[]>;
   ringsRef: React.MutableRefObject<RoomFxRing[]>;
   projectilesRef: React.MutableRefObject<StageProjectile[]>;
   cameraXRef: React.MutableRefObject<number>;
@@ -65,6 +66,45 @@ const INK = 0x09040f;
 function cssHex(css: string): number {
   const n = parseInt(css.replace('#', ''), 16);
   return Number.isNaN(n) ? 0xffffff : n;
+}
+
+/** Clip one 45° money-bar stripe band (6px wide at the bottom edge) to the
+ *  bar rect via Sutherland–Hodgman against the two vertical edges.
+ *  Returns flat [x0, y0, x1, y1, ...] points, or null when fully outside. */
+function stripePoly(
+  bx: number,
+  by: number,
+  bw: number,
+  bh: number,
+  startX: number
+): number[] | null {
+  let pts: [number, number][] = [
+    [bx + startX, by + bh],
+    [bx + startX + 6, by + bh],
+    [bx + startX + 6 + bh, by],
+    [bx + startX + bh, by],
+  ];
+  const clip = (poly: [number, number][], keepLE: boolean, edge: number): [number, number][] => {
+    const out: [number, number][] = [];
+    for (let i = 0; i < poly.length; i++) {
+      const cur = poly[i];
+      const prev = poly[(i + poly.length - 1) % poly.length];
+      const curIn = keepLE ? cur[0] <= edge : cur[0] >= edge;
+      const prevIn = keepLE ? prev[0] <= edge : prev[0] >= edge;
+      if (curIn !== prevIn) {
+        const t = (edge - prev[0]) / (cur[0] - prev[0]);
+        out.push([edge, prev[1] + (cur[1] - prev[1]) * t]);
+      }
+      if (curIn) out.push(cur);
+    }
+    return out;
+  };
+  pts = clip(pts, false, bx);
+  pts = clip(pts, true, bx + bw);
+  if (pts.length < 3) return null;
+  const flat: number[] = [];
+  for (const [px, py] of pts) flat.push(px, py);
+  return flat;
 }
 
 interface RoomSlot {
@@ -250,6 +290,60 @@ class PixiRoomsScene {
     }
   }
 
+  /**
+   * Per-room MONEY BAR (converted from the reference EXP bar): gold metal
+   * frame, 7 segment ticks, gold fill. The fill fraction is the room's
+   * moneyBarAccrued / fixed cap (def.basePayout) — the exact field the
+   * App loop pays out on, so bar and payout float never drift apart.
+   * Fill advances in steps because the sim state ticks at 150ms
+   * (~6.7 steps/s, inside the locked 4–7fps pixel-motion band).
+   * Saturation (rate > cap $/s, i.e. a full bar would complete in <1s):
+   * the bar stays solid gold and diagonal stripes flow left→right,
+   * stepped at 5fps, faster as the room's cycles/sec grows.
+   * Drawn on the shared fxG — no per-frame allocations of display objects.
+   */
+  private drawMoneyBar(
+    rx: number,
+    cap: number,
+    accrued: number,
+    rate: number,
+    time: number
+  ): void {
+    if (cap <= 0 || rate <= 0) return;
+    const g = this.fxG;
+    const bw = 300; // ~65% of the 460-wide room
+    const bh = 11;
+    const bx = rx + Math.round((ROOM_W - bw) / 2);
+    const by = 296; // bottom edge of the room, just below the front floor lane
+    const cyclesPerSec = rate / cap;
+    const saturated = cyclesPerSec > 1;
+    const frac = saturated ? 1 : Math.max(0, Math.min(1, accrued / cap));
+    // Gold metal frame + dark track (reference bar style).
+    g.rect(bx - 2, by - 2, bw + 4, bh + 4).fill(0xe8a91c);
+    g.rect(bx - 1, by - 1, bw + 2, bh + 2).fill(INK);
+    g.rect(bx, by, bw, bh).fill(0x14092b);
+    const fillW = Math.round(bw * frac);
+    if (fillW > 0) {
+      g.rect(bx, by, fillW, bh).fill(0xffd23f);
+      g.rect(bx, by, fillW, 4).fill(0xffe89e);
+    }
+    if (saturated) {
+      const period = 14;
+      const stepIdx = Math.floor(time * 5);
+      const pxPerStep = Math.max(2, Math.min(12, Math.round(cyclesPerSec * 1.5)));
+      const off = (stepIdx * pxPerStep) % period;
+      for (let sx = -bh - 6 + off; sx < bw; sx += period) {
+        const pts = stripePoly(bx, by, bw, bh, sx);
+        if (pts) g.poly(pts).fill({ color: 0xb8862b, alpha: 0.55 });
+      }
+    }
+    // Segment ticks: 7 cells like the reference EXP bar.
+    for (let s = 1; s < 7; s++) {
+      const tx = bx + Math.round((bw * s) / 7);
+      g.rect(tx, by, 1, bh).fill({ color: INK, alpha: 0.65 });
+    }
+  }
+
   update(dt: number, time: number): void {
     if (this.destroyed) return;
     const p = this.props;
@@ -331,6 +425,7 @@ class PixiRoomsScene {
       art.updateScenicDynamic(time, alertActive);
       art.drawDynamic(this.dynG, rx, time, !!trap && trap.triggerFlashUntil > time, i === state.activeRoomIndex);
       this.syncRoomLights(i, rx, art.lampPoints, time);
+      this.drawMoneyBar(rx, def.basePayout, st.moneyBarAccrued ?? 0, p.roomRatesRef?.current[i] ?? 0, time);
       const lampsWorld = art.lampPoints.map((pt) => ({ x: rx + pt.x, y: 120 }));
 
       hitboxes.push({

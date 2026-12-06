@@ -177,6 +177,7 @@ export interface RoomState {
   cycleProgressSec: number; // 0 .. effectiveCycleSec
   trapLevel: number;
   storedCash: number; // accumulated room cash box (uncapped, stacks past threshold)
+  moneyBarAccrued?: number; // $ accrued toward the room's FIXED payout cap (def.basePayout); drives the Pixi money bar + payout floats
   vaultMult: number; // multiplier on room threshold (starts 1 -> x2, x5, x50, x100)
 }
 

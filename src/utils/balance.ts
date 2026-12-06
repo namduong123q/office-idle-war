@@ -719,6 +719,7 @@ export function createDefaultRooms(): RoomState[] {
     cycleProgressSec: 0,
     trapLevel: 1,
     storedCash: 0,
+    moneyBarAccrued: 0,
     vaultMult: 1,
   }));
 }

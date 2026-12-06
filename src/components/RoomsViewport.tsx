@@ -47,6 +47,7 @@ interface RoomsViewportProps {
   projectilesRef: React.MutableRefObject<StageProjectile[]>;
 
   floatsRef: React.MutableRefObject<RoomFloatText[]>;
+  roomRatesRef: React.MutableRefObject<number[]>;
   ringsRef: React.MutableRefObject<RoomFxRing[]>;
   onSelectRoom: (index: number) => void;
   onCollectRoomCash: (roomId: RoomId) => void;
@@ -73,6 +74,7 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
   enemySimsRef,
   trapSimsRef,
   floatsRef,
+  roomRatesRef,
   ringsRef,
   projectilesRef,
   
@@ -343,6 +345,7 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
             enemySimsRef={enemySimsRef}
             trapSimsRef={trapSimsRef}
             floatsRef={floatsRef}
+            roomRatesRef={roomRatesRef}
             ringsRef={ringsRef}
             projectilesRef={projectilesRef}
             cameraXRef={cameraXRef}

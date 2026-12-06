@@ -1120,6 +1120,7 @@ export default function App() {
   const projectilesRef = useRef<StageProjectile[]>([]);
   const trapSimsRef = useRef<Record<string, TrapSim>>({});
   const floatsRef = useRef<RoomFloatText[]>([]);
+  const roomRatesRef = useRef<number[]>([]);
   const ringsRef = useRef<RoomFxRing[]>([]);
   const activeAuditWaveRef = useRef<{
     active: boolean;
@@ -1518,7 +1519,10 @@ export default function App() {
       // 2. Per-room production cycles + boss $1/s×CTF baseline → uncapped stored cash.
       const passiveMult = computePassiveIncomeMult(cur);
       const nextRooms = cur.rooms.map((r, rIdx) => {
-        if (!r.unlocked) return r;
+        if (!r.unlocked) {
+          roomRatesRef.current[rIdx] = 0;
+          return r;
+        }
         const def = ROOM_BY_ID[r.id];
         const staff = getAssignedStaffForRoom(r.id, cur.ownedHeroes);
         const speedBoost = cur.motivationSpeedUntil > now;
@@ -1526,22 +1530,40 @@ export default function App() {
         const pay = roomCyclePayout(def, r, staff, cur, passiveMult);
         const inheritedSpeed = def.id === 'gate' ? 0 : cur.branches[cur.activeCountry]?.inheritedSpeedPerRoom ?? 0;
         const roomRatePerSec = pay / cyc + (def.id === 'security' ? bossIncomePerSec(cur.activeCountry) : 0) + inheritedSpeed;
+        roomRatesRef.current[rIdx] = roomRatePerSec;
         let prog = r.cycleProgressSec + incomeDt;
-        if (prog >= cyc) {
-          prog = prog % cyc;
-          if (pay > 0) {
+        if (prog >= cyc) prog = prog % cyc;
+        // Money bar: accrue this room's $/s toward its FIXED payout cap
+        // (def.basePayout — never changes with upgrades; upgrades only
+        // raise the rate, so the bar fills faster). Bar period = cap /
+        // rate. Each full bar pays out exactly the cap as a float (in
+        // saturation, several bars can complete per tick and batch into
+        // one float). Cash itself still accrues continuously into
+        // storedCash at the same rate — total $/s is unchanged; only
+        // the payout rhythm + the Pixi bar display changed, and both
+        // read this same moneyBarAccrued field so they never drift.
+        const cap = def.basePayout;
+        let barAccrued = r.moneyBarAccrued ?? 0;
+        if (cap > 0 && roomRatePerSec > 0) {
+          barAccrued += roomRatePerSec * incomeDt;
+          const bars = Math.floor(barAccrued / cap);
+          if (bars >= 1) {
+            barAccrued -= bars * cap;
             floatsRef.current.push({
               worldX: rIdx * ROOM_STRIDE + ROOM_W * 0.55,
               y: 120,
-              text: `+${formatMoney(pay)}`,
+              text: `+${formatMoney(bars * cap)}`,
               color: '#FFD23F',
               age: 0,
             });
           }
+        } else {
+          barAccrued = 0;
         }
         return {
           ...r,
           cycleProgressSec: prog,
+          moneyBarAccrued: barAccrued,
           storedCash: (r.storedCash ?? 0) + roomRatePerSec * incomeDt,
         };
       });
@@ -3822,6 +3844,7 @@ if (breachedCompany || winWave) {
         enemySimsRef={enemySimsRef}
         trapSimsRef={trapSimsRef}
         floatsRef={floatsRef}
+        roomRatesRef={roomRatesRef}
         ringsRef={ringsRef}
         projectilesRef={projectilesRef}
 
