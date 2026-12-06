@@ -193,6 +193,16 @@ import { ArenaResultInput, ArenaResultOutput } from './components/ArenaScreen';
 import { arenaCupDelta } from './data/arena';
 import { ArenaTeamPreset } from './types/game';
 import { ShopModal, type ShopTab } from './components/ShopModal';
+import {
+  BattlePassModal,
+  CashExchangeModal,
+  DealsPanelModal,
+  GemsPanelModal,
+  OffersPanelModal,
+  PacksPanelModal,
+  VipPanelModal,
+  type VipQuickLink,
+} from './components/ShopPanels';
 import { VipAvatar } from './components/VipFrames';
 import { AlmanacModal } from './components/AlmanacModal';
 import { SettingsModal } from './components/SettingsModal';
@@ -1086,9 +1096,7 @@ export default function App() {
     if (m === null) setModalStack((s) => s.slice(0, -1));
     else setModalStack((s) => (s[s.length - 1] === m ? s : [...s, m]));
   };
-  // Streamlined shop entry (Bố 07/12/2026): HUD cash/gems/avatar and the
-  // lone stage-edge cell (Battle Pass) open the shop pre-focused on one
-  // section instead of burying everything behind the cart icon.
+  // The full shop (cart button) still opens pre-focused on one tab.
   const [shopFocus, setShopFocus] = useState<{
     tab: ShopTab;
     packSubTab?: 'standard' | 'event' | 'shards';
@@ -1107,6 +1115,21 @@ export default function App() {
       nonce: f.nonce + 1,
     }));
     setActiveModal('shop');
+  };
+  // Standalone shortcut panels (Bố 07/12/2026, mở rộng): every shortcut —
+  // HUD cash / gems / avatar, the stage-edge Battle Pass cell and the VIP
+  // panel's quick links — opens its OWN panel with only that section's
+  // content, never the whole shop.
+  type ShopPanelKind = 'cash' | 'gems' | 'vip' | 'pass' | 'deals' | 'offers' | 'packs' | 'shards';
+  const [shopPanel, setShopPanel] = useState<ShopPanelKind | null>(null);
+  const openPanel = (p: ShopPanelKind) => {
+    sfx.click();
+    setShopPanel(p);
+  };
+  const handlePanelQuickLink = (target: VipQuickLink) => {
+    if (target === 'freeDaily') setShopPanel('packs');
+    else if (target === 'starter' || target === 'monthly') setShopPanel('offers');
+    else setShopPanel(target);
   };
   const [inspectorTarget, setInspectorTarget] = useState<{
     roomId: RoomId;
@@ -3079,6 +3102,81 @@ if (breachedCompany || winWave) {
     setState((prev) => ({ ...prev, vipFrameId: Math.max(0, Math.min(frameId, prev.vipLevel)) }));
   };
 
+  // Shared by ShopModal and the standalone Deals panel (Bố 07/12/2026).
+  const handleBuyDailyDeal = (dealId: string, gemCost: number, kind: 'standard' | 'premium' | 'country' | 'event' | 'boost24h' | 'cash' | 'shards') => {
+    if (state.gems < gemCost || state.dailyDealsPurchased.includes(dealId)) return;
+    sfx.coin();
+    setState((p) => {
+      let next: GameState = {
+        ...p,
+        gems: p.gems - gemCost,
+        dailyDealsPurchased: [...p.dailyDealsPurchased, dealId],
+      };
+      if (kind === 'standard') next.freePacks = { ...next.freePacks, standard: next.freePacks.standard + 1 };
+      else if (kind === 'premium') next.freePacks = { ...next.freePacks, premium: next.freePacks.premium + 1 };
+      else if (kind === 'country') next.freePacks = { ...next.freePacks, country: next.freePacks.country + 1 };
+      else if (kind === 'event') next.eventFreePacks = next.eventFreePacks + 1;
+      else if (kind === 'boost24h') next.motivationBoostUntil = Math.max(Date.now(), next.motivationBoostUntil) + 24 * 3600 * 1000;
+      else if (kind === 'cash') next.cash += Math.round(getCompanyIncomePerSec(next, computePassiveIncomeMult(next)) * 1800);
+      else if (kind === 'shards') {
+        // Shards for the hero closest to an unlock/upgrade.
+        let best: string | null = null;
+        let bestGap = Infinity;
+        for (const h of HEROES) {
+          if (h.country !== next.activeCountry) continue;
+          const owned = next.ownedHeroes[h.id];
+          const have = next.heroShards[h.id] ?? 0;
+          const need = owned ? heroLevelUpShards(owned.level, h.rarity) : heroUnlockShardsNeeded(h.rarity);
+          const gap = need - have;
+          if (gap > 0 && gap < bestGap) {
+            bestGap = gap;
+            best = h.id;
+          }
+        }
+        if (best) next.heroShards = { ...next.heroShards, [best]: (next.heroShards[best] ?? 0) + 5 };
+      }
+      return next;
+    });
+  };
+
+  // Shared by ShopModal and the standalone Battle Pass panel.
+  const handleClaimBattlePassTier = (level: number, track: 'free' | 'premium') => {
+    const tierDef = BATTLE_PASS_TIERS.find((x) => x.level === level);
+    if (!tierDef) return;
+    sfx.coin();
+    setState((p) => {
+      const next = { ...p };
+      if (track === 'free') {
+        next.battlePass = {
+          ...p.battlePass,
+          claimedFreeLevels: [...p.battlePass.claimedFreeLevels, level],
+        };
+        next.gems += tierDef.freeGems ?? 0;
+        next.cash += (tierDef.freeCash ?? 0) * (COUNTRY_BY_ID[p.activeCountry]?.costMultiplier ?? 1);
+        if (tierDef.freeKey) next.keys = { ...p.keys, [tierDef.freeKey]: p.keys[tierDef.freeKey] + 1 };
+        if (tierDef.freePack === 'standard') next.freePacks = { ...p.freePacks, standard: p.freePacks.standard + 1 };
+      } else {
+        next.battlePass = {
+          ...p.battlePass,
+          claimedPremiumLevels: [...p.battlePass.claimedPremiumLevels, level],
+        };
+        next.gems += tierDef.premiumGems ?? 0;
+        if (tierDef.premiumKey) next.keys = { ...p.keys, [tierDef.premiumKey]: p.keys[tierDef.premiumKey] + 1 };
+        if (tierDef.premiumPack === 'premium') next.freePacks = { ...p.freePacks, premium: p.freePacks.premium + 1 };
+        if (tierDef.premiumPack === 'event2') next.eventFreePacks = p.eventFreePacks + 2;
+        // Shards only — Heroic characters come solely from Event Packs.
+        if (tierDef.premiumShards) {
+          next.heroShards = {
+            ...(p.heroShards ?? {}),
+            [tierDef.premiumShards.heroId]:
+              ((p.heroShards ?? {})[tierDef.premiumShards.heroId] ?? 0) + tierDef.premiumShards.shards,
+          };
+        }
+      }
+      return next;
+    });
+  };
+
   const handleLaunchStage = (stage: StageDef) => {
     setActiveModal(null);
     // Snapshot seen enemies BEFORE this stage teaches them, so the battle
@@ -3579,7 +3677,7 @@ if (breachedCompany || winWave) {
         {/* Top-Left: Clickable Avatar with Lv badge (Opens Settings) + Simple Cash & Ruby */}
         <div className="hud-left flex flex-nowrap items-center gap-2 min-w-0">
           <button
-            onClick={() => openShopAt('packs', { vip: true })}
+            onClick={() => openPanel('vip')}
             className="hud-avatar-btn flex items-center px-2.5 py-1 bg-[#12081F] border-[2px] border-[#09040F] rounded-[10px] shadow-[0_2px_0_#09040F] cursor-pointer hover:brightness-120 transition shrink-0 overflow-visible"
             title={t(lang, 'vipFrameTitle')}
             aria-label={t(lang, 'vipFrameTitle')}
@@ -3592,10 +3690,10 @@ if (breachedCompany || winWave) {
             </span>
           </button>
 
-          {/* Cash display: tap opens the shop's gem→cash exchange (gems tab) */}
+          {/* Cash display: tap opens the standalone Cash Exchange panel */}
           <div className="relative shrink-0">
             <button
-              onClick={() => openShopAt('gems')}
+              onClick={() => openPanel('cash')}
               className="hud-cash flex items-center gap-2 font-display font-extrabold text-[28px] sm:text-[32px] text-[#FFD23F] text-stroke-dark tabular-nums cursor-pointer"
               title={t(lang, 'cashExchangeTitle')}
               aria-label={t(lang, 'cashExchangeTitle')}
@@ -3622,9 +3720,9 @@ if (breachedCompany || winWave) {
             </TactileButton>
           )}
 
-          {/* Gems display: tap opens the shop's gem packs (gems tab) */}
+          {/* Gems display: tap opens the standalone Gems panel */}
           <button
-            onClick={() => openShopAt('gems')}
+            onClick={() => openPanel('gems')}
             className="hud-gems flex shrink-0 items-center gap-1.5 font-display font-extrabold text-[24px] sm:text-[28px] text-[#7DD3FC] text-stroke-sm tabular-nums cursor-pointer hover:brightness-125 transition"
             title={t(lang, 'tabGems')}
             aria-label={t(lang, 'tabGems')}
@@ -3811,7 +3909,7 @@ if (breachedCompany || winWave) {
       {enteredGame && (
         <div className="absolute right-12 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1 pointer-events-none">
           <button
-            onClick={() => openShopAt('pass')}
+            onClick={() => openPanel('pass')}
             className="edge-cell pointer-events-auto w-[74px] px-1 py-1 bg-[#1B1030]/88 backdrop-blur-sm border-2 border-[#F97316]/70 shadow-[0_2px_0_#09040F] flex flex-col items-center gap-0.5 cursor-pointer hover:brightness-125"
             title={t(lang, 'tabPass')}
           >
@@ -4018,79 +4116,59 @@ if (breachedCompany || winWave) {
           onBuyBoost={handleBuyBoost}
           onExchangeCash={handleExchangeCash}
           onBuyShards={handleBuyShards}
-          onBuyDailyDeal={(dealId, gemCost, kind) => {
-            if (state.gems < gemCost || state.dailyDealsPurchased.includes(dealId)) return;
-            sfx.coin();
-            setState((p) => {
-              let next: GameState = {
-                ...p,
-                gems: p.gems - gemCost,
-                dailyDealsPurchased: [...p.dailyDealsPurchased, dealId],
-              };
-              if (kind === 'standard') next.freePacks = { ...next.freePacks, standard: next.freePacks.standard + 1 };
-              else if (kind === 'premium') next.freePacks = { ...next.freePacks, premium: next.freePacks.premium + 1 };
-              else if (kind === 'country') next.freePacks = { ...next.freePacks, country: next.freePacks.country + 1 };
-              else if (kind === 'event') next.eventFreePacks = next.eventFreePacks + 1;
-              else if (kind === 'boost24h') next.motivationBoostUntil = Math.max(Date.now(), next.motivationBoostUntil) + 24 * 3600 * 1000;
-              else if (kind === 'cash') next.cash += Math.round(getCompanyIncomePerSec(next, computePassiveIncomeMult(next)) * 1800);
-              else if (kind === 'shards') {
-                // Shards for the hero closest to an unlock/upgrade.
-                let best: string | null = null;
-                let bestGap = Infinity;
-                for (const h of HEROES) {
-                  if (h.country !== next.activeCountry) continue;
-                  const owned = next.ownedHeroes[h.id];
-                  const have = next.heroShards[h.id] ?? 0;
-                  const need = owned ? heroLevelUpShards(owned.level, h.rarity) : heroUnlockShardsNeeded(h.rarity);
-                  const gap = need - have;
-                  if (gap > 0 && gap < bestGap) {
-                    bestGap = gap;
-                    best = h.id;
-                  }
-                }
-                if (best) next.heroShards = { ...next.heroShards, [best]: (next.heroShards[best] ?? 0) + 5 };
-              }
-              return next;
-            });
-          }}
-          onClaimBattlePassTier={(level, track) => {
-            const tierDef = BATTLE_PASS_TIERS.find((x) => x.level === level);
-            if (!tierDef) return;
-            sfx.coin();
-            setState((p) => {
-              const next = { ...p };
-              if (track === 'free') {
-                next.battlePass = {
-                  ...p.battlePass,
-                  claimedFreeLevels: [...p.battlePass.claimedFreeLevels, level],
-                };
-                next.gems += tierDef.freeGems ?? 0;
-                next.cash += (tierDef.freeCash ?? 0) * (COUNTRY_BY_ID[p.activeCountry]?.costMultiplier ?? 1);
-                if (tierDef.freeKey) next.keys = { ...p.keys, [tierDef.freeKey]: p.keys[tierDef.freeKey] + 1 };
-                if (tierDef.freePack === 'standard') next.freePacks = { ...p.freePacks, standard: p.freePacks.standard + 1 };
-              } else {
-                next.battlePass = {
-                  ...p.battlePass,
-                  claimedPremiumLevels: [...p.battlePass.claimedPremiumLevels, level],
-                };
-                next.gems += tierDef.premiumGems ?? 0;
-                if (tierDef.premiumKey) next.keys = { ...p.keys, [tierDef.premiumKey]: p.keys[tierDef.premiumKey] + 1 };
-                if (tierDef.premiumPack === 'premium') next.freePacks = { ...p.freePacks, premium: p.freePacks.premium + 1 };
-                if (tierDef.premiumPack === 'event2') next.eventFreePacks = p.eventFreePacks + 2;
-                // Shards only — Heroic characters come solely from Event Packs.
-                if (tierDef.premiumShards) {
-                  next.heroShards = {
-                    ...(p.heroShards ?? {}),
-                    [tierDef.premiumShards.heroId]:
-                      ((p.heroShards ?? {})[tierDef.premiumShards.heroId] ?? 0) + tierDef.premiumShards.shards,
-                  };
-                }
-              }
-              return next;
-            });
-          }}
+          onBuyDailyDeal={handleBuyDailyDeal}
+          onClaimBattlePassTier={handleClaimBattlePassTier}
         />
         </div>
+      )}
+
+      {/* STANDALONE SHORTCUT PANELS (Bố 07/12/2026): one panel per
+          shortcut, only that section's content — no shop tab bar. */}
+      {shopPanel === 'cash' && (
+        <CashExchangeModal state={state} onClose={() => setShopPanel(null)} onExchangeCash={handleExchangeCash} />
+      )}
+      {shopPanel === 'gems' && (
+        <GemsPanelModal
+          state={state}
+          onClose={() => setShopPanel(null)}
+          onCompleteBillingPurchase={handleCompleteBilling}
+          onBuyBoost={handleBuyBoost}
+          onOpenPackKind={handleOpenPackKind}
+          onOpenEventPack={handleOpenEventPack}
+        />
+      )}
+      {shopPanel === 'vip' && (
+        <VipPanelModal
+          state={state}
+          onClose={() => setShopPanel(null)}
+          onSelectVipFrame={handleSelectVipFrame}
+          onQuickLink={handlePanelQuickLink}
+        />
+      )}
+      {shopPanel === 'pass' && (
+        <BattlePassModal
+          state={state}
+          onClose={() => setShopPanel(null)}
+          onClaimBattlePassTier={handleClaimBattlePassTier}
+          onCompleteBillingPurchase={handleCompleteBilling}
+        />
+      )}
+      {shopPanel === 'deals' && (
+        <DealsPanelModal state={state} onClose={() => setShopPanel(null)} onBuyDailyDeal={handleBuyDailyDeal} />
+      )}
+      {shopPanel === 'offers' && (
+        <OffersPanelModal state={state} onClose={() => setShopPanel(null)} onCompleteBillingPurchase={handleCompleteBilling} />
+      )}
+      {(shopPanel === 'packs' || shopPanel === 'shards') && (
+        <PacksPanelModal
+          key={shopPanel}
+          state={state}
+          onClose={() => setShopPanel(null)}
+          initialSubTab={shopPanel === 'shards' ? 'shards' : 'standard'}
+          onOpenPackKind={handleOpenPackKind}
+          onOpenEventPack={handleOpenEventPack}
+          onBuyShards={handleBuyShards}
+        />
       )}
 
       {/* COMPANY / PRESTIGE / RELICS / MAIL MODAL */}

@@ -6,6 +6,7 @@ import { assetUrl, heroAvatarPath, heroSpritePath } from '../canvas/artManifest'
 import { getPortraitCrop, hasSpritePose, resolveSpriteSlug } from '../canvas/spriteManifest';
 import { sfx } from '../utils/sound';
 import { GoldDiamond, GoldRivet, PlaqueCorner } from '../ui/components/OfficePixelUI';
+import { SheetButtonFace, useSheetButtonFaces } from '../ui/components/SheetButtons';
 
 /* ============================================================
    Core icon set — CLEAN BOLD LINE standard (Chu, 3 Dec 2026),
@@ -592,9 +593,33 @@ const ICONS: Record<GameIconName, React.ReactNode> = {
   ),
 };
 
-export const GameIcon: React.FC<{ name: GameIconName; className?: string }> = ({ name, className = 'w-6 h-6' }) => (
-  <I className={className}>{ICONS[name]}</I>
-);
+// Currency icons use Bố's pixel sheet art (07/12/2026): SKULL COIN for
+// money ('coin' + 'banknote') and PINK GEM for gems — cut from the UI
+// sheet into transparent PNGs under public/ui/. Every money/gem display
+// in the game renders through GameIcon, so swapping here updates the
+// HUD, shop prices and every panel at once. Display size still comes
+// from the caller's className, exactly as with the SVG icons.
+const CURRENCY_ART: Partial<Record<GameIconName, string>> = {
+  coin: '/ui/icon_coin.png',
+  banknote: '/ui/icon_coin.png',
+  gem: '/ui/icon_gem.png',
+};
+
+export const GameIcon: React.FC<{ name: GameIconName; className?: string }> = ({ name, className = 'w-6 h-6' }) => {
+  const art = CURRENCY_ART[name];
+  if (art) {
+    return (
+      <img
+        src={art}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        className={`${className} shrink-0 object-contain [image-rendering:pixelated]`}
+      />
+    );
+  }
+  return <I className={className}>{ICONS[name]}</I>;
+};
 
 /* Icon + number chip: replaces "label: value" text across the UI.
    The label survives only as tooltip/aria text. */
@@ -777,7 +802,19 @@ export const TactileButton: React.FC<{
     blue: 'bg-[#5E3A8E] border-[#09040F] shadow-[0_3px_0_#09040F,inset_0_2px_0_rgba(255,255,255,0.3),inset_0_-5px_0_rgba(0,0,0,0.25)] text-[#FFE89E] text-stroke-sm',
     gray: 'bg-[linear-gradient(180deg,#565E70_0%,#454E63_100%)] border-[#9AA3B2] shadow-[0_3px_0_#09040F,0_0_0_1px_#09040F,inset_0_2px_0_rgba(255,255,255,0.25),inset_0_-5px_0_rgba(0,0,0,0.25)] text-[#E2E8F0]',
   };
-  const activeStyle = disabled ? styles.gray : styles[variant];
+  // Mặt nút xanh/đỏ = ảnh thật cắt từ sheet UI (SheetButtons, cùng phép
+  // dán như cúp RankTrophy11). Khi ảnh đã tách xong: ảnh phủ trọn nút,
+  // nhãn của game render đè lên trên; CSS gradient chỉ còn là dự phòng
+  // trong lúc chờ tách nền. Trong WoodModal, class .sheet-face-on (xem
+  // index.css) tắt bản CSS dựng lại mặt nút để ảnh thật hiện nguyên vẹn.
+  const faces = useSheetButtonFaces();
+  const sheetVariant = !disabled && (variant === 'green' || variant === 'red') ? variant : null;
+  const sheetFace = sheetVariant && faces ? faces[sheetVariant] : null;
+  const activeStyle = disabled
+    ? styles.gray
+    : sheetFace
+    ? 'border-transparent shadow-[0_3px_0_rgba(9,4,15,0.55)] text-white text-stroke-sm'
+    : styles[variant];
 
   return (
     <button
@@ -789,9 +826,16 @@ export const TactileButton: React.FC<{
       }}
       disabled={disabled}
       data-variant={disabled ? 'gray' : variant}
-      className={`tactile-btn inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[36px] border-[2px] rounded-[9px] font-display font-extrabold text-[14px] leading-tight text-center whitespace-normal break-words max-w-full btn-3d cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed ${activeStyle} ${className}`}
+      className={`tactile-btn inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[36px] border-[2px] rounded-[9px] font-display font-extrabold text-[14px] leading-tight text-center whitespace-normal break-words max-w-full btn-3d cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed ${sheetFace ? 'sheet-face-on relative' : ''} ${activeStyle} ${className}`}
     >
-      {children}
+      {sheetFace ? (
+        <>
+          <SheetButtonFace variant={sheetVariant!} />
+          <span className="relative z-[1] inline-flex items-center justify-center gap-1.5">{children}</span>
+        </>
+      ) : (
+        children
+      )}
     </button>
   );
 };

@@ -495,6 +495,29 @@ button, input, select, textarea { line-height: 1.2; }
   clip-path: polygon(6px 0, calc(100% - 6px) 0, calc(100% - 6px) 1px, calc(100% - 5px) 1px, calc(100% - 5px) 2px, calc(100% - 4px) 2px, calc(100% - 4px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 4px, calc(100% - 2px) 4px, calc(100% - 2px) 5px, calc(100% - 1px) 5px, calc(100% - 1px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 1px) calc(100% - 6px), calc(100% - 1px) calc(100% - 5px), calc(100% - 2px) calc(100% - 5px), calc(100% - 2px) calc(100% - 4px), calc(100% - 3px) calc(100% - 4px), calc(100% - 3px) calc(100% - 3px), calc(100% - 4px) calc(100% - 3px), calc(100% - 4px) calc(100% - 2px), calc(100% - 5px) calc(100% - 2px), calc(100% - 5px) calc(100% - 1px), calc(100% - 6px) calc(100% - 1px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 1px), 5px calc(100% - 1px), 5px calc(100% - 2px), 4px calc(100% - 2px), 4px calc(100% - 3px), 3px calc(100% - 3px), 3px calc(100% - 4px), 2px calc(100% - 4px), 2px calc(100% - 5px), 1px calc(100% - 5px), 1px calc(100% - 6px), 0 calc(100% - 6px), 0 6px, 1px 6px, 1px 5px, 2px 5px, 2px 4px, 3px 4px, 3px 3px, 4px 3px, 4px 2px, 5px 2px, 5px 1px, 6px 1px);
   filter: drop-shadow(2px 0 0 #0A0A0C) drop-shadow(-2px 0 0 #0A0A0C) drop-shadow(0 2px 0 #0A0A0C) drop-shadow(0 -2px 0 #0A0A0C) drop-shadow(0 4px 0 #6E6C79);
 }
+/* Sheet face — mặt nút XANH/ĐỎ bằng ẢNH THẬT cắt từ sheet UI
+   (SheetButtons.tsx, cùng phép dán như cúp RankTrophy11: flood-fill
+   tách nền trong trình duyệt). Khi ảnh đã tách xong, TactileButton gắn
+   class .sheet-face-on: bản CSS dựng lại mặt nút ở trên (gradient +
+   clip-path bậc thang + chồng drop-shadow) phải rút lui — ảnh mang
+   sẵn viền bạc, góc cắt và bóng của chính nó; chỉ giữ sáng/tối khi
+   hover/active làm phản hồi bấm. */
+.wood-modal-panel .tactile-btn.sheet-face-on[data-variant="green"],
+.wood-modal-panel .tactile-btn.sheet-face-on[data-variant="red"] {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  clip-path: none !important;
+  filter: none !important;
+}
+.wood-modal-panel .tactile-btn.sheet-face-on[data-variant="green"]:hover:not(:disabled),
+.wood-modal-panel .tactile-btn.sheet-face-on[data-variant="red"]:hover:not(:disabled) {
+  filter: brightness(1.07) !important;
+}
+.wood-modal-panel .tactile-btn.sheet-face-on[data-variant="green"]:active:not(:disabled),
+.wood-modal-panel .tactile-btn.sheet-face-on[data-variant="red"]:active:not(:disabled) {
+  filter: brightness(0.95) !important;
+}
 /* Menu (blue + gold variants) — sheet MENU plaque */
 .wood-modal-panel .tactile-btn[data-variant="blue"],
 .wood-modal-panel .tactile-btn[data-variant="gold"] {
