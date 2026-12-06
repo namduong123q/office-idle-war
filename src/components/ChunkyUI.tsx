@@ -716,12 +716,23 @@ export const WoodModal: React.FC<{
         className={`wood-modal-panel relative w-full ${maxWidth} max-h-[94dvh] flex flex-col panel-angular overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Clean gold rivets (smooth dots, Chu 3 Dec 2026) */}
-        <span className="pointer-events-none absolute top-1.5 left-1.5 w-2 h-2 rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFE89E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
-        <span className="pointer-events-none absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFE89E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
-        <span className="pointer-events-none absolute bottom-1.5 left-1.5 w-2 h-2 rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFE89E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
-        <span className="pointer-events-none absolute bottom-1.5 right-1.5 w-2 h-2 rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFE89E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
-        <div className="wood-modal-head flex items-center justify-between gap-2 px-3 py-1.5 sm:px-4 sm:py-2 bg-gradient-to-r from-[#3A1E5B] via-[#4C2673] to-[#32194F] border-b-[3px] border-[#E8A91C]">
+        {/* MENU-plaque frame ornaments (reference sheet): gold corner
+            caps wrapping each corner, a rivet on every cap point and
+            smaller rivets running along the top/bottom frame edges.
+            The glowing top-centre gem is .panel-angular::before. */}
+        <span className="pointer-events-none absolute top-[5px] left-[5px] w-[18px] h-[18px] border-t-[3px] border-l-[3px] border-[#FFD34D] rounded-tl-[10px] z-10" />
+        <span className="pointer-events-none absolute top-[5px] right-[5px] w-[18px] h-[18px] border-t-[3px] border-r-[3px] border-[#FFD34D] rounded-tr-[10px] z-10" />
+        <span className="pointer-events-none absolute bottom-[5px] left-[5px] w-[18px] h-[18px] border-b-[3px] border-l-[3px] border-[#FFD34D] rounded-bl-[10px] z-10" />
+        <span className="pointer-events-none absolute bottom-[5px] right-[5px] w-[18px] h-[18px] border-b-[3px] border-r-[3px] border-[#FFD34D] rounded-br-[10px] z-10" />
+        <span className="pointer-events-none absolute top-[3px] left-[3px] w-2.5 h-2.5 rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFF19E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
+        <span className="pointer-events-none absolute top-[3px] right-[3px] w-2.5 h-2.5 rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFF19E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
+        <span className="pointer-events-none absolute bottom-[3px] left-[3px] w-2.5 h-2.5 rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFF19E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
+        <span className="pointer-events-none absolute bottom-[3px] right-[3px] w-2.5 h-2.5 rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFF19E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
+        <span className="pointer-events-none absolute top-[4px] left-1/4 w-[7px] h-[7px] rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFF19E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
+        <span className="pointer-events-none absolute top-[4px] left-3/4 w-[7px] h-[7px] rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFF19E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
+        <span className="pointer-events-none absolute bottom-[4px] left-1/4 w-[7px] h-[7px] rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFF19E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
+        <span className="pointer-events-none absolute bottom-[4px] left-3/4 w-[7px] h-[7px] rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFF19E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
+        <div className="wood-modal-head flex items-center justify-between gap-2 px-3 py-1.5 sm:px-4 sm:py-2 bg-gradient-to-r from-[#38253D] via-[#4D3449] to-[#2E1F33] border-b-[3px] border-[#E8A91C]">
           <h2 className="wood-modal-title font-display font-extrabold text-base sm:text-lg text-[#FFD23F] text-stroke-dark break-words leading-tight min-w-0">
             {title}
           </h2>
@@ -755,7 +766,7 @@ export const TactileButton: React.FC<{
     green: 'bg-[linear-gradient(180deg,#4CAF37_0%,#3F9E2C_55%,#2F7D20_100%)] border-[#C7CEDA] shadow-[0_3px_0_#09040F,0_0_0_1px_#09040F,inset_0_2px_0_rgba(255,255,255,0.5),inset_0_0_0_1px_rgba(255,255,255,0.35),inset_0_-5px_0_rgba(0,0,0,0.25)] text-white text-stroke-sm',
     gold: 'bg-[linear-gradient(180deg,#FFD34D_0%,#F6B93B_55%,#E8A91C_100%)] border-[#FFF0B3] shadow-[0_3px_0_#09040F,0_0_0_1px_#09040F,inset_0_2px_0_rgba(255,255,255,0.55),inset_0_0_0_1px_rgba(255,255,255,0.4),inset_0_-5px_0_rgba(120,60,0,0.28)] text-white text-stroke-sm',
     red: 'bg-[linear-gradient(180deg,#D93A30_0%,#C62F2F_55%,#9E1F1F_100%)] border-[#C7CEDA] shadow-[0_3px_0_#09040F,0_0_0_1px_#09040F,inset_0_2px_0_rgba(255,255,255,0.5),inset_0_0_0_1px_rgba(255,255,255,0.35),inset_0_-5px_0_rgba(0,0,0,0.25)] text-white text-stroke-sm',
-    blue: 'bg-[linear-gradient(180deg,#3B2566_0%,#241640_100%)] border-[#E8A91C] shadow-[0_3px_0_#09040F,0_0_0_1px_#09040F,inset_0_2px_0_rgba(255,211,77,0.35),inset_0_0_0_1.5px_rgba(255,211,77,0.65),inset_0_-5px_0_rgba(0,0,0,0.35)] text-[#FFE89E] text-stroke-sm',
+    blue: 'bg-[#5E3A8E] border-[#09040F] shadow-[0_3px_0_#09040F,inset_0_2px_0_rgba(255,255,255,0.3),inset_0_-5px_0_rgba(0,0,0,0.25)] text-[#FFE89E] text-stroke-sm',
     gray: 'bg-[linear-gradient(180deg,#565E70_0%,#454E63_100%)] border-[#9AA3B2] shadow-[0_3px_0_#09040F,0_0_0_1px_#09040F,inset_0_2px_0_rgba(255,255,255,0.25),inset_0_-5px_0_rgba(0,0,0,0.25)] text-[#E2E8F0]',
   };
   const activeStyle = disabled ? styles.gray : styles[variant];
