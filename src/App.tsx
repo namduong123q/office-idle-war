@@ -3607,7 +3607,7 @@ if (breachedCompany || winWave) {
           >
             <span className="hud-avatar-wrap relative inline-flex shrink-0">
               <VipAvatar avatar={state.account.avatarId} image={state.account.avatarImage} frameLevel={state.vipFrameId} size={46} />
-              <span className="hud-lv-badge absolute -top-1.5 -right-2 px-1.5 py-px rounded-full bg-[#2A1B4A] border-[1.5px] border-[#09040F] font-display font-extrabold text-[13px] leading-tight text-[#E9D5FF] whitespace-nowrap">
+              <span className="hud-lv-badge absolute -bottom-1 -right-1.5 z-10 px-1.5 py-px rounded-full bg-[#2A1B4A] border-[1.5px] border-[#09040F] font-display font-extrabold text-[13px] leading-tight text-[#E9D5FF] whitespace-nowrap">
                 Lv{state.playerLevel}
               </span>
             </span>
