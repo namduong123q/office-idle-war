@@ -1546,13 +1546,18 @@ export default function App() {
           const bars = Math.floor(barAccrued / cap);
           if (bars >= 1) {
             barAccrued -= bars * cap;
-            floatsRef.current.push({
-              worldX: rIdx * ROOM_STRIDE + ROOM_W * 0.55,
-              y: 120,
-              text: `+${formatMoney(bars * cap)}`,
-              color: '#FFD23F',
-              age: 0,
-            });
+            // Payout float only pops in the Accounting room (Bố's order
+            // 06/12/2026). Other rooms still pay into storedCash at the
+            // same rate — they just don't show the float.
+            if (r.id === 'accounting') {
+              floatsRef.current.push({
+                worldX: rIdx * ROOM_STRIDE + ROOM_W * 0.55,
+                y: 120,
+                text: `+${formatMoney(bars * cap)}`,
+                color: '#FFD23F',
+                age: 0,
+              });
+            }
           }
         } else {
           barAccrued = 0;

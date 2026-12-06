@@ -12,21 +12,22 @@ import { aggregatePassives } from '../utils/passives';
 // ---------------------------------------------------------------------------
 
 export interface ArenaRankTeamRule {
-  rankIndex: number; // 1..10
+  rankIndex: number; // 1..11
   maxHeroes: number;
 }
 
 export const ARENA_RANK_TEAM: ArenaRankTeamRule[] = [
   { rankIndex: 1, maxHeroes: 5 },
-  { rankIndex: 2, maxHeroes: 6 },
-  { rankIndex: 3, maxHeroes: 7 },
-  { rankIndex: 4, maxHeroes: 8 },
-  { rankIndex: 5, maxHeroes: 9 },
-  { rankIndex: 6, maxHeroes: 10 },
-  { rankIndex: 7, maxHeroes: 11 },
-  { rankIndex: 8, maxHeroes: 12 },
-  { rankIndex: 9, maxHeroes: 13 },
-  { rankIndex: 10, maxHeroes: 15 },
+  { rankIndex: 2, maxHeroes: 5 },
+  { rankIndex: 3, maxHeroes: 6 },
+  { rankIndex: 4, maxHeroes: 7 },
+  { rankIndex: 5, maxHeroes: 8 },
+  { rankIndex: 6, maxHeroes: 9 },
+  { rankIndex: 7, maxHeroes: 10 },
+  { rankIndex: 8, maxHeroes: 11 },
+  { rankIndex: 9, maxHeroes: 12 },
+  { rankIndex: 10, maxHeroes: 13 },
+  { rankIndex: 11, maxHeroes: 15 },
 ];
 
 export function maxHeroesForRank(rankIndex: number): number {

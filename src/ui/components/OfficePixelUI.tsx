@@ -154,7 +154,7 @@ export const OfficePixelPanel: React.FC<OfficePixelPanelProps> = ({
 
 /* Đinh tán vàng cho bảng tiêu đề: tâm sáng #FFE9A8 → vàng #E8B454 → mép tối #7D4E09,
    viền mực #120A06 + bóng dưới 1px */
-const GoldRivet: React.FC<{ className?: string; size?: number }> = ({
+export const GoldRivet: React.FC<{ className?: string; size?: number }> = ({
   className = '',
   size = 6,
 }) => (
@@ -171,7 +171,7 @@ const GoldRivet: React.FC<{ className?: string; size?: number }> = ({
 );
 
 /* Thoi vàng xoay 45° — motif trang trí của bảng: lõi sáng, mép tối, viền mực */
-const GoldDiamond: React.FC<{ className?: string; size?: number }> = ({
+export const GoldDiamond: React.FC<{ className?: string; size?: number }> = ({
   className = '',
   size = 7,
 }) => (
@@ -188,7 +188,7 @@ const GoldDiamond: React.FC<{ className?: string; size?: number }> = ({
 
 /* Nẹp góc chữ L cho bảng tiêu đề gỗ: khung mực ngoài, lớp vàng tối #A66B24,
    lớp vàng sáng #E8B454, đinh tán ở đúng điểm góc */
-const PlaqueCorner: React.FC<{
+export const PlaqueCorner: React.FC<{
   position: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 }> = ({ position }) => {
   const posClasses = {

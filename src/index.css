@@ -96,50 +96,60 @@
   text-shadow: 0 2px 0 #09040F;
 }
 
-/* Panel frame = PASTED ARTWORK (Bố sửa hướng 06/12/2026, thay bản vẽ
-   CSS/SVG của 8376c53c): the frame is the real border cut from Bố's
-   approved arena-sheet board, pre-assembled as a 9-slice image
-   (public/ui/panel_frame.png, 1040x660, corners 260x210) stretched
-   around a flat navy body #212142 lit a touch at the upper centre.
-   The lavender diamond straddling the middle of the bottom edge is
-   .panel-angular::after (public/ui/panel_diamond.png). Modal title
-   plaques are .wood-nameplate (ChunkyUI WoodModal). */
+/* Panel frame = the APPROVED OfficePixelPanel build (Bố duyệt khung +
+   bảng tiêu đề RANK BADGES 06/12/2026, lệnh đồng bộ toàn game): flat
+   #151324 body, 3px ink border #0C0A14, carved inset stack
+   (#4A436B / #25203B / #120F1F), hard 6px base shadow, the panel's
+   stepped corner ornaments as 4 background layers (same paths as
+   OfficePixelUI's CornerOrnament, one per corner) and its stepped
+   bottom-centre arrow as ::after. Replaces the pasted-artwork
+   border-image frame (panel_frame.png) so every .panel-angular —
+   WoodModal shells included — reads exactly like the RANK BADGES
+   panel. Modal title plaques are .wood-nameplate (ChunkyUI WoodModal). */
 .panel-angular {
   position: relative;
-  background: radial-gradient(130% 100% at 50% 26%, #2a2a52 0%, #212142 54%, #191934 100%);
-  border-style: solid;
-  border-width: 21px 26px;
-  border-image-source: url('/ui/panel_frame.png');
-  border-image-slice: 210 260 210 260;
-  border-image-repeat: stretch;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+  background-color: #151324;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 0H14V3H6V6H3V14H0V0Z' fill='%235A5280'/%3E%3Cpath d='M2 2H11V4H5V5H4V11H2V2Z' fill='%23786EA6'/%3E%3Crect x='6' y='6' width='2' height='2' fill='%235A5280'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M16 0H2V3H10V6H13V14H16V0Z' fill='%235A5280'/%3E%3Cpath d='M14 2H5V4H11V5H12V11H14V2Z' fill='%23786EA6'/%3E%3Crect x='8' y='6' width='2' height='2' fill='%235A5280'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 16H14V13H6V10H3V2H0V16Z' fill='%235A5280'/%3E%3Cpath d='M2 14H11V12H5V11H4V5H2V14Z' fill='%23786EA6'/%3E%3Crect x='6' y='8' width='2' height='2' fill='%235A5280'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M16 16H2V13H10V10H13V2H16V16Z' fill='%235A5280'/%3E%3Cpath d='M14 14H5V12H11V11H12V5H14V14Z' fill='%23786EA6'/%3E%3Crect x='8' y='8' width='2' height='2' fill='%235A5280'/%3E%3C/svg%3E");
+  background-position: 2px 2px, calc(100% - 2px) 2px, 2px calc(100% - 2px), calc(100% - 2px) calc(100% - 2px);
+  background-size: 20px 20px;
+  background-repeat: no-repeat;
+  border: 3px solid #0C0A14;
+  box-shadow:
+    inset 0 0 0 2px #4A436B,
+    inset 0 0 0 5px #25203B,
+    inset 0 0 0 7px #120F1F,
+    0 6px 0 #090810,
+    0 12px 32px rgba(0, 0, 0, 0.65);
 }
 
-/* Lavender diamond on the middle of the bottom frame edge: pasted
-   artwork (public/ui/panel_diamond.png, transparent PNG), centred on
-   the edge line and lowered (Bố 06/12/2026) so most of it hangs below
-   the frame instead of half in / half out. */
+/* Stepped arrow at the middle of the bottom edge — the same SVG the
+   OfficePixelPanel renders (36x12, #4A436B over #25203B), sitting just
+   inside the bottom frame line like the panel's. */
 .panel-angular::after {
   content: '';
   position: absolute;
-  bottom: 0;
+  bottom: 2px;
   left: 50%;
-  width: 92px;
-  height: 33px;
-  transform: translate(-50%, 72%);
-  background: url('/ui/panel_diamond.png') center / contain no-repeat;
+  width: 36px;
+  height: 12px;
+  transform: translateX(-50%);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 12'%3E%3Cpath d='M16 0H20V3H23V6H27V9H36V12H0V9H9V6H13V3H16V0Z' fill='%234A436B'/%3E%3Cpath d='M17 2H19V5H22V8H25V10H11V8H14V5H17V2Z' fill='%2325203B'/%3E%3C/svg%3E") center / contain no-repeat;
   z-index: 30;
   pointer-events: none;
 }
 
-/* Wooden name plaque for modal titles: PASTED ARTWORK as a 9-slice
-   border-image (public/ui/nameplate.png, 2386x511; gold corner
-   brackets ~160px at each end, gold rails ~70px top/bottom). Slicing
-   keeps the gold corners true at any plaque size — the old
-   background-size: 100% 100% stretched the whole image and warped
-   them. Padding keeps the title text inside the wood. WoodModal
-   centres it over the panel's top edge, half in / half out, like
-   the sheet. */
+/* Title plaque for modal titles = the APPROVED OfficePixelPanel
+   plaque build (polished wood, commit 27b9b047): layered wood grain
+   over #3A2216, 2px ink border, double gold rail (#C98E3A + #E8B454
+   rings), lit top edge / dark bottom edge. The L-corner brackets,
+   rivets and diamonds are the panel's own ornament components,
+   rendered inside by WoodModal (ChunkyUI). WoodModal centres the
+   plaque over the panel's top edge, half in / half out, like the
+   RANK BADGES panel. */
 .wood-nameplate {
   position: absolute;
   top: 0;
@@ -147,13 +157,39 @@
   transform: translate(-50%, -50%);
   z-index: 40;
   max-width: 88%;
-  border-style: solid;
-  border-width: 10px 24px;
-  border-image-source: url('/ui/nameplate.png');
-  border-image-slice: 70 160 70 160 fill;
-  border-image-repeat: stretch;
-  padding: 8px 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #120A06;
+  background:
+    radial-gradient(ellipse 72% 95% at 50% 50%, rgba(255, 214, 150, 0.10), transparent 70%),
+    repeating-linear-gradient(0deg, rgba(107, 66, 43, 0.55) 0 1px, transparent 1px 4px, rgba(20, 10, 4, 0.35) 4px 5px, transparent 5px 9px),
+    repeating-linear-gradient(90deg, rgba(107, 66, 43, 0.30) 0 2px, transparent 2px 26px, rgba(20, 10, 4, 0.22) 26px 28px, transparent 28px 54px),
+    #3A2216;
+  box-shadow:
+    inset 0 2px 0 #6B422B,
+    inset 0 -2px 0 #24130B,
+    inset 0 0 0 1px rgba(232, 180, 84, 0.8),
+    0 0 0 2px #C98E3A,
+    0 0 0 4px #120A06,
+    0 0 0 5px #E8B454,
+    0 0 0 6px #120A06,
+    0 4px 0 2px rgba(0, 0, 0, 0.6);
+  padding: 4px 24px;
   pointer-events: none;
+}
+
+/* Plaque title text — same read as the OfficePixelPanel title: cream
+   #FFF8E7, bold, uppercase, wide tracking, hard dark shade instead of
+   the heavy 3px stroke the old pasted plaque used. */
+.wood-nameplate .wood-modal-title {
+  font-family: var(--font-body);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #FFF8E7;
+  -webkit-text-stroke: 0;
+  text-shadow: 0 2px 0 #140B06, -1px 0 0 #140B06, 1px 0 0 #140B06, 0 -1px 0 #140B06;
 }
 
 .card-plum {
@@ -392,15 +428,18 @@ button, input, select, textarea { line-height: 1.2; }
    attribute ChunkyUI stamps on them; the modal close button takes the
    Cancel build. Scoped to .wood-modal-panel only. The pasted-art panel
    frame (.panel-angular) and the wooden name plaque are NOT touched.
-   OK (65x45 on the sheet) and Cancel (87x45) share one build: a SILVER
-   METAL RIM drawn with inset box-shadows — a ~3px bright silver top
-   band (#B3B3B1), the dark groove (#030802) showing as a line right
-   under it and as the 2px border, gray side edges (#8D888C) — over the
-   sheet's vertical face gradients. The corners are a STEPPED cut
-   (clip-path staircase, sheet row offsets 8/8/6/6/5/3/3/1 px); because
-   clip-path clips outer box-shadows, the sheet's hard gray shadow
-   (#6E6C79) is re-supplied as a drop-shadow filter, which follows the
-   clipped silhouette. Text is sheet white #FFFFFB, hard black shadow.
+   OK (65x45 on the sheet) and Cancel (87x45) share one build: a
+   CONTINUOUS SILVER METAL RIM — the face gradient painted padding-box
+   and a silver gradient (#EDEDEA -> #B3B3B1 -> #7A7A80) painted
+   border-box over a 3px transparent border, so the metal wraps the
+   face on all four sides with NO dark groove and NO detached cap
+   (the earlier inset-stack build ballooned into a grey "lid" on the
+   small close button). The ink outline and the sheet's hard gray
+   base shadow (#6E6C79) are drop-shadow filters, which follow the
+   clip-path silhouette (outer box-shadows are clipped away). The
+   corners are a STEPPED cut (clip-path staircase, 6px on buttons,
+   3px on the close button). Text is sheet white #FFFFFB, hard black
+   shadow.
    MENU (blue/gold variants) copies the sheet's MENU plaque: plum face
    (#493246 -> #362842), a double gold frame (#EEBB5F border + inset
    ring) and a gold diamond straddling the top and bottom edges — it
@@ -426,37 +465,35 @@ button, input, select, textarea { line-height: 1.2; }
 }
 .wood-modal-panel .tactile-btn[data-variant="green"]:hover:not(:disabled),
 .wood-modal-panel .tactile-btn[data-variant="red"]:hover:not(:disabled) {
-  filter: drop-shadow(0 3px 0 #6E6C79) brightness(1.07) !important;
+  filter: drop-shadow(2px 0 0 #0A0A0C) drop-shadow(-2px 0 0 #0A0A0C) drop-shadow(0 2px 0 #0A0A0C) drop-shadow(0 -2px 0 #0A0A0C) drop-shadow(0 4px 0 #6E6C79) brightness(1.07) !important;
 }
 .wood-modal-panel .tactile-btn[data-variant="green"]:active:not(:disabled),
 .wood-modal-panel .tactile-btn[data-variant="red"]:active:not(:disabled) {
-  filter: drop-shadow(0 3px 0 #6E6C79) brightness(0.97) !important;
+  filter: drop-shadow(2px 0 0 #0A0A0C) drop-shadow(-2px 0 0 #0A0A0C) drop-shadow(0 2px 0 #0A0A0C) drop-shadow(0 -2px 0 #0A0A0C) drop-shadow(0 4px 0 #6E6C79) brightness(0.97) !important;
 }
-/* OK / confirm — sheet OK button */
+/* OK / confirm — sheet OK face + continuous silver rim (border-box) */
 .wood-modal-panel .tactile-btn[data-variant="green"] {
-  background-color: #629B4A !important;
-  background-image: linear-gradient(180deg, #A0CD7C 0%, #629B4A 45%, #7EB466 78%, #254C20 100%) !important;
+  border: 3px solid transparent !important;
+  background:
+    linear-gradient(180deg, #A0CD7C 0%, #629B4A 45%, #7EB466 78%, #254C20 100%) padding-box,
+    linear-gradient(180deg, #EDEDEA 0%, #B3B3B1 55%, #7A7A80 100%) border-box !important;
   color: #FFFFFB !important;
   text-shadow: 0 2px 0 #030802;
-  box-shadow:
-    inset 0 3px 0 #B3B3B1,
-    inset 0 5px 0 #030802,
-    inset 2px 0 0 #8D888C,
-    inset -2px 0 0 #8D888C,
-    inset 0 -2px 0 #030802 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, calc(100% - 6px) 1px, calc(100% - 5px) 1px, calc(100% - 5px) 2px, calc(100% - 4px) 2px, calc(100% - 4px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 4px, calc(100% - 2px) 4px, calc(100% - 2px) 5px, calc(100% - 1px) 5px, calc(100% - 1px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 1px) calc(100% - 6px), calc(100% - 1px) calc(100% - 5px), calc(100% - 2px) calc(100% - 5px), calc(100% - 2px) calc(100% - 4px), calc(100% - 3px) calc(100% - 4px), calc(100% - 3px) calc(100% - 3px), calc(100% - 4px) calc(100% - 3px), calc(100% - 4px) calc(100% - 2px), calc(100% - 5px) calc(100% - 2px), calc(100% - 5px) calc(100% - 1px), calc(100% - 6px) calc(100% - 1px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 1px), 5px calc(100% - 1px), 5px calc(100% - 2px), 4px calc(100% - 2px), 4px calc(100% - 3px), 3px calc(100% - 3px), 3px calc(100% - 4px), 2px calc(100% - 4px), 2px calc(100% - 5px), 1px calc(100% - 5px), 1px calc(100% - 6px), 0 calc(100% - 6px), 0 6px, 1px 6px, 1px 5px, 2px 5px, 2px 4px, 3px 4px, 3px 3px, 4px 3px, 4px 2px, 5px 2px, 5px 1px, 6px 1px);
+  filter: drop-shadow(2px 0 0 #0A0A0C) drop-shadow(-2px 0 0 #0A0A0C) drop-shadow(0 2px 0 #0A0A0C) drop-shadow(0 -2px 0 #0A0A0C) drop-shadow(0 4px 0 #6E6C79);
 }
-/* Cancel — sheet Cancel button */
+/* Cancel — sheet Cancel face + continuous silver rim (border-box) */
 .wood-modal-panel .tactile-btn[data-variant="red"] {
-  background-color: #9C4442 !important;
-  background-image: linear-gradient(180deg, #F17569 0%, #E6887C 26%, #9C4442 55%, #C84741 82%, #7A1B21 100%) !important;
+  border: 3px solid transparent !important;
+  background:
+    linear-gradient(180deg, #F17569 0%, #E6887C 26%, #9C4442 55%, #C84741 82%, #7A1B21 100%) padding-box,
+    linear-gradient(180deg, #EDEDEA 0%, #B3B3B1 55%, #7A7A80 100%) border-box !important;
   color: #FFFFFB !important;
   text-shadow: 0 2px 0 #030802;
-  box-shadow:
-    inset 0 3px 0 #B3B3B1,
-    inset 0 5px 0 #030802,
-    inset 2px 0 0 #8D888C,
-    inset -2px 0 0 #8D888C,
-    inset 0 -2px 0 #030802 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, calc(100% - 6px) 1px, calc(100% - 5px) 1px, calc(100% - 5px) 2px, calc(100% - 4px) 2px, calc(100% - 4px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 4px, calc(100% - 2px) 4px, calc(100% - 2px) 5px, calc(100% - 1px) 5px, calc(100% - 1px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 1px) calc(100% - 6px), calc(100% - 1px) calc(100% - 5px), calc(100% - 2px) calc(100% - 5px), calc(100% - 2px) calc(100% - 4px), calc(100% - 3px) calc(100% - 4px), calc(100% - 3px) calc(100% - 3px), calc(100% - 4px) calc(100% - 3px), calc(100% - 4px) calc(100% - 2px), calc(100% - 5px) calc(100% - 2px), calc(100% - 5px) calc(100% - 1px), calc(100% - 6px) calc(100% - 1px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 1px), 5px calc(100% - 1px), 5px calc(100% - 2px), 4px calc(100% - 2px), 4px calc(100% - 3px), 3px calc(100% - 3px), 3px calc(100% - 4px), 2px calc(100% - 4px), 2px calc(100% - 5px), 1px calc(100% - 5px), 1px calc(100% - 6px), 0 calc(100% - 6px), 0 6px, 1px 6px, 1px 5px, 2px 5px, 2px 4px, 3px 4px, 3px 3px, 4px 3px, 4px 2px, 5px 2px, 5px 1px, 6px 1px);
+  filter: drop-shadow(2px 0 0 #0A0A0C) drop-shadow(-2px 0 0 #0A0A0C) drop-shadow(0 2px 0 #0A0A0C) drop-shadow(0 -2px 0 #0A0A0C) drop-shadow(0 4px 0 #6E6C79);
 }
 /* Menu (blue + gold variants) — sheet MENU plaque */
 .wood-modal-panel .tactile-btn[data-variant="blue"],
@@ -507,33 +544,28 @@ button, input, select, textarea { line-height: 1.2; }
     inset 0 -3px 0 #120F1F,
     0 4px 0 #0C0A14 !important;
 }
-/* Modal close (X): sheet Cancel face with the metal rim scaled to the
-   small (~30px) button — rim stays ~10-12% of the button instead of the
-   full-size button's stacked insets, which ballooned into a grey cap. */
+/* Modal close (X): the sheet Cancel build at small size — CONTINUOUS
+   silver rim (face painted padding-box, silver gradient border-box
+   over a 3px transparent border), NO inset stack and NO dark groove,
+   so nothing can balloon into the detached grey "cap" the old build
+   produced. Face red is DEEP and rich (Bố 06/12/2026): #D63A2F ->
+   #BE2A22 -> #7E1B14 with only a slim dark-warm top streak — no more
+   salmon/pink wash. The X glyph itself is thickened in ChunkyUI
+   (Lucide stroke 5 at 20px). Ink outline rides in drop-shadow filters
+   because clip-path (3px stepped corners) clips outer box-shadows. */
 .wood-modal-panel .wood-modal-close {
   border-radius: 0 !important;
-  background-color: #9C4442 !important;
-  background-image: linear-gradient(180deg, #F17569 0%, #E6887C 26%, #9C4442 55%, #C84741 82%, #7A1B21 100%) !important;
-  border: 2px solid #030802 !important;
+  border: 3px solid transparent !important;
+  background:
+    linear-gradient(180deg, #D63A2F 0%, #BE2A22 55%, #7E1B14 100%) padding-box,
+    linear-gradient(180deg, #EDEDEA 0%, #B3B3B1 55%, #7A7A80 100%) border-box !important;
   color: #FFFFFB !important;
-  box-shadow:
-    inset 0 1px 0 #E8E8E6,
-    inset 0 2px 0 #B3B3B1,
-    inset 1px 0 0 #8D888C,
-    inset -1px 0 0 #8D888C,
-    inset 0 -1px 0 #45090C !important;
-  clip-path: polygon(
-    4px 0, calc(100% - 4px) 0,
-    calc(100% - 4px) 1px, calc(100% - 3px) 1px, calc(100% - 3px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 3px, calc(100% - 1px) 3px, calc(100% - 1px) 4px, 100% 4px,
-    100% calc(100% - 4px),
-    calc(100% - 1px) calc(100% - 4px), calc(100% - 1px) calc(100% - 3px), calc(100% - 2px) calc(100% - 3px), calc(100% - 2px) calc(100% - 2px), calc(100% - 3px) calc(100% - 2px), calc(100% - 3px) calc(100% - 1px), calc(100% - 4px) calc(100% - 1px), calc(100% - 4px) 100%,
-    4px 100%,
-    4px calc(100% - 1px), 3px calc(100% - 1px), 3px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 3px), 1px calc(100% - 3px), 1px calc(100% - 4px), 0 calc(100% - 4px),
-    0 4px, 1px 4px, 1px 3px, 2px 3px, 2px 2px, 3px 2px, 3px 1px, 4px 1px);
-  filter: drop-shadow(0 2px 0 #6E6C79);
+  box-shadow: inset 0 1px 0 rgba(255, 214, 205, 0.35) !important;
+  clip-path: polygon(3px 0, calc(100% - 3px) 0, calc(100% - 3px) 1px, calc(100% - 2px) 1px, calc(100% - 2px) 2px, calc(100% - 1px) 2px, calc(100% - 1px) 3px, 100% 3px, 100% calc(100% - 3px), calc(100% - 1px) calc(100% - 3px), calc(100% - 1px) calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) calc(100% - 1px), calc(100% - 3px) calc(100% - 1px), calc(100% - 3px) 100%, 3px 100%, 3px calc(100% - 1px), 2px calc(100% - 1px), 2px calc(100% - 2px), 1px calc(100% - 2px), 1px calc(100% - 3px), 0 calc(100% - 3px), 0 3px, 1px 3px, 1px 2px, 2px 2px, 2px 1px, 3px 1px);
+  filter: drop-shadow(1.5px 0 0 #0A0A0C) drop-shadow(-1.5px 0 0 #0A0A0C) drop-shadow(0 1.5px 0 #0A0A0C) drop-shadow(0 -1.5px 0 #0A0A0C) drop-shadow(0 3px 0 rgba(0, 0, 0, 0.45));
 }
 .wood-modal-panel .wood-modal-close:hover {
-  filter: drop-shadow(0 2px 0 #6E6C79) brightness(1.15) !important;
+  filter: drop-shadow(1.5px 0 0 #0A0A0C) drop-shadow(-1.5px 0 0 #0A0A0C) drop-shadow(0 1.5px 0 #0A0A0C) drop-shadow(0 -1.5px 0 #0A0A0C) drop-shadow(0 3px 0 rgba(0, 0, 0, 0.45)) brightness(1.12) !important;
 }
 .rank-mat-bronze { background: linear-gradient(160deg, #D89A5B 0%, #A96A33 55%, #7C4A21 100%); }
 .rank-mat-silver { background: linear-gradient(160deg, #F2F5F9 0%, #C3CDD9 55%, #8D99A8 100%); }
@@ -591,7 +623,7 @@ button, input, select, textarea { line-height: 1.2; }
   .arena-support-btn { padding-top: 2px !important; padding-bottom: 2px !important; }
   .wood-modal-wrap { padding: 22px 4px 4px !important; }
   .wood-modal-panel { max-height: 96dvh !important; }
-  .wood-nameplate { padding-top: 6px !important; padding-bottom: 7px !important; }
+  .wood-nameplate { padding-top: 4px !important; padding-bottom: 4px !important; }
   .wood-modal-close { width: 30px !important; height: 30px !important; }
   .wood-modal-body { padding: 20px 10px 10px !important; }
   .tactile-btn { min-height: 32px !important; padding: 4px 10px !important; font-size: 13px !important; }

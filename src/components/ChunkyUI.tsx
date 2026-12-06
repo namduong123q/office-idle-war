@@ -5,6 +5,7 @@ import { RARITY_LABELS, ROLE_LABELS, ROOM_ROLE_LABELS, getRarityName, getRoleNam
 import { assetUrl, heroAvatarPath, heroSpritePath } from '../canvas/artManifest';
 import { getPortraitCrop, hasSpritePose, resolveSpriteSlug } from '../canvas/spriteManifest';
 import { sfx } from '../utils/sound';
+import { GoldDiamond, GoldRivet, PlaqueCorner } from '../ui/components/OfficePixelUI';
 
 /* ============================================================
    Core icon set — CLEAN BOLD LINE standard (Chu, 3 Dec 2026),
@@ -708,10 +709,11 @@ export const WoodModal: React.FC<{
   lang?: Language;
 }> = ({ title, onClose, children, maxWidth = 'max-w-3xl', lang = 'en' }) => {
   /* One-line plaque title: the font shrinks with title length so a
-     long title stays on a single line inside the nameplate instead
-     of wrapping and stretching the plaque (Bố 06/12/2026). */
+     long title stays on a single line inside the plaque instead of
+     wrapping and stretching it (Bố 06/12/2026). Sizes follow the
+     approved OfficePixelPanel plaque scale (text-sm at most). */
   const titleSizeClass =
-    title.length <= 16 ? 'text-lg' : title.length <= 26 ? 'text-base' : title.length <= 38 ? 'text-sm' : 'text-xs';
+    title.length <= 16 ? 'text-sm' : title.length <= 26 ? 'text-[13px]' : title.length <= 38 ? 'text-xs' : 'text-[11px]';
   return (
     <div
       className="wood-modal-wrap fixed inset-0 z-[60] flex items-center justify-center bg-[#07030D]/80 backdrop-blur-[2px] px-1.5 pb-1.5 pt-7 sm:px-3 sm:pb-3 sm:pt-8"
@@ -721,26 +723,37 @@ export const WoodModal: React.FC<{
         className={`wood-modal-panel relative w-full ${maxWidth} max-h-[94dvh] flex flex-col panel-angular`}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Wooden name plaque (arena-sheet board): the modal title sits
-            in the pasted nameplate artwork (.wood-nameplate,
-            /ui/nameplate.png), centred over the panel's top edge, half
-            in / half out — same read as the VÒNG QUAY ĐỘNG LỰC board.
-            The panel frame and bottom-edge diamond are .panel-angular
-            (pasted /ui/panel_frame.png + /ui/panel_diamond.png). */}
+        {/* Title plaque = the approved OfficePixelPanel plaque (Bố
+            duyệt 06/12/2026): polished wood, double gold rail, corner
+            brackets, rivets and diamonds — the exact same ornament
+            components as the RANK BADGES panel, centred over the
+            panel's top edge, half in / half out. Frame = .panel-angular
+            (coded pixel frame, same build as OfficePixelPanel). */}
         <div className="wood-nameplate">
+          <PlaqueCorner position="top-left" />
+          <PlaqueCorner position="top-right" />
+          <PlaqueCorner position="bottom-left" />
+          <PlaqueCorner position="bottom-right" />
+          <GoldDiamond className="absolute left-1/2 -translate-x-1/2 -top-[5px] z-10" size={8} />
+          <GoldRivet className="absolute left-[6px] top-1/2 -translate-y-1/2" />
+          <GoldRivet className="absolute right-[6px] top-1/2 -translate-y-1/2" />
+          <GoldDiamond className="mr-2 shrink-0" />
+          <GoldRivet className="mr-2.5 shrink-0" />
           <h2 className={`wood-modal-title font-display font-extrabold ${titleSizeClass} text-[#FFE9B0] text-stroke-dark text-center whitespace-nowrap leading-tight`}>
             {title}
           </h2>
+          <GoldRivet className="ml-2.5 shrink-0" />
+          <GoldDiamond className="ml-2 shrink-0" />
         </div>
         <button
           onClick={() => {
             sfx.click();
             onClose();
           }}
-          className="wood-modal-close absolute top-2 right-2 z-40 w-8 h-8 sm:w-9 sm:h-9 bg-[linear-gradient(180deg,#D93A30,#A81F1F)] border-[2px] border-[#C7CEDA] shadow-[0_2px_0_#09040F,0_0_0_1px_#09040F,inset_0_1px_0_rgba(255,255,255,0.45)] rounded-[8px] flex items-center justify-center text-white hover:brightness-115 btn-3d cursor-pointer shrink-0"
+          className="wood-modal-close absolute -top-[14px] right-3 z-40 w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-white btn-3d cursor-pointer shrink-0"
           aria-label={t(lang, 'closeBtn')}
         >
-          <X className="w-4 h-4 stroke-[3.5]" />
+          <X className="w-5 h-5 stroke-[5]" />
         </button>
         <div className="wood-modal-body p-2.5 sm:p-3.5 pt-6 sm:pt-7 pb-4 overflow-y-auto parchment-scroll flex-1 min-h-0 text-[#F4ECFF]">
           {children}

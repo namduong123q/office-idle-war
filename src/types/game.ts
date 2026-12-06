@@ -318,6 +318,7 @@ export interface BattlePlacement {
 }
 
 export type ArenaRankId =
+  | 'janitor'
   | 'intern'
   | 'junior'
   | 'staff'
@@ -331,12 +332,12 @@ export type ArenaRankId =
 
 export interface ArenaRankDef {
   id: ArenaRankId;
-  /** 1..10 — also the /rank-icons/rank-XX.png slot index. */
+  /** 1..11 — also the /rank-icons/rank-XX.png slot index. */
   index: number;
   cupsRequired: number;
   nameEn: string;
   nameVi: string;
-  material: 'bronze' | 'silver' | 'gold' | 'platinum' | 'diamond' | 'royal' | 'legendary';
+  material: 'brick' | 'bronze' | 'silver' | 'gold' | 'platinum' | 'diamond' | 'royal' | 'legendary';
   /** Emoji fallback shown until final rank icon artwork lands. */
   icon: string;
 }

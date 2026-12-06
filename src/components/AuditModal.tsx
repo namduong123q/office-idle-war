@@ -7,6 +7,7 @@ import { EQUIP_BY_ID, HERO_BY_ID } from '../data/heroes';
 import { CalendarClock, Info, KeyRound, ShieldAlert, Sparkles, X } from 'lucide-react';
 import { getHeroLocalized, t } from '../utils/i18n';
 import { sfx } from '../utils/sound';
+import { GoldDiamond, GoldRivet, PlaqueCorner } from '../ui/components/OfficePixelUI';
 
 interface AuditModalProps {
   mode: 'schedule' | 'chest';
@@ -199,34 +200,53 @@ export const AuditModal: React.FC<AuditModalProps> = ({
           </div>
         )}
 
-        {/* Sub-Panel: Chest Result */}
+        {/* Sub-Panel: Chest Result — same approved panel + plaque build
+            as every WoodModal (đồng bộ 06/12/2026): .panel-angular frame,
+            .wood-nameplate title plaque with the panel's own ornaments,
+            .wood-modal-close button. Content and handlers unchanged. */}
         {chestResult && (
           <div
-            className="fixed inset-0 z-[80] bg-black/75 flex items-center justify-center p-3"
+            className="fixed inset-0 z-[80] bg-black/75 flex items-center justify-center p-3 pt-6"
             onClick={() => {
               sfx.click();
               onClearChestResult?.();
             }}
           >
             <div
-              className="card-gold-glow relative p-4 text-center space-y-2.5 w-full max-w-sm max-h-[92dvh] overflow-y-auto parchment-scroll"
+              className="panel-angular relative w-full max-w-sm"
               onClick={(e) => e.stopPropagation()}
             >
+              <div className="wood-nameplate">
+                <PlaqueCorner position="top-left" />
+                <PlaqueCorner position="top-right" />
+                <PlaqueCorner position="bottom-left" />
+                <PlaqueCorner position="bottom-right" />
+                <GoldDiamond className="absolute left-1/2 -translate-x-1/2 -top-[5px] z-10" size={8} />
+                <GoldRivet className="absolute left-[6px] top-1/2 -translate-y-1/2" />
+                <GoldRivet className="absolute right-[6px] top-1/2 -translate-y-1/2" />
+                <GoldDiamond className="mr-2 shrink-0" />
+                <GoldRivet className="mr-2.5 shrink-0" />
+                <h2 className="wood-modal-title font-display font-extrabold text-[13px] text-[#FFE9B0] text-stroke-dark text-center whitespace-nowrap leading-tight">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Sparkles className="w-4 h-4 text-[#FFD23F]" />
+                    {t(lang, CHEST_COLORS[chestResult.tier].labelKey)} {t(lang, 'chestOpened')}
+                  </span>
+                </h2>
+                <GoldRivet className="ml-2.5 shrink-0" />
+                <GoldDiamond className="ml-2 shrink-0" />
+              </div>
               <button
                 type="button"
                 onClick={() => {
                   sfx.click();
                   onClearChestResult?.();
                 }}
-                className="absolute top-2.5 right-2.5 w-7 h-7 bg-[#D92B2B] border-2 border-[#09040F] shadow-[0_2px_0_#09040F] rounded-[6px] flex items-center justify-center text-white hover:brightness-115 btn-3d cursor-pointer z-10"
+                className="wood-modal-close absolute -top-[14px] right-3 z-40 w-8 h-8 flex items-center justify-center text-white btn-3d cursor-pointer"
                 aria-label={t(lang, 'closeBtn')}
               >
-                <X className="w-4 h-4 stroke-[3]" />
+                <X className="w-5 h-5 stroke-[5]" />
               </button>
-              <div className="font-display font-extrabold text-[16px] text-[#FFD23F] text-stroke-dark flex items-center justify-center gap-1.5 pr-6">
-                <Sparkles className="w-4 h-4 text-[#FFD23F]" />
-                {t(lang, CHEST_COLORS[chestResult.tier].labelKey)} {t(lang, 'chestOpened')}
-              </div>
+              <div className="max-h-[92dvh] overflow-y-auto parchment-scroll p-4 pt-7 text-center space-y-2.5">
               <div className="flex items-center justify-center gap-3 flex-wrap">
                 {HERO_BY_ID[chestResult.heroId] && (
                   <div className="flex items-center gap-2 bg-[#12081F] p-2 rounded-[8px] border border-[#FFB703]">
@@ -269,6 +289,7 @@ export const AuditModal: React.FC<AuditModalProps> = ({
                 >
                   {t(lang, 'closeBtn')}
                 </TactileButton>
+              </div>
               </div>
             </div>
           </div>

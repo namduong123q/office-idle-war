@@ -327,7 +327,16 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
     : moneyRate > 0
       ? Math.max(0, (moneyCap - moneyAccrued) / moneyRate)
       : 0;
-  const moneyTimerText = moneySaturated || moneyRate > 0 ? formatCycleTimer(moneyTimeLeft) : '';
+  // Bar-centred label (Bố 06/12/2026): the cap + countdown print ON the
+  // bar itself, centred — there are no numbers beside the bar anymore,
+  // so changing digit counts can never stretch or shrink it (the bar
+  // also gets a fixed flex basis below). Zero values are never shown:
+  // a 0s countdown (full / saturated bar) drops the timer part, and if
+  // both parts are zero nothing renders on the bar.
+  const moneyBarParts: string[] = [];
+  if (moneyCap > 0) moneyBarParts.push(formatMoney(moneyCap));
+  if (moneyRate > 0 && moneyTimeLeft > 0) moneyBarParts.push(formatCycleTimer(moneyTimeLeft));
+  const moneyBarText = moneyBarParts.join(' · ');
 
   const notches = roomNotchProgress(activeState.level);
   const rank = roomPrestigeRank(activeState.level);
@@ -432,7 +441,12 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
                     <span className="hidden min-[700px]:inline text-[12px] font-display font-bold text-[#B8A6D9] shrink-0">→{notches.nextMilestone}</span>
                   </div>
                   <div className="flex flex-nowrap items-center gap-2">
-                    <div className="room-money-bar relative flex-1 min-w-[80px] h-[14px]">
+                    {/* Fixed geometry (Bố 06/12/2026): the bar's length is
+                        locked (flex-none, 300px basis, shrink 0) and the
+                        cap/countdown print centred ON the bar — like the
+                        sheet EXP bar: gold body, black divider ticks, the
+                        dark unfilled block before the gold end cap. */}
+                    <div className="room-money-bar relative flex-none w-[300px] max-w-full h-[14px]">
                       {/* Sheet EXP-bar shell: gold gradient frame + ink outline, bright end caps */}
                       <div className="absolute inset-0 bg-[linear-gradient(180deg,#FDE59D_0%,#ECBF5A_45%,#AB7C38_100%)] shadow-[0_0_0_1px_#1A1206]" />
                       <span className="absolute -left-[2px] top-1/2 -translate-y-1/2 z-10 w-[5px] h-[18px] bg-[linear-gradient(180deg,#F9EEAC_0%,#ECBF5A_55%,#AB7C38_100%)] shadow-[0_0_0_1px_#1A1206]" />
@@ -446,9 +460,15 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
                           ))}
                         </div>
                       </div>
+                      {moneyBarText && (
+                        <span
+                          className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none font-display font-extrabold text-[10px] leading-none tracking-[0.08em] text-[#FFF8E7] tabular-nums"
+                          style={{ textShadow: '0 1px 0 #1A1206, 0 -1px 0 #1A1206, 1px 0 0 #1A1206, -1px 0 0 #1A1206, 1px 1px 0 #1A1206, -1px 1px 0 #1A1206, 1px -1px 0 #1A1206, -1px -1px 0 #1A1206' }}
+                        >
+                          {moneyBarText}
+                        </span>
+                      )}
                     </div>
-                    <span className="room-payout-text flex items-center gap-0.5 font-display font-extrabold text-[14px] text-[#FFD23F] tabular-nums shrink-0"><BanknoteIcon className="w-3.5 h-3.5" />{formatMoney(moneyCap)}</span>
-                    <span className="room-timer-text text-[12px] font-display font-extrabold text-[#B8A6D9] tabular-nums shrink-0">{moneyTimerText}</span>
                   </div>
                 </div>
                 <div className="flex flex-nowrap items-center justify-end gap-1.5 shrink-0">
