@@ -3713,7 +3713,7 @@ if (breachedCompany || winWave) {
                 sfx.click();
                 setActiveModal(b.modal);
               }}
-              className={`hud-icon-btn relative w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg border-2 border-[#09040F] rounded-[10px] shadow-[0_2px_0_#09040F] cursor-pointer btn-3d ${activeModal === b.modal ? 'bg-[#FFD23F]' : 'bg-[#2A1B4A] hover:brightness-125'}`}
+              className={`hud-icon-btn relative w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg border-2 border-[#E8A91C] rounded-[10px] shadow-[0_2px_0_#09040F,0_0_0_1px_#09040F,inset_0_0_0_1px_rgba(255,211,77,0.5)] cursor-pointer btn-3d ${activeModal === b.modal ? 'bg-[#FFD23F]' : 'bg-[linear-gradient(180deg,#3B2566,#241640)] hover:brightness-125'}`}
               title={t(lang, b.labelKey)}
               aria-label={t(lang, b.labelKey)}
             >
@@ -3725,7 +3725,7 @@ if (breachedCompany || winWave) {
               sfx.click();
               setActiveModal('company');
             }}
-            className={`hud-icon-btn relative w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg border-2 border-[#09040F] rounded-[10px] shadow-[0_2px_0_#09040F] cursor-pointer btn-3d ${activeModal === 'company' ? 'bg-[#FFD23F]' : 'bg-[#2A1B4A] hover:brightness-125'}`}
+            className={`hud-icon-btn relative w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg border-2 border-[#E8A91C] rounded-[10px] shadow-[0_2px_0_#09040F,0_0_0_1px_#09040F,inset_0_0_0_1px_rgba(255,211,77,0.5)] cursor-pointer btn-3d ${activeModal === 'company' ? 'bg-[#FFD23F]' : 'bg-[linear-gradient(180deg,#3B2566,#241640)] hover:brightness-125'}`}
             title={t(lang, 'navCompany')}
             aria-label={t(lang, 'navCompany')}
           >
@@ -3801,7 +3801,7 @@ if (breachedCompany || winWave) {
               sfx.click();
               setActiveModal('settings');
             }}
-            className={`hud-icon-btn w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg border-2 border-[#09040F] rounded-[10px] shadow-[0_2px_0_#09040F] cursor-pointer btn-3d ${activeModal === 'settings' ? 'bg-[#FFD23F]' : 'bg-[#2A1B4A] hover:brightness-125'}`}
+            className={`hud-icon-btn w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg border-2 border-[#E8A91C] rounded-[10px] shadow-[0_2px_0_#09040F,0_0_0_1px_#09040F,inset_0_0_0_1px_rgba(255,211,77,0.5)] cursor-pointer btn-3d ${activeModal === 'settings' ? 'bg-[#FFD23F]' : 'bg-[linear-gradient(180deg,#3B2566,#241640)] hover:brightness-125'}`}
             title={t(lang, 'navSettings')}
             aria-label={t(lang, 'navSettings')}
           >
@@ -3861,7 +3861,7 @@ if (breachedCompany || winWave) {
       <div className="entry-bar shrink-0 px-2 py-1.5 bg-[#1B1030] border-t-2 border-[#3B2A5A] flex flex-wrap items-center justify-center gap-2">
         <button
           onClick={() => { sfx.click(); setActiveModal('campaign'); }}
-          className={`entry-btn px-5 py-2.5 rounded-[10px] border-2 border-[#09040F] shadow-[0_3px_0_#09040F] font-display font-extrabold text-[24px] sm:text-[28px] leading-tight text-center break-words cursor-pointer btn-3d ${activeModal === 'campaign' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2E7D32] text-white'}`}
+          className={`entry-btn px-5 py-2.5 rounded-[10px] border-2 border-[#C7CEDA] shadow-[0_3px_0_#09040F,0_0_0_1px_#09040F,inset_0_2px_0_rgba(255,255,255,0.4)] font-display font-extrabold text-[24px] sm:text-[28px] leading-tight text-center break-words cursor-pointer btn-3d ${activeModal === 'campaign' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[linear-gradient(180deg,#4CAF37,#2F7D20)] text-white'}`}
         >
           <span className="inline-flex items-center gap-1.5"><GameIcon name="globe" className="w-6 h-6" />{t(lang, 'navCampaign')}</span>
         </button>
@@ -3870,7 +3870,7 @@ if (breachedCompany || winWave) {
         </span>
         <button
           onClick={() => { sfx.click(); setActiveModal('arena'); }}
-          className={`entry-btn px-5 py-2.5 rounded-[10px] border-2 border-[#09040F] shadow-[0_3px_0_#09040F] font-display font-extrabold text-[24px] sm:text-[28px] leading-tight text-center break-words cursor-pointer btn-3d ${activeModal === 'arena' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#B71C1C] text-white'}`}
+          className={`entry-btn px-5 py-2.5 rounded-[10px] border-2 border-[#C7CEDA] shadow-[0_3px_0_#09040F,0_0_0_1px_#09040F,inset_0_2px_0_rgba(255,255,255,0.4)] font-display font-extrabold text-[24px] sm:text-[28px] leading-tight text-center break-words cursor-pointer btn-3d ${activeModal === 'arena' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[linear-gradient(180deg,#D93A30,#9E1F1F)] text-white'}`}
         >
           <span className="inline-flex items-center gap-1.5"><GameIcon name="arena" className="w-6 h-6" />{t(lang, 'navArena')}</span>
         </button>

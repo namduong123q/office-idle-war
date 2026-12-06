@@ -721,7 +721,7 @@ export const WoodModal: React.FC<{
         <span className="pointer-events-none absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFE89E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
         <span className="pointer-events-none absolute bottom-1.5 left-1.5 w-2 h-2 rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFE89E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
         <span className="pointer-events-none absolute bottom-1.5 right-1.5 w-2 h-2 rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFE89E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
-        <div className="wood-modal-head flex items-center justify-between gap-2 px-3 py-1.5 sm:px-4 sm:py-2 bg-gradient-to-r from-[#3A1E5B] via-[#4C2673] to-[#32194F] border-b-[3px] border-[#09040F]">
+        <div className="wood-modal-head flex items-center justify-between gap-2 px-3 py-1.5 sm:px-4 sm:py-2 bg-gradient-to-r from-[#3A1E5B] via-[#4C2673] to-[#32194F] border-b-[3px] border-[#E8A91C]">
           <h2 className="wood-modal-title font-display font-extrabold text-base sm:text-lg text-[#FFD23F] text-stroke-dark break-words leading-tight min-w-0">
             {title}
           </h2>
@@ -730,7 +730,7 @@ export const WoodModal: React.FC<{
               sfx.click();
               onClose();
             }}
-            className="wood-modal-close w-8 h-8 sm:w-9 sm:h-9 bg-[#D92B2B] border-[2px] border-[#09040F] shadow-[0_2px_0_#09040F] rounded-[8px] flex items-center justify-center text-white hover:brightness-115 btn-3d cursor-pointer shrink-0"
+            className="wood-modal-close w-8 h-8 sm:w-9 sm:h-9 bg-[linear-gradient(180deg,#D93A30,#A81F1F)] border-[2px] border-[#C7CEDA] shadow-[0_2px_0_#09040F,0_0_0_1px_#09040F,inset_0_1px_0_rgba(255,255,255,0.45)] rounded-[8px] flex items-center justify-center text-white hover:brightness-115 btn-3d cursor-pointer shrink-0"
             aria-label={t(lang, 'closeBtn')}
           >
             <X className="w-4 h-4 stroke-[3.5]" />
@@ -752,11 +752,11 @@ export const TactileButton: React.FC<{
   children: React.ReactNode;
 }> = ({ onClick, disabled, variant = 'green', className = '', children }) => {
   const styles: Record<string, string> = {
-    green: 'bg-[#2FA84F] border-[#09040F] shadow-[0_3px_0_#09040F,inset_0_2px_0_rgba(255,255,255,0.35),inset_0_-5px_0_rgba(0,0,0,0.22)] text-white text-stroke-sm',
-    gold: 'bg-[#F6B93B] border-[#09040F] shadow-[0_3px_0_#09040F,inset_0_2px_0_rgba(255,255,255,0.4),inset_0_-5px_0_rgba(120,60,0,0.25)] text-white text-stroke-sm',
-    red: 'bg-[#E5483F] border-[#09040F] shadow-[0_3px_0_#09040F,inset_0_2px_0_rgba(255,255,255,0.35),inset_0_-5px_0_rgba(0,0,0,0.22)] text-white text-stroke-sm',
-    blue: 'bg-[#5E3A8E] border-[#09040F] shadow-[0_3px_0_#09040F,inset_0_2px_0_rgba(255,255,255,0.3),inset_0_-5px_0_rgba(0,0,0,0.25)] text-[#FFE89E] text-stroke-sm',
-    gray: 'bg-[#454E63] border-[#09040F] shadow-[0_3px_0_#09040F,inset_0_2px_0_rgba(255,255,255,0.22),inset_0_-5px_0_rgba(0,0,0,0.22)] text-[#CBD5E1]',
+    green: 'bg-[linear-gradient(180deg,#4CAF37_0%,#3F9E2C_55%,#2F7D20_100%)] border-[#C7CEDA] shadow-[0_3px_0_#09040F,0_0_0_1px_#09040F,inset_0_2px_0_rgba(255,255,255,0.5),inset_0_0_0_1px_rgba(255,255,255,0.35),inset_0_-5px_0_rgba(0,0,0,0.25)] text-white text-stroke-sm',
+    gold: 'bg-[linear-gradient(180deg,#FFD34D_0%,#F6B93B_55%,#E8A91C_100%)] border-[#FFF0B3] shadow-[0_3px_0_#09040F,0_0_0_1px_#09040F,inset_0_2px_0_rgba(255,255,255,0.55),inset_0_0_0_1px_rgba(255,255,255,0.4),inset_0_-5px_0_rgba(120,60,0,0.28)] text-white text-stroke-sm',
+    red: 'bg-[linear-gradient(180deg,#D93A30_0%,#C62F2F_55%,#9E1F1F_100%)] border-[#C7CEDA] shadow-[0_3px_0_#09040F,0_0_0_1px_#09040F,inset_0_2px_0_rgba(255,255,255,0.5),inset_0_0_0_1px_rgba(255,255,255,0.35),inset_0_-5px_0_rgba(0,0,0,0.25)] text-white text-stroke-sm',
+    blue: 'bg-[linear-gradient(180deg,#3B2566_0%,#241640_100%)] border-[#E8A91C] shadow-[0_3px_0_#09040F,0_0_0_1px_#09040F,inset_0_2px_0_rgba(255,211,77,0.35),inset_0_0_0_1.5px_rgba(255,211,77,0.65),inset_0_-5px_0_rgba(0,0,0,0.35)] text-[#FFE89E] text-stroke-sm',
+    gray: 'bg-[linear-gradient(180deg,#565E70_0%,#454E63_100%)] border-[#9AA3B2] shadow-[0_3px_0_#09040F,0_0_0_1px_#09040F,inset_0_2px_0_rgba(255,255,255,0.25),inset_0_-5px_0_rgba(0,0,0,0.25)] text-[#E2E8F0]',
   };
   const activeStyle = disabled ? styles.gray : styles[variant];
 

@@ -374,7 +374,7 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
             sfx.click();
             onSelectRoom(Math.max(0, state.activeRoomIndex - 1));
           }}
-          className="absolute left-1.5 top-1/2 -translate-y-1/2 w-9 h-14 bg-[#241338]/70 backdrop-blur-sm opacity-90 hover:opacity-100 border-[2.5px] border-[#09040F] shadow-[0_4px_0_#09040F] flex items-center justify-center text-[#FFD23F] disabled:opacity-30 cursor-pointer hover:brightness-120 btn-3d z-10"
+          className="absolute left-1.5 top-1/2 -translate-y-1/2 w-9 h-14 bg-[#241338]/70 backdrop-blur-sm opacity-90 hover:opacity-100 border-[2.5px] border-[#E8A91C] shadow-[0_4px_0_#09040F,0_0_0_1px_#09040F,inset_0_0_0_1px_rgba(255,211,77,0.45)] flex items-center justify-center text-[#FFD23F] disabled:opacity-30 cursor-pointer hover:brightness-120 btn-3d z-10"
           aria-label={t(lang, 'prevRoom')}
         >
           <ChevronLeft className="w-6 h-6 stroke-[3]" />
@@ -385,7 +385,7 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
             sfx.click();
             onSelectRoom(Math.min(ROOMS.length - 1, state.activeRoomIndex + 1));
           }}
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-14 bg-[#241338]/70 backdrop-blur-sm opacity-90 hover:opacity-100 border-[2.5px] border-[#09040F] shadow-[0_4px_0_#09040F] flex items-center justify-center text-[#FFD23F] disabled:opacity-30 cursor-pointer hover:brightness-120 btn-3d z-10"
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-14 bg-[#241338]/70 backdrop-blur-sm opacity-90 hover:opacity-100 border-[2.5px] border-[#E8A91C] shadow-[0_4px_0_#09040F,0_0_0_1px_#09040F,inset_0_0_0_1px_rgba(255,211,77,0.45)] flex items-center justify-center text-[#FFD23F] disabled:opacity-30 cursor-pointer hover:brightness-120 btn-3d z-10"
           aria-label={t(lang, 'nextRoom')}
         >
           <ChevronRight className="w-6 h-6 stroke-[3]" />
@@ -437,7 +437,7 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
                         ? t(lang, 'maxLevelLabel')
                         : t(lang, 'needMoreCash').replace('{amount}', formatExactMoney(bp.shortfall, lang));
                     return (
-                      <button key={String(b)} data-batch={String(b)} title={bpTitle} aria-label={`${b === 'MAX' ? 'MAX' : `×${b}`} — ${bpTitle}`} onClick={() => { sfx.click(); onSetUpgradeBatch(b); }} className={`room-batch-btn px-2 py-1 border border-[#09040F] rounded-[8px] font-display font-extrabold text-[13px] leading-tight cursor-pointer btn-3d ${state.upgradeBatch === b ? 'bg-[#FFB703] text-[#09040F]' : 'bg-[#28173F] text-[#B8A6D9]'}`}>{b === 'MAX' ? 'MAX' : `×${b}`}</button>
+                      <button key={String(b)} data-batch={String(b)} title={bpTitle} aria-label={`${b === 'MAX' ? 'MAX' : `×${b}`} — ${bpTitle}`} onClick={() => { sfx.click(); onSetUpgradeBatch(b); }} className={`room-batch-btn px-2 py-1 border border-[#E8A91C] rounded-[8px] font-display font-extrabold text-[13px] leading-tight cursor-pointer btn-3d ${state.upgradeBatch === b ? 'bg-[#FFB703] text-[#09040F]' : 'bg-[#28173F] text-[#B8A6D9]'}`}>{b === 'MAX' ? 'MAX' : `×${b}`}</button>
                     );
                   })}
                   <div className="flex flex-col items-center gap-0.5">
