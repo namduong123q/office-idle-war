@@ -311,17 +311,19 @@ export const OfficePixelExpBar: React.FC<OfficePixelExpBarProps> = ({
         </span>
       )}
 
-      {/* Khung thanh EXP */}
+      {/* Khung thanh EXP — màu quét từ sheet UI: khung vàng #ECBF5A (sáng
+          trên #FDE59D, đáy #AB7C38), viền mực #1A1206, rãnh #2B292C */}
       <div
-        className="relative h-5 w-full bg-[#241B15] border-2 border-[#E8B454] overflow-hidden"
-        style={{ boxShadow: '0 0 0 2px #120A06, inset 0 2px 0 #120A06' }}
+        className="relative h-5 w-full bg-[#2B292C] border-2 border-[#ECBF5A] overflow-hidden"
+        style={{ boxShadow: '0 0 0 2px #1A1206, inset 0 2px 0 #FDE59D, inset 0 -2px 0 #AB7C38' }}
       >
-        {/* Phần màu vàng tiến trình */}
+        {/* Phần màu vàng tiến trình: gradient 3 chặng của sheet */}
         <div
-          className="h-full bg-[#F6C844] transition-all duration-200"
+          className="h-full transition-all duration-200"
           style={{
             width: `${clamped}%`,
-            boxShadow: 'inset 0 2px 0 #FFF3A8, inset 0 -3px 0 #C9821E',
+            background: 'linear-gradient(180deg, #FDED8D 0%, #F7BF48 55%, #C49138 100%)',
+            boxShadow: 'inset 0 2px 0 #FDED8D, inset 0 -3px 0 #C49138',
           }}
         />
         {/* Các vạch chia ô dọc giống ảnh mẫu */}
@@ -329,7 +331,7 @@ export const OfficePixelExpBar: React.FC<OfficePixelExpBarProps> = ({
           className="pointer-events-none absolute inset-0"
           style={{
             backgroundImage:
-              'repeating-linear-gradient(to right, transparent, transparent 18%, #120A06 18%, #120A06 20%)',
+              'repeating-linear-gradient(to right, transparent, transparent 18%, #1A1206 18%, #1A1206 20%)',
           }}
         />
       </div>

@@ -312,10 +312,11 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
     state.vipLevel
   );
   const payout = roomCyclePayout(activeDef, activeState, assignedStaff, state);
-  // Panel money bar — mirrors the Pixi drawMoneyBar: fills toward the room's
-  // FIXED cap (def.basePayout) at the room's current $/s rate (payout per
-  // cycle second). At >= cap/sec the bar saturates: full gold + stepping
-  // diagonal stripes (.money-stripes in index.css).
+  // Panel money bar: fills toward the room's FIXED cap (def.basePayout)
+  // at the room's current $/s rate (payout per cycle second). At
+  // >= cap/sec the bar saturates: full gold + stepping diagonal stripes
+  // (.money-stripes in index.css). The shell is the UI sheet's EXP bar
+  // (gold gradient frame, bright end caps, #2B292C track, 7 segments).
   const moneyCap = activeDef.basePayout;
   const moneyRate = cycleSec > 0 ? payout / cycleSec : 0;
   const moneyAccrued = Math.max(0, Math.min(moneyCap, activeState.moneyBarAccrued ?? 0));
@@ -431,13 +432,19 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
                     <span className="hidden min-[700px]:inline text-[12px] font-display font-bold text-[#B8A6D9] shrink-0">→{notches.nextMilestone}</span>
                   </div>
                   <div className="flex flex-nowrap items-center gap-2">
-                    <div className="room-money-bar relative flex-1 min-w-[80px] h-[12px] border-2 border-[#E8A91C] shadow-[inset_0_0_0_1px_#09040F] bg-[#14092B] overflow-hidden">
-                      <div className="absolute inset-y-0 left-0 bg-[linear-gradient(180deg,#FFE89E_0%,#FFE89E_36%,#FFD23F_36%,#FFD23F_100%)]" style={{ width: `${moneyPct}%` }} />
-                      {moneySaturated && <div className="money-stripes absolute inset-0" />}
-                      <div className="absolute inset-0 flex pointer-events-none">
-                        {Array.from({ length: 7 }).map((_, i) => (
-                          <div key={i} className={`flex-1 ${i < 6 ? 'border-r border-[#09040F]/65' : ''}`} />
-                        ))}
+                    <div className="room-money-bar relative flex-1 min-w-[80px] h-[14px]">
+                      {/* Sheet EXP-bar shell: gold gradient frame + ink outline, bright end caps */}
+                      <div className="absolute inset-0 bg-[linear-gradient(180deg,#FDE59D_0%,#ECBF5A_45%,#AB7C38_100%)] shadow-[0_0_0_1px_#1A1206]" />
+                      <span className="absolute -left-[2px] top-1/2 -translate-y-1/2 z-10 w-[5px] h-[18px] bg-[linear-gradient(180deg,#F9EEAC_0%,#ECBF5A_55%,#AB7C38_100%)] shadow-[0_0_0_1px_#1A1206]" />
+                      <span className="absolute -right-[2px] top-1/2 -translate-y-1/2 z-10 w-[5px] h-[18px] bg-[linear-gradient(180deg,#F9EEAC_0%,#ECBF5A_55%,#AB7C38_100%)] shadow-[0_0_0_1px_#1A1206]" />
+                      <div className="absolute inset-[3px] bg-[#2B292C] overflow-hidden">
+                        <div className="absolute inset-y-0 left-0 bg-[linear-gradient(180deg,#FDED8D_0%,#F7BF48_55%,#C49138_100%)]" style={{ width: `${moneyPct}%` }} />
+                        {moneySaturated && <div className="money-stripes absolute inset-0" />}
+                        <div className="absolute inset-0 flex pointer-events-none">
+                          {Array.from({ length: 7 }).map((_, i) => (
+                            <div key={i} className={`flex-1 ${i < 6 ? 'border-r-[2px] border-[#1A1206]' : ''}`} />
+                          ))}
+                        </div>
                       </div>
                     </div>
                     <span className="room-payout-text flex items-center gap-0.5 font-display font-extrabold text-[14px] text-[#FFD23F] tabular-nums shrink-0"><BanknoteIcon className="w-3.5 h-3.5" />{formatMoney(moneyCap)}</span>

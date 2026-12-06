@@ -317,13 +317,14 @@ button, input, select, textarea { line-height: 1.2; }
 .vip-twinkle { transform-origin: center; transform-box: fill-box; animation: vipTwinkle 1.6s ease-in-out infinite; }
 @keyframes vipGlowPulse { 0%, 100% { filter: drop-shadow(0 0 2px rgba(255,210,63,0.55)); } 50% { filter: drop-shadow(0 0 9px rgba(255,210,63,0.95)); } }
 .vip-glow-pulse { animation: vipGlowPulse 1.8s ease-in-out infinite; }
-/* Panel money-bar saturation stripes: same 45° stripe ink as the Pixi
-   drawMoneyBar (0xB8862B at 55% over the gold fill, 14px period), stepping
-   sideways in hard steps (~5 steps/sec, never smooth) — one horizontal
-   period (19.8px) per loop so the step cycle is seamless. */
+/* Panel money-bar saturation stripes: 45° stripes in the UI sheet's
+   EXP-bar bottom gold (#C49138 at 55% over the #F7BF48 fill, 14px
+   period), stepping sideways in hard steps (~5 steps/sec, never
+   smooth) — one horizontal period (19.8px) per loop so the step cycle
+   is seamless. */
 @keyframes moneyStripesStep { from { background-position-x: 0; } to { background-position-x: 19.8px; } }
 .money-stripes {
-  background-image: repeating-linear-gradient(45deg, rgba(184, 134, 43, 0.55) 0 7px, transparent 7px 14px);
+  background-image: repeating-linear-gradient(45deg, rgba(196, 145, 56, 0.55) 0 7px, transparent 7px 14px);
   animation: moneyStripesStep 1s steps(5) infinite;
 }
 /* TRIAL — pixel-code styling zone (owner trial 6 Dec): applied ONLY to
@@ -384,18 +385,26 @@ button, input, select, textarea { line-height: 1.2; }
     inset 0 -2px 0 rgba(0, 0, 0, 0.32),
     inset -2px 0 0 rgba(0, 0, 0, 0.22) !important;
 }
-/* TRIAL — spec-token pixel buttons inside modals (owner trial 6 Dec,
-   tokens from the Gemini UI handover spec): TactileButtons rendered
-   inside a WoodModal panel (.wood-modal-panel) are restyled by the
-   data-variant attribute ChunkyUI stamps on them, and the modal close
-   button takes the Cancel tokens. Flat tones, 2px token borders, a
-   carved 3px top-light / 3px bottom-shade inset, a hard 0 4px 0 outer
-   shadow and square corners. Scoped to .wood-modal-panel only: buttons
-   outside modals and the .pixel-zone trial keep their current look.
-   The pasted-art panel frame (.panel-angular) and the wooden name
-   plaque are NOT touched. The Menu token set ships no highlight/shade
-   pair, so its carving reuses the spec's own carved-frame palette
-   (#4A436B light / #120F1F dark — the same pair the gray tokens use). */
+/* Modal buttons rebuilt from the owner's UI sheet (ae3c8dc1, bottom UI
+   row) — every value below was measured on the sheet image and replaces
+   the earlier Gemini-spec token trial. TactileButtons inside a
+   WoodModal panel (.wood-modal-panel) are restyled by the data-variant
+   attribute ChunkyUI stamps on them; the modal close button takes the
+   Cancel build. Scoped to .wood-modal-panel only. The pasted-art panel
+   frame (.panel-angular) and the wooden name plaque are NOT touched.
+   OK (65x45 on the sheet) and Cancel (87x45) share one build: a SILVER
+   METAL RIM drawn with inset box-shadows — a ~3px bright silver top
+   band (#B3B3B1), the dark groove (#030802) showing as a line right
+   under it and as the 2px border, gray side edges (#8D888C) — over the
+   sheet's vertical face gradients. The corners are a STEPPED cut
+   (clip-path staircase, sheet row offsets 8/8/6/6/5/3/3/1 px); because
+   clip-path clips outer box-shadows, the sheet's hard gray shadow
+   (#6E6C79) is re-supplied as a drop-shadow filter, which follows the
+   clipped silhouette. Text is sheet white #FFFFFB, hard black shadow.
+   MENU (blue/gold variants) copies the sheet's MENU plaque: plum face
+   (#493246 -> #362842), a double gold frame (#EEBB5F border + inset
+   ring) and a gold diamond straddling the top and bottom edges — it
+   keeps square corners (no clip-path) so the diamonds can straddle. */
 .wood-modal-panel {
   -webkit-font-smoothing: none;
 }
@@ -403,46 +412,92 @@ button, input, select, textarea { line-height: 1.2; }
   border-radius: 0 !important;
   border-width: 2px !important;
   border-style: solid !important;
+  border-color: #030802 !important;
   background-image: none !important;
+  clip-path: polygon(
+    8px 0, calc(100% - 8px) 0,
+    calc(100% - 8px) 2px, calc(100% - 6px) 2px, calc(100% - 6px) 4px, calc(100% - 5px) 4px, calc(100% - 5px) 6px, calc(100% - 3px) 6px, calc(100% - 3px) 8px, calc(100% - 1px) 8px, 100% 9px,
+    100% calc(100% - 9px),
+    calc(100% - 1px) calc(100% - 8px), calc(100% - 3px) calc(100% - 8px), calc(100% - 3px) calc(100% - 6px), calc(100% - 5px) calc(100% - 6px), calc(100% - 5px) calc(100% - 4px), calc(100% - 6px) calc(100% - 4px), calc(100% - 6px) calc(100% - 2px), calc(100% - 8px) calc(100% - 2px), calc(100% - 8px) 100%,
+    8px 100%,
+    8px calc(100% - 2px), 6px calc(100% - 2px), 6px calc(100% - 4px), 5px calc(100% - 4px), 5px calc(100% - 6px), 3px calc(100% - 6px), 3px calc(100% - 8px), 1px calc(100% - 8px), 0 calc(100% - 9px),
+    0 9px, 1px 8px, 3px 8px, 3px 6px, 5px 6px, 5px 4px, 6px 4px, 6px 2px, 8px 2px);
+  filter: drop-shadow(0 3px 0 #6E6C79);
 }
-/* OK / confirm (green) */
+.wood-modal-panel .tactile-btn[data-variant="green"]:hover:not(:disabled),
+.wood-modal-panel .tactile-btn[data-variant="red"]:hover:not(:disabled) {
+  filter: drop-shadow(0 3px 0 #6E6C79) brightness(1.07) !important;
+}
+.wood-modal-panel .tactile-btn[data-variant="green"]:active:not(:disabled),
+.wood-modal-panel .tactile-btn[data-variant="red"]:active:not(:disabled) {
+  filter: drop-shadow(0 3px 0 #6E6C79) brightness(0.97) !important;
+}
+/* OK / confirm — sheet OK button */
 .wood-modal-panel .tactile-btn[data-variant="green"] {
-  background-color: #3B7A3E !important;
-  border-color: #D8E2DC !important;
+  background-color: #629B4A !important;
+  background-image: linear-gradient(180deg, #A0CD7C 0%, #629B4A 45%, #7EB466 78%, #254C20 100%) !important;
+  color: #FFFFFB !important;
+  text-shadow: 0 2px 0 #030802;
   box-shadow:
-    inset 0 3px 0 #63B367,
-    inset 0 -3px 0 #214A23,
-    0 4px 0 #0C0A14 !important;
+    inset 0 3px 0 #B3B3B1,
+    inset 0 5px 0 #030802,
+    inset 2px 0 0 #8D888C,
+    inset -2px 0 0 #8D888C,
+    inset 0 -2px 0 #030802 !important;
 }
-/* Cancel (red) */
+/* Cancel — sheet Cancel button */
 .wood-modal-panel .tactile-btn[data-variant="red"] {
-  background-color: #B8292F !important;
-  border-color: #E2D6D5 !important;
+  background-color: #9C4442 !important;
+  background-image: linear-gradient(180deg, #F17569 0%, #E6887C 26%, #9C4442 55%, #C84741 82%, #7A1B21 100%) !important;
+  color: #FFFFFB !important;
+  text-shadow: 0 2px 0 #030802;
   box-shadow:
-    inset 0 3px 0 #E85D63,
-    inset 0 -3px 0 #751418,
-    0 4px 0 #0C0A14 !important;
+    inset 0 3px 0 #B3B3B1,
+    inset 0 5px 0 #030802,
+    inset 2px 0 0 #8D888C,
+    inset -2px 0 0 #8D888C,
+    inset 0 -2px 0 #030802 !important;
 }
-/* Menu (blue + gold variants): plum body, gold frame, 4 gold corner studs */
+/* Menu (blue + gold variants) — sheet MENU plaque */
 .wood-modal-panel .tactile-btn[data-variant="blue"],
 .wood-modal-panel .tactile-btn[data-variant="gold"] {
-  background-color: #46384E !important;
-  border-color: #F6D365 !important;
-  background-image:
-    radial-gradient(circle, #F6D365 2px, transparent 2.6px),
-    radial-gradient(circle, #F6D365 2px, transparent 2.6px),
-    radial-gradient(circle, #F6D365 2px, transparent 2.6px),
-    radial-gradient(circle, #F6D365 2px, transparent 2.6px) !important;
-  background-size: 6px 6px !important;
-  background-position: left 3px top 3px, right 3px top 3px, left 3px bottom 3px, right 3px bottom 3px !important;
-  background-repeat: no-repeat !important;
+  position: relative;
+  clip-path: none;
+  filter: none;
+  background-color: #362842 !important;
+  background-image: linear-gradient(180deg, #493246 0%, #362842 100%) !important;
+  border-color: #EEBB5F !important;
+  color: #FFF4D2 !important;
+  text-shadow: 0 2px 0 #140B06;
   box-shadow:
-    inset 0 3px 0 #4A436B,
-    inset 0 -3px 0 #120F1F,
+    inset 0 0 0 2px #EEBB5F,
+    inset 0 0 0 3px rgba(26, 18, 6, 0.85),
+    inset 0 2px 0 rgba(238, 187, 95, 0.35),
     0 4px 0 #0C0A14 !important;
 }
-/* Disabled / gray */
+.wood-modal-panel .tactile-btn[data-variant="blue"]::before,
+.wood-modal-panel .tactile-btn[data-variant="gold"]::before,
+.wood-modal-panel .tactile-btn[data-variant="blue"]::after,
+.wood-modal-panel .tactile-btn[data-variant="gold"]::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  transform: translateX(-50%) rotate(45deg);
+  background: linear-gradient(135deg, #F9EEAC 0%, #EEBB5F 55%, #AB7C38 100%);
+  border: 1px solid #1A1206;
+  z-index: 1;
+  pointer-events: none;
+}
+.wood-modal-panel .tactile-btn[data-variant="blue"]::before,
+.wood-modal-panel .tactile-btn[data-variant="gold"]::before { top: -4px; }
+.wood-modal-panel .tactile-btn[data-variant="blue"]::after,
+.wood-modal-panel .tactile-btn[data-variant="gold"]::after { bottom: -4px; }
+/* Disabled / gray (unchanged from the earlier trial) */
 .wood-modal-panel .tactile-btn[data-variant="gray"] {
+  clip-path: none;
+  filter: none;
   background-color: #2A2438 !important;
   border-color: #0C0A14 !important;
   box-shadow:
@@ -450,16 +505,31 @@ button, input, select, textarea { line-height: 1.2; }
     inset 0 -3px 0 #120F1F,
     0 4px 0 #0C0A14 !important;
 }
-/* Modal close (X) takes the Cancel tokens */
+/* Modal close (X) takes the sheet Cancel build */
 .wood-modal-panel .wood-modal-close {
   border-radius: 0 !important;
-  background-color: #B8292F !important;
-  background-image: none !important;
-  border: 2px solid #E2D6D5 !important;
+  background-color: #9C4442 !important;
+  background-image: linear-gradient(180deg, #F17569 0%, #E6887C 26%, #9C4442 55%, #C84741 82%, #7A1B21 100%) !important;
+  border: 2px solid #030802 !important;
+  color: #FFFFFB !important;
   box-shadow:
-    inset 0 3px 0 #E85D63,
-    inset 0 -3px 0 #751418,
-    0 4px 0 #0C0A14 !important;
+    inset 0 3px 0 #B3B3B1,
+    inset 0 5px 0 #030802,
+    inset 2px 0 0 #8D888C,
+    inset -2px 0 0 #8D888C,
+    inset 0 -2px 0 #030802 !important;
+  clip-path: polygon(
+    8px 0, calc(100% - 8px) 0,
+    calc(100% - 8px) 2px, calc(100% - 6px) 2px, calc(100% - 6px) 4px, calc(100% - 5px) 4px, calc(100% - 5px) 6px, calc(100% - 3px) 6px, calc(100% - 3px) 8px, calc(100% - 1px) 8px, 100% 9px,
+    100% calc(100% - 9px),
+    calc(100% - 1px) calc(100% - 8px), calc(100% - 3px) calc(100% - 8px), calc(100% - 3px) calc(100% - 6px), calc(100% - 5px) calc(100% - 6px), calc(100% - 5px) calc(100% - 4px), calc(100% - 6px) calc(100% - 4px), calc(100% - 6px) calc(100% - 2px), calc(100% - 8px) calc(100% - 2px), calc(100% - 8px) 100%,
+    8px 100%,
+    8px calc(100% - 2px), 6px calc(100% - 2px), 6px calc(100% - 4px), 5px calc(100% - 4px), 5px calc(100% - 6px), 3px calc(100% - 6px), 3px calc(100% - 8px), 1px calc(100% - 8px), 0 calc(100% - 9px),
+    0 9px, 1px 8px, 3px 8px, 3px 6px, 5px 6px, 5px 4px, 6px 4px, 6px 2px, 8px 2px);
+  filter: drop-shadow(0 3px 0 #6E6C79);
+}
+.wood-modal-panel .wood-modal-close:hover {
+  filter: drop-shadow(0 3px 0 #6E6C79) brightness(1.15) !important;
 }
 .rank-mat-bronze { background: linear-gradient(160deg, #D89A5B 0%, #A96A33 55%, #7C4A21 100%); }
 .rank-mat-silver { background: linear-gradient(160deg, #F2F5F9 0%, #C3CDD9 55%, #8D99A8 100%); }
