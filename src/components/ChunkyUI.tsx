@@ -656,7 +656,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode; 
     if (this.state.hasError) {
       return this.props.fallback ?? (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#07030D]/80 p-4">
-          <div className="bg-[#241338] border-[3px] border-[#09040F] rounded-[14px] px-5 py-4 text-center max-w-xs">
+          <div className="panel-angular px-5 py-4 text-center max-w-xs">
             <div className="font-display font-extrabold text-[#FFD23F] text-xl">⚠</div>
             <button onClick={() => this.setState({ hasError: false })} className="mt-2 px-4 py-1.5 bg-[#FFB703] text-[#09040F] font-display font-extrabold text-[28px] border-2 border-[#09040F] rounded-[10px] cursor-pointer">OK</button>
           </div>
@@ -709,45 +709,38 @@ export const WoodModal: React.FC<{
 }> = ({ title, onClose, children, maxWidth = 'max-w-3xl', lang = 'en' }) => {
   return (
     <div
-      className="wood-modal-wrap fixed inset-0 z-[60] flex items-center justify-center bg-[#07030D]/80 backdrop-blur-[2px] p-1.5 sm:p-3"
+      className="wood-modal-wrap fixed inset-0 z-[60] flex items-center justify-center bg-[#07030D]/80 backdrop-blur-[2px] px-1.5 pb-1.5 pt-7 sm:px-3 sm:pb-3 sm:pt-8"
       onClick={onClose}
     >
       <div
-        className={`wood-modal-panel relative w-full ${maxWidth} max-h-[94dvh] flex flex-col panel-angular overflow-hidden`}
+        className={`wood-modal-panel relative w-full ${maxWidth} max-h-[94dvh] flex flex-col panel-angular`}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* MENU-plaque frame ornaments (reference sheet): gold corner
-            caps wrapping each corner, a rivet on every cap point and
-            smaller rivets running along the top/bottom frame edges.
-            The glowing top-centre gem is .panel-angular::before. */}
-        <span className="pointer-events-none absolute top-[5px] left-[5px] w-[18px] h-[18px] border-t-[3px] border-l-[3px] border-[#FFD34D] rounded-tl-[10px] z-10" />
-        <span className="pointer-events-none absolute top-[5px] right-[5px] w-[18px] h-[18px] border-t-[3px] border-r-[3px] border-[#FFD34D] rounded-tr-[10px] z-10" />
-        <span className="pointer-events-none absolute bottom-[5px] left-[5px] w-[18px] h-[18px] border-b-[3px] border-l-[3px] border-[#FFD34D] rounded-bl-[10px] z-10" />
-        <span className="pointer-events-none absolute bottom-[5px] right-[5px] w-[18px] h-[18px] border-b-[3px] border-r-[3px] border-[#FFD34D] rounded-br-[10px] z-10" />
-        <span className="pointer-events-none absolute top-[3px] left-[3px] w-2.5 h-2.5 rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFF19E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
-        <span className="pointer-events-none absolute top-[3px] right-[3px] w-2.5 h-2.5 rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFF19E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
-        <span className="pointer-events-none absolute bottom-[3px] left-[3px] w-2.5 h-2.5 rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFF19E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
-        <span className="pointer-events-none absolute bottom-[3px] right-[3px] w-2.5 h-2.5 rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFF19E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
-        <span className="pointer-events-none absolute top-[4px] left-1/4 w-[7px] h-[7px] rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFF19E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
-        <span className="pointer-events-none absolute top-[4px] left-3/4 w-[7px] h-[7px] rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFF19E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
-        <span className="pointer-events-none absolute bottom-[4px] left-1/4 w-[7px] h-[7px] rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFF19E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
-        <span className="pointer-events-none absolute bottom-[4px] left-3/4 w-[7px] h-[7px] rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFF19E,#E8B03E_60%,#9A6A14)] border border-[#09040F] z-10" />
-        <div className="wood-modal-head flex items-center justify-between gap-2 px-3 py-1.5 sm:px-4 sm:py-2 bg-gradient-to-r from-[#38253D] via-[#4D3449] to-[#2E1F33] border-b-[3px] border-[#E8A91C]">
-          <h2 className="wood-modal-title font-display font-extrabold text-base sm:text-lg text-[#FFD23F] text-stroke-dark break-words leading-tight min-w-0">
+        {/* Wooden name plaque (arena-sheet board): the modal title sits
+            in a brown wood plaque with a gold rim and gold corner caps,
+            centred over the panel's top edge, half in / half out —
+            same read as the VÒNG QUAY ĐỘNG LỰC board. Frame, corner
+            flourishes and the bottom-edge diamond are .panel-angular. */}
+        <div className="wood-nameplate">
+          <span className="wood-nameplate-corner" style={{ top: -4, left: -4 }} />
+          <span className="wood-nameplate-corner" style={{ top: -4, right: -4 }} />
+          <span className="wood-nameplate-corner" style={{ bottom: -4, left: -4 }} />
+          <span className="wood-nameplate-corner" style={{ bottom: -4, right: -4 }} />
+          <h2 className="wood-modal-title font-display font-extrabold text-base sm:text-lg text-[#FFE9B0] text-stroke-dark text-center break-words leading-tight">
             {title}
           </h2>
-          <button
-            onClick={() => {
-              sfx.click();
-              onClose();
-            }}
-            className="wood-modal-close w-8 h-8 sm:w-9 sm:h-9 bg-[linear-gradient(180deg,#D93A30,#A81F1F)] border-[2px] border-[#C7CEDA] shadow-[0_2px_0_#09040F,0_0_0_1px_#09040F,inset_0_1px_0_rgba(255,255,255,0.45)] rounded-[8px] flex items-center justify-center text-white hover:brightness-115 btn-3d cursor-pointer shrink-0"
-            aria-label={t(lang, 'closeBtn')}
-          >
-            <X className="w-4 h-4 stroke-[3.5]" />
-          </button>
         </div>
-        <div className="wood-modal-body p-2.5 sm:p-3.5 pb-4 overflow-y-auto parchment-scroll flex-1 min-h-0 text-[#F4ECFF]">
+        <button
+          onClick={() => {
+            sfx.click();
+            onClose();
+          }}
+          className="wood-modal-close absolute top-2 right-2 z-40 w-8 h-8 sm:w-9 sm:h-9 bg-[linear-gradient(180deg,#D93A30,#A81F1F)] border-[2px] border-[#C7CEDA] shadow-[0_2px_0_#09040F,0_0_0_1px_#09040F,inset_0_1px_0_rgba(255,255,255,0.45)] rounded-[8px] flex items-center justify-center text-white hover:brightness-115 btn-3d cursor-pointer shrink-0"
+          aria-label={t(lang, 'closeBtn')}
+        >
+          <X className="w-4 h-4 stroke-[3.5]" />
+        </button>
+        <div className="wood-modal-body p-2.5 sm:p-3.5 pt-6 sm:pt-7 pb-4 overflow-y-auto parchment-scroll flex-1 min-h-0 text-[#F4ECFF]">
           {children}
         </div>
       </div>

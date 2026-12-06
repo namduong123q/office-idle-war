@@ -68,7 +68,7 @@ export const ArenaChat: React.FC<{
   }
 
   return (
-    <div className="absolute bottom-12 right-2 z-30 w-[260px] max-w-[84vw] panel-angular border-2 border-[#09040F] shadow-[0_6px_0_#09040F] flex flex-col overflow-hidden">
+    <div className="absolute bottom-12 right-2 z-30 w-[260px] max-w-[84vw] panel-angular flex flex-col overflow-hidden rounded-[10px]">
       <div className="flex items-center justify-between px-2 py-1 bg-gradient-to-r from-[#3A1E5B] to-[#32194F] border-b-2 border-[#09040F]">
         <span className="font-display font-extrabold text-[14px] text-[#FFD23F]">💬 {t(lang, 'arenaChatBtn')}</span>
         <span className="flex items-center gap-1.5">

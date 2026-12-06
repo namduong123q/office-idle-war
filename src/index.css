@@ -96,69 +96,91 @@
   text-shadow: 0 2px 0 #09040F;
 }
 
-/* MENU-plaque panel (reference sheet, UI row — the MENU element is a
-   PANEL, not a button): deep mauve-purple body, lighter at the centre
-   (measured on the sheet: #4D3449 top, #473148 centre, #362A40 low),
-   thick gold frame #E8A91C with a bright top glint #FFD34D and bronze
-   shading at the bottom, a thin dark separator and a gold hairline
-   nested inside the frame, plus a glowing gold gem set into the
-   middle of the top edge (::before) and a smaller diamond on the
-   bottom edge (::after). Pure CSS so it scales to any modal size;
-   corner caps and frame rivets live in WoodModal (ChunkyUI.tsx). */
+/* Arena-sheet board panel (Bố chốt 06/12/2026, thay khung MENU cũ):
+   deep navy body #212142, lit a touch at the upper centre, framed by
+   TWO thin lavender lines — bright #B3A6E0 outside, dark #4A3F78
+   inside, on a dark plum gutter — with a small diagonal flourish and
+   two dots inside each corner (SVG layers below) and a lavender
+   diamond straddling the middle of the bottom edge (::after). Pure
+   CSS/SVG so it scales to any panel size. Modal title plaques are
+   .wood-nameplate (ChunkyUI WoodModal). */
 .panel-angular {
   position: relative;
-  background:
-    radial-gradient(115% 85% at 50% 34%, rgba(255, 233, 190, 0.1) 0%, rgba(255, 233, 190, 0) 55%),
-    linear-gradient(180deg, #4d3449 0%, #473148 46%, #352941 78%, #241428 100%);
-  border: 3px solid #09040f;
-  border-radius: 16px;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Cpath d='M7 31 L31 7' stroke='%23B3A6E0' stroke-width='2.5' stroke-linecap='round' opacity='0.85'/%3E%3Ccircle cx='16' cy='16' r='3.2' fill='%23B3A6E0' opacity='0.9'/%3E%3Ccircle cx='10' cy='23' r='2.4' fill='%23B3A6E0' opacity='0.75'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Cpath d='M37 31 L13 7' stroke='%23B3A6E0' stroke-width='2.5' stroke-linecap='round' opacity='0.85'/%3E%3Ccircle cx='28' cy='16' r='3.2' fill='%23B3A6E0' opacity='0.9'/%3E%3Ccircle cx='34' cy='23' r='2.4' fill='%23B3A6E0' opacity='0.75'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Cpath d='M7 13 L31 37' stroke='%23B3A6E0' stroke-width='2.5' stroke-linecap='round' opacity='0.85'/%3E%3Ccircle cx='16' cy='28' r='3.2' fill='%23B3A6E0' opacity='0.9'/%3E%3Ccircle cx='10' cy='21' r='2.4' fill='%23B3A6E0' opacity='0.75'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Cpath d='M37 13 L13 37' stroke='%23B3A6E0' stroke-width='2.5' stroke-linecap='round' opacity='0.85'/%3E%3Ccircle cx='28' cy='28' r='3.2' fill='%23B3A6E0' opacity='0.9'/%3E%3Ccircle cx='34' cy='21' r='2.4' fill='%23B3A6E0' opacity='0.75'/%3E%3C/svg%3E"),
+    radial-gradient(130% 100% at 50% 26%, #2a2a52 0%, #212142 54%, #191934 100%);
+  background-repeat: no-repeat;
+  background-position:
+    left 8px top 8px,
+    right 8px top 8px,
+    left 8px bottom 8px,
+    right 8px bottom 8px,
+    0 0;
+  background-size:
+    44px 44px,
+    44px 44px,
+    44px 44px,
+    44px 44px,
+    100% 100%;
+  border: 2px solid #b3a6e0;
+  border-radius: 10px;
   box-shadow:
-    inset 0 3px 0 rgba(255, 249, 218, 0.45),
-    inset 0 -4px 0 rgba(0, 0, 0, 0.38),
-    inset 0 0 0 3px #e8a91c,
-    inset 0 0 0 4px #09040f,
-    inset 0 0 0 5px rgba(255, 211, 77, 0.6),
-    inset 0 14px 22px -12px rgba(0, 0, 0, 0.45),
-    0 8px 0 #09040f,
-    0 18px 36px rgba(0, 0, 0, 0.72);
+    inset 0 0 0 2px #221d40,
+    inset 0 0 0 4px #4a3f78,
+    inset 0 12px 24px -14px rgba(0, 0, 0, 0.55),
+    0 12px 32px rgba(0, 0, 0, 0.65);
 }
 
-/* Glowing gold gem set into the middle of the top frame edge.
-   WoodModal clips overflow, so the gem reads as a diamond tab
-   socketed into the frame — same read as the sheet. */
-.panel-angular::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: 15px;
-  height: 15px;
-  transform: translate(-50%, -50%) rotate(45deg);
-  background: radial-gradient(circle at 35% 30%, #fff19e 0%, #ffd34d 52%, #e8a91c 100%);
-  border: 2px solid #09040f;
-  border-radius: 3px;
-  box-shadow:
-    0 0 12px 3px rgba(255, 211, 77, 0.75),
-    inset 0 0 3px rgba(255, 249, 218, 0.9);
-  z-index: 30;
-  pointer-events: none;
-}
-
-/* Smaller matching diamond on the bottom frame edge (sheet detail). */
+/* Lavender diamond straddling the middle of the bottom frame edge
+   (arena-sheet board detail), with its two little feet running out
+   along the edge. Sits on the edge line, mostly inside the panel. */
 .panel-angular::after {
   content: '';
   position: absolute;
-  bottom: 0;
+  bottom: -2px;
   left: 50%;
-  width: 11px;
-  height: 11px;
-  transform: translate(-50%, 50%) rotate(45deg);
-  background: radial-gradient(circle at 35% 30%, #fff19e 0%, #ffd34d 55%, #b57e14 100%);
-  border: 2px solid #09040f;
-  border-radius: 2px;
-  box-shadow: 0 0 8px 2px rgba(255, 211, 77, 0.5);
+  width: 72px;
+  height: 20px;
+  transform: translateX(-50%);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='20' viewBox='0 0 72 20'%3E%3Cpath d='M25 10 L15 15 L3 15' fill='none' stroke='%23B3A6E0' stroke-width='2'/%3E%3Cpath d='M47 10 L57 15 L69 15' fill='none' stroke='%23B3A6E0' stroke-width='2'/%3E%3Cpath d='M36 2 L47 10 L36 18 L25 10 Z' fill='%23212142' stroke='%23B3A6E0' stroke-width='2'/%3E%3Ccircle cx='36' cy='10' r='1.8' fill='%23B3A6E0'/%3E%3C/svg%3E") center / contain no-repeat;
   z-index: 30;
   pointer-events: none;
+}
+
+/* Wooden name plaque for modal titles (arena-sheet board detail):
+   brown wood body, gold rim #E8A91C inside a thin black edge, a gold
+   square cap on each corner, cream lettering. WoodModal centres it
+   over the panel's top edge, half in / half out, like the sheet. */
+.wood-nameplate {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 40;
+  max-width: 88%;
+  background: linear-gradient(180deg, #8a5427 0%, #7a4a24 48%, #5a3315 100%);
+  border: 2px solid #09040f;
+  border-radius: 8px;
+  box-shadow:
+    inset 0 0 0 2px #e8a91c,
+    inset 0 3px 0 rgba(255, 211, 77, 0.5),
+    inset 0 -4px 0 rgba(0, 0, 0, 0.35),
+    0 4px 10px rgba(0, 0, 0, 0.55);
+  padding: 6px 30px 7px;
+  pointer-events: none;
+}
+
+.wood-nameplate-corner {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  background: linear-gradient(180deg, #ffd34d 0%, #e8a91c 100%);
+  border: 1.5px solid #09040f;
+  border-radius: 2px;
+  box-shadow: inset 0 1px 0 rgba(255, 249, 218, 0.8);
 }
 
 .card-plum {
@@ -376,12 +398,12 @@ button, input, select, textarea { line-height: 1.2; }
   .battle-prep { max-height: 40dvh !important; padding: 6px 8px !important; }
   .arena-stage { height: 210px !important; }
   .arena-support-btn { padding-top: 2px !important; padding-bottom: 2px !important; }
-  .wood-modal-wrap { padding: 4px !important; }
-  .wood-modal-panel { max-height: 96dvh !important; border-width: 2.5px !important; }
-  .wood-modal-head { padding: 4px 10px !important; }
+  .wood-modal-wrap { padding: 22px 4px 4px !important; }
+  .wood-modal-panel { max-height: 96dvh !important; }
+  .wood-nameplate { padding-top: 3px !important; padding-bottom: 4px !important; }
   .wood-modal-title { font-size: 16px !important; }
   .wood-modal-close { width: 30px !important; height: 30px !important; }
-  .wood-modal-body { padding: 8px 10px 10px !important; }
+  .wood-modal-body { padding: 20px 10px 10px !important; }
   .tactile-btn { min-height: 32px !important; padding: 4px 10px !important; font-size: 13px !important; }
 }
 
