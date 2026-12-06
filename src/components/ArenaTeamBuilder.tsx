@@ -203,7 +203,7 @@ export const ArenaTeamBuilder: React.FC<Props> = ({ lang, state, rankIndex, pres
           type="button"
           onClick={() => setMobileTab('formation')}
           className={`px-2.5 py-1 border-2 border-[#09040F] font-display font-bold text-[12px] cursor-pointer btn-3d ${
-            mobileTab === 'formation' ? 'bg-[#3D245E] text-[#FFD23F] border-[#FFD23F]' : 'bg-[#1D0F2E] text-[#B8A6D9]'
+            mobileTab === 'formation' ? 'bg-[#3D245E] text-[#FFD23F] border-[#09040F] shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_2px_0_#09040F]' : 'bg-[#1D0F2E] text-[#B8A6D9]'
           }`}
         >
           {t(lang, 'arenaFormation')} ({preset.heroIds.length}/{maxHeroes})
@@ -212,7 +212,7 @@ export const ArenaTeamBuilder: React.FC<Props> = ({ lang, state, rankIndex, pres
           type="button"
           onClick={() => setMobileTab('heroes')}
           className={`px-2.5 py-1 border-2 border-[#09040F] font-display font-bold text-[12px] cursor-pointer btn-3d ${
-            mobileTab === 'heroes' ? 'bg-[#3D245E] text-[#FFD23F] border-[#FFD23F]' : 'bg-[#1D0F2E] text-[#B8A6D9]'
+            mobileTab === 'heroes' ? 'bg-[#3D245E] text-[#FFD23F] border-[#09040F] shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_2px_0_#09040F]' : 'bg-[#1D0F2E] text-[#B8A6D9]'
           }`}
         >
           {arrangeMode ? (lang === 'vi' ? 'Tướng ra trận' : 'Battle Heroes') : t(lang, 'arenaPickHeroes')} ({preset.heroIds.length})
@@ -221,7 +221,7 @@ export const ArenaTeamBuilder: React.FC<Props> = ({ lang, state, rankIndex, pres
           type="button"
           onClick={() => setMobileTab('synergies')}
           className={`px-2.5 py-1 border-2 border-[#09040F] font-display font-bold text-[12px] cursor-pointer btn-3d ${
-            mobileTab === 'synergies' ? 'bg-[#3D245E] text-[#FFD23F] border-[#FFD23F]' : 'bg-[#1D0F2E] text-[#B8A6D9]'
+            mobileTab === 'synergies' ? 'bg-[#3D245E] text-[#FFD23F] border-[#09040F] shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_2px_0_#09040F]' : 'bg-[#1D0F2E] text-[#B8A6D9]'
           }`}
         >
           {t(lang, 'arenaSynergies')} & {t(lang, 'arenaPrepPacks')} ({preset.packs.length}/2)

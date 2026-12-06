@@ -701,7 +701,7 @@ export const PacksContent: React.FC<{
           </button>
           <button
             onClick={() => { sfx.click(); setSubTab('event'); }}
-            className={`px-2.5 py-1 rounded border border-[#4C3575] text-[12px] font-bold cursor-pointer ${subTab === 'event' ? 'bg-[#FFD23F] text-[#09040F]' : 'bg-[#1D1132] text-[#E9D5FF]'}`}
+            className={`px-2.5 py-1 rounded border border-[#4C3575] text-[12px] font-bold cursor-pointer ${subTab === 'event' ? 'bg-[#3A2560] text-[#FFD23F] shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_2px_0_#09040F]' : 'bg-[#1D1132] text-[#E9D5FF]'}`}
           >
             {t(lang, 'eventPackTitle')}
           </button>
@@ -811,7 +811,7 @@ export const OffersContent: React.FC<{
       <div className="flex gap-1.5">
         <button
           onClick={() => { sfx.click(); setSubTab('special'); }}
-          className={`px-2.5 py-1 rounded border border-[#4C3575] text-[12px] font-bold cursor-pointer ${subTab === 'special' ? 'bg-[#FFD23F] text-[#09040F]' : 'bg-[#1D1132] text-[#E9D5FF]'}`}
+          className={`px-2.5 py-1 rounded border border-[#4C3575] text-[12px] font-bold cursor-pointer ${subTab === 'special' ? 'bg-[#3A2560] text-[#FFD23F] shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_2px_0_#09040F]' : 'bg-[#1D1132] text-[#E9D5FF]'}`}
         >
           {vi ? 'Gói đặc biệt' : 'Special Offers'}
         </button>
@@ -983,7 +983,7 @@ export const BattlePassContent: React.FC<{
       <div className="flex gap-1.5">
         <button
           onClick={() => { sfx.click(); setPassSubTab('rewards'); }}
-          className={`px-2.5 py-1 rounded border border-[#4C3575] text-[12px] font-bold cursor-pointer ${passSubTab === 'rewards' ? 'bg-[#FFD23F] text-[#09040F]' : 'bg-[#1D1132] text-[#E9D5FF]'}`}
+          className={`px-2.5 py-1 rounded border border-[#4C3575] text-[12px] font-bold cursor-pointer ${passSubTab === 'rewards' ? 'bg-[#3A2560] text-[#FFD23F] shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_2px_0_#09040F]' : 'bg-[#1D1132] text-[#E9D5FF]'}`}
         >
           {vi ? 'Phần thưởng 50 cấp' : '50 Reward Tiers'}
         </button>

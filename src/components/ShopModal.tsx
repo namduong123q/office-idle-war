@@ -150,71 +150,74 @@ export const ShopModal: React.FC<ShopModalProps> = ({
           </TactileButton>
         </div>
 
-        {/* Main Shop Tabs */}
-        <div className="flex flex-wrap gap-1.5">
-          {(
-            [
-              { id: 'packs', label: t(lang, 'tabPacks') },
-              { id: 'gems', label: t(lang, 'tabGems') },
-              { id: 'offers', label: t(lang, 'tabOffers') },
-              { id: 'deals', label: t(lang, 'tabDeals') },
-              { id: 'pass', label: t(lang, 'tabPass') },
-            ] as { id: ShopTab; label: string }[]
-          ).map((item) => (
-            <button
-              key={item.id}
-              onClick={() => {
-                sfx.click();
-                setTab(item.id);
-              }}
-              className={`px-2.5 py-1 border-2 border-[#09040F] font-display font-bold text-[13px] leading-tight text-center cursor-pointer btn-3d ${
-                tab === item.id
-                  ? 'bg-gradient-to-b from-[#FFB703] to-[#D97706] text-[#09040F]'
-                  : 'bg-[#28173F] text-[#E9D5FF] hover:brightness-115'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-
-        {tab === 'packs' && (
-          <PacksContent state={state} d={d} pack={pack} subTab={packSubTab} setSubTab={setPackSubTab} onBuyShards={onBuyShards} />
-        )}
-
-        {tab === 'gems' && (
-          <div className="space-y-2">
-            <GemPacksGrid state={state} d={d} onCheckout={setCheckoutProduct} />
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <CashExchangeCard state={state} d={d} onExchangeCash={onExchangeCash} />
-              <BoostsCard state={state} d={d} onBuyBoost={onBuyBoost} />
-            </div>
-
-            {/* Card packs ALSO live in the gems section (Bố 07/12/2026) —
-                same blocks/handlers as the packs tab, which stays as-is. */}
-            <div className="space-y-2 pt-1">
-              <div className="flex items-center gap-2">
-                <span className="font-display font-bold text-[13px] text-[#FFD23F]">{t(lang, 'tabPacks')}</span>
-                <span className="flex-1 h-[2px] bg-[#3B2161]" />
-              </div>
-              {pack.standardPackGrid}
-              {pack.eventPackCard}
-            </div>
+        {/* Main Shop Tabs — fused strip (Bố 07/12/2026): active tab is
+            one piece with the board below; inactive tabs tuck behind
+            the board's top edge. */}
+        <div>
+          <div className="fused-tabs">
+            {(
+              [
+                { id: 'packs', label: t(lang, 'tabPacks') },
+                { id: 'gems', label: t(lang, 'tabGems') },
+                { id: 'offers', label: t(lang, 'tabOffers') },
+                { id: 'deals', label: t(lang, 'tabDeals') },
+                { id: 'pass', label: t(lang, 'tabPass') },
+              ] as { id: ShopTab; label: string }[]
+            ).map((item) => (
+              <button
+                key={item.id}
+                data-active={tab === item.id}
+                onClick={() => {
+                  sfx.click();
+                  setTab(item.id);
+                }}
+                className="fused-tab font-display font-bold text-[12px] sm:text-[13px] leading-tight text-center whitespace-nowrap"
+              >
+                {item.label}
+              </button>
+            ))}
           </div>
-        )}
 
-        {tab === 'offers' && (
-          <OffersContent state={state} d={d} subTab={offerSubTab} setSubTab={setOfferSubTab} onCheckout={setCheckoutProduct} />
-        )}
+          <div className="tab-board p-2 sm:p-2.5">
+            {tab === 'packs' && (
+              <PacksContent state={state} d={d} pack={pack} subTab={packSubTab} setSubTab={setPackSubTab} onBuyShards={onBuyShards} />
+            )}
 
-        {tab === 'deals' && (
-          <DealsContent state={state} d={d} onBuyDailyDeal={onBuyDailyDeal} />
-        )}
+            {tab === 'gems' && (
+              <div className="space-y-2">
+                <GemPacksGrid state={state} d={d} onCheckout={setCheckoutProduct} />
 
-        {tab === 'pass' && (
-          <BattlePassContent state={state} d={d} onClaimBattlePassTier={onClaimBattlePassTier} onCheckout={setCheckoutProduct} />
-        )}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <CashExchangeCard state={state} d={d} onExchangeCash={onExchangeCash} />
+                  <BoostsCard state={state} d={d} onBuyBoost={onBuyBoost} />
+                </div>
+
+                {/* Card packs ALSO live in the gems section (Bố 07/12/2026) —
+                    same blocks/handlers as the packs tab, which stays as-is. */}
+                <div className="space-y-2 pt-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-display font-bold text-[13px] text-[#FFD23F]">{t(lang, 'tabPacks')}</span>
+                    <span className="flex-1 h-[2px] bg-[#3B2161]" />
+                  </div>
+                  {pack.standardPackGrid}
+                  {pack.eventPackCard}
+                </div>
+              </div>
+            )}
+
+            {tab === 'offers' && (
+              <OffersContent state={state} d={d} subTab={offerSubTab} setSubTab={setOfferSubTab} onCheckout={setCheckoutProduct} />
+            )}
+
+            {tab === 'deals' && (
+              <DealsContent state={state} d={d} onBuyDailyDeal={onBuyDailyDeal} />
+            )}
+
+            {tab === 'pass' && (
+              <BattlePassContent state={state} d={d} onClaimBattlePassTier={onClaimBattlePassTier} onCheckout={setCheckoutProduct} />
+            )}
+          </div>
+        </div>
 
         <div className="text-[11px] text-[#B8A6D9] text-center">{t(lang, 'shopFooterNote')}</div>
       </div>

@@ -73,7 +73,7 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
                 }}
                 className={`shrink-0 px-2 py-1 border-2 border-[#09040F] font-display font-bold text-[12px] leading-tight text-center whitespace-nowrap cursor-pointer flex items-center justify-center gap-1 btn-3d ${
                   active
-                    ? 'bg-gradient-to-b from-[#FFB703] to-[#D97706] text-[#09040F]'
+                    ? 'bg-[#3A2560] text-[#FFD23F] shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_2px_0_#09040F]'
                     : b.unlocked
                     ? 'bg-[#28173F] text-[#E9D5FF] hover:brightness-115'
                     : 'bg-[#191124] text-[#94A3B8] border-dashed'

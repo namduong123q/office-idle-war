@@ -19,7 +19,7 @@ import { ARENA_RANKS, formatMoney, getArenaRank } from '../utils/balance';
 import { getHeroLocalized, t } from '../utils/i18n';
 import { sfx } from '../utils/sound';
 import { GameIcon, HeroPixelPortrait, RoleBadge, StatChip, TactileButton } from './ChunkyUI';
-import { RankBadge, RankIcon } from './RankBadge';
+import { RankIcon } from './RankBadge';
 import { VipAvatar } from './VipFrames';
 import { RichText } from './RichText';
 import { ArenaChat, ArenaChatMessage } from './ArenaChat';
@@ -856,19 +856,13 @@ export const ArenaScreen: React.FC<Props> = ({
               <RankTrophy11 tierIndex={rank.index - 1} size={96} showTitle={false} />
             </button>
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <RankBadge cups={state.arenaCups} lang={lang} size={30} showCups={false} />
-                <StatChip icon="trophy" value={state.arenaCups} label={t(lang, 'cupsWord')} color="#FFD23F" iconClass="w-4 h-4" textClass="text-[16px] font-display" />
-                <StatChip icon="power" value={myPower} label={t(lang, 'powerWord')} color="#C084FC" iconClass="w-4 h-4" textClass="text-[16px] font-display" />
+              <div className="font-display font-extrabold text-[#FFD23F] text-stroke-sm text-[16px] leading-tight truncate">
+                {lang === 'vi' ? rank.nameVi : rank.nameEn}
               </div>
               {nextRank ? (
                 <div className="w-[210px] max-w-full mt-1">
                   <div className="h-2 bg-[#12081F] border border-[#09040F]">
                     <div className="h-full bg-gradient-to-r from-[#FFD23F] to-[#D97706]" style={{ width: `${Math.round(progress * 100)}%` }} />
-                  </div>
-                  <div className="text-[11px] text-[#B8A6D9] mt-0.5 inline-flex items-center gap-1">
-                    {lang === 'vi' ? nextRank.nameVi : nextRank.nameEn}
-                    <StatChip icon="trophy" value={nextRank.cupsRequired - state.arenaCups} label={t(lang, 'cupsWord')} color="#B8A6D9" iconClass="w-3.5 h-3.5" textClass="text-[11px]" />
                   </div>
                 </div>
               ) : (

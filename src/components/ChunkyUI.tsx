@@ -1329,7 +1329,7 @@ export const HeroFilterToolbar: React.FC<{
                 }}
                 className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] border font-display font-extrabold text-[10px] leading-tight cursor-pointer transition shrink-0 ${
                   active
-                    ? 'border-[#FFD23F] bg-[#3A2209] text-[#FFD23F] shadow-[0_0_6px_#FFD23F88]'
+                    ? 'border-[#09040F] bg-[#4A2C77] text-[#FFD23F] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_2px_0_#09040F]'
                     : 'border-[#09040F] bg-[#24133A] text-[#B8A6D9] hover:text-white'
                 }`}
                 title={r === 'all' ? (lang === 'vi' ? 'Tất cả phẩm chất' : 'All rarities') : getRarityName(lang, r)}

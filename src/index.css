@@ -192,21 +192,131 @@
   text-shadow: 0 2px 0 #140B06, -1px 0 0 #140B06, 1px 0 0 #140B06, 0 -1px 0 #140B06;
 }
 
+/* Inner cards = SHADE, not frames (Bố 07/12/2026, đồng bộ toàn game):
+   no gold border / gold ring / gold glow around child cards — a card
+   reads as raised purely from its tint step against the panel plus
+   soft outer + inset shading. .card-gold-glow keeps its name (85+
+   call sites) but is now the warm-tinted highlight SHADE card. */
 .card-plum {
   background: linear-gradient(180deg, #2D1B46 0%, #1D102F 100%);
   border: 2.5px solid #09040F;
   border-radius: 12px;
-  box-shadow: inset 0 0 0 2px rgba(232, 169, 28, 0.5), inset 0 1px 0 #563782, 0 4px 0 #09040F;
+  box-shadow:
+    inset 0 1px 0 #563782,
+    inset 0 -12px 20px rgba(0, 0, 0, 0.32),
+    0 4px 0 #09040F,
+    0 8px 16px rgba(0, 0, 0, 0.4);
 }
 
 .card-gold-glow {
-  background: linear-gradient(180deg, #3D2514 0%, #241326 100%);
-  border: 2.5px solid #FFB703;
+  background: linear-gradient(180deg, #3A2547 0%, #241531 100%);
+  border: 2.5px solid #09040F;
   border-radius: 12px;
   box-shadow:
-    0 0 14px rgba(255, 183, 3, 0.45),
-    inset 0 1px 0 #FFE066,
-    0 4px 0 #09040F;
+    inset 0 1px 0 rgba(255, 214, 150, 0.3),
+    inset 0 -12px 20px rgba(0, 0, 0, 0.32),
+    0 4px 0 #09040F,
+    0 8px 16px rgba(0, 0, 0, 0.4);
+}
+
+/* Recessed sub-panel inside a board/card: darker tint + inner shadow,
+   no border colour of its own beyond the ink outline. */
+.shade-inset {
+  background: #150A24;
+  border: 2px solid #09040F;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 2px 7px rgba(0, 0, 0, 0.55),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* Small raised chip: tint step + soft shade only (replaces the little
+   gold-framed boxes that used to wrap icons/labels). */
+.shade-chip {
+  background: linear-gradient(180deg, #33204F 0%, #211335 100%);
+  border: 2px solid #09040F;
+  border-radius: 9px;
+  box-shadow:
+    inset 0 1px 0 rgba(233, 213, 255, 0.18),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.25),
+    0 2px 0 #09040F,
+    0 4px 8px rgba(0, 0, 0, 0.35);
+}
+
+/* Fused tab strip (Bố 07/12/2026, theo dấu tệp Arena): the tab row
+   sits ON the board below it. The ACTIVE tab shares the board's top
+   colour and has no bottom border, so tab + board read as one piece;
+   inactive tabs are darker and their lower strip is covered by the
+   board (z-order), so they look tucked behind its top edge. Usage:
+   <div class="fused-tabs"><button class="fused-tab" data-active="true">…</div>
+   <div class="tab-board">…content…</div>                            */
+.fused-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 0 10px;
+  margin-bottom: -10px;
+  position: relative;
+  z-index: 1;
+}
+.fused-tab {
+  position: relative;
+  z-index: 1;
+  border: 2.5px solid #09040F;
+  border-bottom: none;
+  border-radius: 10px 10px 0 0;
+  background: linear-gradient(180deg, #211331 0%, #170B21 100%);
+  color: #A68FC7;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  padding: 6px 12px 15px;
+  cursor: pointer;
+  transition: filter 120ms ease;
+}
+.fused-tab:hover {
+  filter: brightness(1.18);
+}
+.fused-tab[data-active="true"] {
+  z-index: 3;
+  background: linear-gradient(180deg, #3A2560 0%, #2D1B46 100%);
+  color: #FFD23F;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 2px 0 0 rgba(0, 0, 0, 0.18),
+    inset -2px 0 0 rgba(0, 0, 0, 0.18);
+}
+.fused-tab[data-active="true"]:hover {
+  filter: none;
+}
+.tab-board {
+  position: relative;
+  z-index: 2;
+  background: linear-gradient(180deg, #2D1B46 0%, #1D102F 100%);
+  border: 2.5px solid #09040F;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 1px 0 #563782,
+    inset 0 -12px 20px rgba(0, 0, 0, 0.3),
+    0 4px 0 #09040F,
+    0 10px 22px rgba(0, 0, 0, 0.45);
+}
+
+/* HUD icon buttons (Bố 07/12/2026): NO box at all — the icon IS the
+   button, like the spin wheel beside them. Depth comes from a soft
+   drop shade under the glyph; the active modal's button lifts via a
+   brighter glow shade, never a gold frame or gold fill. */
+.hud-icon-shade {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.55));
+}
+.hud-icon-shade:hover {
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.55)) brightness(1.22);
+}
+.hud-icon-shade[data-active="true"] {
+  filter:
+    drop-shadow(0 0 6px rgba(196, 181, 253, 0.65))
+    drop-shadow(0 2px 2px rgba(0, 0, 0, 0.55))
+    brightness(1.3);
 }
 
 .tag-new {
@@ -518,44 +628,45 @@ button, input, select, textarea { line-height: 1.2; }
 .wood-modal-panel .tactile-btn.sheet-face-on[data-variant="red"]:active:not(:disabled) {
   filter: brightness(0.95) !important;
 }
-/* Menu (blue + gold variants) — sheet MENU plaque */
+/* Menu (blue + gold variants) — SHADE faces (Bố 07/12/2026): the old
+   sheet-MENU build wrapped these buttons in a double gold frame with
+   straddling gold diamonds; that frame is gone. The face itself is a
+   tint step (plum for blue, warm amber for gold) raised by soft
+   shading — lit top edge, dark foot, ink outline — no gold border,
+   no inset gold ring, no diamonds. */
 .wood-modal-panel .tactile-btn[data-variant="blue"],
 .wood-modal-panel .tactile-btn[data-variant="gold"] {
   position: relative;
   clip-path: none;
   filter: none;
-  background-color: #362842 !important;
-  background-image:
-    radial-gradient(ellipse 75% 100% at 50% 0%, rgba(238, 187, 95, 0.12), transparent 60%),
-    linear-gradient(180deg, #57455C 0%, #493246 45%, #362842 100%) !important;
-  border-color: #EEBB5F !important;
+  border-color: #09040F !important;
   color: #FFF4D2 !important;
   text-shadow: 0 2px 0 #140B06;
+}
+.wood-modal-panel .tactile-btn[data-variant="blue"] {
+  background-color: #33204F !important;
+  background-image: linear-gradient(180deg, #4A2C77 0%, #33204F 55%, #241538 100%) !important;
   box-shadow:
-    inset 0 0 0 2px #EEBB5F,
-    inset 0 0 0 3px rgba(26, 18, 6, 0.85),
-    inset 0 2px 0 rgba(238, 187, 95, 0.35),
-    0 4px 0 #0C0A14 !important;
+    inset 0 1px 0 rgba(233, 213, 255, 0.28),
+    inset 0 -4px 0 rgba(0, 0, 0, 0.3),
+    0 3px 0 #09040F,
+    0 6px 12px rgba(0, 0, 0, 0.35) !important;
+}
+.wood-modal-panel .tactile-btn[data-variant="gold"] {
+  background-color: #6E4E13 !important;
+  background-image: linear-gradient(180deg, #A87B24 0%, #7A5514 55%, #573D0E 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 179, 0.35),
+    inset 0 -4px 0 rgba(0, 0, 0, 0.3),
+    0 3px 0 #09040F,
+    0 6px 12px rgba(0, 0, 0, 0.35) !important;
 }
 .wood-modal-panel .tactile-btn[data-variant="blue"]::before,
 .wood-modal-panel .tactile-btn[data-variant="gold"]::before,
 .wood-modal-panel .tactile-btn[data-variant="blue"]::after,
 .wood-modal-panel .tactile-btn[data-variant="gold"]::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  width: 7px;
-  height: 7px;
-  transform: translateX(-50%) rotate(45deg);
-  background: linear-gradient(135deg, #F9EEAC 0%, #EEBB5F 55%, #AB7C38 100%);
-  border: 1px solid #1A1206;
-  z-index: 1;
-  pointer-events: none;
+  content: none;
 }
-.wood-modal-panel .tactile-btn[data-variant="blue"]::before,
-.wood-modal-panel .tactile-btn[data-variant="gold"]::before { top: -4px; }
-.wood-modal-panel .tactile-btn[data-variant="blue"]::after,
-.wood-modal-panel .tactile-btn[data-variant="gold"]::after { bottom: -4px; }
 /* Disabled / gray (unchanged from the earlier trial) */
 .wood-modal-panel .tactile-btn[data-variant="gray"] {
   clip-path: none;

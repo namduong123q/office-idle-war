@@ -3699,9 +3699,13 @@ if (breachedCompany || winWave) {
               aria-label={t(lang, 'cashExchangeTitle')}
             >
               <BanknoteIcon className="w-7 h-7 sm:w-8 sm:h-8" />
-              <span className="flex flex-col items-start leading-none">
-                <span>{formatMoney(state.cash)}</span>
-                <span className="hud-cash-rate text-[14px] text-[#34D399]">{formatMoney(incomePerSec)}/s</span>
+              {/* Fixed-width amount column (Bố 07/12/2026): the HUD cash
+                  button must never grow/shrink when the amount gains a
+                  digit or changes unit ($999 → $1.00 K → $999.99 XX) —
+                  same lock as the room panel money bar. */}
+              <span className="flex w-[172px] flex-col items-start leading-none">
+                <span className="whitespace-nowrap">{formatMoney(state.cash)}</span>
+                <span className="hud-cash-rate whitespace-nowrap text-[14px] text-[#34D399]">{formatMoney(incomePerSec)}/s</span>
               </span>
             </button>
           </div>
@@ -3713,9 +3717,9 @@ if (breachedCompany || winWave) {
               onClick={handleCollectAllCash}
               className={`hud-pill-btn !px-3 !py-1.5 text-[18px] ${state.tutorialStep === 1 ? 'ring-2 ring-[#FFD23F] animate-pulse' : ''}`}
             >
-              <span className="flex items-center gap-1 tabular-nums">
-                <GameIcon name="coin" className="w-5 h-5" />
-                {formatMoney(totalStoredCash)}
+              <span className="flex w-[150px] items-center gap-1 tabular-nums">
+                <GameIcon name="coin" className="w-5 h-5 shrink-0" />
+                <span className="flex-1 min-w-0 text-center whitespace-nowrap">{formatMoney(totalStoredCash)}</span>
               </span>
             </TactileButton>
           )}
@@ -3728,7 +3732,9 @@ if (breachedCompany || winWave) {
             aria-label={t(lang, 'tabGems')}
           >
             <DiamondIcon className="w-7 h-7 sm:w-8 sm:h-8" />
-            <span>{formatLocaleNumber(state.gems, lang)}</span>
+            {/* Fixed-width gem count (Bố 07/12/2026): locked box so the
+                gems button never stretches as the count gains digits. */}
+            <span className="inline-block w-[136px] whitespace-nowrap">{formatLocaleNumber(state.gems, lang)}</span>
           </button>
 
           {/* Level / Power / Cups / VIP — icon + number */}
@@ -3771,7 +3777,8 @@ if (breachedCompany || winWave) {
                   setActiveModal(b.modal);
                 }
               }}
-              className={`hud-icon-btn relative w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg border-2 border-[#E8A91C] rounded-[10px] shadow-[0_2px_0_#09040F,0_0_0_1px_#09040F,inset_0_0_0_1px_rgba(255,211,77,0.5)] cursor-pointer btn-3d ${activeModal === b.modal ? 'bg-[#FFD23F]' : 'bg-[linear-gradient(180deg,#3B2566,#241640)] hover:brightness-125'}`}
+              data-active={activeModal === b.modal}
+              className="hud-icon-btn hud-icon-shade relative w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center cursor-pointer transition-transform hover:scale-110 active:scale-95"
               title={t(lang, b.labelKey)}
               aria-label={t(lang, b.labelKey)}
             >
@@ -3783,7 +3790,8 @@ if (breachedCompany || winWave) {
               sfx.click();
               setActiveModal('company');
             }}
-            className={`hud-icon-btn relative w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg border-2 border-[#E8A91C] rounded-[10px] shadow-[0_2px_0_#09040F,0_0_0_1px_#09040F,inset_0_0_0_1px_rgba(255,211,77,0.5)] cursor-pointer btn-3d ${activeModal === 'company' ? 'bg-[#FFD23F]' : 'bg-[linear-gradient(180deg,#3B2566,#241640)] hover:brightness-125'}`}
+            data-active={activeModal === 'company'}
+            className="hud-icon-btn hud-icon-shade relative w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center cursor-pointer transition-transform hover:scale-110 active:scale-95"
             title={t(lang, 'navCompany')}
             aria-label={t(lang, 'navCompany')}
           >
@@ -3817,10 +3825,15 @@ if (breachedCompany || winWave) {
             onClick={() => {
               sfx.click();
               if (waveActive) {
-                // Jump to the leftmost room currently under attack.
-                const underAttack = enemySimsRef.current.filter((e) => e.hp > 0).map((e) => e.roomIndex);
-                if (underAttack.length > 0) {
-                  setState((p) => ({ ...p, activeRoomIndex: Math.min(...underAttack) }));
+                // Jump to the room of the LEAD invader — the alive enemy that
+                // has pushed deepest into the office. Depth is measured with
+                // the game's own frontmost metric: worldX grows monotonically
+                // as an enemy advances from the gate (same sort the combat
+                // code uses for its "frontmost" target pick).
+                const alive = enemySimsRef.current.filter((e) => e.hp > 0);
+                if (alive.length > 0) {
+                  const lead = alive.reduce((a, b) => (b.worldX > a.worldX ? b : a));
+                  setState((p) => ({ ...p, activeRoomIndex: lead.roomIndex }));
                 }
                 setActiveModal(null);
                 setInspectorTarget(null);
@@ -3831,7 +3844,7 @@ if (breachedCompany || winWave) {
                 setActiveModal('audit_schedule');
               }
             }}
-            className={`hud-pill-btn !px-3 !py-1.5 text-[19px] ${waveActive || activeBattle ? 'animate-pulse ring-2 ring-[#FB7185]' : ''}`}
+            className={`hud-pill-btn !px-3 !py-1.5 text-[19px] ${waveActive || activeBattle ? 'animate-pulse' : ''}`}
           >
             <span className="flex items-center gap-1 tabular-nums">
               <span className={`w-3 h-3 rounded-full shrink-0 ${waveActive || activeBattle ? 'bg-[#FB7185] animate-ping' : 'bg-[#34D399]'}`} />
@@ -3845,7 +3858,8 @@ if (breachedCompany || winWave) {
               sfx.click();
               setActiveModal('settings');
             }}
-            className={`hud-icon-btn w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg border-2 border-[#E8A91C] rounded-[10px] shadow-[0_2px_0_#09040F,0_0_0_1px_#09040F,inset_0_0_0_1px_rgba(255,211,77,0.5)] cursor-pointer btn-3d ${activeModal === 'settings' ? 'bg-[#FFD23F]' : 'bg-[linear-gradient(180deg,#3B2566,#241640)] hover:brightness-125'}`}
+            data-active={activeModal === 'settings'}
+            className="hud-icon-btn hud-icon-shade w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center cursor-pointer transition-transform hover:scale-110 active:scale-95"
             title={t(lang, 'navSettings')}
             aria-label={t(lang, 'navSettings')}
           >
@@ -3962,7 +3976,8 @@ if (breachedCompany || winWave) {
             sfx.click();
             setActiveModal('roster');
           }}
-          className={`hud-icon-btn relative w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg border-2 border-[#E8A91C] rounded-[10px] shadow-[0_2px_0_#09040F,0_0_0_1px_#09040F,inset_0_0_0_1px_rgba(255,211,77,0.5)] cursor-pointer btn-3d shrink-0 ${activeModal === 'roster' ? 'bg-[#FFD23F]' : 'bg-[linear-gradient(180deg,#3B2566,#241640)] hover:brightness-125'}`}
+          data-active={activeModal === 'roster'}
+          className="hud-icon-btn hud-icon-shade relative w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center cursor-pointer transition-transform hover:scale-110 active:scale-95 shrink-0"
           title={t(lang, 'navRoster')}
           aria-label={t(lang, 'navRoster')}
         >

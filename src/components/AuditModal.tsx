@@ -70,30 +70,30 @@ export const AuditModal: React.FC<AuditModalProps> = ({
       maxWidth="max-w-xl"
       lang={lang}
     >
-      <div className="space-y-2.5">
-        {/* Sub-Panel Switcher */}
-        <div className="flex items-center gap-1.5">
+      <div>
+        {/* Sub-Panel Switcher — fused tabs (Bố 07/12/2026): the active
+            tab is one piece with the board below; the odds button is a
+            plain shade chip beside the strip, not a tab. */}
+        <div className="fused-tabs items-start">
           <button
+            data-active={subTab === 'schedule'}
             onClick={() => { sfx.click(); setSubTab('schedule'); }}
-            className={`flex-1 px-2.5 py-1.5 border-2 border-[#09040F] rounded-[8px] font-display font-extrabold text-[13px] flex items-center justify-center gap-1.5 cursor-pointer btn-3d ${
-              subTab === 'schedule' ? 'bg-gradient-to-b from-[#FFB703] to-[#D97706] text-[#09040F]' : 'bg-[#28173F] text-[#E9D5FF]'
-            }`}
+            className="fused-tab flex-1 font-display font-extrabold text-[13px] flex items-center justify-center gap-1.5"
           >
             <CalendarClock className="w-3.5 h-3.5" />
             <span>{t(lang, 'livePanelTitle')}</span>
           </button>
           <button
+            data-active={subTab === 'chest'}
             onClick={() => { sfx.click(); setSubTab('chest'); }}
-            className={`flex-1 px-2.5 py-1.5 border-2 border-[#09040F] rounded-[8px] font-display font-extrabold text-[13px] flex items-center justify-center gap-1.5 cursor-pointer btn-3d ${
-              subTab === 'chest' ? 'bg-gradient-to-b from-[#FFB703] to-[#D97706] text-[#09040F]' : 'bg-[#28173F] text-[#E9D5FF]'
-            }`}
+            className="fused-tab flex-1 font-display font-extrabold text-[13px] flex items-center justify-center gap-1.5"
           >
             <KeyRound className="w-3.5 h-3.5" />
             <span>{t(lang, 'chestPanelTitle')} ({totalKeys})</span>
           </button>
           <button
             onClick={() => { sfx.click(); setShowOdds(true); }}
-            className="px-2.5 py-1.5 border-2 border-[#09040F] rounded-[8px] bg-[#190D2B] text-[#FFD23F] font-display font-extrabold text-[13px] flex items-center gap-1 cursor-pointer btn-3d shrink-0"
+            className="shade-chip px-2 py-1 text-[#FFD23F] font-display font-extrabold text-[12px] flex items-center gap-1 cursor-pointer shrink-0 mt-0.5"
             title={t(lang, 'oddsTitle')}
           >
             <Info className="w-3.5 h-3.5" />
@@ -101,8 +101,9 @@ export const AuditModal: React.FC<AuditModalProps> = ({
           </button>
         </div>
 
+        <div className="tab-board p-2.5 sm:p-3">
         {subTab === 'schedule' && (
-          <div className="card-gold-glow p-2.5 sm:p-3 space-y-2">
+          <div className="space-y-2">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div>
                 <div className="font-display font-extrabold text-[15px] text-[#FFD23F] text-stroke-dark">
@@ -199,6 +200,7 @@ export const AuditModal: React.FC<AuditModalProps> = ({
             </div>
           </div>
         )}
+        </div>
 
         {/* Sub-Panel: Chest Result — same approved panel + plaque build
             as every WoodModal (đồng bộ 06/12/2026): .panel-angular frame,

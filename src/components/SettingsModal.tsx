@@ -66,21 +66,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <WoodModal title={t(lang, 'settingsTitle')} onClose={onClose} maxWidth="max-w-xl" lang={lang}>
-      <div className="space-y-2.5">
-        {/* Top Sub-Panel Navigation */}
-        <div className="grid grid-cols-4 gap-1.5">
+      <div>
+        {/* Fused tab strip (Bố 07/12/2026): the active tab is one piece
+            with the board below it (Arena marker-tab build); inactive
+            tabs sit darker, tucked behind the board's top edge. */}
+        <div className="fused-tabs">
           {tabItems.map((item) => (
             <button
               key={item.id}
+              data-active={tab === item.id}
               onClick={() => {
                 sfx.click();
                 setTab(item.id);
               }}
-              className={`px-2 py-1.5 border-2 border-[#09040F] rounded-[8px] font-display font-extrabold text-[12px] sm:text-[13px] flex items-center justify-center gap-1 cursor-pointer btn-3d ${
-                tab === item.id
-                  ? 'bg-gradient-to-b from-[#FFB703] to-[#D97706] text-[#09040F]'
-                  : 'bg-[#28173F] text-[#E9D5FF] hover:brightness-115'
-              }`}
+              className="fused-tab flex-1 font-display font-extrabold text-[12px] sm:text-[13px] flex items-center justify-center gap-1"
             >
               {item.icon}
               <span className="truncate">{item.label}</span>
@@ -88,9 +87,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           ))}
         </div>
 
+        <div className="tab-board p-2.5 sm:p-3">
         {/* Tab 1: Account & Avatar Button */}
         {tab === 'account' && (
-          <div className="card-gold-glow p-2.5 sm:p-3 space-y-2.5">
+          <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
                 <VipAvatar avatar={state.account.avatarId} image={state.account.avatarImage} frameLevel={state.vipFrameId} size={48} />
@@ -138,7 +138,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* Tab 2: Audio & Notifications */}
         {tab === 'audio' && (
-          <div className="card-plum p-2.5 sm:p-3 space-y-2.5">
+          <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="font-display font-extrabold text-[14px] text-[#FFD23F] flex items-center gap-1.5">
                 <Volume2 className="w-4 h-4" /> {t(lang, 'audioControls')}
@@ -198,7 +198,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* Tab 3: 9 Languages Grid */}
         {tab === 'language' && (
-          <div className="card-plum p-2.5 sm:p-3 space-y-2">
+          <div className="space-y-2">
             <div className="font-display font-extrabold text-[14px] text-[#FFD23F] flex items-center gap-1.5">
               <Globe className="w-4 h-4" />
               {t(lang, 'languageLabel')} (9)
@@ -226,7 +226,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         {/* Tab 4: Mode, Utilities & Legal Sub-Panel */}
         {tab === 'system' && (
           <div className="space-y-2">
-            <div className="card-plum p-2.5 space-y-1.5">
+            <div className="shade-inset p-2.5 space-y-1.5">
               <div className="font-display font-extrabold text-[14px] text-[#FFD23F]">{t(lang, 'modeLabel')}</div>
               <p className="text-[12px] text-[#B8A6D9] leading-snug">
                 {state.testMode ? t(lang, 'testModeDesc') : t(lang, 'careerModeDesc')}
@@ -265,6 +265,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </div>
         )}
+        </div>
       </div>
 
       {/* Sub-Panel: Avatar Picker */}

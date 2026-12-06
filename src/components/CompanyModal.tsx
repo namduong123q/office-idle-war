@@ -82,7 +82,7 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
         if (id === 'leaderboard') onViewLeaderboard();
       }}
       className={`relative px-2.5 py-1 rounded-lg border-2 border-[#4C3575] text-[13px] font-display font-bold leading-tight text-center cursor-pointer active:translate-y-0.5 ${
-        tab === id ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]'
+        tab === id ? 'bg-[#3A2560] text-[#FFD23F] shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_2px_0_#09040F]' : 'bg-[#2A1B4A] text-[#F4ECFF]'
       }`}
     >
       {label}
@@ -187,13 +187,13 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({
               <div className="flex items-center gap-1.5">
                 <button
                   onClick={() => setBoard('weekly')}
-                  className={`px-2.5 py-1 rounded-lg border-2 border-[#4C3575] text-[12px] font-display font-bold cursor-pointer ${board === 'weekly' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]'}`}
+                  className={`px-2.5 py-1 rounded-lg border-2 border-[#4C3575] text-[12px] font-display font-bold cursor-pointer ${board === 'weekly' ? 'bg-[#3A2560] text-[#FFD23F] shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_2px_0_#09040F]' : 'bg-[#2A1B4A] text-[#F4ECFF]'}`}
                 >
                   {t(lang, 'weeklyBoard')}
                 </button>
                 <button
                   onClick={() => setBoard('alltime')}
-                  className={`px-2.5 py-1 rounded-lg border-2 border-[#4C3575] text-[12px] font-display font-bold cursor-pointer ${board === 'alltime' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[#2A1B4A] text-[#F4ECFF]'}`}
+                  className={`px-2.5 py-1 rounded-lg border-2 border-[#4C3575] text-[12px] font-display font-bold cursor-pointer ${board === 'alltime' ? 'bg-[#3A2560] text-[#FFD23F] shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_2px_0_#09040F]' : 'bg-[#2A1B4A] text-[#F4ECFF]'}`}
                 >
                   {t(lang, 'allTimeBoard')}
                 </button>

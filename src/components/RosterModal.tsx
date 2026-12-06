@@ -182,7 +182,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
               onClick={() => { sfx.click(); setSubTab('staff'); }}
               className={`px-3 py-1 border-2 border-[#09040F] font-display font-bold text-[13px] cursor-pointer btn-3d ${
                 subTab === 'staff'
-                  ? 'bg-gradient-to-b from-[#FFB703] to-[#D97706] text-[#09040F]'
+                  ? 'bg-[#3A2560] text-[#FFD23F] shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_2px_0_#09040F]'
                   : 'bg-[#28173F] text-[#E9D5FF]'
               }`}
             >

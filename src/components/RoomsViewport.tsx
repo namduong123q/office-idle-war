@@ -329,12 +329,15 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
     : moneyRate > 0
       ? Math.max(0, (moneyCap - moneyAccrued) / moneyRate)
       : 0;
-  // Bar-centred label (Bố 06/12/2026): the cap + countdown print ON the
-  // bar itself, centred — there are no numbers beside the bar anymore,
-  // so changing digit counts can never stretch or shrink it (the bar
-  // also gets a fixed flex basis below). Zero values are never shown:
-  // a 0s countdown (full / saturated bar) drops the timer part, and if
-  // both parts are zero nothing renders on the bar.
+  // Bar label (Bố 06/12/2026, layout fixed 07/12/2026): the cap +
+  // countdown print ON the bar itself — the coin icon sits in-flow at
+  // the bar's left edge and the text centres in the area remaining
+  // after it, so the icon can never overlap the first digits and
+  // changing digit counts can never stretch or shrink the bar (fixed
+  // 300px flex basis below; the collect button beside it likewise has
+  // a fixed-width label span). Zero values are never shown: a 0s
+  // countdown (full / saturated bar) drops the timer part, and if both
+  // parts are zero nothing renders on the bar.
   const moneyBarParts: string[] = [];
   if (moneyCap > 0) moneyBarParts.push(formatMoney(moneyCap));
   if (moneyRate > 0 && moneyTimeLeft > 0) moneyBarParts.push(formatCycleTimer(moneyTimeLeft));
@@ -512,11 +515,14 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
                         </div>
                       </div>
                       {moneyBarText && (
-                        <span
-                          className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none font-display font-extrabold text-[10px] leading-none tracking-[0.08em] text-[#FFF8E7] tabular-nums"
-                          style={{ textShadow: '0 1px 0 #1A1206, 0 -1px 0 #1A1206, 1px 0 0 #1A1206, -1px 0 0 #1A1206, 1px 1px 0 #1A1206, -1px 1px 0 #1A1206, 1px -1px 0 #1A1206, -1px -1px 0 #1A1206' }}
-                        >
-                          {moneyBarText}
+                        <span className="absolute inset-0 z-20 flex items-center pl-[8px] pr-[6px] pointer-events-none">
+                          <GameIcon name="coin" className="w-[11px] h-[11px] shrink-0" />
+                          <span
+                            className="flex-1 min-w-0 text-center font-display font-extrabold text-[10px] leading-none tracking-[0.08em] text-[#FFF8E7] tabular-nums"
+                            style={{ textShadow: '0 1px 0 #1A1206, 0 -1px 0 #1A1206, 1px 0 0 #1A1206, -1px 0 0 #1A1206, 1px 1px 0 #1A1206, -1px 1px 0 #1A1206, 1px -1px 0 #1A1206, -1px -1px 0 #1A1206' }}
+                          >
+                            {moneyBarText}
+                          </span>
                         </span>
                       )}
                     </div>
@@ -529,7 +535,7 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
                     onClick={() => onCollectRoomCash(activeDef.id)}
                     className={`room-btn !px-2 !py-1 text-[13px] ${state.tutorialStep === 1 && Math.floor(activeState.storedCash ?? 0) >= 1 ? 'ring-2 ring-[#FFD23F] animate-pulse' : ''}`}
                   >
-                    <span className="flex items-center gap-1 font-extrabold tabular-nums"><GameIcon name="coin" className="w-4 h-4" />{formatMoney(Math.floor(activeState.storedCash ?? 0))}</span>
+                    <span className="flex w-[112px] items-center gap-1 font-extrabold tabular-nums"><GameIcon name="coin" className="w-4 h-4 shrink-0" /><span className="flex-1 min-w-0 text-center">{formatMoney(Math.floor(activeState.storedCash ?? 0))}</span></span>
                   </TactileButton>
                   {([1, 10, 'MAX'] as UpgradeBatch[]).map((b) => {
                     const bp = roomBatchUpgradePlan(activeDef, activeState.level, b, state.cash, discount, state.activeCountry);
