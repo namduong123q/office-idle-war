@@ -35,7 +35,7 @@ import {
 } from '../canvas/roomsRenderer';
 import { PixiRooms } from '../canvas/pixi/PixiRooms';
 import { USE_PIXI } from '../canvas/pixi/PixiApp';
-import { BanknoteIcon, GameIcon, HeroPixelPortrait, SegmentedBar, StatChip, TactileButton } from './ChunkyUI';
+import { BanknoteIcon, GameIcon, HeroPixelPortrait, StatChip, TactileButton } from './ChunkyUI';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { sfx } from '../utils/sound';
 
@@ -312,8 +312,21 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
     state.vipLevel
   );
   const payout = roomCyclePayout(activeDef, activeState, assignedStaff, state);
-  const cyclePct = Math.min(100, (activeState.cycleProgressSec / cycleSec) * 100);
-  const timeRemaining = Math.max(0, cycleSec - activeState.cycleProgressSec);
+  // Panel money bar — mirrors the Pixi drawMoneyBar: fills toward the room's
+  // FIXED cap (def.basePayout) at the room's current $/s rate (payout per
+  // cycle second). At >= cap/sec the bar saturates: full gold + stepping
+  // diagonal stripes (.money-stripes in index.css).
+  const moneyCap = activeDef.basePayout;
+  const moneyRate = cycleSec > 0 ? payout / cycleSec : 0;
+  const moneyAccrued = Math.max(0, Math.min(moneyCap, activeState.moneyBarAccrued ?? 0));
+  const moneySaturated = moneyCap > 0 && moneyRate >= moneyCap;
+  const moneyPct = moneyCap > 0 ? (moneySaturated ? 100 : (moneyAccrued / moneyCap) * 100) : 0;
+  const moneyTimeLeft = moneySaturated
+    ? 0
+    : moneyRate > 0
+      ? Math.max(0, (moneyCap - moneyAccrued) / moneyRate)
+      : 0;
+  const moneyTimerText = moneySaturated || moneyRate > 0 ? formatCycleTimer(moneyTimeLeft) : '';
 
   const notches = roomNotchProgress(activeState.level);
   const rank = roomPrestigeRank(activeState.level);
@@ -418,9 +431,17 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
                     <span className="hidden min-[700px]:inline text-[12px] font-display font-bold text-[#B8A6D9] shrink-0">→{notches.nextMilestone}</span>
                   </div>
                   <div className="flex flex-nowrap items-center gap-2">
-                    <div className="flex-1 min-w-[80px]"><SegmentedBar percent={cyclePct} segments={8} fillClass="bg-gradient-to-r from-[#FF7A00] to-[#FFD23F]" heightClass="h-1.5" /></div>
-                    <span className="room-payout-text flex items-center gap-0.5 font-display font-extrabold text-[14px] text-[#FFD23F] tabular-nums shrink-0"><BanknoteIcon className="w-3.5 h-3.5" />{formatMoney(payout)}</span>
-                    <span className="room-timer-text text-[12px] font-display font-extrabold text-[#B8A6D9] tabular-nums shrink-0">{formatCycleTimer(timeRemaining)}</span>
+                    <div className="room-money-bar relative flex-1 min-w-[80px] h-[12px] border-2 border-[#E8A91C] shadow-[inset_0_0_0_1px_#09040F] bg-[#14092B] overflow-hidden">
+                      <div className="absolute inset-y-0 left-0 bg-[linear-gradient(180deg,#FFE89E_0%,#FFE89E_36%,#FFD23F_36%,#FFD23F_100%)]" style={{ width: `${moneyPct}%` }} />
+                      {moneySaturated && <div className="money-stripes absolute inset-0" />}
+                      <div className="absolute inset-0 flex pointer-events-none">
+                        {Array.from({ length: 7 }).map((_, i) => (
+                          <div key={i} className={`flex-1 ${i < 6 ? 'border-r border-[#09040F]/65' : ''}`} />
+                        ))}
+                      </div>
+                    </div>
+                    <span className="room-payout-text flex items-center gap-0.5 font-display font-extrabold text-[14px] text-[#FFD23F] tabular-nums shrink-0"><BanknoteIcon className="w-3.5 h-3.5" />{formatMoney(moneyCap)}</span>
+                    <span className="room-timer-text text-[12px] font-display font-extrabold text-[#B8A6D9] tabular-nums shrink-0">{moneyTimerText}</span>
                   </div>
                 </div>
                 <div className="flex flex-nowrap items-center justify-end gap-1.5 shrink-0">

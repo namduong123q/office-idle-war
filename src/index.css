@@ -311,6 +311,15 @@ button, input, select, textarea { line-height: 1.2; }
 .vip-twinkle { transform-origin: center; transform-box: fill-box; animation: vipTwinkle 1.6s ease-in-out infinite; }
 @keyframes vipGlowPulse { 0%, 100% { filter: drop-shadow(0 0 2px rgba(255,210,63,0.55)); } 50% { filter: drop-shadow(0 0 9px rgba(255,210,63,0.95)); } }
 .vip-glow-pulse { animation: vipGlowPulse 1.8s ease-in-out infinite; }
+/* Panel money-bar saturation stripes: same 45° stripe ink as the Pixi
+   drawMoneyBar (0xB8862B at 55% over the gold fill, 14px period), stepping
+   sideways in hard steps (~5 steps/sec, never smooth) — one horizontal
+   period (19.8px) per loop so the step cycle is seamless. */
+@keyframes moneyStripesStep { from { background-position-x: 0; } to { background-position-x: 19.8px; } }
+.money-stripes {
+  background-image: repeating-linear-gradient(45deg, rgba(184, 134, 43, 0.55) 0 7px, transparent 7px 14px);
+  animation: moneyStripesStep 1s steps(5) infinite;
+}
 .rank-mat-bronze { background: linear-gradient(160deg, #D89A5B 0%, #A96A33 55%, #7C4A21 100%); }
 .rank-mat-silver { background: linear-gradient(160deg, #F2F5F9 0%, #C3CDD9 55%, #8D99A8 100%); }
 .rank-mat-gold { background: linear-gradient(160deg, #FFE873 0%, #FFD23F 55%, #C9930A 100%); }
