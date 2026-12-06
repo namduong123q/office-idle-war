@@ -1810,7 +1810,10 @@ const queueAnchor = new Map<string, number>();
         const rear = sorted[j];
         const sep = separation({ x: front.worldX, depth: front.depth }, { x: rear.worldX, depth: rear.depth });
         if (sep.pushX !== 0) rear.worldX += sep.pushX * Math.min(1, dt * 6);
-        if (sep.depthTarget !== null) rear.depth = approachDepth(rear.depth, sep.depthTarget, 0.5, dt);
+        // Engaged inspectors hold their target's floor line (owner rule:
+        // the intruder stands on the same line as the hero it faces) —
+        // only queued inspectors still take the depth nudge.
+        if (sep.depthTarget !== null && queueAnchor.has(rear.uid)) rear.depth = approachDepth(rear.depth, sep.depthTarget, 0.5, dt);
       }
     }
   }
@@ -1984,12 +1987,19 @@ for (const e of enemySimsRef.current) {
       ringsRef.current.push({ worldX: e.worldX, y: e.y - 8, r: 16, color: '#FB7185', age: 0 });
     }
 
-    if (distToTarget > e.rangePx) {
+    // Owner rule: the intruder closes until BOTH sides can hit — a ranged
+    // inspector may not camp outside a melee defender's reach — and it
+    // steps onto the exact floor line (depth) of the hero it faces, so
+    // the pair shares one baseY.
+    const stopDist = Math.min(e.rangePx, nearest.rangePx + 30);
+    if (distToTarget > stopDist) {
       e.worldX += Math.sign(targetWorldX - e.worldX) * e.speedPx * slowF * speedMult * dt;
-      // Step onto the defender's floor lane so contact reads clearly.
-      e.depth = approachDepth(e.depth, Math.max(0.06, Math.min(0.94, nearest.depth + (e.lane - 1.5) * 0.07)), 0.8, dt);
+      e.depth = approachDepth(e.depth, nearest.depth, 0.8, dt);
       e.y = roomFloorY(e.depth);
     } else {
+      // Holding/attacking: keep settling onto the target's line.
+      e.depth = approachDepth(e.depth, nearest.depth, 0.8, dt);
+      e.y = roomFloorY(e.depth);
       e.cooldown -= dt * (robotAura && e.type !== 'audit_robot' ? 1.25 : 1);
       if (e.cooldown <= 0) {
         e.cooldown = 1.1;
@@ -2029,9 +2039,10 @@ for (const e of enemySimsRef.current) {
   }
 }
 
-        // Staff AI: defend the room; tanks patrol toward enemies, others hold
-        // the right side. Combat numbers come from utils/combat.ts +
-        // data/skills.ts (single source of truth).
+        // Staff AI: defend the room from fixed formation posts — heroes
+        // never move in room defense (owner rule); intruders come to them.
+        // Combat numbers come from utils/combat.ts + data/skills.ts
+        // (single source of truth).
         const castSkill = (s: (typeof staffSimsRef.current)[number], roomStart: number, roomFoes: (typeof enemySimsRef.current)) => {
           const heroDef = HERO_BY_ID[s.heroId];
           if (!heroDef) return;
@@ -2101,7 +2112,8 @@ for (const e of enemySimsRef.current) {
           if (skill.kind === 'dash') {
             const target = heroDef.role === 'assassin' ? weakest : strongest ?? weakest;
             if (target) {
-              s.x = Math.max(40, Math.min(ROOM_W - 30, target.worldX - roomStart + 34));
+              // Owner rule: heroes never move in room defense — the dash
+              // strikes from the hero's post; damage/debuffs unchanged.
               const crit = skill.critGuaranteed ? true : Math.random() < s.crit;
               damageEnemySim(target, crit ? Math.round(dmg * s.critDmg) : dmg, { skill: true, crit, attacker: s });
               applyDebuffs(target);
@@ -2146,6 +2158,11 @@ for (const e of enemySimsRef.current) {
           if (!heroDef) continue;
           const rIdx = ROOM_BY_ID[s.roomId]?.order ?? 0;
           const roomStart = rIdx * ROOM_STRIDE;
+          // Owner rule: in room defense only intruders move. Heroes hold
+          // their assigned formation post (x + depth) and fight in place.
+          s.x = s.homeX || s.patrolHomeX || STAGE_STAFF_X;
+          s.depth = s.homeDepth;
+          s.vx = 0;
           s.y = roomFloorY(s.depth);
           s.dir = -1; // default: face the door (left) where inspectors enter
 
@@ -2178,12 +2195,7 @@ for (const e of enemySimsRef.current) {
           }
 
           if (targetable.length === 0) {
-            // No foes: drift back to the home post on the floor.
-            const home = s.homeX || s.patrolHomeX || STAGE_STAFF_X;
-            s.vx = Math.abs(s.x - home) > 4 ? Math.sign(home - s.x) * 30 : 0;
-            s.x += s.vx * dt;
-            s.depth = approachDepth(s.depth, s.homeDepth, 0.7, dt);
-            s.y = roomFloorY(s.depth);
+            // No foes: hold the post (heroes never move in room defense).
             continue;
           }
 
@@ -2198,27 +2210,10 @@ for (const e of enemySimsRef.current) {
 
           // Facing law: always face the opponent being fought.
           s.dir = target.worldX >= roomStart + s.x ? 1 : -1;
-          // Melee staff step onto the target's floor lane; ranged staff
-          // hold their formation depth.
-          const meleeRole = heroDef.role === 'tank' || heroDef.role === 'brawler' || heroDef.role === 'assassin';
-          s.depth = approachDepth(s.depth, meleeRole ? Math.max(0.06, Math.min(0.94, target.depth + (s.homeDepth - 0.5) * 0.35)) : s.homeDepth, 0.9, dt);
-          s.y = roomFloorY(s.depth);
-
-          // Tank patrols toward the enemy line (bounded around its post);
-          // other melee roles advance until in range, then hold.
-          if (heroDef.role === 'tank') {
-            const desired = Math.max(60, Math.min(STAGE_STAFF_X, target.worldX - roomStart + 44));
-            const move = Math.sign(desired - s.x) * 46 * dt;
-            s.vx = Math.abs(desired - s.x) > 3 ? Math.sign(desired - s.x) * 46 : 0;
-            s.x += move;
-          } else if (meleeRole && dist > s.rangePx + 30) {
-            const desired = Math.max(70, Math.min(s.homeX + 16, target.worldX - roomStart + s.rangePx * 0.7));
-            const step = Math.sign(desired - s.x) * 52 * dt;
-            s.vx = Math.abs(desired - s.x) > 3 ? Math.sign(desired - s.x) * 52 : 0;
-            s.x += step;
-          } else {
-            s.vx = 0;
-          }
+          // Heroes hold their formation post: no patrol, no advance, no
+          // lane-stepping (owner rule — only intruders move). The intruder
+          // closes to mutual range on the hero's line instead.
+          s.vx = 0;
 
           if (dist <= s.rangePx + 30 && timeSec >= s.stunUntil && timeSec >= s.boundUntil) {
             const aspdNow = s.aspd * (timeSec < s.buffUntil ? 1 + (s.buffAspdPct ?? 0) / 100 : 1);
