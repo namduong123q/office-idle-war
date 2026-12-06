@@ -157,6 +157,180 @@ const SALES_DESK_FRONT_H = 60;
 const SALES_BLINK_CYCLE = 22;
 const SALES_FEMALE_BLINK_PHASE = 11;
 
+// Accounting room: chief accountant blink sheet (2240x1120 = four 560x1120
+// frames side by side) + a desk-front occluder, following the reception
+// pattern: the accountant sits at his desk in the photo backdrop and the
+// desk-front strip drawn over him hides his lower body for real.
+// NOTE: this room has no original with-people photo in the source set, so
+// the anchor below is placed from the desk landmarks (hands resting on the
+// desk surface, head height like the HR room) — it is NOT dot-verified
+// against an original photo.
+const ACCOUNTING_FRAME_W = 560;
+const ACCOUNTING_FRAME_H = 1120;
+const ACCOUNTING_STAFF_POS = { cx: 225, baseY: 227 } as const;
+const ACCOUNTING_STAFF_H = 101; // display height (logic units)
+const ACCOUNTING_STAFF_W = Math.round(ACCOUNTING_STAFF_H * (ACCOUNTING_FRAME_W / ACCOUNTING_FRAME_H)); // ~51, keeps the 560:1120 ratio
+// Desk-front occluder: a slice of the backdrop photo itself (photo x
+// 340-560, y 392-566 of the 920x620 backdrop -> logic x 170, y 196, size
+// 110x87), drawn AFTER the accountant so the desk genuinely covers his
+// lower body.
+const ACCOUNTING_DESK_FRONT_POS = { x: 170, y: 196 } as const;
+const ACCOUNTING_DESK_FRONT_W = 110;
+const ACCOUNTING_DESK_FRONT_H = 87;
+// Blink cycle on the ~5fps step clock: same 22-step cycle as reception
+// (~4.4 s); the room phase offset from the graphics guide is 950 ms,
+// i.e. ~5 steps at 200 ms/step, so this room never blinks in sync with
+// the others.
+const ACCOUNTING_BLINK_CYCLE = 22;
+const ACCOUNTING_BLINK_PHASE = 5;
+
+// HR room: staffer blink sheet (3200x800 = four 800x800 frames side by
+// side) + a counter-front occluder, following the reception pattern: the
+// staffer stands behind the counter in the photo backdrop and the
+// counter-front strip drawn over her hides her lower body for real.
+// Anchor dot-verified against the original with-people photo (5 dots on
+// the figure outline, 0.0px residual after anchoring the head top).
+const HR_FRAME_W = 800;
+const HR_FRAME_H = 800;
+const HR_STAFF_POS = { cx: 386, baseY: 184 } as const;
+const HR_STAFF_H = 52; // display height (logic units)
+const HR_STAFF_W = Math.round(HR_STAFF_H * (HR_FRAME_W / HR_FRAME_H)); // 52, keeps the 800:800 ratio
+// Counter-front occluder: a slice of the backdrop photo itself (photo x
+// 590-920, y 380-480 of the 920x620 backdrop -> logic x 295, y 190, size
+// 165x50), drawn AFTER the staffer so the counter genuinely covers her
+// lower body.
+const HR_DESK_FRONT_POS = { x: 295, y: 190 } as const;
+const HR_DESK_FRONT_W = 165;
+const HR_DESK_FRONT_H = 50;
+// Blink cycle on the ~5fps step clock: same 22-step cycle as reception
+// (~4.4 s); the room phase offset from the graphics guide is 2100 ms,
+// i.e. ~11 steps at 200 ms/step.
+const HR_BLINK_CYCLE = 22;
+const HR_BLINK_PHASE = 11;
+
+// IT room: two engineer blink sheets (960x360 = four 240x360 frames side
+// by side), following the sales pattern (two staff, one blink helper).
+// Both engineers sit IN FRONT of their desks in the photo backdrop, so
+// there is no desk-front occluder in this room. Anchors dot-verified
+// against the original with-people photo (engineer 1 max 3.6px;
+// engineer 2 up to 8.5px at the right edge / 10.8px at the chair foot —
+// noted, accepted). Engineer 1 faces away from camera: his 4 frames are
+// intentionally identical (no eyes visible, per the graphics guide), so
+// his sprite simply never changes.
+const IT_FRAME_W = 240;
+const IT_FRAME_H = 360;
+const IT_ENG1_POS = { cx: 283, baseY: 252 } as const;
+const IT_ENG1_H = 137; // display height (logic units)
+const IT_ENG1_W = Math.round(IT_ENG1_H * (IT_FRAME_W / IT_FRAME_H)); // ~91, keeps the 240:360 ratio
+const IT_ENG2_POS = { cx: 372, baseY: 260 } as const;
+const IT_ENG2_H = 145; // display height (logic units)
+const IT_ENG2_W = Math.round(IT_ENG2_H * (IT_FRAME_W / IT_FRAME_H)); // ~97, keeps the 240:360 ratio
+// Blink cycle on the ~5fps step clock: same 22-step cycle as reception
+// (~4.4 s); the room phase offset from the graphics guide is 2750 ms,
+// i.e. ~14 steps at 200 ms/step; engineer 2 runs 11 steps further out of
+// phase so the two never blink in sync.
+const IT_BLINK_CYCLE = 22;
+const IT_BLINK_PHASE = 14;
+const IT_ENG2_BLINK_PHASE = 25;
+
+// Marketing room: three staff blink sheets (1024x320 = four 256x320
+// frames side by side) + a meeting-table front occluder, following the
+// sales pattern. The man and the woman sit at the meeting table and the
+// table-front strip drawn over them hides their lower bodies; the third
+// staffer (back to camera) sits at the right, clear of the strip, with
+// no occluder. Anchors dot-verified against the original with-people
+// photo (man/woman max 2px, right staffer max 4px matched on the
+// shoulders). The right staffer's 4 frames are intentionally identical
+// (held pose, per the graphics guide).
+const MKT_FRAME_W = 256;
+const MKT_FRAME_H = 320;
+const MKT_MALE_POS = { cx: 107, baseY: 172 } as const;
+const MKT_MALE_H = 71; // display height (logic units)
+const MKT_MALE_W = Math.round(MKT_MALE_H * (MKT_FRAME_W / MKT_FRAME_H)); // ~57, keeps the 256:320 ratio
+const MKT_FEMALE_POS = { cx: 216, baseY: 206 } as const;
+const MKT_FEMALE_H = 108; // display height (logic units)
+const MKT_FEMALE_W = Math.round(MKT_FEMALE_H * (MKT_FRAME_W / MKT_FRAME_H)); // ~86, keeps the 256:320 ratio
+const MKT_RIGHT_POS = { cx: 369, baseY: 191 } as const;
+const MKT_RIGHT_H = 83; // display height (logic units)
+const MKT_RIGHT_W = Math.round(MKT_RIGHT_H * (MKT_FRAME_W / MKT_FRAME_H)); // ~66, keeps the 256:320 ratio
+// Meeting-table front occluder: a slice of the backdrop photo itself
+// (photo x 100-360, y 266-430 of the 920x620 backdrop -> logic x 50,
+// y 133, size 130x82), drawn AFTER the staff sprites so the table
+// genuinely covers the seated pair's lower bodies.
+const MKT_DESK_FRONT_POS = { x: 50, y: 133 } as const;
+const MKT_DESK_FRONT_W = 130;
+const MKT_DESK_FRONT_H = 82;
+// Blink cycle on the ~5fps step clock: same 22-step cycle as reception
+// (~4.4 s); the room phase offset from the graphics guide is 1650 ms,
+// i.e. ~8 steps at 200 ms/step; the woman runs 11 steps further out of
+// phase so the two never blink in sync.
+const MKT_BLINK_CYCLE = 22;
+const MKT_BLINK_PHASE = 8;
+const MKT_FEMALE_BLINK_PHASE = 19;
+
+// Pantry room: one staffer blink sheet (2240x1120 = four 560x1120 frames
+// side by side), following the reception pattern but with NO occluder:
+// the staffer sits full-body in front of the round table in the photo
+// backdrop. Anchor dot-verified against the original with-people photo
+// (max 6.1px at the head top). The graphics guide gives no phaseOffsetMs
+// for this room ("offset freely"), so the blink runs on the shared
+// clock like the receptionist.
+const PANTRY_FRAME_W = 560;
+const PANTRY_FRAME_H = 1120;
+const PANTRY_STAFF_POS = { cx: 346, baseY: 239 } as const;
+const PANTRY_STAFF_H = 151; // display height (logic units)
+const PANTRY_STAFF_W = Math.round(PANTRY_STAFF_H * (PANTRY_FRAME_W / PANTRY_FRAME_H)); // ~76, keeps the 560:1120 ratio
+const PANTRY_BLINK_CYCLE = 22;
+
+// Vice Director room: blink sheet (2240x1120 = four 560x1120 frames side
+// by side) + a desk-front occluder, following the reception pattern: he
+// sits at his desk in the photo backdrop and the desk-front strip drawn
+// over him hides his lower body for real.
+// NOTE: this room has no original with-people photo in the source set
+// (the silver-haired BOSS photo belongs to the Director room), so the
+// anchor below is placed from the desk landmarks and the head size of
+// the matching close-up frame style — it is NOT dot-verified.
+const VICE_FRAME_W = 560;
+const VICE_FRAME_H = 1120;
+const VICE_STAFF_POS = { cx: 230, baseY: 198 } as const;
+const VICE_STAFF_H = 105; // display height (logic units)
+const VICE_STAFF_W = Math.round(VICE_STAFF_H * (VICE_FRAME_W / VICE_FRAME_H)); // ~53, keeps the 560:1120 ratio
+// Desk-front occluder: a slice of the backdrop photo itself (photo x
+// 270-650, y 400-506 of the 920x620 backdrop -> logic x 135, y 200, size
+// 190x53), drawn AFTER him so the desk genuinely covers his lower body.
+const VICE_DESK_FRONT_POS = { x: 135, y: 200 } as const;
+const VICE_DESK_FRONT_W = 190;
+const VICE_DESK_FRONT_H = 53;
+// Blink cycle on the ~5fps step clock: same 22-step cycle as reception
+// (~4.4 s); the room phase offset from the graphics guide is 3800 ms,
+// i.e. exactly 19 steps at 200 ms/step.
+const VICE_BLINK_CYCLE = 22;
+const VICE_BLINK_PHASE = 19;
+
+// Director room: blink sheet (2240x1120 = four 560x1120 frames side by
+// side) + a desk-front occluder, following the reception pattern: the
+// CEO sits at his desk in the photo backdrop and the desk-front strip
+// drawn over him hides his lower body for real. Anchor dot-verified
+// against the original with-people photo (head top 0px, hand 4.1px,
+// left edge 4.2px; right edge 12.2px — that dot lands on the leather
+// chair edge inside the frame, not on the body, noted and accepted).
+const DIRECTOR_FRAME_W = 560;
+const DIRECTOR_FRAME_H = 1120;
+const DIRECTOR_STAFF_POS = { cx: 235, baseY: 186 } as const;
+const DIRECTOR_STAFF_H = 127; // display height (logic units)
+const DIRECTOR_STAFF_W = Math.round(DIRECTOR_STAFF_H * (DIRECTOR_FRAME_W / DIRECTOR_FRAME_H)); // ~64, keeps the 560:1120 ratio
+// Desk-front occluder: a slice of the backdrop photo itself (photo x
+// 280-610, y 386-506 of the 920x620 backdrop -> logic x 140, y 193, size
+// 165x60), drawn AFTER him so the desk genuinely covers his lower body.
+const DIRECTOR_DESK_FRONT_POS = { x: 140, y: 193 } as const;
+const DIRECTOR_DESK_FRONT_W = 165;
+const DIRECTOR_DESK_FRONT_H = 60;
+// Blink cycle on the ~5fps step clock: same 22-step cycle as reception
+// (~4.4 s); the room phase offset from the graphics guide is 4400 ms,
+// i.e. exactly one full 22-step cycle, so it lands back on phase 0.
+const DIRECTOR_BLINK_CYCLE = 22;
+const DIRECTOR_BLINK_PHASE = 22;
+
 function sliceSheetRect(sheet: Texture, x: number, y: number, w: number, h: number): Texture {
   const sw = Math.max(1, sheet.width);
   const sh = Math.max(1, sheet.height);
@@ -285,6 +459,47 @@ class RoomArtImpl implements RoomArt {
   private salesMaleFrames: Texture[] = [];
   private salesFemaleSpr: Sprite | null = null;
   private salesFemaleFrames: Texture[] = [];
+  // Accounting room photo scenic (chief accountant blink, ~5fps quantized)
+  private accountingPhoto = false;
+  private accountingC: Container | null = null;
+  private accountingStaffSpr: Sprite | null = null;
+  private accountingStaffFrames: Texture[] = [];
+  // HR room photo scenic (staffer blink, ~5fps quantized)
+  private hrPhoto = false;
+  private hrC: Container | null = null;
+  private hrStaffSpr: Sprite | null = null;
+  private hrStaffFrames: Texture[] = [];
+  // IT room photo scenic (two engineers blink, ~5fps quantized)
+  private itPhoto = false;
+  private itC: Container | null = null;
+  private itEng1Spr: Sprite | null = null;
+  private itEng1Frames: Texture[] = [];
+  private itEng2Spr: Sprite | null = null;
+  private itEng2Frames: Texture[] = [];
+  // Marketing room photo scenic (three staff blink, ~5fps quantized)
+  private marketingPhoto = false;
+  private marketingC: Container | null = null;
+  private mktMaleSpr: Sprite | null = null;
+  private mktMaleFrames: Texture[] = [];
+  private mktFemaleSpr: Sprite | null = null;
+  private mktFemaleFrames: Texture[] = [];
+  private mktRightSpr: Sprite | null = null;
+  private mktRightFrames: Texture[] = [];
+  // Pantry room photo scenic (staffer blink, ~5fps quantized)
+  private pantryPhoto = false;
+  private pantryC: Container | null = null;
+  private pantryStaffSpr: Sprite | null = null;
+  private pantryStaffFrames: Texture[] = [];
+  // Vice Director room photo scenic (blink, ~5fps quantized)
+  private vicePhoto = false;
+  private viceC: Container | null = null;
+  private viceStaffSpr: Sprite | null = null;
+  private viceStaffFrames: Texture[] = [];
+  // Director room photo scenic (CEO blink, ~5fps quantized)
+  private directorPhoto = false;
+  private directorC: Container | null = null;
+  private directorStaffSpr: Sprite | null = null;
+  private directorStaffFrames: Texture[] = [];
   private scenicLastTime = -1;
   private def: RoomDef;
   private country: CountryId;
@@ -336,6 +551,13 @@ class RoomArtImpl implements RoomArt {
     if (this.securityC) this.securityC.x = this.backC.x;
     if (this.receptionC) this.receptionC.x = this.backC.x;
     if (this.salesC) this.salesC.x = this.backC.x;
+    if (this.accountingC) this.accountingC.x = this.backC.x;
+    if (this.hrC) this.hrC.x = this.backC.x;
+    if (this.itC) this.itC.x = this.backC.x;
+    if (this.marketingC) this.marketingC.x = this.backC.x;
+    if (this.pantryC) this.pantryC.x = this.backC.x;
+    if (this.viceC) this.viceC.x = this.backC.x;
+    if (this.directorC) this.directorC.x = this.backC.x;
     this.frontC.x = clamp(rel * 0.03, 4);
   }
 
@@ -374,6 +596,20 @@ class RoomArtImpl implements RoomArt {
       this.updateReceptionScenic(time);
     } else if (def.id === 'sales' && this.salesPhoto) {
       this.updateSalesScenic(time);
+    } else if (def.id === 'accounting' && this.accountingPhoto) {
+      this.updateAccountingScenic(time);
+    } else if (def.id === 'hr' && this.hrPhoto) {
+      this.updateHrScenic(time);
+    } else if (def.id === 'it' && this.itPhoto) {
+      this.updateItScenic(time);
+    } else if (def.id === 'marketing' && this.marketingPhoto) {
+      this.updateMarketingScenic(time);
+    } else if (def.id === 'pantry' && this.pantryPhoto) {
+      this.updatePantryScenic(time);
+    } else if (def.id === 'vice_director' && this.vicePhoto) {
+      this.updateViceDirectorScenic(time);
+    } else if (def.id === 'director' && this.directorPhoto) {
+      this.updateDirectorScenic(time);
     } else if (country === 'japan') {
       for (let sp = 0; sp < 14; sp++) {
         const px = (sp * 34 + time * 22) % ROOM_W;
@@ -418,7 +654,7 @@ class RoomArtImpl implements RoomArt {
     const def = this.def;
     const floorY = WALL_H;
 
-    if (this.country === 'global' && def.id !== 'gate' && !(def.id === 'security' && this.securityPhoto) && !(def.id === 'reception' && this.receptionPhoto) && !(def.id === 'sales' && this.salesPhoto)) {
+    if (this.country === 'global' && def.id !== 'gate' && !(def.id === 'security' && this.securityPhoto) && !(def.id === 'reception' && this.receptionPhoto) && !(def.id === 'sales' && this.salesPhoto) && !(def.id === 'accounting' && this.accountingPhoto) && !(def.id === 'hr' && this.hrPhoto) && !(def.id === 'it' && this.itPhoto) && !(def.id === 'marketing' && this.marketingPhoto) && !(def.id === 'pantry' && this.pantryPhoto) && !(def.id === 'vice_director' && this.vicePhoto) && !(def.id === 'director' && this.directorPhoto)) {
       // Warm light pools under pendant lamps (over the floor plane)
       for (const pt of [0.3, 0.7]) {
         g.ellipse(ox + ROOM_W * pt, floorY + 26, 74, 16).fill({ color: 0xffb703, alpha: 0.1 });
@@ -450,11 +686,31 @@ class RoomArtImpl implements RoomArt {
     for (const tex of this.receptionistFrames) tex.destroy(false);
     for (const tex of this.salesMaleFrames) tex.destroy(false);
     for (const tex of this.salesFemaleFrames) tex.destroy(false);
+    for (const tex of this.accountingStaffFrames) tex.destroy(false);
+    for (const tex of this.hrStaffFrames) tex.destroy(false);
+    for (const tex of this.itEng1Frames) tex.destroy(false);
+    for (const tex of this.itEng2Frames) tex.destroy(false);
+    for (const tex of this.mktMaleFrames) tex.destroy(false);
+    for (const tex of this.mktFemaleFrames) tex.destroy(false);
+    for (const tex of this.mktRightFrames) tex.destroy(false);
+    for (const tex of this.pantryStaffFrames) tex.destroy(false);
+    for (const tex of this.viceStaffFrames) tex.destroy(false);
+    for (const tex of this.directorStaffFrames) tex.destroy(false);
     this.secMonFrames = [];
     this.secLampFrames = [];
     this.receptionistFrames = [];
     this.salesMaleFrames = [];
     this.salesFemaleFrames = [];
+    this.accountingStaffFrames = [];
+    this.hrStaffFrames = [];
+    this.itEng1Frames = [];
+    this.itEng2Frames = [];
+    this.mktMaleFrames = [];
+    this.mktFemaleFrames = [];
+    this.mktRightFrames = [];
+    this.pantryStaffFrames = [];
+    this.viceStaffFrames = [];
+    this.directorStaffFrames = [];
     this.container.destroy({ children: true });
   }
 
@@ -687,6 +943,486 @@ class RoomArtImpl implements RoomArt {
     const tex = frames[frameIdx];
     if (tex && spr.texture !== tex) {
       spr.texture = tex;
+    }
+  }
+
+  // ---- Accounting room scenic dynamics (~5fps quantized) ----
+
+  buildAccountingScenic(): void {
+    this.accountingPhoto = true;
+    const acc = new Container();
+    acc.label = 'accounting-scenic';
+    const sheet = getTexture('rooms/props/accounting_staff_sheet.png');
+    if (sheet) {
+      for (let i = 0; i < 4; i++) {
+        this.accountingStaffFrames.push(
+          sliceSheetRect(sheet, i * ACCOUNTING_FRAME_W, 0, ACCOUNTING_FRAME_W, ACCOUNTING_FRAME_H)
+        );
+      }
+    }
+
+    if (this.accountingStaffFrames.length > 0) {
+      const spr = new Sprite(this.accountingStaffFrames[0]);
+      spr.label = 'accounting-staff';
+      spr.anchor.set(0.5, 1);
+      spr.position.set(ACCOUNTING_STAFF_POS.cx, ACCOUNTING_STAFF_POS.baseY);
+      spr.width = ACCOUNTING_STAFF_W;
+      spr.height = ACCOUNTING_STAFF_H;
+      acc.addChild(spr);
+      this.accountingStaffSpr = spr;
+    }
+
+    // Desk-front strip over the accountant: a pixel-exact slice of the
+    // backdrop photo, so the seam is invisible and the desk truly hides
+    // his lower body. Skipped when the texture failed to load.
+    const deskFront = getTexture('rooms/props/accounting_desk_front.png');
+    if (deskFront) {
+      const cover = new Sprite(deskFront);
+      cover.label = 'accounting-desk-front';
+      cover.position.set(ACCOUNTING_DESK_FRONT_POS.x, ACCOUNTING_DESK_FRONT_POS.y);
+      cover.width = ACCOUNTING_DESK_FRONT_W;
+      cover.height = ACCOUNTING_DESK_FRONT_H;
+      acc.addChild(cover);
+    }
+
+    this.container.addChildAt(acc, 1);
+    this.accountingC = acc;
+  }
+
+  private updateAccountingScenic(time: number): void {
+    // Blink on the strictly quantized ~5fps step clock: open eyes (f0) for
+    // most of the ~4.4 s cycle, then f1 -> f2 -> f1 for one step each;
+    // shifted by the room phase offset (950 ms ~ 5 steps).
+    if (!this.accountingStaffSpr || this.accountingStaffFrames.length === 0) return;
+    const step = Math.floor(time * 5) + ACCOUNTING_BLINK_PHASE;
+    const phase = step % ACCOUNTING_BLINK_CYCLE;
+    const frameIdx =
+      phase === ACCOUNTING_BLINK_CYCLE - 3 ? 1
+      : phase === ACCOUNTING_BLINK_CYCLE - 2 ? 2
+      : phase === ACCOUNTING_BLINK_CYCLE - 1 ? 1
+      : 0;
+    const tex = this.accountingStaffFrames[frameIdx];
+    if (tex && this.accountingStaffSpr.texture !== tex) {
+      this.accountingStaffSpr.texture = tex;
+    }
+  }
+
+  // ---- HR room scenic dynamics (~5fps quantized) ----
+
+  buildHrScenic(): void {
+    this.hrPhoto = true;
+    const hr = new Container();
+    hr.label = 'hr-scenic';
+    const sheet = getTexture('rooms/props/hr_staff_sheet.png');
+    if (sheet) {
+      for (let i = 0; i < 4; i++) {
+        this.hrStaffFrames.push(
+          sliceSheetRect(sheet, i * HR_FRAME_W, 0, HR_FRAME_W, HR_FRAME_H)
+        );
+      }
+    }
+
+    if (this.hrStaffFrames.length > 0) {
+      const spr = new Sprite(this.hrStaffFrames[0]);
+      spr.label = 'hr-staff';
+      spr.anchor.set(0.5, 1);
+      spr.position.set(HR_STAFF_POS.cx, HR_STAFF_POS.baseY);
+      spr.width = HR_STAFF_W;
+      spr.height = HR_STAFF_H;
+      hr.addChild(spr);
+      this.hrStaffSpr = spr;
+    }
+
+    // Counter-front strip over the staffer: a pixel-exact slice of the
+    // backdrop photo, so the seam is invisible and the counter truly
+    // hides her lower body. Skipped when the texture failed to load.
+    const deskFront = getTexture('rooms/props/hr_desk_front.png');
+    if (deskFront) {
+      const cover = new Sprite(deskFront);
+      cover.label = 'hr-desk-front';
+      cover.position.set(HR_DESK_FRONT_POS.x, HR_DESK_FRONT_POS.y);
+      cover.width = HR_DESK_FRONT_W;
+      cover.height = HR_DESK_FRONT_H;
+      hr.addChild(cover);
+    }
+
+    this.container.addChildAt(hr, 1);
+    this.hrC = hr;
+  }
+
+  private updateHrScenic(time: number): void {
+    // Blink on the strictly quantized ~5fps step clock: open eyes (f0) for
+    // most of the ~4.4 s cycle, then f1 -> f2 -> f1 for one step each;
+    // shifted by the room phase offset (2100 ms ~ 11 steps).
+    if (!this.hrStaffSpr || this.hrStaffFrames.length === 0) return;
+    const step = Math.floor(time * 5) + HR_BLINK_PHASE;
+    const phase = step % HR_BLINK_CYCLE;
+    const frameIdx =
+      phase === HR_BLINK_CYCLE - 3 ? 1
+      : phase === HR_BLINK_CYCLE - 2 ? 2
+      : phase === HR_BLINK_CYCLE - 1 ? 1
+      : 0;
+    const tex = this.hrStaffFrames[frameIdx];
+    if (tex && this.hrStaffSpr.texture !== tex) {
+      this.hrStaffSpr.texture = tex;
+    }
+  }
+
+  // ---- IT room scenic dynamics (~5fps quantized) ----
+
+  buildItScenic(): void {
+    this.itPhoto = true;
+    const it = new Container();
+    it.label = 'it-scenic';
+    const eng1Sheet = getTexture('rooms/props/it_1_sheet.png');
+    if (eng1Sheet) {
+      for (let i = 0; i < 4; i++) {
+        this.itEng1Frames.push(
+          sliceSheetRect(eng1Sheet, i * IT_FRAME_W, 0, IT_FRAME_W, IT_FRAME_H)
+        );
+      }
+    }
+    const eng2Sheet = getTexture('rooms/props/it_2_sheet.png');
+    if (eng2Sheet) {
+      for (let i = 0; i < 4; i++) {
+        this.itEng2Frames.push(
+          sliceSheetRect(eng2Sheet, i * IT_FRAME_W, 0, IT_FRAME_W, IT_FRAME_H)
+        );
+      }
+    }
+
+    if (this.itEng1Frames.length > 0) {
+      const spr = new Sprite(this.itEng1Frames[0]);
+      spr.label = 'it-eng1';
+      spr.anchor.set(0.5, 1);
+      spr.position.set(IT_ENG1_POS.cx, IT_ENG1_POS.baseY);
+      spr.width = IT_ENG1_W;
+      spr.height = IT_ENG1_H;
+      it.addChild(spr);
+      this.itEng1Spr = spr;
+    }
+
+    if (this.itEng2Frames.length > 0) {
+      const spr = new Sprite(this.itEng2Frames[0]);
+      spr.label = 'it-eng2';
+      spr.anchor.set(0.5, 1);
+      spr.position.set(IT_ENG2_POS.cx, IT_ENG2_POS.baseY);
+      spr.width = IT_ENG2_W;
+      spr.height = IT_ENG2_H;
+      it.addChild(spr);
+      this.itEng2Spr = spr;
+    }
+
+    // No desk-front occluder: both engineers sit in front of their
+    // desks in the photo backdrop, full chairs visible.
+
+    this.container.addChildAt(it, 1);
+    this.itC = it;
+  }
+
+  private updateItScenic(time: number): void {
+    // Blink on the strictly quantized ~5fps step clock, same 22-step
+    // cycle as reception; engineer 2 runs 11 steps further out of phase
+    // so the two never blink in sync. Engineer 1's frames are identical
+    // (back to camera), so his texture simply never changes.
+    const step = Math.floor(time * 5);
+    this.applyItBlink(this.itEng1Spr, this.itEng1Frames, step + IT_BLINK_PHASE);
+    this.applyItBlink(this.itEng2Spr, this.itEng2Frames, step + IT_ENG2_BLINK_PHASE);
+  }
+
+  private applyItBlink(spr: Sprite | null, frames: Texture[], step: number): void {
+    if (!spr || frames.length === 0) return;
+    const phase = step % IT_BLINK_CYCLE;
+    const frameIdx =
+      phase === IT_BLINK_CYCLE - 3 ? 1
+      : phase === IT_BLINK_CYCLE - 2 ? 2
+      : phase === IT_BLINK_CYCLE - 1 ? 1
+      : 0;
+    const tex = frames[frameIdx];
+    if (tex && spr.texture !== tex) {
+      spr.texture = tex;
+    }
+  }
+
+  // ---- Marketing room scenic dynamics (~5fps quantized) ----
+
+  buildMarketingScenic(): void {
+    this.marketingPhoto = true;
+    const mkt = new Container();
+    mkt.label = 'marketing-scenic';
+    const maleSheet = getTexture('rooms/props/mkt_male_sheet.png');
+    if (maleSheet) {
+      for (let i = 0; i < 4; i++) {
+        this.mktMaleFrames.push(
+          sliceSheetRect(maleSheet, i * MKT_FRAME_W, 0, MKT_FRAME_W, MKT_FRAME_H)
+        );
+      }
+    }
+    const femaleSheet = getTexture('rooms/props/mkt_female_sheet.png');
+    if (femaleSheet) {
+      for (let i = 0; i < 4; i++) {
+        this.mktFemaleFrames.push(
+          sliceSheetRect(femaleSheet, i * MKT_FRAME_W, 0, MKT_FRAME_W, MKT_FRAME_H)
+        );
+      }
+    }
+    const rightSheet = getTexture('rooms/props/mkt_right_sheet.png');
+    if (rightSheet) {
+      for (let i = 0; i < 4; i++) {
+        this.mktRightFrames.push(
+          sliceSheetRect(rightSheet, i * MKT_FRAME_W, 0, MKT_FRAME_W, MKT_FRAME_H)
+        );
+      }
+    }
+
+    if (this.mktMaleFrames.length > 0) {
+      const spr = new Sprite(this.mktMaleFrames[0]);
+      spr.label = 'mkt-male';
+      spr.anchor.set(0.5, 1);
+      spr.position.set(MKT_MALE_POS.cx, MKT_MALE_POS.baseY);
+      spr.width = MKT_MALE_W;
+      spr.height = MKT_MALE_H;
+      mkt.addChild(spr);
+      this.mktMaleSpr = spr;
+    }
+
+    if (this.mktFemaleFrames.length > 0) {
+      const spr = new Sprite(this.mktFemaleFrames[0]);
+      spr.label = 'mkt-female';
+      spr.anchor.set(0.5, 1);
+      spr.position.set(MKT_FEMALE_POS.cx, MKT_FEMALE_POS.baseY);
+      spr.width = MKT_FEMALE_W;
+      spr.height = MKT_FEMALE_H;
+      mkt.addChild(spr);
+      this.mktFemaleSpr = spr;
+    }
+
+    if (this.mktRightFrames.length > 0) {
+      const spr = new Sprite(this.mktRightFrames[0]);
+      spr.label = 'mkt-right';
+      spr.anchor.set(0.5, 1);
+      spr.position.set(MKT_RIGHT_POS.cx, MKT_RIGHT_POS.baseY);
+      spr.width = MKT_RIGHT_W;
+      spr.height = MKT_RIGHT_H;
+      mkt.addChild(spr);
+      this.mktRightSpr = spr;
+    }
+
+    // Meeting-table front strip over the seated pair: a pixel-exact
+    // slice of the backdrop photo, so the seam is invisible and the
+    // table truly hides their lower bodies. The right staffer sits
+    // clear of the strip (x 50-180) and stays fully visible. Skipped
+    // when the texture failed to load.
+    const deskFront = getTexture('rooms/props/marketing_desk_front.png');
+    if (deskFront) {
+      const cover = new Sprite(deskFront);
+      cover.label = 'marketing-desk-front';
+      cover.position.set(MKT_DESK_FRONT_POS.x, MKT_DESK_FRONT_POS.y);
+      cover.width = MKT_DESK_FRONT_W;
+      cover.height = MKT_DESK_FRONT_H;
+      mkt.addChild(cover);
+    }
+
+    this.container.addChildAt(mkt, 1);
+    this.marketingC = mkt;
+  }
+
+  private updateMarketingScenic(time: number): void {
+    // Blink on the strictly quantized ~5fps step clock, same 22-step
+    // cycle as reception; the woman runs 11 steps further out of phase
+    // so the two never blink in sync. The right staffer's frames are
+    // identical (held pose), so his texture simply never changes.
+    const step = Math.floor(time * 5);
+    this.applyMarketingBlink(this.mktMaleSpr, this.mktMaleFrames, step + MKT_BLINK_PHASE);
+    this.applyMarketingBlink(this.mktFemaleSpr, this.mktFemaleFrames, step + MKT_FEMALE_BLINK_PHASE);
+    this.applyMarketingBlink(this.mktRightSpr, this.mktRightFrames, step + MKT_BLINK_PHASE);
+  }
+
+  private applyMarketingBlink(spr: Sprite | null, frames: Texture[], step: number): void {
+    if (!spr || frames.length === 0) return;
+    const phase = step % MKT_BLINK_CYCLE;
+    const frameIdx =
+      phase === MKT_BLINK_CYCLE - 3 ? 1
+      : phase === MKT_BLINK_CYCLE - 2 ? 2
+      : phase === MKT_BLINK_CYCLE - 1 ? 1
+      : 0;
+    const tex = frames[frameIdx];
+    if (tex && spr.texture !== tex) {
+      spr.texture = tex;
+    }
+  }
+
+  // ---- Pantry room scenic dynamics (~5fps quantized) ----
+
+  buildPantryScenic(): void {
+    this.pantryPhoto = true;
+    const pan = new Container();
+    pan.label = 'pantry-scenic';
+    const sheet = getTexture('rooms/props/pantry_staff_sheet.png');
+    if (sheet) {
+      for (let i = 0; i < 4; i++) {
+        this.pantryStaffFrames.push(
+          sliceSheetRect(sheet, i * PANTRY_FRAME_W, 0, PANTRY_FRAME_W, PANTRY_FRAME_H)
+        );
+      }
+    }
+
+    if (this.pantryStaffFrames.length > 0) {
+      const spr = new Sprite(this.pantryStaffFrames[0]);
+      spr.label = 'pantry-staff';
+      spr.anchor.set(0.5, 1);
+      spr.position.set(PANTRY_STAFF_POS.cx, PANTRY_STAFF_POS.baseY);
+      spr.width = PANTRY_STAFF_W;
+      spr.height = PANTRY_STAFF_H;
+      pan.addChild(spr);
+      this.pantryStaffSpr = spr;
+    }
+
+    // No occluder: the staffer sits full-body in front of the round
+    // table in the photo backdrop.
+
+    this.container.addChildAt(pan, 1);
+    this.pantryC = pan;
+  }
+
+  private updatePantryScenic(time: number): void {
+    // Blink on the strictly quantized ~5fps step clock: open eyes (f0)
+    // for most of the ~4.4 s cycle, then f1 -> f2 -> f1 for one step
+    // each. The graphics guide sets no phase offset for this room.
+    if (!this.pantryStaffSpr || this.pantryStaffFrames.length === 0) return;
+    const step = Math.floor(time * 5);
+    const phase = step % PANTRY_BLINK_CYCLE;
+    const frameIdx =
+      phase === PANTRY_BLINK_CYCLE - 3 ? 1
+      : phase === PANTRY_BLINK_CYCLE - 2 ? 2
+      : phase === PANTRY_BLINK_CYCLE - 1 ? 1
+      : 0;
+    const tex = this.pantryStaffFrames[frameIdx];
+    if (tex && this.pantryStaffSpr.texture !== tex) {
+      this.pantryStaffSpr.texture = tex;
+    }
+  }
+
+  // ---- Vice Director room scenic dynamics (~5fps quantized) ----
+
+  buildViceDirectorScenic(): void {
+    this.vicePhoto = true;
+    const vd = new Container();
+    vd.label = 'vice-director-scenic';
+    const sheet = getTexture('rooms/props/vice_staff_sheet.png');
+    if (sheet) {
+      for (let i = 0; i < 4; i++) {
+        this.viceStaffFrames.push(
+          sliceSheetRect(sheet, i * VICE_FRAME_W, 0, VICE_FRAME_W, VICE_FRAME_H)
+        );
+      }
+    }
+
+    if (this.viceStaffFrames.length > 0) {
+      const spr = new Sprite(this.viceStaffFrames[0]);
+      spr.label = 'vice-staff';
+      spr.anchor.set(0.5, 1);
+      spr.position.set(VICE_STAFF_POS.cx, VICE_STAFF_POS.baseY);
+      spr.width = VICE_STAFF_W;
+      spr.height = VICE_STAFF_H;
+      vd.addChild(spr);
+      this.viceStaffSpr = spr;
+    }
+
+    // Desk-front strip over the vice director: a pixel-exact slice of
+    // the backdrop photo, so the seam is invisible and the desk truly
+    // hides his lower body. Skipped when the texture failed to load.
+    const deskFront = getTexture('rooms/props/vice_director_desk_front.png');
+    if (deskFront) {
+      const cover = new Sprite(deskFront);
+      cover.label = 'vice-director-desk-front';
+      cover.position.set(VICE_DESK_FRONT_POS.x, VICE_DESK_FRONT_POS.y);
+      cover.width = VICE_DESK_FRONT_W;
+      cover.height = VICE_DESK_FRONT_H;
+      vd.addChild(cover);
+    }
+
+    this.container.addChildAt(vd, 1);
+    this.viceC = vd;
+  }
+
+  private updateViceDirectorScenic(time: number): void {
+    // Blink on the strictly quantized ~5fps step clock: open eyes (f0)
+    // for most of the ~4.4 s cycle, then f1 -> f2 -> f1 for one step
+    // each; shifted by the room phase offset (3800 ms = 19 steps).
+    if (!this.viceStaffSpr || this.viceStaffFrames.length === 0) return;
+    const step = Math.floor(time * 5) + VICE_BLINK_PHASE;
+    const phase = step % VICE_BLINK_CYCLE;
+    const frameIdx =
+      phase === VICE_BLINK_CYCLE - 3 ? 1
+      : phase === VICE_BLINK_CYCLE - 2 ? 2
+      : phase === VICE_BLINK_CYCLE - 1 ? 1
+      : 0;
+    const tex = this.viceStaffFrames[frameIdx];
+    if (tex && this.viceStaffSpr.texture !== tex) {
+      this.viceStaffSpr.texture = tex;
+    }
+  }
+
+  // ---- Director room scenic dynamics (~5fps quantized) ----
+
+  buildDirectorScenic(): void {
+    this.directorPhoto = true;
+    const dir = new Container();
+    dir.label = 'director-scenic';
+    const sheet = getTexture('rooms/props/director_staff_sheet.png');
+    if (sheet) {
+      for (let i = 0; i < 4; i++) {
+        this.directorStaffFrames.push(
+          sliceSheetRect(sheet, i * DIRECTOR_FRAME_W, 0, DIRECTOR_FRAME_W, DIRECTOR_FRAME_H)
+        );
+      }
+    }
+
+    if (this.directorStaffFrames.length > 0) {
+      const spr = new Sprite(this.directorStaffFrames[0]);
+      spr.label = 'director-staff';
+      spr.anchor.set(0.5, 1);
+      spr.position.set(DIRECTOR_STAFF_POS.cx, DIRECTOR_STAFF_POS.baseY);
+      spr.width = DIRECTOR_STAFF_W;
+      spr.height = DIRECTOR_STAFF_H;
+      dir.addChild(spr);
+      this.directorStaffSpr = spr;
+    }
+
+    // Desk-front strip over the CEO: a pixel-exact slice of the
+    // backdrop photo, so the seam is invisible and the desk truly hides
+    // his lower body. Skipped when the texture failed to load.
+    const deskFront = getTexture('rooms/props/director_desk_front.png');
+    if (deskFront) {
+      const cover = new Sprite(deskFront);
+      cover.label = 'director-desk-front';
+      cover.position.set(DIRECTOR_DESK_FRONT_POS.x, DIRECTOR_DESK_FRONT_POS.y);
+      cover.width = DIRECTOR_DESK_FRONT_W;
+      cover.height = DIRECTOR_DESK_FRONT_H;
+      dir.addChild(cover);
+    }
+
+    this.container.addChildAt(dir, 1);
+    this.directorC = dir;
+  }
+
+  private updateDirectorScenic(time: number): void {
+    // Blink on the strictly quantized ~5fps step clock: open eyes (f0)
+    // for most of the ~4.4 s cycle, then f1 -> f2 -> f1 for one step
+    // each; the room phase offset (4400 ms) is exactly one full cycle,
+    // so it lands back on phase 0.
+    if (!this.directorStaffSpr || this.directorStaffFrames.length === 0) return;
+    const step = Math.floor(time * 5) + DIRECTOR_BLINK_PHASE;
+    const phase = step % DIRECTOR_BLINK_CYCLE;
+    const frameIdx =
+      phase === DIRECTOR_BLINK_CYCLE - 3 ? 1
+      : phase === DIRECTOR_BLINK_CYCLE - 2 ? 2
+      : phase === DIRECTOR_BLINK_CYCLE - 1 ? 1
+      : 0;
+    const tex = this.directorStaffFrames[frameIdx];
+    if (tex && this.directorStaffSpr.texture !== tex) {
+      this.directorStaffSpr.texture = tex;
     }
   }
 
@@ -1018,7 +1754,17 @@ export function buildRoomArt(
   const securityPhoto = def.id === 'security' ? getTexture('rooms/security_bg.png') : null;
   const receptionPhoto = def.id === 'reception' ? getTexture('rooms/reception_bg.png') : null;
   const salesPhoto = def.id === 'sales' ? getTexture('rooms/sales_bg.png') : null;
-  const backdropPhoto = gatePhoto ?? securityPhoto ?? receptionPhoto ?? salesPhoto;
+  const accountingPhoto = def.id === 'accounting' ? getTexture('rooms/accounting_bg.png') : null;
+  const hrPhoto = def.id === 'hr' ? getTexture('rooms/hr_bg.png') : null;
+  const itPhoto = def.id === 'it' ? getTexture('rooms/it_bg.png') : null;
+  const marketingPhoto = def.id === 'marketing' ? getTexture('rooms/marketing_bg.png') : null;
+  const pantryPhoto = def.id === 'pantry' ? getTexture('rooms/pantry_bg.png') : null;
+  const vicePhoto = def.id === 'vice_director' ? getTexture('rooms/vice_director_bg.png') : null;
+  const directorPhoto = def.id === 'director' ? getTexture('rooms/director_bg.png') : null;
+  const backdropPhoto = gatePhoto ?? securityPhoto ?? receptionPhoto ?? salesPhoto ?? accountingPhoto ?? hrPhoto ?? itPhoto ?? marketingPhoto ?? pantryPhoto ?? vicePhoto ?? directorPhoto;
+  // Any indoor photo backdrop: code-drawn furniture / signature props
+  // are skipped for these rooms (the photo already contains them).
+  const anyIndoorPhoto = !!(securityPhoto || receptionPhoto || salesPhoto || accountingPhoto || hrPhoto || itPhoto || marketingPhoto || pantryPhoto || vicePhoto || directorPhoto);
   if (backdropPhoto) {
     const photo = new Sprite(backdropPhoto);
     photo.width = ROOM_W;
@@ -1038,10 +1784,17 @@ export function buildRoomArt(
   if (def.id === 'security' && securityPhoto) art.buildSecurityScenic();
   if (def.id === 'reception' && receptionPhoto) art.buildReceptionScenic();
   if (def.id === 'sales' && salesPhoto) art.buildSalesScenic();
+  if (def.id === 'accounting' && accountingPhoto) art.buildAccountingScenic();
+  if (def.id === 'hr' && hrPhoto) art.buildHrScenic();
+  if (def.id === 'it' && itPhoto) art.buildItScenic();
+  if (def.id === 'marketing' && marketingPhoto) art.buildMarketingScenic();
+  if (def.id === 'pantry' && pantryPhoto) art.buildPantryScenic();
+  if (def.id === 'vice_director' && vicePhoto) art.buildViceDirectorScenic();
+  if (def.id === 'director' && directorPhoto) art.buildDirectorScenic();
 
   const g = new Graphics();
-  if (def.id !== 'gate' && !securityPhoto && !receptionPhoto && !salesPhoto) drawStageFurniture(g, country);
-  if (!securityPhoto && !receptionPhoto && !salesPhoto) drawSignatureProps(g, def);
+  if (def.id !== 'gate' && !anyIndoorPhoto) drawStageFurniture(g, country);
+  if (!anyIndoorPhoto) drawSignatureProps(g, def);
 
   // Foreground frame: partition wall + border (nearest plane). The side
   // panels reach ROOM_GAP/2 past the room's own edge, so two neighbouring

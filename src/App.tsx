@@ -63,6 +63,8 @@ import {
   branchOpenCost,
   computeOfflineEarnings,
   createDefaultRooms,
+  TEST_STARTING_CASH,
+  TEST_UNLOCK_ALL,
   formatCycleTimer,
   formatExactMoney,
   formatMoney,
@@ -243,7 +245,9 @@ export function createInitialState(testMode: boolean, lang: Language = detectDev
           level: Math.max(1, 28 - idx * 2),
           trapLevel: 4,
         }
-      : r
+      : TEST_UNLOCK_ALL
+        ? { ...r, unlocked: true } // TEST MODE: all rooms open from the start
+        : r
   );
 
   const branches = {} as Record<CountryId, CountryBranchState>;
@@ -255,8 +259,11 @@ export function createInitialState(testMode: boolean, lang: Language = detectDev
       branchXp: 0,
       equippedPets: testMode && c.id === 'global' ? ['pepper', 'pico'] : [],
       highestStageCleared: testMode ? 6 : 0,
-      rooms: c.id === 'global' ? rooms : createDefaultRooms(),
-      cash: c.id === 'global' ? (testMode ? 1_000_000_000 : 0) : 0,
+      rooms:
+        c.id === 'global'
+          ? rooms
+          : createDefaultRooms().map((r) => (TEST_UNLOCK_ALL ? { ...r, unlocked: true } : r)),
+      cash: c.id === 'global' ? (testMode ? 1_000_000_000 : TEST_UNLOCK_ALL ? TEST_STARTING_CASH : 0) : 0,
       sold: false,
       inheritedSpeedPerRoom: 0,
       lastSeenAt: Date.now(),
@@ -288,7 +295,7 @@ export function createInitialState(testMode: boolean, lang: Language = detectDev
       lastSyncAt: Date.now(),
     },
 
-    cash: testMode ? 1_000_000_000 : 0,
+    cash: testMode ? 1_000_000_000 : TEST_UNLOCK_ALL ? TEST_STARTING_CASH : 0,
     accumulatedCash: testMode ? 4850 : 0,
     gems: testMode ? 99999 : 50,
     insuranceCash: testMode ? 500 : 0,
@@ -700,10 +707,11 @@ function applyDailySystems(state: GameState, now: number): { state: GameState; n
 // refund of their unlock + room-upgrade + trap investment at the old
 // prices, paid into the company cash pool. Staff assigned there move to
 // the fallback room (REMOVED_ROOM_FALLBACK via normalizeRoomStaff).
+// The Director's Office came back on 6/12, so it is no longer refunded
+// here — migrateRoomList simply carries its old state over again.
 const REMOVED_ROOM_OLD_PRICES: Record<string, { unlockCost: number; upgradeBaseCost: number }> = {
   admin: { unlockCost: 420, upgradeBaseCost: 240 },
   meeting: { unlockCost: 2400000, upgradeBaseCost: 920000 },
-  director: { unlockCost: 48000000, upgradeBaseCost: 16000000 },
 };
 
 function migrateRoomList(
@@ -738,7 +746,9 @@ export function loadSavedState(): GameState {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return createInitialState(false); // Fresh Career by default!
     const parsed = JSON.parse(raw) as GameState;
-    if (!parsed || !Array.isArray(parsed.rooms) || ![9, 11, 12].includes(parsed.rooms.length)) {
+    // Accepted room counts: 9/11/12 = legacy layouts, 10 = the layout
+    // just before the Director room came back (6/12), 11 = current.
+    if (!parsed || !Array.isArray(parsed.rooms) || ![9, 10, 11, 12].includes(parsed.rooms.length)) {
       return createInitialState(false);
       }
       const freshState = createInitialState(false);
@@ -1038,6 +1048,15 @@ let finalState = rollArenaSeason(rollBattlePassSeason(migratedState, nowTs), now
 finalState = applyDailySystems(finalState, nowTs).state;
 finalState = simulateDefenseRaids(finalState, nowTs);
 // Kept (non-active) companies earned 50% while away, capped 12h (24h with Monthly Card).
+if (TEST_UNLOCK_ALL) {
+  // TEST MODE (switch in utils/balance.ts): force every room open in
+  // the loaded save too, so visual QA never has to re-grind unlocks.
+  // Nothing else about the save is touched.
+  for (const r of finalState.rooms) r.unlocked = true;
+  for (const b of Object.values(finalState.branches)) {
+    for (const r of b.rooms ?? []) r.unlocked = true;
+  }
+}
 return accruePassiveIncome(finalState, nowTs);
           } catch {
     return createInitialState(false);

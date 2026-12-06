@@ -18,6 +18,18 @@ import { EQUIP_BY_ID, HEROES, HERO_BY_ID } from '../data/heroes';
 import { COUNTRY_BY_ID, PET_BY_ID, countryFactor } from '../data/countries';
 import { ROOMS, ROOM_BY_ID } from '../data/rooms';
 
+// ============================================================
+// TEST MODE SWITCH (added 6/12 for room-by-room visual QA):
+// while TEST_UNLOCK_ALL is true, every save — fresh or loaded —
+// has ALL rooms unlocked, and a FRESH save starts with
+// TEST_STARTING_CASH cash (see createInitialState / loadSavedState
+// in App.tsx). Set it to false before release: forcing stops and
+// the game plays normally again (saves touched while it was on
+// keep the rooms they unlocked).
+// ============================================================
+export const TEST_UNLOCK_ALL = true;
+export const TEST_STARTING_CASH = 1_000_000;
+
 export const RARITY_MULTIPLIER: Record<Rarity, number> = {
   rare: 1.0,
   epic: 1.25,
@@ -83,11 +95,12 @@ export function roomStaffCap(def: RoomDef, level: number): number {
   return ROOM_STAFF_CAP;
 }
 
-// Rooms removed on 3/12 (Chu 17:06) and where their staff land in old saves.
+// Rooms removed on 3/12 (Chu 17:06) and where their staff land in old
+// saves. ('director' was removed then too, but the room came back on
+// 6/12, so it is no longer a removed room and has no fallback.)
 export const REMOVED_ROOM_FALLBACK: Record<string, RoomId> = {
   admin: 'reception',
   meeting: 'sales',
-  director: 'vice_director',
 };
 
 export function getCostDiscountRatio(_state: Pick<GameState, 'relics' | 'vipLevel'>): number {

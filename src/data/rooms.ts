@@ -289,6 +289,47 @@ export const ROOMS: RoomDef[] = [
       color: '#E11D48',
     },
   },
+  {
+    // Re-added 6/12 (the room was removed on 3/12; the graphics spec
+    // lists it as room 10). TEMPORARY numbers, pending balance pass:
+    // unlockCost follows the graphics spec ($45,000) as instructed —
+    // note it sits far below this game's price scale (Vice Director
+    // unlocks at 42,000,000; the pre-removal Director cost 48,000,000).
+    // upgradeBaseCost reuses that pre-removal Director price; payout is
+    // Vice Director's scaled by the old 48/42 unlock ratio. The spec's
+    // signature hero 'ceo_boss' does not exist in the roster, so the
+    // existing heroic 'aegis_director' stands in for now.
+    id: 'director',
+    order: 9,
+    nameKey: 'room_director',
+    defaultName: 'Director',
+    signatureHeroId: 'aegis_director',
+    preferredRole: 'tank',
+    basePayout: 2700000,
+    baseCycleSec: 26.0,
+    upgradeBaseCost: 16000000,
+    unlockCost: 45000,
+    baseStaffCap: 1,
+    wallColorTop: '#2E2410',
+    wallColorBottom: '#171106',
+    floorColorA: '#4A3A1A',
+    floorColorB: '#33270F',
+    lightColor: 'rgba(251, 191, 36, 0.26)',
+    accentColor: '#FBBF24',
+    signText: 'DIRECTOR',
+    subSignText: 'SYNERGY & VISION',
+    trap: {
+      id: 'executive_shock_chair',
+      name: 'Executive Shock Chair',
+      nameVi: 'Ghế Quyền Lực',
+      desc: 'The boss chair fries intruders who wander too close.',
+      descVi: 'Ghế sếp phóng điện kẻ xâm nhập tới gần.',
+      baseDamage: 7600,
+      cooldownSec: 4.6,
+      effect: 'shock',
+      color: '#FBBF24',
+    },
+  },
 ];
 
 export const ROOM_BY_ID: Record<RoomId, RoomDef> = ROOMS.reduce(

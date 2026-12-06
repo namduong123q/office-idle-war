@@ -669,7 +669,8 @@ export const PixiRooms: React.FC<PixiRoomsProps> = (props) => {
         } catch (err) {
           console.warn('Pixi atlas failed to load; placeholder art in use', err);
         }
-        // Preload gate, security, reception & sales room photo backdrops and prop sheets for buildRoomArt.
+        // Preload every room photo backdrop and prop sheet for buildRoomArt
+        // (missing files resolve null and the room falls back to code art).
         await Promise.all([
           'rooms/gate_bg.png',
           'rooms/security_bg.png',
@@ -681,6 +682,28 @@ export const PixiRooms: React.FC<PixiRoomsProps> = (props) => {
           'rooms/props/sales_male_sheet.png',
           'rooms/props/sales_female_sheet.png',
           'rooms/props/sales_desk_front.png',
+          'rooms/accounting_bg.png',
+          'rooms/props/accounting_staff_sheet.png',
+          'rooms/props/accounting_desk_front.png',
+          'rooms/hr_bg.png',
+          'rooms/props/hr_staff_sheet.png',
+          'rooms/props/hr_desk_front.png',
+          'rooms/it_bg.png',
+          'rooms/props/it_1_sheet.png',
+          'rooms/props/it_2_sheet.png',
+          'rooms/marketing_bg.png',
+          'rooms/props/mkt_male_sheet.png',
+          'rooms/props/mkt_female_sheet.png',
+          'rooms/props/mkt_right_sheet.png',
+          'rooms/props/marketing_desk_front.png',
+          'rooms/pantry_bg.png',
+          'rooms/props/pantry_staff_sheet.png',
+          'rooms/vice_director_bg.png',
+          'rooms/props/vice_staff_sheet.png',
+          'rooms/props/vice_director_desk_front.png',
+          'rooms/director_bg.png',
+          'rooms/props/director_staff_sheet.png',
+          'rooms/props/director_desk_front.png',
           'rooms/props/walk_0.png',
           'rooms/props/walk_1.png',
           'rooms/props/walk_2.png',

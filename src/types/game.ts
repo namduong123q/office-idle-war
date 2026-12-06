@@ -30,8 +30,8 @@ export type CountryId =
   | 'korea'
   | 'brazil' | 'russia' | 'india' | 'southafrica';
 
-// 9 indoor rooms (Chu 17:06, 3/12: Clerical, Meeting Room and Director's
-// Office removed; Vice Director is the final room, the Boss sits there).
+// 10 indoor rooms (Chu 17:06, 3/12: Clerical and Meeting Room removed;
+// Director's Office was removed too but re-added 6/12 as the final room).
 export type RoomId =
   | 'security'
   | 'reception'
@@ -41,7 +41,8 @@ export type RoomId =
   | 'it'
   | 'marketing'
   | 'pantry'
-  | 'vice_director' | 'gate';
+  | 'vice_director'
+  | 'director' | 'gate';
 
 export type RoomRank = 'copper' | 'silver' | 'gold' | 'platinum';
 
@@ -148,7 +149,7 @@ export interface RoomTrapDef {
 
 export interface RoomDef {
   id: RoomId;
-  order: number; // 0..8 (Gate -> Vice Director)
+  order: number; // 0..10 (Gate -> Director)
   nameKey: string;
   defaultName: string;
   signatureHeroId: string;
