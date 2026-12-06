@@ -391,10 +391,11 @@ export interface RoomArt {
   /** Gate street walker: restart its one-pass walk when the gate room leaves the view. */
   resetGateWalk?(): void;
   /**
-   * Parallax: rel = room centre minus view centre (world px). The far
-   * wall lags the camera, the foreground frame leads it slightly, the
-   * floor layer stays the reference — three depth planes sliding
-   * against each other as the camera moves between rooms.
+   * Parallax: rel = room centre minus view centre (world px). The back
+   * layer (photo backdrop + scenic dynamics) stays LOCKED to the room
+   * frame — the backdrop is exactly ROOM_W wide, so sliding it would
+   * poke it outside the frame. Only the foreground frame layer leads
+   * the camera slightly (±4px) for a hint of depth.
    */
   setParallax(rel: number): void;
   destroy(): void;
@@ -482,7 +483,7 @@ class RoomArtImpl implements RoomArt {
     this.container.addChild(this.backC, this.dynC, this.frontC);
   }
 
-  /** Far scenic wall layer (parallax-lagged, hazed). */
+  /** Far scenic wall layer (locked to the room frame, hazed). */
   addBack(g: Container): void {
     this.backC.addChild(g);
   }
@@ -515,7 +516,14 @@ class RoomArtImpl implements RoomArt {
 
   setParallax(rel: number): void {
     const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v));
-    this.backC.x = clamp(-rel * 0.14, 12);
+    // Back layer LOCKED to the frame (x = 0): the photo backdrop is
+    // exactly ROOM_W wide, so the old ±12px wall-lag slide poked it
+    // past the frame on one side — a stray strip of this room's
+    // backdrop outside the gold frame, and the neighbour's backdrop
+    // strip showing in the gap on the other side. dynC and every
+    // scenic container follow backC.x, so they lock with it; only
+    // the foreground frame layer keeps its small lead below.
+    this.backC.x = 0;
     this.dynC.x = this.backC.x;
     if (this.streetC) this.streetC.x = this.backC.x;
     if (this.securityC) this.securityC.x = this.backC.x;
@@ -1426,7 +1434,7 @@ function drawScenic(g: Graphics, art: RoomArtImpl, def: RoomDef, country: Countr
   const floorH = ROOM_H - WALL_H;
 
   if (def.id === 'gate') {
-    vgrad(g, -16, 0, ROOM_W + 32, WALL_H, '#7DD3FC', '#E0F2FE');
+    vgrad(g, 0, 0, ROOM_W, WALL_H, '#7DD3FC', '#E0F2FE');
     box(g, 18, 34, ROOM_W - 36, WALL_H - 34, 0xe2e8f0, 2.5, 3);
     box(g, 18, 34, ROOM_W - 36, 10, 0x94a3b8);
     for (let w = 0; w < 6; w++) {
@@ -1461,7 +1469,7 @@ function drawScenic(g: Graphics, art: RoomArtImpl, def: RoomDef, country: Countr
   }
 
   if (country === 'japan') {
-    vgrad(g, -16, 0, ROOM_W + 32, WALL_H, '#1E0E2B', '#6B214B');
+    vgrad(g, 0, 0, ROOM_W, WALL_H, '#1E0E2B', '#6B214B');
     g.moveTo(ROOM_W - 140, WALL_H - 10).lineTo(ROOM_W - 80, 28).lineTo(ROOM_W - 20, WALL_H - 10).closePath().fill(0x311440);
     g.moveTo(ROOM_W - 95, 56).lineTo(ROOM_W - 80, 28).lineTo(ROOM_W - 65, 56).lineTo(ROOM_W - 74, 50)
       .lineTo(ROOM_W - 86, 53).closePath().fill(0xfffdf7);
@@ -1475,7 +1483,7 @@ function drawScenic(g: Graphics, art: RoomArtImpl, def: RoomDef, country: Countr
     // floor is covered by the stage band); only its lamp point is here.
     art.addLamp(ROOM_W - 38, FURN_BASE_Y - 13);
   } else if (country === 'vietnam') {
-    vgrad(g, -16, 0, ROOM_W + 32, WALL_H, '#0F1E24', '#2D5943');
+    vgrad(g, 0, 0, ROOM_W, WALL_H, '#0F1E24', '#2D5943');
     for (let tt = 0; tt < 4; tt++) {
       g.ellipse(110 + tt * 75, 80 + tt * 20, 100, 24).fill(0x22543d);
     }
@@ -1489,7 +1497,7 @@ function drawScenic(g: Graphics, art: RoomArtImpl, def: RoomDef, country: Countr
       g.moveTo(bx, floorY).lineTo(bx, ROOM_H).stroke({ width: 2, color: 0x573d1e });
     }
   } else if (country === 'usa') {
-    vgrad(g, -16, 0, ROOM_W + 32, WALL_H, '#0A0F1D', '#1A243D');
+    vgrad(g, 0, 0, ROOM_W, WALL_H, '#0A0F1D', '#1A243D');
     for (let b = 0; b < 6; b++) {
       const bx = 30 + b * 68;
       const bh = 50 + (b % 3) * 35;
@@ -1510,7 +1518,7 @@ function drawScenic(g: Graphics, art: RoomArtImpl, def: RoomDef, country: Countr
       }
     }
   } else if (country === 'korea') {
-    vgrad(g, -16, 0, ROOM_W + 32, WALL_H, '#100720', '#251240');
+    vgrad(g, 0, 0, ROOM_W, WALL_H, '#100720', '#251240');
     g.moveTo(0, 20).quadraticCurveTo(90, 15, 120, 34).lineTo(0, 42).closePath().fill(0x1e293b);
     box(g, ROOM_W - 130, 24, 46, 26, 0x09040f);
     g.rect(ROOM_W - 130, 24, 46, 26).stroke({ width: 2, color: 0x1ccad8 });
@@ -1519,7 +1527,7 @@ function drawScenic(g: Graphics, art: RoomArtImpl, def: RoomDef, country: Countr
     box(g, 0, floorY, ROOM_W, floorH, 0x2b3342);
     box(g, 0, floorY + 12, ROOM_W, 4, 0xffd23f);
   } else if (country === 'china') {
-    vgrad(g, -16, 0, ROOM_W + 32, WALL_H, '#130B1E', '#2D1B3E');
+    vgrad(g, 0, 0, ROOM_W, WALL_H, '#130B1E', '#2D1B3E');
     g.moveTo(30, WALL_H).lineTo(85, 18).lineTo(140, WALL_H).closePath().fill(0x261f34);
     box(g, 0, 0, ROOM_W, 12, 0x831843);
     box(g, 50, 12, 10, 16, 0xdc2626, 1.5, 2);
@@ -1529,7 +1537,7 @@ function drawScenic(g: Graphics, art: RoomArtImpl, def: RoomDef, country: Countr
       g.rect(c * 57, floorY, 57, floorH).stroke({ width: 1.5, color: 0x231f2e });
     }
   } else if (country === 'brazil') {
-    vgrad(g, -16, 0, ROOM_W + 32, WALL_H, '#2D0E42', '#FF7A00');
+    vgrad(g, 0, 0, ROOM_W, WALL_H, '#2D0E42', '#FF7A00');
     box(g, 0, WALL_H - 26, ROOM_W, 26, 0x0e7490);
     for (let p = 0; p < 7; p++) {
       g.ellipse(34 + p * 8, 18, 22, 6).fill(0x15803d);
@@ -1545,7 +1553,7 @@ function drawScenic(g: Graphics, art: RoomArtImpl, def: RoomDef, country: Countr
   } else {
     // Global gothic office. Data screen sits right of the wall sign
     // (sign occupies x 34-150) so the two wall objects never overlap.
-    vgrad(g, -16, 0, ROOM_W + 32, WALL_H, '#1E1230', '#0D0617');
+    vgrad(g, 0, 0, ROOM_W, WALL_H, '#1E1230', '#0D0617');
     box(g, 330, 32, 110, 55, 0x071d2b);
     g.rect(330, 32, 110, 55).stroke({ width: 2.5, color: 0x2dd4bf });
     for (const pt of [0.3, 0.7]) {
@@ -1662,9 +1670,9 @@ export function buildRoomArt(
   if (!backdropPhoto) {
     drawScenic(bg, art, def, country);
     if (def.id !== 'gate') {
-      bg.rect(-16, 0, ROOM_W + 32, WALL_H).fill({ color: 0x3b2a5e, alpha: 0.15 });
-      bg.rect(-16, WALL_H - 46, ROOM_W + 32, 46).fill({ color: 0x8f7fc0, alpha: 0.1 });
-      bg.rect(-16, 0, ROOM_W + 32, 26).fill({ color: 0x0d0617, alpha: 0.22 });
+      bg.rect(0, 0, ROOM_W, WALL_H).fill({ color: 0x3b2a5e, alpha: 0.15 });
+      bg.rect(0, WALL_H - 46, ROOM_W, 46).fill({ color: 0x8f7fc0, alpha: 0.1 });
+      bg.rect(0, 0, ROOM_W, 26).fill({ color: 0x0d0617, alpha: 0.22 });
     }
   }
   art.addBack(bg);
