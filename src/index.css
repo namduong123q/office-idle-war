@@ -507,7 +507,9 @@ button, input, select, textarea { line-height: 1.2; }
     inset 0 -3px 0 #120F1F,
     0 4px 0 #0C0A14 !important;
 }
-/* Modal close (X) takes the sheet Cancel build */
+/* Modal close (X): sheet Cancel face with the metal rim scaled to the
+   small (~30px) button — rim stays ~10-12% of the button instead of the
+   full-size button's stacked insets, which ballooned into a grey cap. */
 .wood-modal-panel .wood-modal-close {
   border-radius: 0 !important;
   background-color: #9C4442 !important;
@@ -515,23 +517,23 @@ button, input, select, textarea { line-height: 1.2; }
   border: 2px solid #030802 !important;
   color: #FFFFFB !important;
   box-shadow:
-    inset 0 3px 0 #B3B3B1,
-    inset 0 5px 0 #030802,
-    inset 2px 0 0 #8D888C,
-    inset -2px 0 0 #8D888C,
-    inset 0 -2px 0 #030802 !important;
+    inset 0 1px 0 #E8E8E6,
+    inset 0 2px 0 #B3B3B1,
+    inset 1px 0 0 #8D888C,
+    inset -1px 0 0 #8D888C,
+    inset 0 -1px 0 #45090C !important;
   clip-path: polygon(
-    8px 0, calc(100% - 8px) 0,
-    calc(100% - 8px) 2px, calc(100% - 6px) 2px, calc(100% - 6px) 4px, calc(100% - 5px) 4px, calc(100% - 5px) 6px, calc(100% - 3px) 6px, calc(100% - 3px) 8px, calc(100% - 1px) 8px, 100% 9px,
-    100% calc(100% - 9px),
-    calc(100% - 1px) calc(100% - 8px), calc(100% - 3px) calc(100% - 8px), calc(100% - 3px) calc(100% - 6px), calc(100% - 5px) calc(100% - 6px), calc(100% - 5px) calc(100% - 4px), calc(100% - 6px) calc(100% - 4px), calc(100% - 6px) calc(100% - 2px), calc(100% - 8px) calc(100% - 2px), calc(100% - 8px) 100%,
-    8px 100%,
-    8px calc(100% - 2px), 6px calc(100% - 2px), 6px calc(100% - 4px), 5px calc(100% - 4px), 5px calc(100% - 6px), 3px calc(100% - 6px), 3px calc(100% - 8px), 1px calc(100% - 8px), 0 calc(100% - 9px),
-    0 9px, 1px 8px, 3px 8px, 3px 6px, 5px 6px, 5px 4px, 6px 4px, 6px 2px, 8px 2px);
-  filter: drop-shadow(0 3px 0 #6E6C79);
+    4px 0, calc(100% - 4px) 0,
+    calc(100% - 4px) 1px, calc(100% - 3px) 1px, calc(100% - 3px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 3px, calc(100% - 1px) 3px, calc(100% - 1px) 4px, 100% 4px,
+    100% calc(100% - 4px),
+    calc(100% - 1px) calc(100% - 4px), calc(100% - 1px) calc(100% - 3px), calc(100% - 2px) calc(100% - 3px), calc(100% - 2px) calc(100% - 2px), calc(100% - 3px) calc(100% - 2px), calc(100% - 3px) calc(100% - 1px), calc(100% - 4px) calc(100% - 1px), calc(100% - 4px) 100%,
+    4px 100%,
+    4px calc(100% - 1px), 3px calc(100% - 1px), 3px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 3px), 1px calc(100% - 3px), 1px calc(100% - 4px), 0 calc(100% - 4px),
+    0 4px, 1px 4px, 1px 3px, 2px 3px, 2px 2px, 3px 2px, 3px 1px, 4px 1px);
+  filter: drop-shadow(0 2px 0 #6E6C79);
 }
 .wood-modal-panel .wood-modal-close:hover {
-  filter: drop-shadow(0 3px 0 #6E6C79) brightness(1.15) !important;
+  filter: drop-shadow(0 2px 0 #6E6C79) brightness(1.15) !important;
 }
 .rank-mat-bronze { background: linear-gradient(160deg, #D89A5B 0%, #A96A33 55%, #7C4A21 100%); }
 .rank-mat-silver { background: linear-gradient(160deg, #F2F5F9 0%, #C3CDD9 55%, #8D99A8 100%); }
