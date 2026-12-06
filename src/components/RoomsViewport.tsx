@@ -413,7 +413,7 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
             (owner UI change 3 Dec) — the gate scene stays unobstructed. */}
         {/* DUNGEON-INC ROOM INCOME & UPGRADE FLOOR BAR (SYNCHRONIZED TO ACTIVE ROOM) */}
       {activeDef.id !== 'gate' && (
-        <div className="room-income-bar shrink-0 mt-auto px-2 py-1 bg-gradient-to-b from-[#1D1030] to-[#11081D] border-t-[3px] border-[#09040F]">
+        <div className="room-income-bar pixel-zone shrink-0 mt-auto px-2 py-1 bg-gradient-to-b from-[#1D1030] to-[#11081D] border-t-[3px] border-[#09040F]">
           <div className="max-w-5xl mx-auto flex flex-row flex-nowrap items-center gap-2">
             {/* Portrait opens the stacked room-detail frame */}
             <button onClick={() => { sfx.click(); onTapStaff(activeDef.id, assignedStaff[0]?.heroId); }} className="relative cursor-pointer shrink-0 hover:brightness-110" title={t(lang, 'roomDetail')}>

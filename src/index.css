@@ -326,6 +326,64 @@ button, input, select, textarea { line-height: 1.2; }
   background-image: repeating-linear-gradient(45deg, rgba(184, 134, 43, 0.55) 0 7px, transparent 7px 14px);
   animation: moneyStripesStep 1s steps(5) infinite;
 }
+/* TRIAL — pixel-code styling zone (owner trial 6 Dec): applied ONLY to
+   the room income panel (RoomsViewport .room-income-bar) and the
+   below-frame entry bar (App .entry-bar) through the .pixel-zone class.
+   Square corners, hard ink borders, stepped bevel shading, flat tones —
+   no soft gradients and no blurred shadows inside the zone. Every rule
+   is scoped under .pixel-zone so the rest of the game is untouched. */
+.pixel-zone,
+.pixel-zone *,
+.pixel-zone *::before,
+.pixel-zone *::after {
+  border-radius: 0 !important;
+}
+.pixel-zone {
+  background-image: none !important;
+}
+.pixel-zone.room-income-bar {
+  background-color: #170C2C !important;
+}
+.pixel-zone img {
+  image-rendering: pixelated;
+}
+/* Chunky buttons in the zone: hard ink frame, hard offset shadow and a
+   stepped bevel (light top/left 2px, dark bottom/right 2px). */
+.pixel-zone .btn-3d {
+  border: 2px solid #09040F !important;
+  box-shadow:
+    0 4px 0 #09040F,
+    inset 0 2px 0 rgba(255, 255, 255, 0.38),
+    inset 2px 0 0 rgba(255, 255, 255, 0.22),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.32),
+    inset -2px 0 0 rgba(0, 0, 0, 0.22) !important;
+}
+/* Flatten the soft vertical gradients on the zone's buttons to their
+   mid tone (green stays green, gold stays gold, red stays red, gray
+   stays gray) — matched by the gradient stops baked into the classes.
+   The money bar's stepped two-tone fill is already flat and is NOT
+   matched here, so it keeps its look, segment notches and stripes. */
+.pixel-zone [class*="#4CAF37"] { background-color: #3F9E2C !important; background-image: none !important; }
+.pixel-zone [class*="#FFD34D"] { background-color: #F6B93B !important; background-image: none !important; }
+.pixel-zone [class*="#D93A30"] { background-color: #C62F2F !important; background-image: none !important; }
+.pixel-zone [class*="#565E70"] { background-color: #4E576B !important; background-image: none !important; }
+/* Portrait frame in the zone: drop the soft rarity glow shadow. */
+.pixel-zone button:not(.btn-3d) > div {
+  box-shadow: none !important;
+}
+/* Big entry buttons (Campaign / Arena): notched step-cut corners.
+   clip-path also clips the outer box-shadow, so the hard offset shadow
+   is re-supplied as a drop-shadow filter and only the inset bevel
+   stays in box-shadow. */
+.pixel-zone .entry-btn {
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+  filter: drop-shadow(0 4px 0 #09040F);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.38),
+    inset 2px 0 0 rgba(255, 255, 255, 0.22),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.32),
+    inset -2px 0 0 rgba(0, 0, 0, 0.22) !important;
+}
 .rank-mat-bronze { background: linear-gradient(160deg, #D89A5B 0%, #A96A33 55%, #7C4A21 100%); }
 .rank-mat-silver { background: linear-gradient(160deg, #F2F5F9 0%, #C3CDD9 55%, #8D99A8 100%); }
 .rank-mat-gold { background: linear-gradient(160deg, #FFE873 0%, #FFD23F 55%, #C9930A 100%); }

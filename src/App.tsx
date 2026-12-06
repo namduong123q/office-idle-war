@@ -3810,7 +3810,7 @@ if (breachedCompany || winWave) {
       </div>
 
       {/* BELOW-FRAME ENTRY BAR: Campaign + Arena (normal size, never overlaying the scene) */}
-      <div className="entry-bar shrink-0 px-2 py-1.5 bg-[#1B1030] border-t-2 border-[#3B2A5A] flex flex-wrap items-center justify-center gap-2">
+      <div className="entry-bar pixel-zone shrink-0 px-2 py-1.5 bg-[#1B1030] border-t-2 border-[#3B2A5A] flex flex-wrap items-center justify-center gap-2">
         <button
           onClick={() => { sfx.click(); setActiveModal('campaign'); }}
           className={`entry-btn px-5 py-2.5 rounded-[10px] border-2 border-[#C7CEDA] shadow-[0_3px_0_#09040F,0_0_0_1px_#09040F,inset_0_2px_0_rgba(255,255,255,0.4)] font-display font-extrabold text-[24px] sm:text-[28px] leading-tight text-center break-words cursor-pointer btn-3d ${activeModal === 'campaign' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[linear-gradient(180deg,#4CAF37,#2F7D20)] text-white'}`}
