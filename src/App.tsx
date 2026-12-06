@@ -176,7 +176,6 @@ import {
   ResourceChip,
   SkullCoinIcon,
   SpinWheelIcon,
-  StatChip,
   TactileButton,
   WoodModal,
 } from './components/ChunkyUI';
@@ -3710,6 +3709,21 @@ if (breachedCompany || winWave) {
             </button>
           </div>
 
+          {/* Gems display: tap opens the standalone Gems panel.
+              Sits directly beside Cash (Bố 07/12/2026): gems and the
+              Collect-all button swapped places so money + ruby are adjacent. */}
+          <button
+            onClick={() => openPanel('gems')}
+            className="hud-gems flex shrink-0 items-center gap-1.5 font-display font-extrabold text-[24px] sm:text-[28px] text-[#7DD3FC] text-stroke-sm tabular-nums cursor-pointer hover:brightness-125 transition"
+            title={t(lang, 'tabGems')}
+            aria-label={t(lang, 'tabGems')}
+          >
+            <DiamondIcon className="w-7 h-7 sm:w-8 sm:h-8" />
+            {/* Fixed-width gem count (Bố 07/12/2026): locked box so the
+                gems button never stretches as the count gains digits. */}
+            <span className="inline-block w-[136px] whitespace-nowrap">{formatLocaleNumber(state.gems, lang)}</span>
+          </button>
+
           {/* Collect-all: total cash waiting in room vaults (uncapped accrual) */}
           {totalStoredCash >= 1 && (
             <TactileButton
@@ -3724,42 +3738,10 @@ if (breachedCompany || winWave) {
             </TactileButton>
           )}
 
-          {/* Gems display: tap opens the standalone Gems panel */}
-          <button
-            onClick={() => openPanel('gems')}
-            className="hud-gems flex shrink-0 items-center gap-1.5 font-display font-extrabold text-[24px] sm:text-[28px] text-[#7DD3FC] text-stroke-sm tabular-nums cursor-pointer hover:brightness-125 transition"
-            title={t(lang, 'tabGems')}
-            aria-label={t(lang, 'tabGems')}
-          >
-            <DiamondIcon className="w-7 h-7 sm:w-8 sm:h-8" />
-            {/* Fixed-width gem count (Bố 07/12/2026): locked box so the
-                gems button never stretches as the count gains digits. */}
-            <span className="inline-block w-[136px] whitespace-nowrap">{formatLocaleNumber(state.gems, lang)}</span>
-          </button>
-
-          {/* Level / Power / Cups / VIP — icon + number */}
-          <div className="hud-stats hidden min-[760px]:flex shrink-0 items-center gap-3">
-            <StatChip icon="levelUp" value={state.playerLevel} label={lang === 'vi' ? 'Cấp độ' : 'Level'} color="#E9D5FF" iconClass="w-7 h-7" textClass="hud-chip-text text-[24px] font-display" className="hud-chip-hide" />
-            <StatChip
-              icon="power"
-              value={formatLocaleNumber(
-                Object.values(state.ownedHeroes).reduce((sum, o) => {
-                  const h = HERO_BY_ID[o.heroId];
-                  return sum + (h ? getHeroCombatStats(h, o, state.relics).power : 0);
-                }, 0),
-                lang
-              )}
-              label={t(lang, 'powerWord')}
-              color="#C084FC"
-              iconClass="w-7 h-7"
-              textClass="hud-chip-text text-[24px] font-display"
-              className="hud-chip-hide"
-            />
-            <StatChip icon="trophy" value={formatLocaleNumber(state.arenaCups, lang)} label={t(lang, 'cupsWord')} color="#FFD23F" iconClass="w-7 h-7" textClass="hud-chip-text text-[24px] font-display" />
-            {state.vipLevel > 0 && (
-              <StatChip icon="crown" value={state.vipLevel} label="VIP" color="#F5CE6B" iconClass="w-7 h-7" textClass="hud-chip-text text-[24px] font-display" />
-            )}
-          </div>
+          {/* Stat chips (Level / Power / Cups / VIP) removed entirely
+              (Bố 07/12/2026): level already shows on the avatar badge,
+              power shows after forming a team, cups live in Arena, and
+              VIP is expressed by the avatar frame + VIP panel. */}
         </div>
 
         {/* Top-Right: small icon buttons beside Spin + LIVE + Keys + Settings (far corner) */}
