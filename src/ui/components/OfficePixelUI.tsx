@@ -54,24 +54,45 @@ export const OfficePixelPanel: React.FC<OfficePixelPanelProps> = ({
       <div className="absolute -top-[18px] left-1/2 -translate-x-1/2 z-20 flex items-center justify-center">
         {variant === 'default' ? (
           <div
-            className="relative flex items-center justify-center px-6 py-1 bg-[#3A2216] border-[2px] border-[#120A06]"
+            className="relative flex items-center justify-center px-6 py-1 border-[2px] border-[#120A06]"
             style={{
+              background: `
+                radial-gradient(ellipse 72% 95% at 50% 50%, rgba(255,214,150,0.10), transparent 70%),
+                repeating-linear-gradient(0deg, rgba(107,66,43,0.55) 0 1px, transparent 1px 4px, rgba(20,10,4,0.35) 4px 5px, transparent 5px 9px),
+                repeating-linear-gradient(90deg, rgba(107,66,43,0.30) 0 2px, transparent 2px 26px, rgba(20,10,4,0.22) 26px 28px, transparent 28px 54px),
+                #3A2216
+              `,
               boxShadow: `
                 inset 0 2px 0 #6B422B,
                 inset 0 -2px 0 #24130B,
+                inset 0 0 0 1px rgba(232,180,84,0.8),
                 0 0 0 2px #C98E3A,
                 0 0 0 4px #120A06,
+                0 0 0 5px #E8B454,
+                0 0 0 6px #120A06,
                 0 4px 0 2px rgba(0,0,0,0.6)
               `,
             }}
           >
-            {/* 4 Tai kẹp vàng đồng */}
-            <span className="absolute -top-[5px] -left-[5px] w-[7px] h-[5px] bg-[#E8B454] border border-[#120A06]" />
-            <span className="absolute -bottom-[5px] -left-[5px] w-[7px] h-[5px] bg-[#A66B24] border border-[#120A06]" />
-            <span className="w-[3px] h-[3px] bg-[#E8B454] mr-2.5 shadow-[0_1px_0_#120A06]" />
+            {/* 4 Nẹp góc chữ L vàng 2 lớp + đinh tán ở điểm góc */}
+            <PlaqueCorner position="top-left" />
+            <PlaqueCorner position="top-right" />
+            <PlaqueCorner position="bottom-left" />
+            <PlaqueCorner position="bottom-right" />
+
+            {/* Thoi vàng nhỏ giữa cạnh trên */}
+            <GoldDiamond className="absolute left-1/2 -translate-x-1/2 -top-[5px] z-10" size={8} />
+
+            {/* Đinh tán giữa hai đầu trái/phải của plaque */}
+            <GoldRivet className="absolute left-[6px] top-1/2 -translate-y-1/2" />
+            <GoldRivet className="absolute right-[6px] top-1/2 -translate-y-1/2" />
+
+            {/* Cụm thoi + đinh tán bên trái chữ */}
+            <GoldDiamond className="mr-2 shrink-0" />
+            <GoldRivet className="mr-2.5 shrink-0" />
 
             <span
-              className="font-bold uppercase tracking-[0.08em] text-xs sm:text-sm text-[#FFF8E7] whitespace-nowrap"
+              className="font-bold uppercase tracking-[0.12em] text-xs sm:text-sm text-[#FFF8E7] whitespace-nowrap"
               style={{
                 textShadow: '0 2px 0 #140B06, -1px 0 0 #140B06, 1px 0 0 #140B06, 0 -1px 0 #140B06',
               }}
@@ -79,9 +100,9 @@ export const OfficePixelPanel: React.FC<OfficePixelPanelProps> = ({
               {title}
             </span>
 
-            <span className="w-[3px] h-[3px] bg-[#E8B454] ml-2.5 shadow-[0_1px_0_#120A06]" />
-            <span className="absolute -top-[5px] -right-[5px] w-[7px] h-[5px] bg-[#E8B454] border border-[#120A06]" />
-            <span className="absolute -bottom-[5px] -right-[5px] w-[7px] h-[5px] bg-[#A66B24] border border-[#120A06]" />
+            {/* Cụm đinh tán + thoi bên phải chữ */}
+            <GoldRivet className="ml-2.5 shrink-0" />
+            <GoldDiamond className="ml-2 shrink-0" />
           </div>
         ) : (
           <div
@@ -90,15 +111,17 @@ export const OfficePixelPanel: React.FC<OfficePixelPanelProps> = ({
               boxShadow: `
                 inset 0 2px 0 #6A5675,
                 inset 0 -2px 0 #2B2130,
+                inset 0 0 0 1px rgba(246,211,101,0.45),
                 0 0 0 2px #140E1A,
                 0 4px 0 1px rgba(0,0,0,0.6)
               `,
             }}
           >
-            <span className="absolute -top-[4px] -left-[4px] w-[4px] h-[4px] bg-[#F6D365]" />
-            <span className="absolute -top-[4px] -right-[4px] w-[4px] h-[4px] bg-[#F6D365]" />
-            <span className="absolute -bottom-[4px] -left-[4px] w-[4px] h-[4px] bg-[#F6D365]" />
-            <span className="absolute -bottom-[4px] -right-[4px] w-[4px] h-[4px] bg-[#F6D365]" />
+            {/* 4 đinh tán vàng ở 4 góc */}
+            <span className="absolute -top-[4px] -left-[4px] w-[5px] h-[5px] rounded-full border border-[#140E1A]" style={{ background: 'radial-gradient(circle at 35% 30%, #FFF3C4 0%, #F6D365 50%, #B8860B 100%)', boxShadow: '0 1px 0 rgba(0,0,0,0.5)' }} />
+            <span className="absolute -top-[4px] -right-[4px] w-[5px] h-[5px] rounded-full border border-[#140E1A]" style={{ background: 'radial-gradient(circle at 35% 30%, #FFF3C4 0%, #F6D365 50%, #B8860B 100%)', boxShadow: '0 1px 0 rgba(0,0,0,0.5)' }} />
+            <span className="absolute -bottom-[4px] -left-[4px] w-[5px] h-[5px] rounded-full border border-[#140E1A]" style={{ background: 'radial-gradient(circle at 35% 30%, #FFF3C4 0%, #F6D365 50%, #B8860B 100%)', boxShadow: '0 1px 0 rgba(0,0,0,0.5)' }} />
+            <span className="absolute -bottom-[4px] -right-[4px] w-[5px] h-[5px] rounded-full border border-[#140E1A]" style={{ background: 'radial-gradient(circle at 35% 30%, #FFF3C4 0%, #F6D365 50%, #B8860B 100%)', boxShadow: '0 1px 0 rgba(0,0,0,0.5)' }} />
             <span
               className="font-bold uppercase tracking-[0.1em] text-xs sm:text-sm text-[#FFF4D2] whitespace-nowrap"
               style={{ textShadow: '0 2px 0 #1A1120, -1px 0 0 #1A1120, 1px 0 0 #1A1120' }}
@@ -126,6 +149,69 @@ export const OfficePixelPanel: React.FC<OfficePixelPanelProps> = ({
       {/* Nội dung bên trong bảng */}
       <div className="relative z-10 p-4 pt-6">{children}</div>
     </div>
+  );
+};
+
+/* Đinh tán vàng cho bảng tiêu đề: tâm sáng #FFE9A8 → vàng #E8B454 → mép tối #7D4E09,
+   viền mực #120A06 + bóng dưới 1px */
+const GoldRivet: React.FC<{ className?: string; size?: number }> = ({
+  className = '',
+  size = 6,
+}) => (
+  <span
+    className={`rounded-full border border-[#120A06] ${className}`}
+    style={{
+      width: size,
+      height: size,
+      background:
+        'radial-gradient(circle at 35% 30%, #FFE9A8 0%, #E8B454 45%, #7D4E09 100%)',
+      boxShadow: '0 1px 0 rgba(0,0,0,0.55)',
+    }}
+  />
+);
+
+/* Thoi vàng xoay 45° — motif trang trí của bảng: lõi sáng, mép tối, viền mực */
+const GoldDiamond: React.FC<{ className?: string; size?: number }> = ({
+  className = '',
+  size = 7,
+}) => (
+  <span
+    className={`rotate-45 border border-[#120A06] ${className}`}
+    style={{
+      width: size,
+      height: size,
+      background: 'linear-gradient(135deg, #FFE9A8 0%, #E8B454 55%, #A66B24 100%)',
+      boxShadow: '0 1px 0 rgba(0,0,0,0.5)',
+    }}
+  />
+);
+
+/* Nẹp góc chữ L cho bảng tiêu đề gỗ: khung mực ngoài, lớp vàng tối #A66B24,
+   lớp vàng sáng #E8B454, đinh tán ở đúng điểm góc */
+const PlaqueCorner: React.FC<{
+  position: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+}> = ({ position }) => {
+  const posClasses = {
+    'top-left': '-top-[6px] -left-[6px]',
+    'top-right': '-top-[6px] -right-[6px] scale-x-[-1]',
+    'bottom-left': '-bottom-[6px] -left-[6px] scale-y-[-1]',
+    'bottom-right': '-bottom-[6px] -right-[6px] scale-[-1]',
+  }[position];
+
+  return (
+    <span className={`pointer-events-none absolute w-[11px] h-[11px] ${posClasses}`}>
+      {/* Khung mực chữ L */}
+      <span className="absolute top-0 left-0 w-[11px] h-[4px] bg-[#120A06]" />
+      <span className="absolute top-0 left-0 w-[4px] h-[11px] bg-[#120A06]" />
+      {/* Lớp vàng tối */}
+      <span className="absolute top-[1px] left-[1px] w-[9px] h-[3px] bg-[#A66B24]" />
+      <span className="absolute top-[1px] left-[1px] w-[3px] h-[9px] bg-[#A66B24]" />
+      {/* Lớp vàng sáng */}
+      <span className="absolute top-[1px] left-[1px] w-[9px] h-[2px] bg-[#E8B454]" />
+      <span className="absolute top-[1px] left-[1px] w-[2px] h-[9px] bg-[#E8B454]" />
+      {/* Đinh tán ở điểm góc */}
+      <GoldRivet className="absolute -top-[3px] -left-[3px]" />
+    </span>
   );
 };
 
