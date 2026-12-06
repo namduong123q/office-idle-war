@@ -465,7 +465,9 @@ button, input, select, textarea { line-height: 1.2; }
   clip-path: none;
   filter: none;
   background-color: #362842 !important;
-  background-image: linear-gradient(180deg, #493246 0%, #362842 100%) !important;
+  background-image:
+    radial-gradient(ellipse 75% 100% at 50% 0%, rgba(238, 187, 95, 0.12), transparent 60%),
+    linear-gradient(180deg, #57455C 0%, #493246 45%, #362842 100%) !important;
   border-color: #EEBB5F !important;
   color: #FFF4D2 !important;
   text-shadow: 0 2px 0 #140B06;
