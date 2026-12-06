@@ -85,14 +85,11 @@ class PixiRoomsScene {
   /** Shared per-frame Graphics over actors: FX rings, shots, bars. */
   private fxG = new Graphics();
   private floatsLayer = new Container();
-  private vignette = new Graphics();
   private rooms = new Map<number, RoomSlot>();
   private actors = new Map<string, CharacterView>();
   private roomLights = new Map<number, Sprite[]>();
   private floatPool: (BitmapText | Text)[] = [];
   private starPool: BitmapText[] = [];
-  private lastW = 0;
-  private lastH = 0;
   private frames = 0;
   /** Frames where a contact shadow was held back because the
    *  actor's body had not loaded yet (orphan-shadow guard). */
@@ -112,7 +109,7 @@ class PixiRoomsScene {
       this.fxG,
       this.floatsLayer
     );
-    app.stage.addChild(this.world, this.vignette);
+    app.stage.addChild(this.world);
     // Floating numbers: BitmapText batches all glyphs into one draw
     // call; plain Text is the fallback when the bitmap font is absent.
     for (let i = 0; i < 40; i++) {
@@ -175,18 +172,6 @@ class PixiRoomsScene {
         s.alpha = pulse;
       }
     });
-  }
-
-  private drawScreenLayers(viewW: number, viewH: number): void {
-    if (viewW === this.lastW && viewH === this.lastH) return;
-    this.lastW = viewW;
-    this.lastH = viewH;
-    const v = this.vignette;
-    v.clear();
-    v.moveTo(0, 0).lineTo(54, 0).lineTo(18, 42).lineTo(0, 74).closePath()
-      .fill({ color: 0x09040f, alpha: 0.88 });
-    v.moveTo(viewW, 0).lineTo(viewW - 54, 0).lineTo(viewW - 18, 42).lineTo(viewW, 74).closePath()
-      .fill({ color: 0x09040f, alpha: 0.88 });
   }
 
   private ensureRoomArt(i: number, signature: string, build: () => RoomArt): RoomArt {
@@ -273,8 +258,6 @@ class PixiRoomsScene {
     const state = this.getState();
     const viewW = this.app.screen.width;
     const viewH = this.app.screen.height;
-    this.drawScreenLayers(viewW, viewH);
-
     if (!p.dragRef.current.active) {
       p.cameraXRef.current +=
         (p.targetCamXRef.current - p.cameraXRef.current) * Math.min(1, dt * 10);
@@ -635,8 +618,7 @@ class PixiRoomsScene {
     this.rooms.clear();
     for (const view of this.actors.values()) view.destroy();
     this.actors.clear();
-    this.app.stage.removeChild(this.world, this.vignette);
-    this.vignette.destroy();
+    this.app.stage.removeChild(this.world);
     this.world.destroy({ children: true });
   }
 }
