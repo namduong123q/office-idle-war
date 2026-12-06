@@ -76,9 +76,17 @@ interface ShopModalProps {
   onBuyShards: (heroId: string) => void;
   onBuyDailyDeal: (dealId: string, gemCost: number, kind: 'standard' | 'premium' | 'country' | 'event' | 'boost24h' | 'cash' | 'shards') => void;
   onClaimBattlePassTier: (level: number, track: 'free' | 'premium') => void;
+  // HUD / stage-edge launch focus: when focusNonce changes, the shop jumps
+  // to the requested tab (and pack sub-tab / VIP sub-panel) — this is how
+  // tapping cash/gems/avatar on the HUD or a stage-edge cell lands the
+  // player on exactly the right shop section.
+  focusTab?: ShopTab;
+  focusPackSubTab?: 'standard' | 'event' | 'shards';
+  focusVip?: boolean;
+  focusNonce?: number;
 }
 
-type ShopTab = 'packs' | 'gems' | 'offers' | 'deals' | 'pass';
+export type ShopTab = 'packs' | 'gems' | 'offers' | 'deals' | 'pass';
 
 const RARITY_RANK: Record<Rarity, number> = { rare: 0, epic: 1, legendary: 2, heroic: 3 };
 const REVEAL_FRAME: Record<Rarity, { frame: string; inner: string; color: string; particles: number }> = {
@@ -110,6 +118,10 @@ export const ShopModal: React.FC<ShopModalProps> = ({
   onBuyShards,
   onBuyDailyDeal,
   onClaimBattlePassTier,
+  focusTab,
+  focusPackSubTab,
+  focusVip,
+  focusNonce,
 }) => {
   const [tab, setTab] = useState<ShopTab>('packs');
   const [packSubTab, setPackSubTab] = useState<'standard' | 'event' | 'shards'>('standard');
@@ -128,6 +140,15 @@ export const ShopModal: React.FC<ShopModalProps> = ({
       revealPanelRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
     }
   }, [packAnim]);
+
+  // External launch focus (HUD cash/gems/avatar, stage-edge cells).
+  useEffect(() => {
+    if (!focusNonce) return;
+    if (focusTab) setTab(focusTab);
+    if (focusPackSubTab) setPackSubTab(focusPackSubTab);
+    if (focusVip) setShowVipModal(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusNonce]);
 
   const lang = state.language;
   const vi = lang === 'vi';

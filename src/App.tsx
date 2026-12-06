@@ -33,9 +33,12 @@ import {
   BATTLE_PASS_WEEKLY_POINTS,
   BATTLE_PASS_WEEKLY_TARGET,
   BOOSTS,
+  DAILY_DEAL_SLOT2,
+  DAILY_DEAL_SLOT3,
   DAILY_GEM_MISSIONS,
   GEM_PACKS,
   LOGIN_REWARDS,
+  SPECIAL_OFFERS,
   RELIC_BY_ID,
   SHARD_SHOP_PER_BUY,
   SHARD_SHOP_PRICES,
@@ -192,7 +195,7 @@ import { ArenaModal } from './components/ArenaModal';
 import { ArenaResultInput, ArenaResultOutput } from './components/ArenaScreen';
 import { arenaCupDelta } from './data/arena';
 import { ArenaTeamPreset } from './types/game';
-import { ShopModal } from './components/ShopModal';
+import { ShopModal, type ShopTab } from './components/ShopModal';
 import { VipAvatar } from './components/VipFrames';
 import { AlmanacModal } from './components/AlmanacModal';
 import { SettingsModal } from './components/SettingsModal';
@@ -1086,6 +1089,28 @@ export default function App() {
     if (m === null) setModalStack((s) => s.slice(0, -1));
     else setModalStack((s) => (s[s.length - 1] === m ? s : [...s, m]));
   };
+  // Streamlined shop entry (Bố 07/12/2026): HUD cash/gems/avatar and the
+  // stage-edge cells open the shop pre-focused on one section instead of
+  // burying everything behind the cart icon.
+  const [shopFocus, setShopFocus] = useState<{
+    tab: ShopTab;
+    packSubTab?: 'standard' | 'event' | 'shards';
+    vip: boolean;
+    nonce: number;
+  }>({ tab: 'packs', vip: false, nonce: 0 });
+  const openShopAt = (
+    tab: ShopTab,
+    opts?: { packSubTab?: 'standard' | 'event' | 'shards'; vip?: boolean }
+  ) => {
+    sfx.click();
+    setShopFocus((f) => ({
+      tab,
+      packSubTab: opts?.packSubTab,
+      vip: opts?.vip ?? false,
+      nonce: f.nonce + 1,
+    }));
+    setActiveModal('shop');
+  };
   const [inspectorTarget, setInspectorTarget] = useState<{
     roomId: RoomId;
     heroId?: string;
@@ -1429,7 +1454,6 @@ export default function App() {
 
   const [waveActive, setWaveActive] = useState(false);
   const [shredderUsed, setShredderUsed] = useState(false);
-  const [showCashBreakdown, setShowCashBreakdown] = useState(false);
 
   const launchAuditWave = (earlyCall = false) => {
     const cur = stateRef.current;
@@ -3526,6 +3550,27 @@ if (breachedCompany || winWave) {
     (state.keys.super ?? 0);
   const activeRoom = state.rooms[state.activeRoomIndex];
 
+  // Stage-edge shop cells (Bố 07/12/2026): the shop's remaining sections
+  // surface as small cells pinned to the stage edges; each opens the shop
+  // pre-focused on that exact section. Data mirrors ShopModal's own math.
+  const edgeDayOfYear = Math.floor(
+    (Date.now() - new Date(new Date().getFullYear(), 0, 0).getTime()) / (24 * 3600 * 1000)
+  );
+  const edgeDealSlot2 = DAILY_DEAL_SLOT2[edgeDayOfYear % DAILY_DEAL_SLOT2.length];
+  const edgeDealSlot3 = DAILY_DEAL_SLOT3[edgeDayOfYear % DAILY_DEAL_SLOT3.length];
+  const edgeDailyDeals: { id: string; label: string; gems: number }[] = [
+    { id: 'deal_standard', label: t(lang, 'standardPackTitle'), gems: 70 },
+    { id: edgeDealSlot2.id, label: lang === 'vi' ? edgeDealSlot2.labelVi : edgeDealSlot2.label, gems: edgeDealSlot2.gems },
+    { id: edgeDealSlot3.id, label: lang === 'vi' ? edgeDealSlot3.labelVi : edgeDealSlot3.label, gems: edgeDealSlot3.gems },
+  ];
+  const edgeFreeDailyAvailable = state.freeDailyLastDay !== localDayKey(Date.now());
+  const edgeStarterVisible =
+    !state.starterPackBought &&
+    state.starterOfferExpiresAt > Date.now();
+  const edgeStarterOffer = SPECIAL_OFFERS.find((o) => o.kind === 'starter');
+  const edgeMonthlyOffer = SPECIAL_OFFERS.find((o) => o.kind === 'monthly');
+  const edgeHasMonthly = state.monthlyCardExpiresAt > Date.now();
+
   return (
     <div className="relative w-screen h-[100dvh] flex flex-col overflow-hidden bg-[#0F081A] pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
       {/* ENTRY FLOW (LANGUAGE -> SPLASH -> TITLE -> AUTH -> INTRO) */}
@@ -3558,13 +3603,10 @@ if (breachedCompany || winWave) {
         {/* Top-Left: Clickable Avatar with Lv badge (Opens Settings) + Simple Cash & Ruby */}
         <div className="hud-left flex flex-nowrap items-center gap-2 min-w-0">
           <button
-            onClick={() => {
-              sfx.click();
-              setActiveModal('settings');
-            }}
+            onClick={() => openShopAt('packs', { vip: true })}
             className="hud-avatar-btn flex items-center px-2.5 py-1 bg-[#12081F] border-[2px] border-[#09040F] rounded-[10px] shadow-[0_2px_0_#09040F] cursor-pointer hover:brightness-120 transition shrink-0 overflow-visible"
-            title={t(lang, 'settings')}
-            aria-label={t(lang, 'settings')}
+            title={t(lang, 'vipFrameTitle')}
+            aria-label={t(lang, 'vipFrameTitle')}
           >
             <span className="hud-avatar-wrap relative inline-flex shrink-0">
               <VipAvatar avatar={state.account.avatarId} image={state.account.avatarImage} frameLevel={state.vipFrameId} size={46} />
@@ -3574,13 +3616,13 @@ if (breachedCompany || winWave) {
             </span>
           </button>
 
-          {/* Cash display: total $/s + click for per-room breakdown */}
+          {/* Cash display: tap opens the shop's gem→cash exchange (gems tab) */}
           <div className="relative shrink-0">
             <button
-              onClick={() => setShowCashBreakdown((v) => !v)}
+              onClick={() => openShopAt('gems')}
               className="hud-cash flex items-center gap-2 font-display font-extrabold text-[28px] sm:text-[32px] text-[#FFD23F] text-stroke-dark tabular-nums cursor-pointer"
-              title={t(lang, 'incomeBreakdown')}
-              aria-label={t(lang, 'incomeBreakdown')}
+              title={t(lang, 'cashExchangeTitle')}
+              aria-label={t(lang, 'cashExchangeTitle')}
             >
               <BanknoteIcon className="w-7 h-7 sm:w-8 sm:h-8" />
               <span className="flex flex-col items-start leading-none">
@@ -3588,27 +3630,6 @@ if (breachedCompany || winWave) {
                 <span className="hud-cash-rate text-[14px] text-[#34D399]">{formatMoney(incomePerSec)}/s</span>
               </span>
             </button>
-            {showCashBreakdown && (
-              <div className="absolute left-0 top-full mt-1 z-[70] w-[320px] max-w-[86vw] bg-[#1B1030] border-2 border-[#09040F] rounded-[12px] shadow-[0_4px_0_#09040F] p-2 space-y-1">
-                <div className="text-[20px] font-display font-extrabold text-[#FFD23F]">{t(lang, 'incomeBreakdown')}</div>
-                {state.rooms.filter((r) => r.unlocked && r.id !== 'gate').map((r) => {
-                  const def = ROOM_BY_ID[r.id];
-                  const rate = roomEffectiveIncomePerSec(def, r, state, computePassiveIncomeMult(state));
-                  return (
-                    <div key={r.id} className="flex items-center justify-between gap-2 text-[16px] font-bold text-[#E9D5FF]">
-                      <span className="truncate">{getRoomName(lang, def.id, def.defaultName)} Lv.{r.level}</span>
-                      <span className="tabular-nums text-[#34D399]">{formatMoney(rate)}/s</span>
-                      <span className="tabular-nums text-[#FFD23F]">{formatMoney(Math.floor(r.storedCash ?? 0))}</span>
-                    </div>
-                  );
-                })}
-                <div className="flex items-center justify-between gap-2 text-[16px] font-bold text-[#E9D5FF] border-t border-[#3B2A5A] pt-1">
-                  <span>{t(lang, 'bossBaseline')}</span>
-                  <span className="tabular-nums text-[#34D399]">{formatMoney(bossIncomePerSec(state.activeCountry))}/s</span>
-                  <span />
-                </div>
-              </div>
-            )}
           </div>
 
           {/* Collect-all: total cash waiting in room vaults (uncapped accrual) */}
@@ -3625,11 +3646,16 @@ if (breachedCompany || winWave) {
             </TactileButton>
           )}
 
-          {/* Simple Ruby Display */}
-          <div className="hud-gems flex shrink-0 items-center gap-1.5 font-display font-extrabold text-[24px] sm:text-[28px] text-[#7DD3FC] text-stroke-sm tabular-nums">
+          {/* Gems display: tap opens the shop's gem packs (gems tab) */}
+          <button
+            onClick={() => openShopAt('gems')}
+            className="hud-gems flex shrink-0 items-center gap-1.5 font-display font-extrabold text-[24px] sm:text-[28px] text-[#7DD3FC] text-stroke-sm tabular-nums cursor-pointer hover:brightness-125 transition"
+            title={t(lang, 'tabGems')}
+            aria-label={t(lang, 'tabGems')}
+          >
             <DiamondIcon className="w-7 h-7 sm:w-8 sm:h-8" />
             <span>{formatLocaleNumber(state.gems, lang)}</span>
-          </div>
+          </button>
 
           {/* Level / Power / Cups / VIP — icon + number */}
           <div className="hud-stats hidden min-[760px]:flex shrink-0 items-center gap-3">
@@ -3660,14 +3686,16 @@ if (breachedCompany || winWave) {
         <div className="hud-right flex flex-nowrap items-center justify-end gap-1.5 shrink-0">
           {([
             { modal: 'shop' as const, icon: 'cart' as GameIconName, labelKey: 'navShop' },
-            { modal: 'roster' as const, icon: 'idCard' as GameIconName, labelKey: 'navRoster' },
             { modal: 'almanac' as const, icon: 'chart' as GameIconName, labelKey: 'navAlmanac' },
           ]).map((b) => (
             <button
               key={b.modal}
               onClick={() => {
-                sfx.click();
-                setActiveModal(b.modal);
+                if (b.modal === 'shop') openShopAt('packs');
+                else {
+                  sfx.click();
+                  setActiveModal(b.modal);
+                }
               }}
               className={`hud-icon-btn relative w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg border-2 border-[#E8A91C] rounded-[10px] shadow-[0_2px_0_#09040F,0_0_0_1px_#09040F,inset_0_0_0_1px_rgba(255,211,77,0.5)] cursor-pointer btn-3d ${activeModal === b.modal ? 'bg-[#FFD23F]' : 'bg-[linear-gradient(180deg,#3B2566,#241640)] hover:brightness-125'}`}
               title={t(lang, b.labelKey)}
@@ -3737,20 +3765,6 @@ if (breachedCompany || winWave) {
             </span>
           </TactileButton>
 
-          <TactileButton
-            variant={totalKeys > 0 ? 'gold' : 'gray'}
-            onClick={() => {
-              setChestResult(null);
-              setActiveModal('chest_open');
-            }}
-            className="hud-pill-btn !px-3 !py-1.5 text-[19px]"
-          >
-            <span className="flex items-center gap-1">
-              <KeyRound className="w-5 h-5" />
-              {totalKeys}
-            </span>
-          </TactileButton>
-
           {/* Settings: icon button in the top-right corner */}
           <button
             onClick={() => {
@@ -3812,24 +3826,150 @@ if (breachedCompany || winWave) {
           </TactileButton>
         </div>
       )}
+
+      {/* STAGE-EDGE SHOP CELLS (Bố 07/12/2026): the shop's remaining
+          sections pinned as small cells on the stage's left/right edges —
+          just inside the camera arrows so the arrows stay clickable, over
+          the rooms' outer edge only, never the middle. Each cell opens the
+          shop pre-focused on its own section. */}
+      {enteredGame && (
+        <>
+          <div className="absolute left-12 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1 pointer-events-none">
+            {edgeFreeDailyAvailable && (
+              <button
+                onClick={() => openShopAt('packs', { packSubTab: 'standard' })}
+                className="edge-cell pointer-events-auto w-[74px] px-1 py-1 bg-[#14532D]/90 backdrop-blur-sm border-2 border-[#34D399] shadow-[0_2px_0_#09040F] flex flex-col items-center gap-0.5 cursor-pointer hover:brightness-125"
+                title={t(lang, 'freeDailyTitle')}
+              >
+                <GameIcon name="ticket" className="w-5 h-5" />
+                <span className="text-[9px] font-display font-bold leading-[1.05] text-center text-[#BBF7D0]">{t(lang, 'freeDailyTitle')}</span>
+                <span className="text-[10px] font-display font-extrabold leading-none text-[#34D399]">{t(lang, 'claimFree')}</span>
+              </button>
+            )}
+            {([
+              { icon: 'ticket' as GameIconName, label: t(lang, 'standardPackTitle'), gems: STANDARD_PACK_GEMS, sub: 'standard' as const },
+              { icon: 'star' as GameIconName, label: t(lang, 'premiumPackTitle'), gems: PREMIUM_PACK_GEMS, sub: 'standard' as const },
+              { icon: 'globe' as GameIconName, label: t(lang, 'countryPackTitle'), gems: COUNTRY_PACK_GEMS, sub: 'standard' as const },
+              { icon: 'megaphone' as GameIconName, label: t(lang, 'eventPackTitle'), gems: EVENT_PACK_GEMS, sub: 'event' as const },
+              { icon: 'shard' as GameIconName, label: t(lang, 'shardShopTitle'), gems: null, sub: 'shards' as const },
+            ]).map((c) => (
+              <button
+                key={c.label}
+                onClick={() => openShopAt('packs', { packSubTab: c.sub })}
+                className="edge-cell pointer-events-auto w-[74px] px-1 py-1 bg-[#1B1030]/88 backdrop-blur-sm border-2 border-[#E8A91C]/70 shadow-[0_2px_0_#09040F] flex flex-col items-center gap-0.5 cursor-pointer hover:brightness-125"
+                title={c.label}
+              >
+                <GameIcon name={c.icon} className="w-5 h-5" />
+                <span className="text-[9px] font-display font-bold leading-[1.05] text-center text-[#E9D5FF] line-clamp-2">{c.label}</span>
+                {c.gems !== null && (
+                  <span className="inline-flex items-center gap-0.5 text-[10px] font-display font-extrabold leading-none text-[#FF8EC4] tabular-nums">
+                    <GameIcon name="gem" className="w-3 h-3" />
+                    {c.gems.toLocaleString()}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+
+          <div className="absolute right-12 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1 pointer-events-none">
+            {edgeDailyDeals.map((d) => (
+              <button
+                key={d.id}
+                onClick={() => openShopAt('deals')}
+                disabled={state.dailyDealsPurchased.includes(d.id)}
+                className="edge-cell pointer-events-auto w-[74px] px-1 py-1 bg-[#1B1030]/88 backdrop-blur-sm border-2 border-[#38BDF8]/70 shadow-[0_2px_0_#09040F] flex flex-col items-center gap-0.5 cursor-pointer hover:brightness-125 disabled:opacity-45 disabled:cursor-default"
+                title={d.label}
+              >
+                <GameIcon name="ticket" className="w-5 h-5" />
+                <span className="text-[9px] font-display font-bold leading-[1.05] text-center text-[#E9D5FF] line-clamp-2">{d.label}</span>
+                <span className="inline-flex items-center gap-0.5 text-[10px] font-display font-extrabold leading-none text-[#FF8EC4] tabular-nums">
+                  <GameIcon name="gem" className="w-3 h-3" />
+                  {d.gems.toLocaleString()}
+                </span>
+              </button>
+            ))}
+            {edgeStarterVisible && edgeStarterOffer && (
+              <button
+                onClick={() => openShopAt('offers')}
+                className="edge-cell pointer-events-auto w-[74px] px-1 py-1 bg-[#3A2A05]/90 backdrop-blur-sm border-2 border-[#FFD23F] shadow-[0_2px_0_#09040F] flex flex-col items-center gap-0.5 cursor-pointer hover:brightness-125"
+                title={edgeStarterOffer.title}
+              >
+                <GameIcon name="star" className="w-5 h-5" />
+                <span className="text-[9px] font-display font-bold leading-[1.05] text-center text-[#FEF08A] line-clamp-2">{edgeStarterOffer.title}</span>
+                <span className="text-[10px] font-display font-extrabold leading-none text-[#FFD23F]">${edgeStarterOffer.priceUsd.toFixed(2)}</span>
+              </button>
+            )}
+            {edgeMonthlyOffer && (
+              <button
+                onClick={() => openShopAt('offers')}
+                className="edge-cell pointer-events-auto w-[74px] px-1 py-1 bg-[#1B1030]/88 backdrop-blur-sm border-2 border-[#C084FC]/70 shadow-[0_2px_0_#09040F] flex flex-col items-center gap-0.5 cursor-pointer hover:brightness-125"
+                title={edgeMonthlyOffer.title}
+              >
+                <GameIcon name="crown" className="w-5 h-5" />
+                <span className="text-[9px] font-display font-bold leading-[1.05] text-center text-[#E9D5FF] line-clamp-2">{edgeMonthlyOffer.title}</span>
+                <span className="text-[10px] font-display font-extrabold leading-none text-[#C084FC]">{edgeHasMonthly ? 'ON' : `$${edgeMonthlyOffer.priceUsd.toFixed(2)}`}</span>
+              </button>
+            )}
+            <button
+              onClick={() => openShopAt('pass')}
+              className="edge-cell pointer-events-auto w-[74px] px-1 py-1 bg-[#1B1030]/88 backdrop-blur-sm border-2 border-[#F97316]/70 shadow-[0_2px_0_#09040F] flex flex-col items-center gap-0.5 cursor-pointer hover:brightness-125"
+              title={t(lang, 'tabPass')}
+            >
+              <GameIcon name="trophy" className="w-5 h-5" />
+              <span className="text-[9px] font-display font-bold leading-[1.05] text-center text-[#E9D5FF] line-clamp-2">{t(lang, 'tabPass')}</span>
+              <span className="text-[10px] font-display font-extrabold leading-none text-[#FDBA74] tabular-nums">{state.battlePass.points} pt</span>
+            </button>
+          </div>
+        </>
+      )}
       </div>
 
-      {/* BELOW-FRAME ENTRY BAR: Campaign + Arena (normal size, never overlaying the scene) */}
-      <div className="entry-bar pixel-zone shrink-0 px-2 py-1.5 bg-[#1B1030] border-t-2 border-[#3B2A5A] flex flex-wrap items-center justify-center gap-2">
-        <button
-          onClick={() => { sfx.click(); setActiveModal('campaign'); }}
-          className={`entry-btn px-5 py-2.5 rounded-[10px] border-2 border-[#C7CEDA] shadow-[0_3px_0_#09040F,0_0_0_1px_#09040F,inset_0_2px_0_rgba(255,255,255,0.4)] font-display font-extrabold text-[24px] sm:text-[28px] leading-tight text-center break-words cursor-pointer btn-3d ${activeModal === 'campaign' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[linear-gradient(180deg,#4CAF37,#2F7D20)] text-white'}`}
+      {/* BELOW-FRAME ENTRY BAR: chest (bottom-left) + Campaign/Arena cluster
+          (centre) + roster (bottom-right) — Bố 07/12/2026 moved the chest
+          and hero-roster buttons down here from the top HUD. */}
+      <div className="entry-bar pixel-zone shrink-0 px-2 py-1.5 bg-[#1B1030] border-t-2 border-[#3B2A5A] flex flex-nowrap items-center gap-2">
+        {/* Bottom-left corner: chest / keys (moved down from the HUD) */}
+        <TactileButton
+          variant={totalKeys > 0 ? 'gold' : 'gray'}
+          onClick={() => {
+            setChestResult(null);
+            setActiveModal('chest_open');
+          }}
+          className="hud-pill-btn !px-3 !py-1.5 text-[19px] shrink-0"
         >
-          <span className="inline-flex items-center gap-1.5"><GameIcon name="globe" className="w-6 h-6" />{t(lang, 'navCampaign')}</span>
-        </button>
-        <span className="entry-country text-[20px] sm:text-[22px] font-display font-extrabold text-[#B8A6D9] text-center break-words leading-tight">
-          {COUNTRIES.find((c) => c.id === state.activeCountry)?.flag} {getCountryName(lang, COUNTRIES.find((c) => c.id === state.activeCountry) ?? COUNTRIES[0])} · {branch?.highestStageCleared ?? 0}/30
-        </span>
+          <span className="flex items-center gap-1">
+            <KeyRound className="w-5 h-5" />
+            {totalKeys}
+          </span>
+        </TactileButton>
+        <div className="flex-1 min-w-0 flex flex-wrap items-center justify-center gap-2">
+          <button
+            onClick={() => { sfx.click(); setActiveModal('campaign'); }}
+            className={`entry-btn px-5 py-2.5 rounded-[10px] border-2 border-[#C7CEDA] shadow-[0_3px_0_#09040F,0_0_0_1px_#09040F,inset_0_2px_0_rgba(255,255,255,0.4)] font-display font-extrabold text-[24px] sm:text-[28px] leading-tight text-center break-words cursor-pointer btn-3d ${activeModal === 'campaign' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[linear-gradient(180deg,#4CAF37,#2F7D20)] text-white'}`}
+          >
+            <span className="inline-flex items-center gap-1.5"><GameIcon name="globe" className="w-6 h-6" />{t(lang, 'navCampaign')}</span>
+          </button>
+          <span className="entry-country text-[20px] sm:text-[22px] font-display font-extrabold text-[#B8A6D9] text-center break-words leading-tight">
+            {COUNTRIES.find((c) => c.id === state.activeCountry)?.flag} {getCountryName(lang, COUNTRIES.find((c) => c.id === state.activeCountry) ?? COUNTRIES[0])} · {branch?.highestStageCleared ?? 0}/30
+          </span>
+          <button
+            onClick={() => { sfx.click(); setActiveModal('arena'); }}
+            className={`entry-btn px-5 py-2.5 rounded-[10px] border-2 border-[#C7CEDA] shadow-[0_3px_0_#09040F,0_0_0_1px_#09040F,inset_0_2px_0_rgba(255,255,255,0.4)] font-display font-extrabold text-[24px] sm:text-[28px] leading-tight text-center break-words cursor-pointer btn-3d ${activeModal === 'arena' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[linear-gradient(180deg,#D93A30,#9E1F1F)] text-white'}`}
+          >
+            <span className="inline-flex items-center gap-1.5"><GameIcon name="arena" className="w-6 h-6" />{t(lang, 'navArena')}</span>
+          </button>
+        </div>
+        {/* Bottom-right corner: hero roster (moved down from the HUD) */}
         <button
-          onClick={() => { sfx.click(); setActiveModal('arena'); }}
-          className={`entry-btn px-5 py-2.5 rounded-[10px] border-2 border-[#C7CEDA] shadow-[0_3px_0_#09040F,0_0_0_1px_#09040F,inset_0_2px_0_rgba(255,255,255,0.4)] font-display font-extrabold text-[24px] sm:text-[28px] leading-tight text-center break-words cursor-pointer btn-3d ${activeModal === 'arena' ? 'bg-[#FFD23F] text-[#241533]' : 'bg-[linear-gradient(180deg,#D93A30,#9E1F1F)] text-white'}`}
+          onClick={() => {
+            sfx.click();
+            setActiveModal('roster');
+          }}
+          className={`hud-icon-btn relative w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg border-2 border-[#E8A91C] rounded-[10px] shadow-[0_2px_0_#09040F,0_0_0_1px_#09040F,inset_0_0_0_1px_rgba(255,211,77,0.5)] cursor-pointer btn-3d shrink-0 ${activeModal === 'roster' ? 'bg-[#FFD23F]' : 'bg-[linear-gradient(180deg,#3B2566,#241640)] hover:brightness-125'}`}
+          title={t(lang, 'navRoster')}
+          aria-label={t(lang, 'navRoster')}
         >
-          <span className="inline-flex items-center gap-1.5"><GameIcon name="arena" className="w-6 h-6" />{t(lang, 'navArena')}</span>
+          <GameIcon name="idCard" className="w-7 h-7" />
         </button>
       </div>
 
@@ -3967,6 +4107,10 @@ if (breachedCompany || winWave) {
         <div className={activeModal === 'shop' ? undefined : 'invisible pointer-events-none'}>
         <ShopModal
           state={state}
+          focusTab={shopFocus.tab}
+          focusPackSubTab={shopFocus.packSubTab}
+          focusVip={shopFocus.vip}
+          focusNonce={shopFocus.nonce}
           onClose={() => setActiveModal(null)}
           onOpenPackKind={handleOpenPackKind}
           onOpenEventPack={handleOpenEventPack}

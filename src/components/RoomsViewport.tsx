@@ -25,6 +25,8 @@ import {
   RoomFloatText,
   RoomFxRing,
   RoomHitbox,
+  ROOM_GAP,
+  ROOM_H,
   ROOM_STRIDE,
   ROOM_W,
   TrapSim,
@@ -354,6 +356,25 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
     ? getAssignedStaffForRoom(prevUnlockRoom.id, state.ownedHeroes).length > 0
     : true;
 
+  // SELL COMPANY button (Bố 07/12/2026): parked in the empty world slot
+  // right after the last room (Director), near the ">" nav arrow. Locked
+  // (dimmed + condition label) until all 10 rooms are unlocked; then it
+  // opens the existing Company modal, where the real sell flow lives.
+  const allRoomsUnlocked = state.rooms.every((r) => r.unlocked);
+  const sellSlot = (() => {
+    const viewW = stageRef.current?.clientWidth ?? 900;
+    const viewH = stageRef.current?.clientHeight ?? 320;
+    const scale = roomStageScale(viewW, viewH);
+    const topOffset = Math.max(0, Math.round((viewH - ROOM_H * scale) / 2));
+    const slotWorldX = (ROOMS.length - 1) * ROOM_STRIDE + 18 + ROOM_W + ROOM_GAP;
+    const left = (slotWorldX - targetCamXRef.current) * scale;
+    return {
+      left,
+      top: topOffset + (ROOM_H * scale) / 2,
+      visible: left < viewW - 24 && left > -200,
+    };
+  })();
+
   const isHighlightedTutorial = state.tutorialStep === 2 && activeDef.id === 'security';
 
   return (
@@ -417,7 +438,35 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
           <ChevronRight className="w-6 h-6 stroke-[3]" />
         </button>
 
-        
+        {/* SELL COMPANY: sits in the empty slot after the last room */}
+        {sellSlot.visible && (
+          <div
+            className={`absolute z-10 ${allRoomsUnlocked ? '' : 'opacity-60'}`}
+            style={{ left: sellSlot.left, top: sellSlot.top, transform: 'translateY(-50%)' }}
+          >
+            <TactileButton
+              variant={allRoomsUnlocked ? 'gold' : 'gray'}
+              disabled={!allRoomsUnlocked}
+              onClick={() => {
+                sfx.click();
+                onOpenModal?.('company');
+              }}
+              className="!px-3 !py-2 text-[13px]"
+            >
+              <span className="flex flex-col items-center leading-tight whitespace-nowrap">
+                <span className="inline-flex items-center gap-1">
+                  <GameIcon name="briefcase" className="w-4 h-4" />
+                  {t(lang, 'sellCompany')}
+                </span>
+                {!allRoomsUnlocked && (
+                  <span className="text-[10px] font-bold opacity-90">
+                    {lang === 'vi' ? 'Mở hết 10 phòng' : 'Unlock all 10 rooms'}
+                  </span>
+                )}
+              </span>
+            </TactileButton>
+          </div>
+        )}
       </div>
         {/* Campaign/Arena entry buttons live BELOW the main frame in App
             (owner UI change 3 Dec) — the gate scene stays unobstructed. */}
