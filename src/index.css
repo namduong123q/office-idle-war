@@ -96,64 +96,46 @@
   text-shadow: 0 2px 0 #09040F;
 }
 
-/* Arena-sheet board panel (Bố chốt 06/12/2026, thay khung MENU cũ):
-   deep navy body #212142, lit a touch at the upper centre, framed by
-   TWO thin lavender lines — bright #B3A6E0 outside, dark #4A3F78
-   inside, on a dark plum gutter — with a small diagonal flourish and
-   two dots inside each corner (SVG layers below) and a lavender
-   diamond straddling the middle of the bottom edge (::after). Pure
-   CSS/SVG so it scales to any panel size. Modal title plaques are
-   .wood-nameplate (ChunkyUI WoodModal). */
+/* Panel frame = PASTED ARTWORK (Bố sửa hướng 06/12/2026, thay bản vẽ
+   CSS/SVG của 8376c53c): the frame is the real border cut from Bố's
+   approved arena-sheet board, pre-assembled as a 9-slice image
+   (public/ui/panel_frame.png, 1040x660, corners 260x210) stretched
+   around a flat navy body #212142 lit a touch at the upper centre.
+   The lavender diamond straddling the middle of the bottom edge is
+   .panel-angular::after (public/ui/panel_diamond.png). Modal title
+   plaques are .wood-nameplate (ChunkyUI WoodModal). */
 .panel-angular {
   position: relative;
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Cpath d='M7 31 L31 7' stroke='%23B3A6E0' stroke-width='2.5' stroke-linecap='round' opacity='0.85'/%3E%3Ccircle cx='16' cy='16' r='3.2' fill='%23B3A6E0' opacity='0.9'/%3E%3Ccircle cx='10' cy='23' r='2.4' fill='%23B3A6E0' opacity='0.75'/%3E%3C/svg%3E"),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Cpath d='M37 31 L13 7' stroke='%23B3A6E0' stroke-width='2.5' stroke-linecap='round' opacity='0.85'/%3E%3Ccircle cx='28' cy='16' r='3.2' fill='%23B3A6E0' opacity='0.9'/%3E%3Ccircle cx='34' cy='23' r='2.4' fill='%23B3A6E0' opacity='0.75'/%3E%3C/svg%3E"),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Cpath d='M7 13 L31 37' stroke='%23B3A6E0' stroke-width='2.5' stroke-linecap='round' opacity='0.85'/%3E%3Ccircle cx='16' cy='28' r='3.2' fill='%23B3A6E0' opacity='0.9'/%3E%3Ccircle cx='10' cy='21' r='2.4' fill='%23B3A6E0' opacity='0.75'/%3E%3C/svg%3E"),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Cpath d='M37 13 L13 37' stroke='%23B3A6E0' stroke-width='2.5' stroke-linecap='round' opacity='0.85'/%3E%3Ccircle cx='28' cy='28' r='3.2' fill='%23B3A6E0' opacity='0.9'/%3E%3Ccircle cx='34' cy='21' r='2.4' fill='%23B3A6E0' opacity='0.75'/%3E%3C/svg%3E"),
-    radial-gradient(130% 100% at 50% 26%, #2a2a52 0%, #212142 54%, #191934 100%);
-  background-repeat: no-repeat;
-  background-position:
-    left 8px top 8px,
-    right 8px top 8px,
-    left 8px bottom 8px,
-    right 8px bottom 8px,
-    0 0;
-  background-size:
-    44px 44px,
-    44px 44px,
-    44px 44px,
-    44px 44px,
-    100% 100%;
-  border: 2px solid #b3a6e0;
-  border-radius: 10px;
-  box-shadow:
-    inset 0 0 0 2px #221d40,
-    inset 0 0 0 4px #4a3f78,
-    inset 0 12px 24px -14px rgba(0, 0, 0, 0.55),
-    0 12px 32px rgba(0, 0, 0, 0.65);
+  background: radial-gradient(130% 100% at 50% 26%, #2a2a52 0%, #212142 54%, #191934 100%);
+  border-style: solid;
+  border-width: 21px 26px;
+  border-image-source: url('/ui/panel_frame.png');
+  border-image-slice: 210 260 210 260;
+  border-image-repeat: stretch;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
 }
 
-/* Lavender diamond straddling the middle of the bottom frame edge
-   (arena-sheet board detail), with its two little feet running out
-   along the edge. Sits on the edge line, mostly inside the panel. */
+/* Lavender diamond straddling the middle of the bottom frame edge:
+   pasted artwork (public/ui/panel_diamond.png, transparent PNG),
+   centred on the edge line, half in / half out. */
 .panel-angular::after {
   content: '';
   position: absolute;
-  bottom: -2px;
+  bottom: 0;
   left: 50%;
-  width: 72px;
-  height: 20px;
-  transform: translateX(-50%);
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='20' viewBox='0 0 72 20'%3E%3Cpath d='M25 10 L15 15 L3 15' fill='none' stroke='%23B3A6E0' stroke-width='2'/%3E%3Cpath d='M47 10 L57 15 L69 15' fill='none' stroke='%23B3A6E0' stroke-width='2'/%3E%3Cpath d='M36 2 L47 10 L36 18 L25 10 Z' fill='%23212142' stroke='%23B3A6E0' stroke-width='2'/%3E%3Ccircle cx='36' cy='10' r='1.8' fill='%23B3A6E0'/%3E%3C/svg%3E") center / contain no-repeat;
+  width: 92px;
+  height: 33px;
+  transform: translate(-50%, 50%);
+  background: url('/ui/panel_diamond.png') center / contain no-repeat;
   z-index: 30;
   pointer-events: none;
 }
 
-/* Wooden name plaque for modal titles (arena-sheet board detail):
-   brown wood body, gold rim #E8A91C inside a thin black edge, a gold
-   square cap on each corner, cream lettering. WoodModal centres it
-   over the panel's top edge, half in / half out, like the sheet. */
+/* Wooden name plaque for modal titles: PASTED ARTWORK
+   (public/ui/nameplate.png, transparent PNG; the wood interior spans
+   roughly x 4%-96%, y 12%-88% of the image). Padding keeps the title
+   text inside the wood. WoodModal centres it over the panel's top
+   edge, half in / half out, like the sheet. */
 .wood-nameplate {
   position: absolute;
   top: 0;
@@ -161,26 +143,11 @@
   transform: translate(-50%, -50%);
   z-index: 40;
   max-width: 88%;
-  background: linear-gradient(180deg, #8a5427 0%, #7a4a24 48%, #5a3315 100%);
-  border: 2px solid #09040f;
-  border-radius: 8px;
-  box-shadow:
-    inset 0 0 0 2px #e8a91c,
-    inset 0 3px 0 rgba(255, 211, 77, 0.5),
-    inset 0 -4px 0 rgba(0, 0, 0, 0.35),
-    0 4px 10px rgba(0, 0, 0, 0.55);
-  padding: 6px 30px 7px;
+  background-image: url('/ui/nameplate.png');
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  padding: 12px 36px;
   pointer-events: none;
-}
-
-.wood-nameplate-corner {
-  position: absolute;
-  width: 11px;
-  height: 11px;
-  background: linear-gradient(180deg, #ffd34d 0%, #e8a91c 100%);
-  border: 1.5px solid #09040f;
-  border-radius: 2px;
-  box-shadow: inset 0 1px 0 rgba(255, 249, 218, 0.8);
 }
 
 .card-plum {
@@ -400,7 +367,7 @@ button, input, select, textarea { line-height: 1.2; }
   .arena-support-btn { padding-top: 2px !important; padding-bottom: 2px !important; }
   .wood-modal-wrap { padding: 22px 4px 4px !important; }
   .wood-modal-panel { max-height: 96dvh !important; }
-  .wood-nameplate { padding-top: 3px !important; padding-bottom: 4px !important; }
+  .wood-nameplate { padding-top: 8px !important; padding-bottom: 9px !important; }
   .wood-modal-title { font-size: 16px !important; }
   .wood-modal-close { width: 30px !important; height: 30px !important; }
   .wood-modal-body { padding: 20px 10px 10px !important; }

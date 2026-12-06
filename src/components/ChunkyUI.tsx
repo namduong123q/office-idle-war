@@ -717,15 +717,12 @@ export const WoodModal: React.FC<{
         onClick={(e) => e.stopPropagation()}
       >
         {/* Wooden name plaque (arena-sheet board): the modal title sits
-            in a brown wood plaque with a gold rim and gold corner caps,
-            centred over the panel's top edge, half in / half out —
-            same read as the VÒNG QUAY ĐỘNG LỰC board. Frame, corner
-            flourishes and the bottom-edge diamond are .panel-angular. */}
+            in the pasted nameplate artwork (.wood-nameplate,
+            /ui/nameplate.png), centred over the panel's top edge, half
+            in / half out — same read as the VÒNG QUAY ĐỘNG LỰC board.
+            The panel frame and bottom-edge diamond are .panel-angular
+            (pasted /ui/panel_frame.png + /ui/panel_diamond.png). */}
         <div className="wood-nameplate">
-          <span className="wood-nameplate-corner" style={{ top: -4, left: -4 }} />
-          <span className="wood-nameplate-corner" style={{ top: -4, right: -4 }} />
-          <span className="wood-nameplate-corner" style={{ bottom: -4, left: -4 }} />
-          <span className="wood-nameplate-corner" style={{ bottom: -4, right: -4 }} />
           <h2 className="wood-modal-title font-display font-extrabold text-base sm:text-lg text-[#FFE9B0] text-stroke-dark text-center break-words leading-tight">
             {title}
           </h2>
