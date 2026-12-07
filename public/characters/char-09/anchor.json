@@ -1,0 +1,28 @@
+{
+ "char": "#09",
+ "name_vi": "Ghế Xoay Quỷ",
+ "cell": [
+  512,
+  512
+ ],
+ "cx": 256,
+ "baseY": 452,
+ "displayH": 150,
+ "speeds_ms": {
+  "attack": 90,
+  "hurt": 80,
+  "stun": 140,
+  "celebrate": 120,
+  "intro": 130
+ },
+ "avatar_frame": "intro f5",
+ "actions": {
+  "attack": "đạt",
+  "hurt": "đạt",
+  "stun": "đạt",
+  "celebrate": "đạt",
+  "intro": "đạt"
+ },
+ "defects": {},
+ "note_09_spin": "stun/celebrate/intro khung hẹp giữa frame là XOAY (ghế xoay 90 độ, profile hẹp) — KHÔNG phải cắt lẹm: mọi bbox đều nằm trong [45,467], cx~256, bottom=452. Lượt trước kết luận sai 'cần gửi lại' — đã đính chính 07/12."
+}
