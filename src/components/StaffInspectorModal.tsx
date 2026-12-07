@@ -76,11 +76,18 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
   );
   const vi = lang === 'vi';
 
+  // Heroes are wiped (07/12/2026): with no hero definitions this inspector
+  // has nothing to show — render nothing instead of dereferencing an
+  // undefined hero (which used to trap the player in the ErrorBoundary
+  // ⚠/OK fallback). Entry points are removed as well; this guard is the
+  // last line of defence if the modal is ever mounted again.
+  if (HEROES.length === 0) return null;
+
   const selectedHero = HERO_BY_ID[selectedHeroId] ?? HERO_BY_ID[roomDef.signatureHeroId] ?? HEROES.find((h) => h.specialtyRoom === roomId) ?? HERO_BY_ID['iron_gate'] ?? HEROES[0]!;
   const selectedOwned = state.ownedHeroes[selectedHero.id];
   const stats = getHeroCombatStats(selectedHero, selectedOwned);
   const shardsOwned = (state.heroShards ?? {})[selectedHero.id] ?? 0;
-  const RARITY_ORDER = ['rare', 'epic', 'legendary', 'heroic'] as const;
+  const RARITY_ORDER = ['common', 'rare', 'epic', 'legendary', 'heroic'] as const;
   const shardsAvail = (() => {
     const startIdx = RARITY_ORDER.indexOf(selectedHero.rarity);
     let total = shardsOwned;

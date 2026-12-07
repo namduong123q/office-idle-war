@@ -62,8 +62,9 @@ interface RosterModalProps {
 
 const ROLES: ('all' | HeroRole)[] = ['all', 'brawler', 'marksman', 'mage', 'support', 'tank', 'assassin'];
 const ROOM_ROLES: ('all' | RoomRole)[] = ['all', 'producer', 'fighter', 'sacrifice'];
-const RARITY_ORDER: Rarity[] = ['rare', 'epic', 'legendary', 'heroic'];
+const RARITY_ORDER: Rarity[] = ['common', 'rare', 'epic', 'legendary', 'heroic'];
 const SHARD_COLORS: Record<Rarity, string> = {
+  common: '#94A3B8',
   rare: '#3B82F6',
   epic: '#F97316',
   legendary: '#FFD23F',

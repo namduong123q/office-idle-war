@@ -19,7 +19,7 @@ export type HeroRole =
 
 export type RoomRole = 'producer' | 'fighter' | 'sacrifice';
 
-export type Rarity = 'rare' | 'epic' | 'legendary' | 'heroic';
+export type Rarity = 'common' | 'rare' | 'epic' | 'legendary' | 'heroic';
 
 export type CountryId =
   | 'global'

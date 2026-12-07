@@ -9,7 +9,7 @@ import {
 import { COUNTRIES, COUNTRY_BY_ID } from '../data/countries';
 import { STAGES_BY_COUNTRY, getStageDisplayName, stageEnemyCounts, stageEnemyPower } from '../data/stages';
 import { HERO_BY_ID } from '../data/heroes';
-import { ENEMY_BY_ID } from '../data/enemies';
+import { ENEMIES, ENEMY_BY_ID } from '../data/enemies';
 import { UNLOCK_SHARDS, branchOpenCost, formatMoney, getCountryUnlockProgressForBranches, getHeroCombatStats } from '../utils/balance';
 import { getCountryName, getEnemyLocalized, getHeroLocalized, t } from '../utils/i18n';
 import { HeroPixelPortrait, SkullCoinIcon, StatChip, TactileButton, WoodModal } from './ChunkyUI';
@@ -265,15 +265,18 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
               </span>
             </div>
 
-            <div className="card-plum p-2 text-[12px] leading-snug text-[#FB7185] font-semibold">
-              {t(lang, 'enemiesTipsWord')}:{' '}
-              {stageEnemyCounts(previewStage)
-                .map((e) => {
-                  const loc = getEnemyLocalized(lang, ENEMY_BY_ID[e.type]);
-                  return `${e.count}× ${loc.name} (${loc.counterTip})`;
-                })
-                .join(' · ')}
-            </div>
+            {stageEnemyCounts(previewStage).some((e) => ENEMY_BY_ID[e.type]) && (
+              <div className="card-plum p-2 text-[12px] leading-snug text-[#FB7185] font-semibold">
+                {t(lang, 'enemiesTipsWord')}:{' '}
+                {stageEnemyCounts(previewStage)
+                  .filter((e) => ENEMY_BY_ID[e.type])
+                  .map((e) => {
+                    const loc = getEnemyLocalized(lang, ENEMY_BY_ID[e.type]);
+                    return `${e.count}× ${loc.name} (${loc.counterTip})`;
+                  })
+                  .join(' · ')}
+              </div>
+            )}
 
             {previewStage.unlockHeroId && HERO_BY_ID[previewStage.unlockHeroId] && (
               <div className="flex items-center gap-2 text-[12px] leading-snug font-bold text-[#FFD23F] card-gold-glow p-2">
@@ -286,7 +289,8 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
 
             <div className="flex gap-2 pt-1">
               <TactileButton
-                variant="green"
+                variant={ENEMIES.length > 0 ? 'green' : 'gray'}
+                disabled={ENEMIES.length === 0}
                 onClick={() => {
                   const st = previewStage;
                   setPreviewStage(null);

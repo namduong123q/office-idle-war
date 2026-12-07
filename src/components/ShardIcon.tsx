@@ -11,6 +11,7 @@ import { heroAvatarPath, heroSpritePath } from '../canvas/artManifest';
 // neutral silver piece.
 
 export const RARITY_COLORS: Record<Rarity, { main: string; dark: string; glow?: string }> = {
+  common: { main: '#94A3B8', dark: '#475569' },
   rare: { main: '#38BDF8', dark: '#0369A1' },
   epic: { main: '#FB923C', dark: '#C2410C' },
   legendary: { main: '#FACC15', dark: '#A16207', glow: '0 0 8px rgba(250,204,21,0.75)' },

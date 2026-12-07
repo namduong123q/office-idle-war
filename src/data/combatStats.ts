@@ -403,7 +403,7 @@ export const WARNING_ENEMIES = ['shredder_golem', 'undercover_auditor', 'audit_r
 // L 1.6 / H 2.2), matching the sheet's R<E<L<H power order.
 // ---------------------------------------------------------------------------
 
-export const RARITY_MULT: Record<Rarity, number> = { rare: 1.0, epic: 1.25, legendary: 1.6, heroic: 2.2 };
+export const RARITY_MULT: Record<Rarity, number> = { common: 0.9, rare: 1.0, epic: 1.25, legendary: 1.6, heroic: 2.2 };
 
 export const ROLE_TEMPLATE: Record<HeroRole, CharStats> = {
   tank: S({ hp: 1300, atk: 48, matk: 0, armor: 45, mr: 38, crit: 0.05, manaCap: 48, aspd: 0.8, range: 1, moveSpeed: 2.8 }),

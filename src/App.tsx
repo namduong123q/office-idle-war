@@ -98,6 +98,7 @@ import {
   EVENT_PACK_GEMS,
   EVENT_SEASON_MS,
   SHARD_PER_CARD,
+  buildChestSequence,
   UNLOCK_GEMS,
   UNLOCK_SHARDS,
   gemsForCash,
@@ -170,7 +171,6 @@ import { ENEMY_LANES, approachDepth, assignFormation, separation } from './canva
 import {
   BanknoteIcon,
   DiamondIcon,
-  ErrorBoundary,
   GameIcon,
   GameIconName,
   ResourceChip,
@@ -180,7 +180,6 @@ import {
   WoodModal,
 } from './components/ChunkyUI';
 import { RoomsViewport } from './components/RoomsViewport';
-import { StaffInspectorModal } from './components/StaffInspectorModal';
 import { EntryFlow } from './components/EntryFlow';
 import { WheelModal } from './components/WheelModal';
 import { AuditModal } from './components/AuditModal';
@@ -363,7 +362,7 @@ export function createInitialState(testMode: boolean, lang: Language = detectDev
     pityHeroic: 0,
     heroShards: {},
     levelShardsSpent: {},
-    universalShards: { rare: 0, epic: 0, legendary: 0, heroic: 0 },
+    universalShards: { common: 0, rare: 0, epic: 0, legendary: 0, heroic: 0 },
     seenEnemies: [],
     login: { lastDay: '', streak: 0 },
     dailyMissions: { day: localDayKey(Date.now()), counts: {}, claimed: [] },
@@ -1142,11 +1141,6 @@ export default function App() {
     else if (target === 'starter' || target === 'monthly') setShopPanel('offers');
     else setShopPanel(target);
   };
-  const [inspectorTarget, setInspectorTarget] = useState<{
-    roomId: RoomId;
-    heroId?: string;
-    tab: 'staff' | 'trap';
-  } | null>(null);
   const [activeBattle, setActiveBattle] = useState<BattleLaunchConfig | null>(null);
   const [battleSeenBefore, setBattleSeenBefore] = useState<EnemyType[]>([]);
   const activeBattleRef = useRef<BattleLaunchConfig | null>(null);
@@ -1158,10 +1152,10 @@ export default function App() {
   } | null>(null);
   const [chestResult, setChestResult] = useState<{
     tier: AuditChestTier;
-    cash: number;
-    heroId: string;
-    equipId?: string;
-    shardsGained?: number;
+    // Flip sequence (ascending rarities); the LAST entry is the prize.
+    sequence: Rarity[];
+    rarity: Rarity;
+    shardsGained: number;
   } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -1522,6 +1516,9 @@ export default function App() {
 
   const handleCallAuditNow = () => {
     if (activeAuditWaveRef.current.active) return;
+    // Enemies are wiped (07/12/2026): never charge the 10 gems for a wave
+    // that cannot spawn (the button is disabled too — this is the guard).
+    if (ENEMIES.length === 0) return;
     if (state.gems < 10) {
       showToast(t(lang, 'err_insufficient_gems'));
       return;
@@ -2646,7 +2643,7 @@ if (breachedCompany || winWave) {
 
   // ---- Shard economy: unlock / level-up / star-up (shards + Cash OR Gems) ----
   // Universal Shards (from maxed-hero cards) fill gaps at same-or-higher rarity.
-  const RARITY_ORDER: Rarity[] = ['rare', 'epic', 'legendary', 'heroic'];
+  const RARITY_ORDER: Rarity[] = ['common', 'rare', 'epic', 'legendary', 'heroic'];
   const spendShards = (
     prev: GameState,
     hero: HeroDef,
@@ -2838,46 +2835,28 @@ if (breachedCompany || winWave) {
   };
 
   const handleOpenChest = (tier: AuditChestTier) => {
-    // Heroes are wiped (07/12/2026): chests yielded hero shards — with no
-    // heroes defined a chest grants nothing and consumes no key.
-    if (HEROES.length === 0) return;
     if ((state.keys[tier] ?? 0) <= 0) return;
-    sfx.victory();
-    // Chests do NOT advance pack pity (monetization §2.1); picks are random
-    // from the active-company pool at the chest's minimum rarity.
-    const minRarity: Rarity =
-      tier === 'super' ? 'legendary' : tier === 'golden' ? 'epic' : 'rare';
-    const rarities: Rarity[] =
-      minRarity === 'legendary' ? ['legendary'] : minRarity === 'epic' ? ['epic', 'legendary'] : ['rare', 'epic', 'legendary'];
-    const rarity = rarities[Math.floor(Math.random() * rarities.length)];
-    const picked = pickHeroByRarity(rarity);
-    const shardsGained = bonusShards(SHARD_PER_CARD[picked.rarity] * (tier === 'super' ? 2 : 1), state.relics);
-    const cashGain = Math.max(
-      120,
-      Math.round(incomePerSec * (tier === 'super' ? 240 : tier === 'golden' ? 120 : tier === 'metallic' ? 60 : 30))
-    );
-    const equipDrop =
-      tier !== 'wooden' || Math.random() < 0.45
-        ? EQUIPMENT_CATALOG[Math.floor(Math.random() * EQUIPMENT_CATALOG.length)].id
-        : undefined;
+    // Chest redesign (owner, 07/12/2026): opening deals a flip sequence of
+    // cards in ascending rarity; the LAST card is rolled from CHEST_ODDS
+    // and is the prize. Heroes are wiped pending the rebuild, so the prize
+    // is paid as Universal Shards of the final card's rarity
+    // (SHARD_PER_CARD value, relic bonus applies as for pack shards).
+    // Costs exactly 1 key of the chest's tier. No chest pity.
+    const sequence = buildChestSequence(tier);
+    const rarity = sequence[sequence.length - 1];
+    const shardsGained = bonusShards(SHARD_PER_CARD[rarity], state.relics);
+    sfx.coin();
 
-    setState((prev) => {
-      const wallet = { ...prev.heroShards, [picked.id]: (prev.heroShards[picked.id] ?? 0) + shardsGained };
-      const nextOwned = { ...prev.ownedHeroes };
-      if (nextOwned[picked.id]) nextOwned[picked.id] = { ...nextOwned[picked.id], shards: wallet[picked.id] };
-      return {
-        ...prev,
-        cash: prev.cash + cashGain,
-        keys: { ...prev.keys, [tier]: prev.keys[tier] - 1 },
-        ownedHeroes: nextOwned,
-        heroShards: wallet,
-        unlockedEquipment: equipDrop
-          ? { ...prev.unlockedEquipment, [equipDrop]: (prev.unlockedEquipment[equipDrop] ?? 0) + 1 }
-          : prev.unlockedEquipment,
-      };
-    });
+    setState((prev) => ({
+      ...prev,
+      keys: { ...prev.keys, [tier]: prev.keys[tier] - 1 },
+      universalShards: {
+        ...prev.universalShards,
+        [rarity]: (prev.universalShards[rarity] ?? 0) + shardsGained,
+      },
+    }));
 
-    setChestResult({ tier, cash: cashGain, heroId: picked.id, equipId: equipDrop, shardsGained });
+    setChestResult({ tier, sequence, rarity, shardsGained });
   };
 
   // Cards always yield shards of the drawn hero — never the hero itself.
@@ -3201,6 +3180,9 @@ if (breachedCompany || winWave) {
   };
 
   const handleLaunchStage = (stage: StageDef) => {
+    // Enemies are wiped (07/12/2026): a campaign battle has nothing to
+    // fight — never launch (the modal's launch button is disabled too).
+    if (ENEMIES.length === 0) return;
     setActiveModal(null);
     // Snapshot seen enemies BEFORE this stage teaches them, so the battle
     // prep can still introduce genuinely new enemy types.
@@ -3842,10 +3824,8 @@ if (breachedCompany || winWave) {
                   setState((p) => ({ ...p, activeRoomIndex: lead.roomIndex }));
                 }
                 setActiveModal(null);
-                setInspectorTarget(null);
               } else if (activeBattle) {
                 setActiveModal(null);
-                setInspectorTarget(null);
               } else {
                 setActiveModal('audit_schedule');
               }
@@ -3895,8 +3875,6 @@ if (breachedCompany || winWave) {
         onUpgradeRoom={handleUpgradeRoom}
         onUnlockNextRoom={handleUnlockNextRoom}
         onSetUpgradeBatch={(batch: UpgradeBatch) => setState((p) => ({ ...p, upgradeBatch: batch }))}
-        onTapStaff={(roomId, heroId) => setInspectorTarget({ roomId, heroId, tab: 'staff' })}
-        onTapTrap={(roomId) => setInspectorTarget({ roomId, tab: 'trap' })}
         onOpenModal={(m: any) => setActiveModal(m)}
         onOpenCampaign={() => setActiveModal('campaign')}
         onOpenArena={() => setActiveModal('arena')}
@@ -4313,7 +4291,6 @@ if (breachedCompany || winWave) {
           }}
           onSwitchMode={(tm) => {
             setState(createInitialState(tm, state.language));
-            setInspectorTarget(null);
             setActiveModal(null);
             setEnteredGame(true);
             showToast(tm ? t(lang, 'sandboxActive') : t(lang, 'freshCareerStarted'));
@@ -4343,7 +4320,6 @@ if (breachedCompany || winWave) {
           onResetSave={() => {
             localStorage.removeItem(SAVE_KEY);
             setState(createInitialState(false, state.language));
-            setInspectorTarget(null);
             setActiveModal(null);
             showToast(t(lang, 'saveResetDone'));
           }}
@@ -4387,23 +4363,10 @@ if (breachedCompany || winWave) {
         </WoodModal>
       )}
 
-      {inspectorTarget && (
-        <ErrorBoundary>
-        <StaffInspectorModal
-          state={state}
-          roomId={inspectorTarget.roomId}
-          initialHeroId={inspectorTarget.heroId}
-          initialTab={inspectorTarget.tab}
-          onClose={() => setInspectorTarget(null)}
-          onAssignToRoom={handleAssignToRoom}
-          onUnlockAndAssign={(heroId, payWith, rId) => handleUnlockHero(heroId, payWith, rId)}
-          onLevelUpHero={handleLevelUpHero}
-          onStarUpHero={handleStarUpHero}
-          onEquipItem={handleEquipItem}
-        />
-        </ErrorBoundary>
-      )}
-
+      {/* StaffInspectorModal is unmounted for good: heroes are wiped
+          (07/12/2026), its entry points are removed, and the modal itself
+          crashed on the empty roster (the ⚠/OK dead-end Bố reported).
+          The component file stays in the tree as a shell for the rebuild. */}
 
       {/* FULLSCREEN CAMPAIGN / ARENA / BOT BATTLE OVERLAY */}
       {activeBattle && (

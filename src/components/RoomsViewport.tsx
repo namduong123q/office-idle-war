@@ -56,8 +56,6 @@ interface RoomsViewportProps {
   onUpgradeRoom: (roomId: RoomId) => void;
   onUnlockNextRoom: (roomId?: RoomId) => void;
   onSetUpgradeBatch: (batch: UpgradeBatch) => void;
-  onTapStaff: (roomId: RoomId, heroId?: string) => void;
-  onTapTrap: (roomId: RoomId) => void;
   onOpenModal?: (modal: any) => void;
   onOpenCampaign?: () => void;
   onOpenArena?: () => void;
@@ -85,8 +83,6 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
   onUpgradeRoom,
   onUnlockNextRoom,
   onSetUpgradeBatch,
-  onTapStaff,
-  onTapTrap,
   onOpenModal,
   onOpenCampaign,
   onOpenArena,
@@ -259,16 +255,15 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
     for (let i = hitboxesRef.current.length - 1; i >= 0; i--) {
       const hb = hitboxesRef.current[i];
       if (cx >= hb.screenX && cx <= hb.screenX + hb.w && cy >= hb.screenY && cy <= hb.screenY + hb.h) {
-        sfx.click();
-        if (hb.kind === 'staff') {
-          onTapStaff(hb.roomId, hb.heroId);
-        } else if (hb.kind === 'trap') {
-          onTapTrap(hb.roomId);
-        } else if (hb.kind === 'locked_room') {
+        // 'staff' / 'trap' hitboxes no longer open anything: heroes and
+        // traps are wiped (07/12/2026), so those taps fall through to the
+        // plain room selection below instead of a dead inspector.
+        if (hb.kind === 'locked_room') {
+          sfx.click();
           onSelectRoom(hb.roomIndex);
           onUnlockNextRoom(hb.roomId);
+          return;
         }
-        return;
       }
     }
 
@@ -479,8 +474,10 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
       {activeDef.id !== 'gate' && (
         <div className="room-income-bar pixel-zone shrink-0 mt-auto px-2 py-1 bg-gradient-to-b from-[#1D1030] to-[#11081D] border-t-[3px] border-[#09040F]">
           <div className="max-w-5xl mx-auto flex flex-row flex-nowrap items-center gap-2">
-            {/* Portrait opens the stacked room-detail frame */}
-            <button onClick={() => { sfx.click(); onTapStaff(activeDef.id, assignedStaff[0]?.heroId); }} className="relative cursor-pointer shrink-0 hover:brightness-110" title={t(lang, 'roomDetail')}>
+            {/* Portrait is display-only now: it used to open the staff
+                inspector, but heroes are wiped (07/12/2026) — the entry
+                point is removed so the tap cannot lead anywhere dead. */}
+            <div className="relative shrink-0">
               {portraitHero ? (
                 <HeroPixelPortrait hero={portraitHero} size={32} locked={!roomPerson} goldGlow={assignedStaff.length > 0} />
               ) : (
@@ -500,14 +497,14 @@ export const RoomsViewport: React.FC<RoomsViewportProps> = ({
                   {activeState.level}
                 </span>
               )}
-            </button>
+            </div>
             {activeState.unlocked ? (
               <>
                 <div className="flex-1 min-w-0 flex flex-col gap-0.5">
                   <div className="flex items-center gap-1.5 min-w-0">
-                    <button onClick={() => { sfx.click(); onTapStaff(activeDef.id); }} className="room-name-text font-display font-extrabold text-[15px] leading-tight text-[#38BDF8] text-stroke-dark truncate cursor-pointer text-left min-w-0">
+                    <span className="room-name-text font-display font-extrabold text-[15px] leading-tight text-[#38BDF8] text-stroke-dark truncate text-left min-w-0">
                       {getRoomName(lang, activeDef.id, activeDef.defaultName)}
-                    </button>
+                    </span>
                     <span className="hidden min-[700px]:inline text-[12px] font-display font-bold text-[#B8A6D9] shrink-0">→{notches.nextMilestone}</span>
                   </div>
                   <div className="flex flex-nowrap items-center gap-2">

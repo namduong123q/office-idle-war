@@ -1,5 +1,6 @@
 import {
   ArenaRankDef,
+  AuditChestTier,
   CountryId,
   GameState,
   HeroDef,
@@ -31,6 +32,7 @@ export const TEST_UNLOCK_ALL = true;
 export const TEST_STARTING_CASH = 1_000_000;
 
 export const RARITY_MULTIPLIER: Record<Rarity, number> = {
+  common: 0.8,
   rare: 1.0,
   epic: 1.25,
   legendary: 1.6,
@@ -546,6 +548,7 @@ export function heroUpgradeCost(hero: HeroDef, heroLevel: number): number {
 }
 
 export const RARITY_PRICE_FACTOR: Record<Rarity, number> = {
+  common: 0.6,
   rare: 1,
   epic: 1.5,
   legendary: 2.5,
@@ -742,11 +745,71 @@ export function shouldRelockBranch(branches: GameState['branches'], countryId: C
 export function getCountryOrder(countryId: CountryId): number { return COUNTRY_BY_ID[countryId]?.order ?? 0; }
 
 // ---- Shard economy (packs, unlock, level-up, star-up) ----
-export const SHARD_PER_CARD: Record<Rarity, number> = { rare: 5, epic: 10, legendary: 25, heroic: 50 };
-export const UNLOCK_SHARDS: Record<Rarity, number> = { rare: 10, epic: 20, legendary: 50, heroic: 100 };
-export const UNLOCK_CASH: Record<Rarity, number> = { rare: 500, epic: 2000, legendary: 10000, heroic: 50000 };
-export const UNLOCK_GEMS: Record<Rarity, number> = { rare: 20, epic: 60, legendary: 200, heroic: 500 };
-export const LEVEL_SHARD_FACTOR: Record<Rarity, number> = { rare: 1, epic: 2, legendary: 4, heroic: 8 };
+export const SHARD_PER_CARD: Record<Rarity, number> = { common: 2, rare: 5, epic: 10, legendary: 25, heroic: 50 };
+export const UNLOCK_SHARDS: Record<Rarity, number> = { common: 5, rare: 10, epic: 20, legendary: 50, heroic: 100 };
+export const UNLOCK_CASH: Record<Rarity, number> = { common: 100, rare: 500, epic: 2000, legendary: 10000, heroic: 50000 };
+export const UNLOCK_GEMS: Record<Rarity, number> = { common: 5, rare: 20, epic: 60, legendary: 200, heroic: 500 };
+export const LEVEL_SHARD_FACTOR: Record<Rarity, number> = { common: 1, rare: 1, epic: 2, legendary: 4, heroic: 8 };
+
+// ---- Chests (owner design 07/12/2026) ----
+// Final-card odds per chest tier. The chest reveal is a flip sequence:
+// the LAST card is rolled from this table; every earlier card is a lower
+// rarity, dealt in ascending order. Chests have NO pity of their own
+// (the old "Legendary by pull 50" line was display text only — pack pity
+// above is a separate system and is untouched).
+export const CHEST_RARITY_LADDER: Rarity[] = ['common', 'rare', 'epic', 'legendary', 'heroic'];
+export const CHEST_ODDS: Record<AuditChestTier, { rarity: Rarity; pct: number }[]> = {
+  wooden: [
+    { rarity: 'common', pct: 90 },
+    { rarity: 'rare', pct: 10 },
+  ],
+  metallic: [
+    { rarity: 'rare', pct: 70 },
+    { rarity: 'epic', pct: 30 },
+  ],
+  golden: [
+    { rarity: 'epic', pct: 60 },
+    { rarity: 'legendary', pct: 40 },
+  ],
+  super: [
+    { rarity: 'heroic', pct: 3 },
+    { rarity: 'legendary', pct: 60 },
+    { rarity: 'epic', pct: 37 },
+  ],
+};
+export const CHEST_CARD_COUNT: Record<AuditChestTier, number> = {
+  wooden: 8,
+  metallic: 12,
+  golden: 16,
+  super: 20,
+};
+
+export function rollChestRarity(tier: AuditChestTier): Rarity {
+  const table = CHEST_ODDS[tier];
+  const total = table.reduce((s, e) => s + e.pct, 0);
+  let roll = Math.random() * total;
+  for (const e of table) {
+    roll -= e.pct;
+    if (roll < 0) return e.rarity;
+  }
+  return table[table.length - 1].rarity;
+}
+
+// Build the flip sequence for one chest opening: N-1 filler cards drawn
+// uniformly from the rarities BELOW the rolled final rarity (all 'common'
+// when the final itself is Common), sorted ascending, then the final card.
+export function buildChestSequence(tier: AuditChestTier): Rarity[] {
+  const count = CHEST_CARD_COUNT[tier];
+  const finalRarity = rollChestRarity(tier);
+  const finalIdx = CHEST_RARITY_LADDER.indexOf(finalRarity);
+  const lower = CHEST_RARITY_LADDER.slice(0, Math.max(finalIdx, 1));
+  const fillers: Rarity[] = [];
+  for (let i = 0; i < count - 1; i++) {
+    fillers.push(lower[Math.floor(Math.random() * lower.length)]);
+  }
+  fillers.sort((a, b) => CHEST_RARITY_LADDER.indexOf(a) - CHEST_RARITY_LADDER.indexOf(b));
+  return [...fillers, finalRarity];
+}
 export const STAR_SHARDS: number[] = [10, 20, 40, 80];
 export const STAR_CASH_MULT: number[] = [5, 10, 20, 40];
 export const EVENT_PACK_GEMS = 400;

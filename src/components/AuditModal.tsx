@@ -1,11 +1,10 @@
-import React, { useState } from 'react';
-import { AuditChestTier, GameState } from '../types/game';
-import { ENEMY_BY_ID, buildScheduledAuditSquad } from '../data/enemies';
+import React, { useEffect, useState } from 'react';
+import { AuditChestTier, GameState, Rarity } from '../types/game';
+import { ENEMIES, ENEMY_BY_ID, buildScheduledAuditSquad } from '../data/enemies';
 import { formatCycleTimer, formatMoney, getCompanyIncomePerSec } from '../utils/balance';
-import { GameIcon, HeroPixelPortrait, SkullCoinIcon, StatChip, TactileButton, WoodModal } from './ChunkyUI';
-import { EQUIP_BY_ID, HERO_BY_ID } from '../data/heroes';
+import { GameIcon, StatChip, TactileButton, WoodModal } from './ChunkyUI';
 import { CalendarClock, Info, KeyRound, ShieldAlert, Sparkles, X } from 'lucide-react';
-import { getHeroLocalized, t } from '../utils/i18n';
+import { RARITY_LABELS, getRarityName, t } from '../utils/i18n';
 import { sfx } from '../utils/sound';
 import { GoldDiamond, GoldRivet, PlaqueCorner } from '../ui/components/OfficePixelUI';
 
@@ -14,10 +13,10 @@ interface AuditModalProps {
   state: GameState;
   chestResult: {
     tier: AuditChestTier;
-    cash: number;
-    heroId: string;
-    equipId?: string;
-    shardsGained?: number;
+    // Flip sequence of rarities (ascending); the LAST card is the prize.
+    sequence: Rarity[];
+    rarity: Rarity;
+    shardsGained: number;
   } | null;
   waveActive?: boolean;
   shredderUsed?: boolean;
@@ -55,6 +54,13 @@ export const AuditModal: React.FC<AuditModalProps> = ({
   const lang = state.language;
   const [subTab, setSubTab] = useState<'schedule' | 'chest'>(mode);
   const [showOdds, setShowOdds] = useState(false);
+  // Chest flip-sequence progress: how many cards are face-up. Resets for
+  // every new opening; clicking advances one card, with no input lock, so
+  // rapid taps run straight to the final card.
+  const [flipped, setFlipped] = useState(0);
+  useEffect(() => {
+    setFlipped(0);
+  }, [chestResult]);
 
   const unlockedCount = state.rooms.filter((r) => r.unlocked).length;
   const preview = buildScheduledAuditSquad(Math.max(1, state.playerLevel), state.auditStreak, unlockedCount);
@@ -135,8 +141,8 @@ export const AuditModal: React.FC<AuditModalProps> = ({
               </div>
               <div className="flex flex-wrap items-center gap-2 pt-0.5">
                 <TactileButton
-                  variant={!waveActive && state.gems >= 10 ? 'red' : 'gray'}
-                  disabled={waveActive || state.gems < 10}
+                  variant={!waveActive && state.gems >= 10 && ENEMIES.length > 0 ? 'red' : 'gray'}
+                  disabled={waveActive || state.gems < 10 || ENEMIES.length === 0}
                   onClick={() => onCallNow?.()}
                   className="!px-2.5 !py-1 text-[12px]"
                 >
@@ -249,49 +255,93 @@ export const AuditModal: React.FC<AuditModalProps> = ({
                 <X className="w-5 h-5 stroke-[5]" />
               </button>
               <div className="max-h-[92dvh] overflow-y-auto parchment-scroll p-4 pt-7 text-center space-y-2.5">
-              <div className="flex items-center justify-center gap-3 flex-wrap">
-                {HERO_BY_ID[chestResult.heroId] && (
-                  <div className="flex items-center gap-2 bg-[#12081F] p-2 rounded-[8px] border border-[#FFB703]">
-                    <HeroPixelPortrait hero={HERO_BY_ID[chestResult.heroId]} size={40} isNew goldGlow />
-                    <div className="text-left">
-                      <div className="font-display font-extrabold text-[14px] text-[#FFD23F]">
-                        {getHeroLocalized(lang, HERO_BY_ID[chestResult.heroId]).name}
+              {(() => {
+                const seq = chestResult.sequence;
+                const total = seq.length;
+                const complete = flipped >= total;
+                const advance = () => {
+                  if (complete) return;
+                  const next = flipped + 1;
+                  setFlipped(next);
+                  if (next >= total) sfx.victory();
+                  else sfx.click();
+                };
+                return (
+                  <>
+                    <div className="text-[12px] font-display font-bold text-[#B8A6D9] tabular-nums">
+                      {complete ? t(lang, 'chestFinalCard') : `${t(lang, 'chestFlipHint')} · ${flipped}/${total}`}
+                    </div>
+                    <div
+                      className="flex flex-wrap items-stretch justify-center gap-1.5 cursor-pointer select-none"
+                      onClick={advance}
+                      role="button"
+                      aria-label={t(lang, 'chestFlipHint')}
+                    >
+                      {seq.map((r, i) => {
+                        const up = i < flipped;
+                        const isFinal = i === total - 1;
+                        const lab = RARITY_LABELS[r] ?? RARITY_LABELS.rare;
+                        return (
+                          <div
+                            key={i === flipped - 1 ? `flip-${i}-${flipped}` : `card-${i}`}
+                            className={`w-11 min-h-[62px] rounded-[6px] border-2 flex flex-col items-center justify-center gap-0.5 px-0.5 py-1 ${
+                              i === flipped - 1 ? 'chest-flip-in' : ''
+                            } ${isFinal && complete ? 'card-gold-glow scale-110 z-10' : ''}`}
+                            style={
+                              up
+                                ? { background: lab.bg, borderColor: lab.border }
+                                : { background: '#241640', borderColor: '#4C3575' }
+                            }
+                          >
+                            {up ? (
+                              <>
+                                <GameIcon name="shard" className="w-4 h-4" />
+                                <span className="font-display font-extrabold text-[9px] leading-tight text-center" style={{ color: lab.text }}>
+                                  {getRarityName(lang, r)}
+                                </span>
+                                {isFinal && (
+                                  <span className="text-[8px] font-display font-extrabold text-[#FFD23F] leading-none">★</span>
+                                )}
+                              </>
+                            ) : (
+                              <GameIcon name="chest" className="w-4 h-4 opacity-50" />
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {complete && (
+                      <div className="flex items-center justify-center">
+                        <StatChip
+                          icon="shard"
+                          value={`+${chestResult.shardsGained}`}
+                          label={`${t(lang, 'universalShards')} · ${getRarityName(lang, chestResult.rarity)}`}
+                          color="#34D399"
+                          iconClass="w-4 h-4"
+                          textClass="text-[13px]"
+                        />
                       </div>
-                      <StatChip icon="shard" value={`+${chestResult.shardsGained ?? 0}`} label={t(lang, 'shardsLabel')} color="#34D399" iconClass="w-4 h-4" textClass="text-[13px]" />
+                    )}
+                    <div className="flex items-center justify-center gap-2 pt-1">
+                      {(state.keys[chestResult.tier] ?? 0) > 0 && (
+                        <TactileButton variant="green" onClick={() => onOpenChest(chestResult.tier)} className="!px-3 !py-1 text-[13px]">
+                          {t(lang, 'openBtn')} ({(state.keys[chestResult.tier] ?? 0)})
+                        </TactileButton>
+                      )}
+                      <TactileButton
+                        variant="gold"
+                        onClick={() => {
+                          sfx.click();
+                          onClearChestResult?.();
+                        }}
+                        className="!px-4 !py-1 text-[13px]"
+                      >
+                        {t(lang, 'closeBtn')}
+                      </TactileButton>
                     </div>
-                  </div>
-                )}
-                {chestResult.equipId && EQUIP_BY_ID[chestResult.equipId] && (
-                  <div className="bg-[#12081F] p-2 rounded-[8px] border border-[#1CCAD8] text-left">
-                    <div className="font-display font-extrabold text-[13px] text-[#1CCAD8]">
-                      {t(lang, 'gearDrop')}
-                    </div>
-                    <div className="text-[12px] font-bold text-white">
-                      {EQUIP_BY_ID[chestResult.equipId].name}
-                    </div>
-                  </div>
-                )}
-                <div className="flex items-center gap-1 font-display font-extrabold text-[20px] text-[#FFD23F]">
-                  <SkullCoinIcon className="w-5 h-5" />+{formatMoney(chestResult.cash)}
-                </div>
-              </div>
-              <div className="flex items-center justify-center gap-2 pt-1">
-                {(state.keys[chestResult.tier] ?? 0) > 0 && (
-                  <TactileButton variant="green" onClick={() => onOpenChest(chestResult.tier)} className="!px-3 !py-1 text-[13px]">
-                    {t(lang, 'openBtn')} ({(state.keys[chestResult.tier] ?? 0)})
-                  </TactileButton>
-                )}
-                <TactileButton
-                  variant="gold"
-                  onClick={() => {
-                    sfx.click();
-                    onClearChestResult?.();
-                  }}
-                  className="!px-4 !py-1 text-[13px]"
-                >
-                  {t(lang, 'closeBtn')}
-                </TactileButton>
-              </div>
+                  </>
+                );
+              })()}
               </div>
             </div>
           </div>

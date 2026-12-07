@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArenaDefenseLog, ArenaTeamPreset, GameState } from '../types/game';
-import { HERO_BY_ID } from '../data/heroes';
+import { HEROES, HERO_BY_ID } from '../data/heroes';
 import {
   ARENA_BOT_CHAT_KEYS,
   BoardSize,
@@ -872,6 +872,7 @@ export const ArenaScreen: React.FC<Props> = ({
             <div className="flex flex-wrap sm:flex-col gap-1.5 ml-auto">
               <TactileButton
                 variant="gold"
+                disabled={HEROES.length === 0}
                 onClick={() => {
                   setDraft(preset);
                   setPhase('builder');

@@ -674,17 +674,23 @@ export const HeroDeckIcon: React.FC<{ className?: string }> = ({ className = 'w-
 export const BanknoteIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => <GameIcon name="banknote" className={className} />;
 export const DiamondIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => <GameIcon name="gem" className={className} />;
 
-export class ErrorBoundary extends React.Component<{ children: React.ReactNode; fallback?: React.ReactNode }, { hasError: boolean }> {
-  constructor(props: any) { super(props); this.state = { hasError: false }; }
-  static getDerivedStateFromError() { return { hasError: true }; }
+export class ErrorBoundary extends React.Component<{ children: React.ReactNode; fallback?: React.ReactNode }, { hasError: boolean; dismissed: boolean }> {
+  constructor(props: any) { super(props); this.state = { hasError: false, dismissed: false }; }
+  static getDerivedStateFromError() { return { hasError: true, dismissed: false }; }
   componentDidCatch(err: any) { console.error('UI panel error:', err); }
   render() {
     if (this.state.hasError) {
+      // OK must actually dismiss (Bố 07/12/2026): the old OK only reset
+      // hasError, so the same crashing child re-rendered, threw again and
+      // the ⚠/OK box came straight back — a dead-end dialog. Now OK hides
+      // the broken subtree (renders nothing) until this boundary unmounts,
+      // which the parent controls by closing the panel.
+      if (this.state.dismissed) return null;
       return this.props.fallback ?? (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#07030D]/80 p-4">
           <div className="panel-angular px-5 py-4 text-center max-w-xs">
             <div className="font-display font-extrabold text-[#FFD23F] text-xl">⚠</div>
-            <button onClick={() => this.setState({ hasError: false })} className="mt-2 px-4 py-1.5 bg-[#FFB703] text-[#09040F] font-display font-extrabold text-[28px] border-2 border-[#09040F] rounded-[10px] cursor-pointer">OK</button>
+            <button onClick={() => this.setState({ dismissed: true })} className="mt-2 px-4 py-1.5 bg-[#FFB703] text-[#09040F] font-display font-extrabold text-[28px] border-2 border-[#09040F] rounded-[10px] cursor-pointer">OK</button>
           </div>
         </div>
       );

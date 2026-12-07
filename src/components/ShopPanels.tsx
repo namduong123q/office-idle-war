@@ -191,8 +191,9 @@ export const useShopDerived = (state: GameState): ShopDerived => {
 /* the gems tab's card-pack block and the standalone panels.           */
 /* ------------------------------------------------------------------ */
 
-const RARITY_RANK: Record<Rarity, number> = { rare: 0, epic: 1, legendary: 2, heroic: 3 };
+const RARITY_RANK: Record<Rarity, number> = { common: -1, rare: 0, epic: 1, legendary: 2, heroic: 3 };
 const REVEAL_FRAME: Record<Rarity, { frame: string; inner: string; color: string; particles: number }> = {
+  common: { frame: 'rarity-frame-rare p-[5px]', inner: 'rarity-frame-rare-inner overflow-hidden', color: '#94A3B8', particles: 3 },
   rare: { frame: 'rarity-frame-rare p-[5px]', inner: 'rarity-frame-rare-inner overflow-hidden', color: '#38BDF8', particles: 5 },
   epic: { frame: 'rarity-frame-epic p-[4px]', inner: 'bg-[#1D0F2E] rounded-[7px] overflow-hidden', color: '#F97316', particles: 9 },
   legendary: { frame: 'rarity-frame-legendary p-[4px]', inner: 'bg-[#241326] rounded-[7px] overflow-hidden', color: '#FFD23F', particles: 15 },
@@ -226,6 +227,9 @@ export const usePackOpening = (
   }
 ): PackOpening => {
   const { lang } = d;
+  // Heroes are wiped (07/12/2026): packs only ever yielded hero cards /
+  // shards, so every pack-open control locks until the roster is rebuilt.
+  const heroesWiped = HEROES.length === 0;
   const [packAnim, setPackAnim] = useState<'idle' | 'shaking' | 'revealed'>('idle');
   const [pulledCards, setPulledCards] = useState<PackCardResult[]>([]);
   const [revealCount, setRevealCount] = useState(0);
@@ -250,6 +254,7 @@ export const usePackOpening = (
   };
 
   const triggerPull = (kind: PackKind) => {
+    if (heroesWiped) return;
     if (packAnim === 'shaking') return;
     handlers.onJumpToPacks?.('standard');
     sfx.click();
@@ -267,6 +272,7 @@ export const usePackOpening = (
   };
 
   const triggerEventPull = () => {
+    if (heroesWiped) return;
     if (packAnim === 'shaking') return;
     if (state.eventFreePacks <= 0 && state.gems < EVENT_PACK_GEMS) return;
     handlers.onJumpToPacks?.('event');
@@ -311,7 +317,7 @@ export const usePackOpening = (
     credit: number,
     label: string
   ) => {
-    const canAfford = credit > 0 || state.gems >= gems;
+    const canAfford = (credit > 0 || state.gems >= gems) && !heroesWiped;
     return (
       <TactileButton
         variant={canAfford ? 'gold' : 'gray'}
@@ -383,8 +389,8 @@ export const usePackOpening = (
           </div>
         </div>
         <TactileButton
-          variant={state.eventFreePacks > 0 || state.gems >= EVENT_PACK_GEMS ? 'gold' : 'gray'}
-          disabled={state.eventFreePacks <= 0 && state.gems < EVENT_PACK_GEMS}
+          variant={(state.eventFreePacks > 0 || state.gems >= EVENT_PACK_GEMS) && !heroesWiped ? 'gold' : 'gray'}
+          disabled={heroesWiped || (state.eventFreePacks <= 0 && state.gems < EVENT_PACK_GEMS)}
           onClick={triggerEventPull}
           className="!px-3 !py-1.5 text-[13px]"
         >
@@ -730,8 +736,8 @@ export const PacksContent: React.FC<{
               <p className="text-[11px] text-[#B8A6D9]">{FREE_DAILY_CARDS} {t(lang, 'cardsLabel')} · {t(lang, 'freeDailyDesc')}</p>
             </div>
             <TactileButton
-              variant={d.freeDailyAvailable ? 'green' : 'gray'}
-              disabled={!d.freeDailyAvailable || pack.packAnim === 'shaking'}
+              variant={d.freeDailyAvailable && HEROES.length > 0 ? 'green' : 'gray'}
+              disabled={!d.freeDailyAvailable || HEROES.length === 0 || pack.packAnim === 'shaking'}
               onClick={() => pack.triggerPull('freeDaily')}
               className="!px-2.5 !py-1 !min-h-[30px] text-[12px]"
             >
