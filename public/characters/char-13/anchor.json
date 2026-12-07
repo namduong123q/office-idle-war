@@ -1,0 +1,27 @@
+{
+ "char": "#13",
+ "name_vi": "Mèo Chủ Tịch",
+ "cell": [
+  512,
+  512
+ ],
+ "cx": 256,
+ "baseY": 452,
+ "displayH": 150,
+ "speeds_ms": {
+  "attack": 90,
+  "hurt": 80,
+  "stun": 140,
+  "celebrate": 120,
+  "intro": 130
+ },
+ "avatar_frame": "intro f5",
+ "actions": {
+  "attack": "đạt",
+  "hurt": "đạt",
+  "stun": "đạt",
+  "celebrate": "đạt",
+  "intro": "đạt"
+ },
+ "defects": {}
+}
