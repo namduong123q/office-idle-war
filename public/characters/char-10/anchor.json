@@ -1,0 +1,28 @@
+{
+ "char": "#10",
+ "name_vi": "Cà Phê Necromancer",
+ "cell": [
+  512,
+  512
+ ],
+ "cx": 256,
+ "baseY": 452,
+ "displayH": 150,
+ "speeds_ms": {
+  "attack": 90,
+  "hurt": 80,
+  "stun": 140,
+  "celebrate": 120,
+  "intro": 130
+ },
+ "avatar_frame": "intro f5",
+ "actions": {
+  "attack": "đạt",
+  "hurt": "đạt",
+  "stun": "đạt",
+  "celebrate": "đạt",
+  "intro": "đạt"
+ },
+ "defects": {},
+ "note_labels": "Nhãn chữ lạ trong frame gốc (05: ĐÁNH/NHÂN SÁT/THƯƠNG/CHOÁNG/MỪNG/MẮT NGƯỜI; 10: CHOÁNG) — ĐÃ XÓA TRIỆT ĐỂ cả viền 07/12 (lượt trước chỉ xóa ruột, còn bóng ma)."
+}
