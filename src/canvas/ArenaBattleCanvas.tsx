@@ -3,7 +3,7 @@ import { Language, RelicId } from '../types/game';
 import { HERO_BY_ID } from '../data/heroes';
 import { BoardSize, HexCoord } from '../data/arena';
 import { ArenaEvent, ArenaSideSetup, ArenaSim, ArenaUnit } from '../utils/arenaSim';
-import { drawSprite, heroSpritePath, selectPose, HERO_SPRITE_FOLDER } from './artManifest';
+import { drawSprite, hasHeroFrameSet, heroFramePath, heroSpritePath, selectPose, HERO_SPRITE_FOLDER } from './artManifest';
 import { drawPuppet } from './puppet';
 import { drawHeroStandingAt } from './pixelSprites';
 import { getHeroLocalized } from '../utils/i18n';
@@ -230,7 +230,7 @@ function draw(
 
 // Puppet walk bookkeeping per arena unit (presentation only): phase advances
 // with distance travelled on the board; blend eases in/out.
-const arenaWalk = new Map<number, { px: number; py: number; phase: number; blend: number; lastTime: number }>();
+const arenaWalk = new Map<number, { px: number; py: number; phase: number; blend: number; lastTime: number; distTotal: number; attackUntilSeen: number; attackStart: number; hitUntilSeen: number; hurtStart: number }>();
 
 function drawUnit(ctx: CanvasRenderingContext2D, u: ArenaUnit, sim: ArenaSim, unitH: number, lang: Language) {
   const hero = HERO_BY_ID[u.heroId];
@@ -265,16 +265,31 @@ function drawUnit(ctx: CanvasRenderingContext2D, u: ArenaUnit, sim: ArenaSim, un
   // preserved, no mirror flip). Falls back to pose sprites when not ready.
   let wk = arenaWalk.get(u.uid);
   if (!wk || time < wk.lastTime) {
-    wk = { px: u.px, py: u.py, phase: 0, blend: 0, lastTime: time };
+    wk = { px: u.px, py: u.py, phase: 0, blend: 0, lastTime: time, distTotal: 0, attackUntilSeen: 0, attackStart: -9, hitUntilSeen: 0, hurtStart: -9 };
     arenaWalk.set(u.uid, wk);
   }
   const dist = Math.hypot(u.px - wk.px, u.py - wk.py);
   wk.phase += dist * 0.055;
+  wk.distTotal += dist;
+  if (u.attackAnimUntil > wk.attackUntilSeen) { wk.attackUntilSeen = u.attackAnimUntil; wk.attackStart = time; }
+  if (u.hitFlashUntil > wk.hitUntilSeen) { wk.hitUntilSeen = u.hitFlashUntil; wk.hurtStart = time; }
   const walkTarget = !u.dead && dist > 0.4 && !attacking && !casting && !stunned ? 1 : 0;
   wk.blend += (walkTarget - wk.blend) * 0.18;
   wk.px = u.px; wk.py = u.py; wk.lastTime = time;
   const slug = HERO_SPRITE_FOLDER[u.heroId];
-  const puppetDrew = slug
+  // Frame-set heroes (hero #1): hand-drawn frames, walk driven by
+  // distance travelled, direction-specific art, never mirrored.
+  let frameDrew = false;
+  if (hasHeroFrameSet(u.heroId) && !u.dead) {
+    let fp: string | null = null;
+    if (stunned) fp = heroFramePath(u.heroId, 'stun', Math.floor(time / 0.16) % 4 + 1);
+    else if (time - wk.attackStart < 0.9) fp = heroFramePath(u.heroId, u.facing < 0 ? 'attack-l' : 'attack', Math.min(10, Math.floor((time - wk.attackStart) / 0.09) + 1));
+    else if (time - wk.hurtStart < 0.48) fp = heroFramePath(u.heroId, 'hurt', Math.min(4, Math.floor((time - wk.hurtStart) / 0.12) + 1));
+    else if (walkTarget > 0) fp = heroFramePath(u.heroId, u.facing > 0 ? 'walk-r' : 'walk-l', Math.floor(wk.distTotal / 14) % 8 + 1);
+    else fp = heroFramePath(u.heroId, 'idle', (time % 3) > 2.8 ? 2 : 1);
+    if (fp) frameDrew = drawSprite(ctx, fp, u.px, feetY, unitH, false, alpha);
+  }
+  const puppetDrew = frameDrew || (slug
     ? drawPuppet(ctx, slug, u.facing > 0 ? 'right' : 'left', u.px, feetY, unitH, {
         time,
         seed: u.uid * 1.37,
@@ -291,7 +306,7 @@ function drawUnit(ctx: CanvasRenderingContext2D, u: ArenaUnit, sim: ArenaSim, un
         flash: time < u.hitFlashUntil,
         alpha,
       })
-    : false;
+    : false);
   let drew = puppetDrew;
   if (!drew) {
     drew = drawSprite(ctx, heroSpritePath(u.heroId, pose), u.px, feetY + bob, unitH, flip, alpha);

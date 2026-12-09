@@ -112,6 +112,9 @@ function resolveTextureName(textureName: string | null): string | null {
   if (!textureName) return null;
   const parsed = parseSpriteSlugPose(textureName);
   if (!parsed) return textureName;
+  // Hand-drawn frame-set poses (attack-1..10, walk-r-1..8, ...) ship
+  // with the code; a stale generated index must not blank them.
+  if (/^(attack(-l)?|walk-[rl]|hurt|stun|celebrate|idle)-\d+$/.test(parsed.pose)) return textureName;
   const actual = resolveAvailablePose(parsed.slug, parsed.pose as SpritePose);
   return actual ? `sprites/${parsed.slug}/${actual}.webp` : null;
 }

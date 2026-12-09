@@ -16,7 +16,7 @@ import {
   getRoomSignLocalized,
   t,
 } from '../utils/i18n';
-import { ENEMY_SPRITE_FOLDER, HERO_SPRITE_FOLDER, PET_SPRITE_FOLDER, drawSprite, enemySpritePath, heroSpritePath, petSpritePath, resolveAvailablePose, selectPose } from './artManifest';
+import { ENEMY_SPRITE_FOLDER, HERO_SPRITE_FOLDER, PET_SPRITE_FOLDER, drawSprite, enemySpritePath, hasHeroFrameSet, heroFramePath, heroSpritePath, petSpritePath, resolveAvailablePose, selectPose } from './artManifest';
 import { drawDirectionalCharacter, preloadRigs, RIG_ENABLED_FOLDERS, roomRigState } from './rig';
 
 // Warm the rig cache so QA-enabled characters animate from the first frame.
@@ -53,6 +53,9 @@ function drawActorBars(
     ctx.fillRect(x - bw / 2 + i * 9, topY + 11, 7, 3);
   }
 }
+
+// Frame-set hero one-shot cycle starts (attack/hurt), Canvas2D path.
+const frameCycleStart = new Map<string, { attackUntilSeen: number; attackStart: number; hitUntilSeen: number; hurtStart: number }>();
 
 export const ROOM_W = 460;
 export const ROOM_H = 310;
@@ -1320,7 +1323,22 @@ export function renderHorizontalRooms(
             ctx.restore();
           }
           const movingStaff = Math.abs(s.vx) > 2 && !s.knockedOut;
-          let drew = slug
+          // Frame-set heroes (hero #1): hand-drawn frames, no puppet.
+          let frameDrew = false;
+          if (hasHeroFrameSet(s.heroId) && !s.knockedOut) {
+            let ft = frameCycleStart.get(s.heroId);
+            if (!ft) { ft = { attackUntilSeen: 0, attackStart: -9, hitUntilSeen: 0, hurtStart: -9 }; frameCycleStart.set(s.heroId, ft); }
+            if (s.attackAnimUntil > ft.attackUntilSeen) { ft.attackUntilSeen = s.attackAnimUntil; ft.attackStart = timeSec; }
+            if (s.hitFlashUntil > ft.hitUntilSeen) { ft.hitUntilSeen = s.hitFlashUntil; ft.hurtStart = timeSec; }
+            let fp: string | null = null;
+            if (timeSec < s.stunUntil || timeSec < s.boundUntil) fp = heroFramePath(s.heroId, 'stun', Math.floor(timeSec / 0.16) % 4 + 1);
+            else if (timeSec - ft.attackStart < 0.9) fp = heroFramePath(s.heroId, s.dir < 0 ? 'attack-l' : 'attack', Math.min(10, Math.floor((timeSec - ft.attackStart) / 0.09) + 1));
+            else if (timeSec - ft.hurtStart < 0.48) fp = heroFramePath(s.heroId, 'hurt', Math.min(4, Math.floor((timeSec - ft.hurtStart) / 0.12) + 1));
+            else if (movingStaff) fp = heroFramePath(s.heroId, s.vx > 0 ? 'walk-r' : 'walk-l', Math.floor(timeSec / 0.14) % 8 + 1);
+            else fp = heroFramePath(s.heroId, 'idle', (timeSec % 3) > 2.8 ? 2 : 1);
+            if (fp) frameDrew = drawSprite(ctx, fp, sx, feetY, casting ? 133 : 124, false);
+          }
+          let drew = frameDrew || (slug
             ? drawPuppet(ctx, slug, s.dir === 1 ? 'right' : 'left', sx, feetY, casting ? 133 : 124, {
               time: timeSec,
               seed: (s.heroId.charCodeAt(0) ?? 0) * 1.37,
@@ -1337,7 +1355,7 @@ export function renderHorizontalRooms(
               flash: timeSec < s.hitFlashUntil,
               alpha: s.knockedOut ? 0.85 : 1,
             })
-            : false;
+            : false);
           if (!drew && resolvedPose) {
             const isIdlePose =
               resolvedPose === 'arena-turned-180' ||

@@ -113,7 +113,14 @@ export function atlasFrameCount(): number {
  * Texture for a public-relative frame name, or null when the atlas is
  * not loaded yet / the frame does not exist.
  */
+const looseLoaded = new Set<string>();
+/** Frame-set hero art ships as loose files newer than the atlas
+ *  pages; never serve the stale atlas copy for these names. */
+function isLooseFirst(name: string): boolean {
+  return name.startsWith('sprites/char-01/');
+}
 export function getTexture(name: string): Texture | null {
+  if (isLooseFirst(name) && !looseLoaded.has(name)) return null;
   return textures.get(name) ?? null;
 }
 
@@ -123,11 +130,11 @@ export function getTexture(name: string): Texture | null {
  */
 export async function loadTextureLoose(name: string): Promise<Texture | null> {
   const hit = textures.get(name);
-  if (hit) return hit;
+  if (hit && !(isLooseFirst(name) && !looseLoaded.has(name))) return hit;
   try {
     ensurePixelTextureDefaults();
     const tex = forceNearest((await Assets.load(assetUrl(`/${name}`))) as Texture);
-    if (tex) textures.set(name, tex);
+    if (tex) { textures.set(name, tex); looseLoaded.add(name); }
     return tex ?? null;
   } catch {
     return null;

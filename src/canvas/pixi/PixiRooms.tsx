@@ -32,6 +32,8 @@ import {
   ENEMY_SPRITE_FOLDER,
   HERO_SPRITE_FOLDER,
   PET_SPRITE_FOLDER,
+  hasHeroFrameSet,
+  heroFramePath,
   heroMotionFramePath,
   resolveAvailablePose,
   selectPose,
@@ -100,6 +102,9 @@ class PixiRoomsScene {
   /** Per-actor intro scheduling (room time): next intro start +
    *  end of the intro currently playing, if any. */
   private introTimers = new Map<string, { nextAt: number; until: number }>();
+  /** Frame-set heroes: presentation start times for one-shot cycles
+   *  (attack 10 frames / hurt 4 frames) keyed by actor. */
+  private frameCycleTimers = new Map<string, { attackUntilSeen: number; attackStart: number; hitUntilSeen: number; hurtStart: number }>();
   /** Wave-clear celebrate: room time the last alert ended, or -1
    *  when no wave has ended yet. Staff play the celebrate strip
    *  once (~0.72s) after this moment. */
@@ -395,7 +400,45 @@ class PixiRoomsScene {
           time < s.attackAnimUntil;
         let motionTexture: string | null = null;
         let blinking = false;
-        if (isCharHero && !inCombatPose) {
+        if (hasHeroFrameSet(s.heroId) && !s.knockedOut) {
+          // Hero #1 frame set (10/12/2026): idle v5 + blink frame,
+          // attack one cycle in 10 frames, hurt 4, stun 4 loop,
+          // celebrate 6, walk 8/direction. No intro, no pasted blink.
+          let ft = this.frameCycleTimers.get(key);
+          if (!ft) {
+            ft = { attackUntilSeen: 0, attackStart: -9, hitUntilSeen: 0, hurtStart: -9 };
+            this.frameCycleTimers.set(key, ft);
+          }
+          if (s.attackAnimUntil > ft.attackUntilSeen) {
+            ft.attackUntilSeen = s.attackAnimUntil;
+            ft.attackStart = time;
+          }
+          if (s.hitFlashUntil > ft.hitUntilSeen) {
+            ft.hitUntilSeen = s.hitFlashUntil;
+            ft.hurtStart = time;
+          }
+          const stunnedNow = time < s.stunUntil || time < s.boundUntil;
+          if (stunnedNow) {
+            motionTexture = heroFramePath(s.heroId, 'stun', Math.floor(time / 0.16) % 4 + 1);
+          } else if (time - ft.attackStart < 0.9 && (time < s.attackAnimUntil || casting || time - ft.attackStart < 0.9)) {
+            const f = Math.min(10, Math.floor((time - ft.attackStart) / 0.09) + 1);
+            motionTexture = heroFramePath(s.heroId, s.dir < 0 ? 'attack-l' : 'attack', f);
+          } else if (time - ft.hurtStart < 0.48) {
+            const f = Math.min(4, Math.floor((time - ft.hurtStart) / 0.12) + 1);
+            motionTexture = heroFramePath(s.heroId, 'hurt', f);
+          } else if (this.celebrateStart >= 0 && time - this.celebrateStart < 0.84) {
+            const f = Math.min(6, Math.floor((time - this.celebrateStart) / 0.14) + 1);
+            motionTexture = heroFramePath(s.heroId, 'celebrate', f);
+          } else if (Math.abs(s.vx) > 2) {
+            const f = Math.floor(time / 0.14) % 8 + 1;
+            motionTexture = heroFramePath(s.heroId, s.vx > 0 ? 'walk-r' : 'walk-l', f);
+          } else {
+            // Idle v5: open frame held, blink frame 200ms every ~3s.
+            const blink = (time % 3) > 2.8;
+            motionTexture = heroFramePath(s.heroId, 'idle', blink ? 2 : 1);
+          }
+        } else if (isCharHero && !inCombatPose) {
+
           if (this.celebrateStart >= 0 && time - this.celebrateStart < 0.72) {
             const f = Math.min(6, Math.floor((time - this.celebrateStart) / 0.12) + 1);
             motionTexture = heroMotionFramePath(s.heroId, 'celebrate', f);

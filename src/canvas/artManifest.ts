@@ -194,6 +194,30 @@ export function heroMotionFramePath(
   return hasSpritePose(folder, pose) ? `sprites/${folder}/${pose}.webp` : null;
 }
 
+// Frame-set heroes (10/12/2026, owner order): hero #1 ships a full
+// hand-drawn frame set — idle (v5 pose + blink frame), one attack
+// cycle split into 10 frames, walk cycle 8 frames per direction
+// (separate art, never mirrored), hurt 4, stun 4, celebrate 6.
+// No intro. Renderers pick frames from this table; other heroes
+// keep the legacy pose/motion-strip paths until their sets land.
+export type HeroFrameAction = 'idle' | 'attack' | 'attack-l' | 'walk-r' | 'walk-l' | 'hurt' | 'stun' | 'celebrate';
+export const HERO_FRAME_COUNTS: Readonly<Record<string, Readonly<Record<HeroFrameAction, number>>>> = {
+  'char-01': { idle: 2, attack: 10, 'attack-l': 10, 'walk-r': 8, 'walk-l': 8, hurt: 4, stun: 4, celebrate: 6 },
+};
+export function hasHeroFrameSet(heroId: string): boolean {
+  return Boolean(HERO_FRAME_COUNTS[heroId]);
+}
+/** Frame texture path (public-relative, no leading slash) or null.
+ *  Returned unconditionally for frame-set heroes: the files ship
+ *  with the code, and a stale sprite index must not blank them. */
+export function heroFramePath(heroId: string, action: HeroFrameAction, frame: number): string | null {
+  const counts = HERO_FRAME_COUNTS[heroId];
+  const folder = HERO_SPRITE_FOLDER[heroId];
+  if (!counts || !folder) return null;
+  const f = Math.max(1, Math.min(counts[action], Math.round(frame)));
+  return `sprites/${folder}/${action}-${f}.webp`;
+}
+
 export function enemyAvatarPath(enemyType: string): string | null {
   const folder = ENEMY_SPRITE_FOLDER[enemyType];
   return folder && hasSpritePose(folder, 'avatar') ? spritePath(folder, 'avatar') : null;
