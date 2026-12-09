@@ -83,6 +83,23 @@ export default defineConfig(() => {
         '@': path.resolve(__dirname, '.'),
       },
     },
+    build: {
+      // Vendor chunks (09/12/2026, giảm build): three chỉ tải khi mở Arena
+      // (Arena3D lazy trong ArenaScreen), pixi/react tách riêng để cache
+      // không vỡ khi sửa game code. Không đổi thứ tự/thời điểm load của
+      // pixi + react (vẫn preload cùng entry như trước).
+      rollupOptions: {
+        output: {
+          manualChunks(id: string): string | undefined {
+            if (!id.includes('node_modules')) return undefined;
+            if (/node_modules\/(three)\//.test(id)) return 'vendor-three';
+            if (/node_modules\/(pixi\.js|@pixi)\//.test(id)) return 'vendor-pixi';
+            if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'vendor-react';
+            return undefined;
+          },
+        },
+      },
+    },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.

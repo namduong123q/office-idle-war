@@ -159,7 +159,7 @@ export const ROOMS: RoomDef[] = [
     baseCycleSec: 7.5,
     upgradeBaseCost: 900000,
     unlockCost: 4200000,
-    baseStaffCap: 6,
+    baseStaffCap: 1,
     wallColorTop: '#FDE68A',
     wallColorBottom: '#B45309',
     floorColorA: '#FFF7ED',

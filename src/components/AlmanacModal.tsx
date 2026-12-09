@@ -120,7 +120,7 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
                   }}
                   className="px-2 py-1 border border-[#4C3575] rounded text-[11px] bg-[#1D1132] text-[#B8A6D9] cursor-pointer"
                 >
-                  {vi ? 'Xóa lọc' : 'Clear'} ({filteredHeroes.length})
+                  {t(lang, 'clearFiltersLabel')} ({filteredHeroes.length})
                 </button>
               )}
               <TactileButton variant="blue" onClick={() => setShowFilters(true)} className="!px-2.5 !py-1 !min-h-[30px] text-[12px]">

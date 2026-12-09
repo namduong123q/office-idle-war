@@ -12,6 +12,7 @@ import {
   StageWave,
 } from '../types/game';
 import {
+  ROOM_STAFF_CAP,
   formatMoney,
   getEnemyGold,
   getEnemyStats,
@@ -21,7 +22,7 @@ import { HEROES, HERO_BY_ID } from '../data/heroes';
 import { ENEMY_BY_ID } from '../data/enemies';
 import { COUNTRY_BY_ID, PET_BY_ID } from '../data/countries';
 import { ROOM_BY_ID } from '../data/rooms';
-import { t } from '../utils/i18n';
+import { t, t as tr } from '../utils/i18n'; // tr: alias for scopes where a local `t` (time) shadows the translator
 import {
   aggregatePassives,
   getHeroSkill,
@@ -236,7 +237,7 @@ interface BattleCanvasProps {
   enemyLevel: number;
   stageNum?: number;
   isArena?: boolean;
-  /** Campaign room-by-room defense: ordered rooms with up to 3 staff each. */
+  /** Campaign room-by-room defense: ordered rooms with one staff member each. */
   roomStaffing?: { roomId: RoomId; heroIds: string[] }[];
   /** Prepare phase: which room the canvas preview shows. */
   previewRoomIdx?: number;
@@ -467,10 +468,11 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
       preloadPuppets([...slugs]);
     }
     // Campaign: the defense is the company's rooms in order, each held by
-    // its own staff (max 3). Arena keeps the legacy placement team.
+    // its own staff (one person per room, ROOM_STAFF_CAP — owner rule
+    // 08/12/2026). Arena keeps the legacy placement team.
     const rooms: { roomId: RoomId; heroIds: string[] }[] =
       !isArena && roomStaffing && roomStaffing.length > 0
-        ? roomStaffing.map((r) => ({ roomId: r.roomId, heroIds: r.heroIds.slice(0, 3) }))
+        ? roomStaffing.map((r) => ({ roomId: r.roomId, heroIds: r.heroIds.slice(0, ROOM_STAFF_CAP) }))
         : [{ roomId: 'security' as RoomId, heroIds: placements.map((p) => p.heroId) }];
     const allStaffIds = rooms.flatMap((r) => r.heroIds);
     const placedHeroes = allStaffIds
@@ -973,7 +975,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     st.spawnCount += 1;
     if (def.isBoss && !st.bossBannerShown) {
       st.bossBannerShown = true;
-      st.banner = lang === 'vi' ? '⚠ TRÙM XUẤT HIỆN!' : '⚠ BOSS INCOMING!';
+      st.banner = t(lang, 'bossIncoming');
       st.bannerUntil = st.time + 1.8;
       st.vfx.flash(st.time, '#7F1D1D', 0.25);
       st.vfx.addTrauma(0.5, -1, 0);
@@ -1084,14 +1086,10 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     }
     const label =
       wave.flag === 'huge'
-        ? lang === 'vi'
-          ? 'ĐỢT KHỔNG LỒ!'
-          : 'HUGE WAVE!'
+        ? tr(lang, 'waveHuge')
         : wave.flag === 'final'
-        ? lang === 'vi'
-          ? 'ĐỢT CUỐI!'
-          : 'FINAL WAVE!'
-        : `${lang === 'vi' ? 'ĐỢT' : 'WAVE'} ${idx + 1}`;
+        ? tr(lang, 'waveFinal')
+        : `${tr(lang, 'waveWord').toUpperCase()} ${idx + 1}`;
     st.banner = label;
     st.bannerUntil = st.time + 1.6;
     if (wave.flag === 'huge' || wave.flag === 'final') { st.vfx.addTrauma(0.45, 0, 0); st.vfx.flash(st.time, '#7F1D1D', 0.2); }
@@ -1104,7 +1102,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     st.shredderCharges -= 1;
     onShredderCharges?.(st.shredderCharges);
     sfx.victory();
-    st.banner = lang === 'vi' ? 'MÁY HỦY TÀI LIỆU!' : 'EMERGENCY SHREDDER!';
+    st.banner = t(lang, 'emergencyShredder');
     st.bannerUntil = st.time + 1.4;
     st.vfx.addTrauma(0.55, -1, 0);
     st.vfx.flash(st.time, '#FCA5A5', 0.14);
@@ -2229,7 +2227,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
           g.beginPath(); g.moveTo(wx + 55, 66); g.lineTo(wx + 55, 184); g.stroke();
           g.strokeStyle = '#09040F'; g.lineWidth = 3; g.strokeRect(wx, 60, 110, 130);
         }
-      } else if (def?.id !== 'vice_director') { drawWindow(88); drawWindow(748); }
+      } else if (def?.id !== 'director') { drawWindow(88); drawWindow(748); }
       // 3) Clock + poster + plaque (campaign rooms only)
       if (!isArena) {
         g.fillStyle = '#F8FAFC';
@@ -2443,7 +2441,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
           g.beginPath(); g.arc(872, BACK_LANE_Y - 84, 26, 0, Math.PI * 2); g.stroke();
           g.fillStyle = '#1F2937'; g.fillRect(868, BACK_LANE_Y - 58, 8, 58);
           plant(84);
-        } else if (def.id === 'vice_director') {
+        } else if (def.id === 'director') {
           g.fillStyle = '#16283F'; g.fillRect(330, 56, 300, 140);
           g.fillStyle = '#1E3A5C'; g.fillRect(338, 64, 284, 124);
           g.fillStyle = '#FDE68A';
@@ -2515,7 +2513,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
         g.moveTo(dx, dy - 9); g.lineTo(dx + 9, dy); g.lineTo(dx, dy + 9); g.lineTo(dx - 9, dy);
         g.closePath(); g.fill();
       }
-      if (def?.id === 'vice_director') {
+      if (def?.id === 'director') {
         g.fillStyle = 'rgba(185,28,28,0.4)';
         g.fillRect(430, FLOOR_TOP + 40, 530, 26);
       }
@@ -2642,7 +2640,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     if (inPrepare && !isArena) {
       const roomUnits = st.units.filter((u) => u.side === 'player' && u.roomIdx === effRoom);
       const preview = assignFormation(roomUnits.map((u) => ({ role: u.role })), 500, 236, -1);
-      for (let sIdx = 0; sIdx < 3; sIdx++) {
+      for (let sIdx = 0; sIdx < ROOM_STAFF_CAP; sIdx++) {
         const slotPos = preview[sIdx] ?? { x: 500 + sIdx * 118, depth: 0.5 };
         const y = floorY(slotPos.depth, FLOOR_BACK_Y, FLOOR_SPAN);
         ctx.strokeStyle = sIdx < roomUnits.length ? 'rgba(52,199,89,0.9)' : 'rgba(255,210,63,0.8)';
@@ -2946,7 +2944,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
       ref={canvasRef}
       onClick={handleClick}
       className="absolute inset-0 w-full h-full block touch-none"
-      aria-label={lang === 'vi' ? 'Sân đấu' : 'Battle stage'}
+      aria-label={t(lang, 'battleStageLabel')}
     />
   );
 };

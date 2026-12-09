@@ -600,9 +600,9 @@ const ICONS: Record<GameIconName, React.ReactNode> = {
 // HUD, shop prices and every panel at once. Display size still comes
 // from the caller's className, exactly as with the SVG icons.
 const CURRENCY_ART: Partial<Record<GameIconName, string>> = {
-  coin: '/ui/icon_coin.png',
-  banknote: '/ui/icon_coin.png',
-  gem: '/ui/icon_gem.png',
+  coin: '/ui/icon_coin.webp',
+  banknote: '/ui/icon_coin.webp',
+  gem: '/ui/icon_gem.webp',
 };
 
 export const GameIcon: React.FC<{ name: GameIconName; className?: string }> = ({ name, className = 'w-6 h-6' }) => {
@@ -745,13 +745,23 @@ export const WoodModal: React.FC<{
      approved OfficePixelPanel plaque scale (text-sm at most). */
   const titleSizeClass =
     title.length <= 16 ? 'text-sm' : title.length <= 26 ? 'text-[13px]' : title.length <= 38 ? 'text-xs' : 'text-[11px]';
+  /* Panel size cap (Bố 09/12/2026: bảng quá to, không thấy X): the old
+     Tailwind max-w-4xl/6xl panels filled 98-99% of the 915x412 frame and
+     pushed the close button off-screen. Every tier is now capped well
+     inside the frame; long content scrolls inside .wood-modal-body. */
+  const widthCapPx: Record<string, number> = {
+    'max-w-sm': 340, 'max-w-md': 400, 'max-w-lg': 460, 'max-w-xl': 520,
+    'max-w-2xl': 580, 'max-w-3xl': 660, 'max-w-4xl': 720, 'max-w-6xl': 760,
+  };
+  const capPx = widthCapPx[maxWidth] ?? 660;
   return (
     <div
-      className="wood-modal-wrap fixed inset-0 z-[60] flex items-center justify-center bg-[#07030D]/80 backdrop-blur-[2px] px-1.5 pb-1.5 pt-7 sm:px-3 sm:pb-3 sm:pt-8"
+      className="wood-modal-wrap fixed inset-0 z-[60] flex items-center justify-center bg-[#07030D]/80 backdrop-blur-[2px] px-4 pb-3 pt-6"
       onClick={onClose}
     >
       <div
-        className={`wood-modal-panel relative w-full ${maxWidth} max-h-[94dvh] flex flex-col panel-angular`}
+        className="wood-modal-panel relative w-full flex flex-col panel-angular"
+        style={{ maxWidth: `min(${capPx}px, calc(100vw - 32px))`, maxHeight: 'min(88dvh, 372px)' }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Title plaque = the approved OfficePixelPanel plaque (Bố
@@ -781,10 +791,10 @@ export const WoodModal: React.FC<{
             sfx.click();
             onClose();
           }}
-          className="wood-modal-close absolute z-40 w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-white btn-3d cursor-pointer shrink-0"
+          className="wood-modal-close absolute z-40 w-10 h-10 flex items-center justify-center text-white btn-3d cursor-pointer shrink-0"
           aria-label={t(lang, 'closeBtn')}
         >
-          <X className="w-5 h-5 stroke-[5]" />
+          <X className="w-6 h-6 stroke-[5]" />
         </button>
         <div className="wood-modal-body p-2.5 sm:p-3.5 pt-6 sm:pt-7 pb-4 overflow-y-auto parchment-scroll flex-1 min-h-0 text-[#F4ECFF]">
           {children}
@@ -1338,7 +1348,7 @@ export const HeroFilterToolbar: React.FC<{
                     ? 'border-[#09040F] bg-[#4A2C77] text-[#FFD23F] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_2px_0_#09040F]'
                     : 'border-[#09040F] bg-[#24133A] text-[#B8A6D9] hover:text-white'
                 }`}
-                title={r === 'all' ? (lang === 'vi' ? 'Tất cả phẩm chất' : 'All rarities') : getRarityName(lang, r)}
+                title={r === 'all' ? t(lang, 'allRaritiesLabel') : getRarityName(lang, r)}
               >
                 {r === 'all' ? (
                   <span>{t(lang, 'allLabel')}</span>
@@ -1366,7 +1376,7 @@ export const HeroFilterToolbar: React.FC<{
             }}
             className="text-[10px] font-bold text-[#F87171] hover:underline px-1 py-0.5 shrink-0 cursor-pointer"
           >
-            ✕ {lang === 'vi' ? 'Xóa lọc' : 'Reset'}
+            ✕ {t(lang, 'clearFiltersLabel')}
           </button>
         )}
       </div>
@@ -1391,7 +1401,7 @@ export const HeroFilterToolbar: React.FC<{
                   ? 'border-[#38BDF8] bg-[#0E2C44] text-[#7DD3FC] shadow-[0_0_6px_#38BDF888]'
                   : 'border-[#09040F] bg-[#24133A] text-[#B8A6D9] hover:text-white'
               }`}
-              title={ro === 'all' ? (lang === 'vi' ? 'Tất cả vai trò' : 'All roles') : `${getRoleName(lang, ro)}: ${getRoleAdvice(ro, lang)}`}
+              title={ro === 'all' ? t(lang, 'allRolesLabel') : `${getRoleName(lang, ro)}: ${getRoleAdvice(ro, lang)}`}
             >
               {ro === 'all' ? (
                 <span>{t(lang, 'allLabel')}</span>

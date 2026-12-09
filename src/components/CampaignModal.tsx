@@ -205,7 +205,7 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
                                   ? t(lang, 'campaign_stage_boss')
                                   : st.isElite
                                   ? t(lang, 'campaign_stage_mini_boss')
-                                  : `${st.slotsAvailable} ${t(lang, 'slotsWord')}`}
+                                  : `${st.waves.length} ${t(lang, 'wavesWord')}`}
                               </span>
                             )}
                           </button>
@@ -247,7 +247,7 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
 
             <div className="text-[12px] leading-snug text-[#E9D5FF] flex items-center flex-wrap gap-x-2.5 gap-y-1 font-semibold">
               <span>{t(lang, 'wavesWord')}: {previewStage.waves.length}</span>
-              <span>· {t(lang, 'slotsWord')}: {previewStage.slotsAvailable}</span>
+              <span>· {lang === 'vi' ? 'Địch tràn vào công ty, nhân viên giữ phòng' : 'Enemies invade the company, staff hold rooms'}</span>
               <span className="inline-flex items-center gap-1">
                 <StatChip
                   icon="power"
@@ -298,7 +298,7 @@ const prevCountryDef = unlockProgress.previousCountryId ? COUNTRY_BY_ID[unlockPr
                 }}
                 className="flex-1 text-[14px]"
               >
-                {t(lang, 'prepareBattle')} →
+                {lang === 'vi' ? 'Về công ty đón sóng' : 'Defend the company'} →
               </TactileButton>
               <TactileButton variant="gray" onClick={() => setPreviewStage(null)} className="text-[13px]">
                 {t(lang, 'closeBtn')}

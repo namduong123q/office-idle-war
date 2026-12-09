@@ -22,7 +22,7 @@ import {
   heroUpgradeCost,
   roomStaffCap,
 } from '../utils/balance';
-import { getHeroLocalized, getRoomName, RARITY_LABELS, t } from '../utils/i18n';
+import { getHeroLocalized, getRarityName, getRoomName, RARITY_LABELS, t } from '../utils/i18n';
 import { getHeroSkill, renderPassiveDesc, renderSkillDescSegments } from '../utils/passives';
 import { sheetBasicText, sheetTagline } from '../data/descriptions';
 import { RichText } from './RichText';
@@ -225,7 +225,7 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                         {getHeroLocalized(lang, selectedHero).name}
                       </span>
                       <span style={{ color: RARITY_LABELS[selectedHero.rarity].text }} className="text-[12px] font-bold">
-                        {RARITY_LABELS[selectedHero.rarity][lang === 'vi' ? 'vi' : 'en']}
+                        {getRarityName(lang, selectedHero.rarity)}
                       </span>
                       {selectedOwned && (
                         <span className="text-[12px] font-bold text-[#E9D5FF] tabular-nums">
@@ -285,16 +285,14 @@ export const StaffInspectorModal: React.FC<StaffInspectorModalProps> = ({
                           selectedOwned.assignedRoomId === roomId ? (
                             <TactileButton
                               variant="red"
-                              disabled={selectedHero.id === roomDef.signatureHeroId}
                               onClick={() => onAssignToRoom(selectedHero.id, null)}
                               className="!px-2.5 !py-1 !min-h-[30px] text-[12px]"
                             >
-                              {selectedHero.id === roomDef.signatureHeroId ? '★ ' + t(lang, 'heroes') : t(lang, 'unassign')}
+                              {t(lang, 'unassign')}
                             </TactileButton>
                           ) : (
                             <TactileButton
-                              variant={assigned.length < staffCap || selectedHero.id === roomDef.signatureHeroId ? 'green' : 'gray'}
-                              disabled={assigned.length >= staffCap && selectedHero.id !== roomDef.signatureHeroId}
+                              variant={assigned.length < staffCap ? 'green' : 'gray'}
                               onClick={() => onAssignToRoom(selectedHero.id, roomId)}
                               className="!px-2.5 !py-1 !min-h-[30px] text-[12px]"
                             >

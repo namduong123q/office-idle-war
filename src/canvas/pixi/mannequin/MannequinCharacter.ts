@@ -29,6 +29,7 @@ import { expressionForState } from '../../rig/expressions';
 import { clamp01, wrapAngle } from '../../rig/poseUtil';
 import type { BonePose, PoseMap, RigDef, RigDrawState } from '../../rig/types';
 import { zeroPose } from '../../rig/types';
+import { ensurePixelTextureDefaults } from '../PixiApp';
 import type {
   ExpressionName, MannequinFacing, MannequinPartDef, MannequinRigDef, MannequinState, RigClipName,
 } from './types';
@@ -281,8 +282,19 @@ export class MannequinCharacter {
     const atlas = this.atlasTextures?.get(key) ?? this.atlasTextures?.get(part.name);
     if (atlas && file === part.image) return Promise.resolve(atlas);
     const dataUri = this.embeddedDir(rig.facing)?.tex[file];
-    if (dataUri) return Assets.load<Texture>(dataUri);
-    return Assets.load<Texture>(`${this.baseUrl}/${this.slug}/${rig.facing}/${file}`);
+    // Nearest default before load + forced on the result (cache hits
+    // may predate the default) — see PixiApp.ensurePixelTextureDefaults.
+    ensurePixelTextureDefaults();
+    const loaded = dataUri
+      ? Assets.load<Texture>(dataUri)
+      : Assets.load<Texture>(`${this.baseUrl}/${this.slug}/${rig.facing}/${file}`);
+    return loaded.then((tex) => {
+      if (tex.source.style.scaleMode !== 'nearest') {
+        tex.source.style.scaleMode = 'nearest';
+        tex.source.style.update();
+      }
+      return tex;
+    });
   }
 
   private async buildDir(rig: MannequinRigDef): Promise<DirInstance> {

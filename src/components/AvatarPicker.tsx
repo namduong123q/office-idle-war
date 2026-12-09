@@ -190,7 +190,7 @@ const AvatarCropModal: React.FC<AvatarCropModalProps> = ({ lang, src, onCancel, 
   return (
     <div className="fixed inset-0 z-[90] bg-black/80 flex items-center justify-center p-3" onClick={onCancel}>
       <div
-        className="card-plum p-3 space-y-2.5 w-full max-w-[300px] max-h-[96dvh] overflow-y-auto parchment-scroll"
+        className="card-plum p-3 space-y-2.5 w-full max-w-[300px] max-h-[min(88dvh,372px)] overflow-y-auto parchment-scroll"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
@@ -198,9 +198,9 @@ const AvatarCropModal: React.FC<AvatarCropModalProps> = ({ lang, src, onCancel, 
           <button
             onClick={onCancel}
             aria-label={t(lang, 'closeLabel')}
-            className="w-9 h-9 bg-[#B71C1C] border-2 border-[#09040F] text-white flex items-center justify-center cursor-pointer"
+            className="w-10 h-10 shrink-0 bg-[#B71C1C] border-2 border-[#E2D6D5] text-white flex items-center justify-center cursor-pointer"
           >
-            <X className="w-4 h-4 stroke-[3]" />
+            <X className="w-6 h-6 stroke-[4]" />
           </button>
         </div>
         <div

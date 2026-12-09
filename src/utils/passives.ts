@@ -210,6 +210,7 @@ export function renderPassiveDesc(heroId: string, lang: Language): string {
 export function roomPassiveIncomePct(state: GameState, roomId: RoomId): number {
   const staff = Object.values(state.ownedHeroes)
     .filter((o) => o.assignedRoomId === roomId)
+    .slice(0, 1) // one person per room, even before normalization runs
     .map((o) => ({ def: HERO_BY_ID[o.heroId], owned: o }))
     .filter((x): x is { def: HeroDef; owned: OwnedHero } => Boolean(x.def));
   if (staff.length === 0) return 0;

@@ -43,9 +43,18 @@ export const WarningBoardModal: React.FC<WarningBoardModalProps> = ({ lang, enem
       aria-label={t(lang, 'warn_title')}
     >
       <div
-        className={`relative w-full max-w-sm max-h-[94dvh] overflow-y-auto parchment-scroll rounded-xl border-4 ${isBoss ? 'border-red-500' : 'border-amber-400'} bg-[#2A0A0A] p-3 shadow-[0_0_40px_rgba(239,68,68,0.45)]`}
+        className={`relative w-full max-w-sm max-h-[min(88dvh,372px)] overflow-y-auto parchment-scroll rounded-xl border-4 ${isBoss ? 'border-red-500' : 'border-amber-400'} bg-[#2A0A0A] p-3 shadow-[0_0_40px_rgba(239,68,68,0.45)]`}
       >
-        <div className="text-center font-display text-[20px] font-black tracking-wide text-red-400">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t(lang, 'closeBtn')}
+          className="wood-modal-close absolute z-40 w-10 h-10 flex items-center justify-center text-white btn-3d cursor-pointer"
+          style={{ top: 6, right: 6 }}
+        >
+          <span className="font-display font-black text-[18px] leading-none">✕</span>
+        </button>
+        <div className="text-center font-display text-[20px] font-black tracking-wide text-red-400 px-10">
           {t(lang, 'warn_title')}
         </div>
         <div className="mt-2 flex items-center gap-3">

@@ -28,9 +28,11 @@ import {
   roomStageScale,
 } from '../roomsRenderer';
 import {
+  CHAR_EYE,
   ENEMY_SPRITE_FOLDER,
   HERO_SPRITE_FOLDER,
   PET_SPRITE_FOLDER,
+  heroMotionFramePath,
   resolveAvailablePose,
   selectPose,
 } from '../artManifest';
@@ -95,6 +97,14 @@ class PixiRoomsScene {
   /** Frames where a contact shadow was held back because the
    *  actor's body had not loaded yet (orphan-shadow guard). */
   private shadowsHeld = 0;
+  /** Per-actor intro scheduling (room time): next intro start +
+   *  end of the intro currently playing, if any. */
+  private introTimers = new Map<string, { nextAt: number; until: number }>();
+  /** Wave-clear celebrate: room time the last alert ended, or -1
+   *  when no wave has ended yet. Staff play the celebrate strip
+   *  once (~0.72s) after this moment. */
+  private prevAlertActive = false;
+  private celebrateStart = -1;
   destroyed = false;
 
   constructor(app: Application, props: PixiRoomsProps, getState: () => GameState) {
@@ -118,6 +128,7 @@ class PixiRoomsScene {
         ? new BitmapText({ text: '', style: { fontFamily: FLOAT_FONT, fontSize: 18 } })
         : new Text({
             text: '',
+            textureStyle: { scaleMode: 'linear' }, // text exception, see bitmapFont.ts
             style: new TextStyle({
               fontFamily: '"SVN-Retron2000", sans-serif',
               fontSize: 18,
@@ -169,7 +180,7 @@ class PixiRoomsScene {
       const p = points[idx];
       s.visible = !!p;
       if (p) {
-        s.position.set(rx + p.x, p.y);
+        s.position.set(Math.round(rx + p.x), Math.round(p.y));
         s.alpha = pulse;
       }
     });
@@ -268,7 +279,10 @@ class PixiRoomsScene {
     // Center vertically inside the free stage area between top and bottom bars.
     const topOffset = Math.max(0, Math.round((viewH - ROOM_H * scale) / 2));
     this.world.scale.set(scale, scale);
-    this.world.position.set(-cameraX * scale, topOffset);
+    // Camera snapped to whole screen px: a fractional offset would
+    // resample every backdrop/sprite off-grid and smear pixel edges
+    // (hitboxes below keep the exact cameraX for pointer math).
+    this.world.position.set(Math.round(-cameraX * scale), topOffset);
 
     const hitboxes: RoomHitbox[] = [];
     const lang = state.language;
@@ -283,6 +297,10 @@ class PixiRoomsScene {
     const starSpots: { x: number; y: number }[] = [];
 
     const alertActive = p.enemySimsRef.current.some((e) => e.hp > 0);
+    // Wave cleared (alert on -> off): staff celebrate once. No
+    // celebrate at boot (prevAlertActive starts false).
+    if (this.prevAlertActive && !alertActive) this.celebrateStart = time;
+    this.prevAlertActive = alertActive;
     for (let i = 0; i < ROOMS.length; i++) {
       const def = ROOMS[i];
       const st = state.rooms[i];
@@ -362,11 +380,61 @@ class PixiRoomsScene {
           resolvedPose === 'arena-turned-180' ||
           resolvedPose === 'office-facing-left' ||
           resolvedPose === 'full-body';
+        // Motion strips for rebuilt characters #1-#15 (phase 2):
+        // idle loop + occasional intro while standing, celebrate
+        // flourish on wave clear. Combat poses (attack / stun /
+        // death / skill) keep the existing selectPose path above;
+        // hurt shows as the existing hit-flash overlay.
+        const isCharHero = /^char-\d{2}$/.test(folder ?? '');
+        const heroNum = isCharHero ? parseInt(folder!.slice(5), 10) : 0;
+        const inCombatPose =
+          s.knockedOut ||
+          casting ||
+          time < s.stunUntil ||
+          time < s.boundUntil ||
+          time < s.attackAnimUntil;
+        let motionTexture: string | null = null;
+        let blinking = false;
+        if (isCharHero && !inCombatPose) {
+          if (this.celebrateStart >= 0 && time - this.celebrateStart < 0.72) {
+            const f = Math.min(6, Math.floor((time - this.celebrateStart) / 0.12) + 1);
+            motionTexture = heroMotionFramePath(s.heroId, 'celebrate', f);
+          }
+          if (!motionTexture) {
+            // Occasional intro one-shot (~0.78s), then back to idle.
+            // First intro 6-21s after the actor appears on stage,
+            // then every ~8-16s, staggered per hero.
+            let timer = this.introTimers.get(key);
+            if (!timer) {
+              timer = { nextAt: time + 6 + heroNum, until: 0 };
+              this.introTimers.set(key, timer);
+            }
+            if (time >= timer.nextAt) {
+              timer.until = time + 0.78;
+              timer.nextAt = timer.until + 8 + ((heroNum * 37) % 8);
+            }
+            if (time < timer.until) {
+              const f = Math.min(6, Math.floor((time - (timer.until - 0.78)) / 0.13) + 1);
+              motionTexture = heroMotionFramePath(s.heroId, 'intro', f);
+            }
+          }
+          if (!motionTexture) {
+            // Idle loop: 6 frames x 200ms = 1.2s at 5fps (pixel
+            // step rule 4-7fps), phase-shifted per hero so the
+            // room doesn't breathe in unison.
+            const phaseMs = (heroNum * 173) % 1200;
+            const f = Math.floor(((time * 1000 + phaseMs) % 1200) / 200) + 1;
+            motionTexture = heroMotionFramePath(s.heroId, 'idle', f);
+            // Eye-blink cue ~120ms every ~3.4s (same cadence as
+            // the Canvas2D renderer).
+            blinking = ((time + heroNum * 0.7) % 3.4) > 3.26;
+          }
+        }
         const heightPx = casting ? 133 : 124;
         const owned = state.ownedHeroes[s.heroId];
         const vs: CharacterViewState = {
-          textureName: folder && resolvedPose ? `sprites/${folder}/${resolvedPose}.webp` : null,
-          flip: isIdlePose ? false : s.dir === 1,
+          textureName: motionTexture ?? (folder && resolvedPose ? `sprites/${folder}/${resolvedPose}.webp` : null),
+          flip: motionTexture ? false : isIdlePose ? false : s.dir === 1,
           heightPx,
           hpRatio: Math.max(0, s.hp / s.maxHp),
           manaRatio: s.mana / 100,
@@ -376,7 +444,13 @@ class PixiRoomsScene {
           knockedOut: s.knockedOut,
           moving: Math.abs(s.vx) > 2 && !s.knockedOut,
           alpha: s.knockedOut ? 0.85 : 1,
-          seed: (s.heroId.charCodeAt(0) ?? 0) * 1.37,
+          blinking,
+          isMotionStrip: motionTexture !== null,
+          // Per-character eye position for the blink cue (measured
+          // from the idle-1 face sheet; see CHAR_EYE in artManifest).
+          blinkDx: isCharHero ? CHAR_EYE[folder!]?.dx : undefined,
+          blinkDy: isCharHero ? CHAR_EYE[folder!]?.dy : undefined,
+          seed: heroNum > 0 ? heroNum * 1.37 : (s.heroId.charCodeAt(0) ?? 0) * 1.37,
           skillLabel: casting
             ? (lang === 'vi' ? heroDef.skillNameVi : heroDef.skillName).toUpperCase()
             : null,
@@ -386,7 +460,7 @@ class PixiRoomsScene {
           appearance: heroDef.appearance,
           role: heroDef.role,
         };
-        view.container.position.set(sx, feetY);
+        view.container.position.set(Math.round(sx), Math.round(feetY));
         view.container.zIndex = feetY;
         view.setState(vs);
         view.update(dt, time);
@@ -394,7 +468,7 @@ class PixiRoomsScene {
         // Shadow/bars/ring only once a body is on stage — never an
         // orphan ellipse while textures are still loading.
         if (view.bodyReady) {
-          this.drawContactShadow(sx, feetY, 33);
+          this.drawContactShadow(Math.round(sx), Math.round(feetY), 33);
           if (vs.isSpecialty && !s.knockedOut) {
             starSpots.push({ x: sx, y: feetY - heightPx - 16 });
           }
@@ -402,7 +476,7 @@ class PixiRoomsScene {
             this.fxG.ellipse(sx, feetY + 3, 46, 12)
               .stroke({ width: 3, color: 0xffd23f, alpha: 0.8 + Math.sin(time * 18) * 0.15 });
           }
-          this.drawBars(sx, feetY, heightPx, vs.hpRatio, vs.manaRatio, s.stacks);
+          this.drawBars(Math.round(sx), Math.round(feetY), heightPx, vs.hpRatio, vs.manaRatio, s.stacks);
         } else {
           this.shadowsHeld++;
         }
@@ -460,18 +534,18 @@ class PixiRoomsScene {
           isElite: e.isElite,
           isBoss: e.isBoss,
         };
-        view.container.position.set(ex, feetY);
+        view.container.position.set(Math.round(ex), Math.round(feetY));
         view.container.zIndex = feetY;
         view.setState(vs);
         view.update(dt, time);
 
         if (view.bodyReady) {
-          this.drawContactShadow(ex, feetY, h * 0.3);
+          this.drawContactShadow(Math.round(ex), Math.round(feetY), h * 0.3);
           if (e.isElite) {
             this.fxG.ellipse(ex, feetY - h / 2, h * 0.34, h * 0.52)
               .stroke({ width: 2, color: 0xffd23f });
           }
-          this.drawBars(ex, feetY, h, vs.hpRatio, 0, 0);
+          this.drawBars(Math.round(ex), Math.round(feetY), h, vs.hpRatio, 0, 0);
         } else {
           this.shadowsHeld++;
         }
@@ -499,7 +573,7 @@ class PixiRoomsScene {
           const petY = petFloorY - Math.abs(Math.sin(time * 7 + pi * 2)) * 2.4;
           const folder = PET_SPRITE_FOLDER[petId];
           const resolvedPetPose = resolveAvailablePose(folder, 'full-body');
-          view.container.position.set(px, petY);
+          view.container.position.set(Math.round(px), Math.round(petY));
           view.container.zIndex = petY;
           view.setState({
             textureName: folder && resolvedPetPose ? `sprites/${folder}/${resolvedPetPose}.webp` : null,
@@ -524,7 +598,7 @@ class PixiRoomsScene {
           });
           view.update(dt, time);
           if (view.bodyReady) {
-            this.drawContactShadow(px, petFloorY, 20);
+            this.drawContactShadow(Math.round(px), Math.round(petFloorY), 20);
           } else {
             this.shadowsHeld++;
           }
@@ -552,7 +626,7 @@ class PixiRoomsScene {
       const star = this.starPool[i];
       const spot = starSpots[i];
       star.visible = !!spot;
-      if (spot) star.position.set(spot.x, spot.y);
+      if (spot) star.position.set(Math.round(spot.x), Math.round(spot.y));
     }
 
     // Floating combat / income numbers
@@ -572,7 +646,7 @@ class PixiRoomsScene {
       } else if ((text.style as TextStyle).fill !== fill) {
         (text.style as TextStyle).fill = fill;
       }
-      text.position.set(ft.worldX + 18, ft.y);
+      text.position.set(Math.round(ft.worldX + 18), Math.round(ft.y));
     }
 
     p.hitboxesRef.current = hitboxes;
@@ -644,44 +718,58 @@ export const PixiRooms: React.FC<PixiRoomsProps> = (props) => {
         // Preload every room photo backdrop and prop sheet for buildRoomArt
         // (missing files resolve null and the room falls back to code art).
         await Promise.all([
-          'rooms/gate_bg.png',
-          'rooms/security_bg.png',
-          'rooms/props/security_props_sheet.png',
-          'rooms/reception_bg.png',
-          'rooms/props/receptionist_sheet.png',
-          'rooms/props/reception_desk_front.png',
-          'rooms/sales_bg.png',
-          'rooms/props/sales_male_sheet.png',
-          'rooms/props/sales_female_sheet.png',
-          'rooms/props/sales_desk_front.png',
-          'rooms/accounting_bg.png',
-          'rooms/props/accounting_staff_sheet.png',
-          'rooms/props/accounting_desk_front.png',
-          'rooms/hr_bg.png',
-          'rooms/props/hr_staff_sheet.png',
-          'rooms/props/hr_desk_front.png',
-          'rooms/it_bg.png',
-          'rooms/props/it_1_sheet.png',
-          'rooms/props/it_2_sheet.png',
-          'rooms/marketing_bg.png',
-          'rooms/props/mkt_male_sheet.png',
-          'rooms/props/mkt_female_sheet.png',
-          'rooms/props/mkt_right_sheet.png',
-          'rooms/props/marketing_desk_front.png',
-          'rooms/pantry_bg.png',
-          'rooms/props/pantry_staff_sheet.png',
-          'rooms/director_bg.png',
-          'rooms/props/director_staff_sheet.png',
-          'rooms/props/director_desk_front.png',
-          'rooms/props/walk_0.png',
-          'rooms/props/walk_1.png',
-          'rooms/props/walk_2.png',
-          'rooms/props/walk_3.png',
-          'rooms/props/walk_4.png',
-          'rooms/props/walk_5.png',
-          'rooms/props/walk_6.png',
-          'rooms/props/walk_7.png',
+          'rooms/gate_bg.webp',
+          'rooms/security_bg.webp',
+          'rooms/props/security_props_sheet.webp',
+          'rooms/reception_bg.webp',
+          'rooms/props/receptionist_sheet.webp',
+          'rooms/props/reception_desk_front.webp',
+          'rooms/sales_bg.webp',
+          'rooms/props/sales_male_sheet.webp',
+          'rooms/props/sales_female_sheet.webp',
+          'rooms/props/sales_desk_front.webp',
+          'rooms/accounting_bg.webp',
+          'rooms/props/accounting_staff_sheet.webp',
+          'rooms/props/accounting_desk_front.webp',
+          'rooms/hr_bg.webp',
+          'rooms/props/hr_staff_sheet.webp',
+          'rooms/props/hr_desk_front.webp',
+          'rooms/it_bg.webp',
+          'rooms/props/it_1_sheet.webp',
+          'rooms/props/it_2_sheet.webp',
+          'rooms/marketing_bg.webp',
+          'rooms/props/mkt_male_sheet.webp',
+          'rooms/props/mkt_female_sheet.webp',
+          'rooms/props/mkt_right_sheet.webp',
+          'rooms/props/marketing_desk_front.webp',
+          'rooms/pantry_bg.webp',
+          'rooms/props/pantry_staff_sheet.webp',
+          'rooms/director_bg.webp',
+          'rooms/props/director_staff_sheet.webp',
+          'rooms/props/director_desk_front.webp',
+          'rooms/props/walk_0.webp',
+          'rooms/props/walk_1.webp',
+          'rooms/props/walk_2.webp',
+          'rooms/props/walk_3.webp',
+          'rooms/props/walk_4.webp',
+          'rooms/props/walk_5.webp',
+          'rooms/props/walk_6.webp',
+          'rooms/props/walk_7.webp',
         ].map((p) => loadTextureLoose(p)));
+        // Preload idle frames for rebuilt characters currently
+        // assigned to rooms, so the first idle loop doesn't step
+        // through not-yet-loaded frames (intro/celebrate load on
+        // demand; they play seconds later or on wave clear).
+        // Fire-and-forget: a slow frame just joins the loop late.
+        void Promise.all(
+          Object.values(stateRef.current.ownedHeroes)
+            .filter((o) => o.assignedRoomId && /^char-\d{2}$/.test(HERO_SPRITE_FOLDER[o.heroId] ?? ''))
+            .flatMap((o) =>
+              [1, 2, 3, 4, 5, 6].map((n) =>
+                loadTextureLoose(`sprites/${HERO_SPRITE_FOLDER[o.heroId]}/idle-${n}.webp`)
+              )
+            )
+        ).catch(() => undefined);
         await ensureBitmapFonts();
         if (cancelled) return;
         resizePixiApp(app, canvas);

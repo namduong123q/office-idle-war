@@ -12,17 +12,22 @@ import {
 } from '../types/game';
 import { HEROES, HERO_BY_ID } from '../data/heroes';
 import { ENEMY_BY_ID } from '../data/enemies';
-import { BattleCanvas } from '../canvas/BattleCanvas';
-import { PixiBattle } from '../canvas/pixi/PixiBattle';
+import type { BattleCanvas } from '../canvas/BattleCanvas';
 import { USE_PIXI } from '../canvas/pixi/PixiApp';
 
 // Phần 1B: PixiJS battle renderer by default; legacy Canvas2D stays
 // as the fallback behind the core USE_PIXI switch (?pixi0).
-const BattleView = (USE_PIXI ? PixiBattle : BattleCanvas) as typeof BattleCanvas;
+// Lazy (09/12/2026, giảm build): renderer trận đấu chỉ tải khi vào trận,
+// không nằm trong tải đầu; chỉ đúng renderer được chọn mới được tải.
+const BattleView = React.lazy(() =>
+  USE_PIXI
+    ? import('../canvas/pixi/PixiBattle').then((m) => ({ default: m.PixiBattle as typeof BattleCanvas }))
+    : import('../canvas/BattleCanvas').then((m) => ({ default: m.BattleCanvas }))
+);
 import { RichText } from './RichText';
 import { WarningBoardModal } from './WarningBoardModal';
 import { enemyDescText, enemySkillText } from '../data/descriptions';
-import { formatMoney, getEnemyGold, getHeroCombatStats } from '../utils/balance';
+import { ROOM_STAFF_CAP, formatMoney, getEnemyGold, getHeroCombatStats } from '../utils/balance';
 import { shredderRebuyCost } from '../utils/combat';
 import { stageEnemyCounts, stageEnemyPower } from '../data/stages';
 import { getEnemyLocalized, t, getHeroLocalized } from '../utils/i18n';
@@ -113,9 +118,21 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
   );
   const [selectedHero, setSelectedHero] = useState<string | null>(unlockedHeroes[0]?.id ?? null);
   const isCampaign = config.mode === 'campaign';
-  const [roomStaffing, setRoomStaffing] = useState<{ roomId: RoomId; heroIds: string[] }[]>(() =>
-    (initialRoomStaffing ?? []).map((r) => ({ roomId: r.roomId, heroIds: [...r.heroIds] }))
-  );
+  // Campaign defense: exactly one person per room (owner rule 08/12/2026,
+  // ROOM_STAFF_CAP). Normalize the incoming staffing so an old save with
+  // extras — or the same hero listed in two rooms — can never field more
+  // than the cap: first room in order keeps the hero, extras stand down.
+  const [roomStaffing, setRoomStaffing] = useState<{ roomId: RoomId; heroIds: string[] }[]>(() => {
+    const placed = new Set<string>();
+    return (initialRoomStaffing ?? []).map((r) => ({
+      roomId: r.roomId,
+      heroIds: r.heroIds.slice(0, ROOM_STAFF_CAP).filter((id) => {
+        if (placed.has(id)) return false;
+        placed.add(id);
+        return true;
+      }),
+    }));
+  });
   const [previewRoomIdx, setPreviewRoomIdx] = useState(0);
   const [deepestRoomId, setDeepestRoomId] = useState<string | null>(null);
 
@@ -139,7 +156,9 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
         next[roomIdx].heroIds.splice(slotIdx, 1);
       }
       const room = next[roomIdx];
-      if (room && room.heroIds.length < 3 && !room.heroIds.includes(heroId)) {
+      // One person per room: an occupied room is only entered by swapping
+      // with (or replacing) its occupant above, never by adding a second.
+      if (room && room.heroIds.length < ROOM_STAFF_CAP && !room.heroIds.includes(heroId)) {
         room.heroIds.splice(Math.min(slotIdx, room.heroIds.length), 0, heroId);
       }
       return next;
@@ -344,6 +363,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
 
       {/* Flat-stage battle area */}
       <div className="relative flex-1 min-h-[120px] overflow-hidden">
+        <React.Suspense fallback={null}>
         <BattleView
           country={config.country}
           lang={lang}
@@ -376,6 +396,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
             setDeepestRoomId(deepest ?? null);
           }}
         />
+        </React.Suspense>
 
         {skillBanner && (
           <div className="absolute top-2 left-1/2 -translate-x-1/2 max-w-[92vw] text-center break-words leading-tight px-3 py-1 card-gold-glow font-display font-extrabold text-[14px] sm:text-base text-[#FFD23F] text-stroke-dark pointer-events-none">
@@ -523,7 +544,11 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
             </div>
             <TactileButton
               variant="green"
-              disabled={isCampaign ? campaignStaffTotal === 0 : placements.length === 0}
+              disabled={
+                isCampaign
+                  ? campaignStaffTotal === 0 || roomStaffing.some((r) => r.heroIds.length > ROOM_STAFF_CAP)
+                  : placements.length === 0
+              }
               onClick={() => setPhase('fighting')}
               className="!px-4 !py-1.5 text-[15px]"
             >
@@ -557,7 +582,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                       <span className="text-[#FFD23F] font-bold text-[11px] shrink-0">{roomPower}P</span>
                     </div>
                     <div className="flex items-center gap-1 mt-1">
-                      {[0, 1, 2].map((slotIdx) => {
+                      {Array.from({ length: ROOM_STAFF_CAP }, (_, slotIdx) => {
                         const occupant = room.heroIds[slotIdx];
                         return (
                           <button

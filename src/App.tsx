@@ -167,7 +167,7 @@ import {
   StageProjectile,
   roomFloorY,
 } from './canvas/roomsRenderer';
-import { ENEMY_LANES, approachDepth, assignFormation, separation } from './canvas/staging';
+import { ENEMY_LANES, approachDepth, assignRoomFormation, separation } from './canvas/staging';
 import {
   BanknoteIcon,
   DiamondIcon,
@@ -206,10 +206,13 @@ import { AlmanacModal } from './components/AlmanacModal';
 import { SettingsModal } from './components/SettingsModal';
 import { BranchChoiceModal, CompanyModal } from './components/CompanyModal';
 import { SecretaryGuide } from './components/SecretaryGuide';
+import { isKnownSecretaryScript, pruneSecretarySeen } from './data/secretary';
 import { ShieldAlert } from 'lucide-react';
 
 const SAVE_KEY = 'office_idle_war_rooms_v3';
-export const SAVE_VERSION = 4;
+export const SAVE_BACKUP_KEY = `${SAVE_KEY}_backup`;
+export const SAVE_CORRUPT_KEY = `${SAVE_KEY}_corrupt`;
+export const SAVE_VERSION = 5;
 
 // Local calendar day key (daily systems reset at local midnight, not UTC).
 export function localDayKey(ts: number): string {
@@ -229,9 +232,10 @@ export function createInitialState(testMode: boolean, lang: Language = detectDev
   if (testMode) {
     const indoorRooms = ROOMS.filter((r) => r.id !== 'gate');
     HEROES.forEach((h, idx) => {
-      // Nobody is stationed at the company gate — test assignments fill the
-      // 8 indoor rooms, at most 3 staff each (ROOMS[0] is the gate).
-      const targetRoom = h.id === 'gate_keeper' ? 'security' : idx < indoorRooms.length * 3 ? indoorRooms[Math.floor(idx / 3)].id : null;
+      // Nobody is stationed at the company gate — test assignments put
+      // one person in each of the 9 indoor rooms; everyone else waits
+      // in the roster (owner rule, 08/12/2026).
+      const targetRoom = idx < indoorRooms.length ? indoorRooms[idx].id : null;
       ownedHeroes[h.id] = {
         heroId: h.id,
         level: 8,
@@ -241,6 +245,35 @@ export function createInitialState(testMode: boolean, lang: Language = detectDev
         equipment: {},
       };
     });
+  }
+
+  // PLACEHOLDER (07/12/2026): characters #1–#15 start as owned starter
+  // staff (level 1, 1 star) until the owner decides the official unlock
+  // method (free / shards / hire). Owner rule 08/12/2026: exactly one
+  // person per room, so #1–#9 take the 9 indoor rooms in order and
+  // #10–#15 start owned but unassigned in the roster/library.
+  const starterRoomByHero: Partial<Record<string, RoomId>> = {
+    'char-01': 'security',
+    'char-02': 'reception',
+    'char-03': 'accounting',
+    'char-04': 'hr',
+    'char-05': 'sales',
+    'char-06': 'it',
+    'char-07': 'marketing',
+    'char-08': 'pantry',
+    'char-09': 'director',
+  };
+  for (const h of HEROES) {
+    if (h.id.startsWith('char-') && !ownedHeroes[h.id]) {
+      ownedHeroes[h.id] = {
+        heroId: h.id,
+        level: 1,
+        stars: 1,
+        shards: 0,
+        assignedRoomId: starterRoomByHero[h.id] ?? null,
+        equipment: {},
+      };
+    }
   }
 
   const rooms = createDefaultRooms().map((r, idx) =>
@@ -284,6 +317,8 @@ export function createInitialState(testMode: boolean, lang: Language = detectDev
 
   return {
     saveVersion: SAVE_VERSION,
+    legacyWipeApplied: true,
+    legacyHeroes: {},
     languageChosen: false,
     language: lang,
     introSeen: testMode,
@@ -756,16 +791,21 @@ function migrateRoomList(
 }
 
 export function loadSavedState(): GameState {
+  return loadSaveInternal(false);
+}
+
+function loadSaveInternal(fromBackup: boolean): GameState {
+  let rawSave: string | null = null;
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return createInitialState(false); // Fresh Career by default!
-    const parsed = JSON.parse(raw) as GameState;
+    rawSave = localStorage.getItem(fromBackup ? SAVE_BACKUP_KEY : SAVE_KEY);
+    if (!rawSave) return createInitialState(false); // Fresh Career by default!
+    const parsed = JSON.parse(rawSave) as GameState;
     // Accepted room counts: 9/11/12 = legacy layouts, 11 = the layout
     // with Vice Director (removed 6/12 — migrateRoomList drops it by id
     // and refunds it), 10 = current (Director is the final room).
-    if (!parsed || !Array.isArray(parsed.rooms) || ![9, 10, 11, 12].includes(parsed.rooms.length)) {
-      return createInitialState(false);
-      }
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.rooms) || ![9, 10, 11, 12].includes(parsed.rooms.length)) {
+      throw new Error('invalid save shape');
+    }
       const freshState = createInitialState(false);
       const activeCountryForRooms = (parsed.activeCountry ?? 'global') as CountryId;
       const mainMigration = migrateRoomList(parsed.rooms, activeCountryForRooms);
@@ -956,6 +996,8 @@ const migratedState: GameState = {
   ...freshState,
   ...parsed,
   saveVersion: SAVE_VERSION,
+  legacyWipeApplied: parsed.legacyWipeApplied ?? false,
+  legacyHeroes: { ...(parsed.legacyHeroes ?? {}) },
   // Nhạc nền tắt mặc định: bản lưu cũ chưa qua chuyển đổi này bị đặt về 0 một lần;
   // người chơi tự kéo thanh nhạc trong Cài đặt nếu muốn nghe.
   musicVolume: parsed.musicOffDefaultApplied ? parsed.musicVolume ?? 0 : 0,
@@ -1056,39 +1098,107 @@ let finalState = rollArenaSeason(rollBattlePassSeason(migratedState, nowTs), now
 finalState = applyDailySystems(finalState, nowTs).state;
 finalState = simulateDefenseRaids(finalState, nowTs);
 // Kept (non-active) companies earned 50% while away, capped 12h (24h with Monthly Card).
-// --- Owner orders 07/12/2026: open world + hero/enemy wipe ---
+// --- Owner orders 07/12/2026: open world + legacy hero/enemy wipe ---
 // Unconditional (NOT the TEST_UNLOCK_ALL switch): every loaded save gets
 // all 10 rooms open in the active company and in every branch, and every
-// country/branch of Global HQ open. Heroes and enemies are wiped from the
-// save: no owned heroes, no hero shards/levels anywhere, no arena teams,
-// opponents or defense records, no seen-enemy unlocks. The structures stay
-// in place as empty framework for the rebuild.
+// country/branch of Global HQ open. Legacy heroes and enemies are wiped
+// from the save. The rebuilt characters #1–#15 are the new roster, so
+// they (and only they) survive loading with their levels, stars, shards
+// and equipment intact; normalizeRoomStaff then enforces the owner's
+// 08/12/2026 one-person-per-room rule by returning extras to the roster.
+const isRebuiltCharacter = (id: string) => /^char-(0[1-9]|1[0-5])$/.test(id) && Boolean(HERO_BY_ID[id]);
+const wipeAlreadyApplied = parsed.legacyWipeApplied === true || (parsed.saveVersion ?? 0) >= 5;
 for (const r of finalState.rooms) r.unlocked = true;
 for (const b of Object.values(finalState.branches)) {
   b.unlocked = true;
   for (const r of b.rooms ?? []) r.unlocked = true;
-  b.heroLevels = {};
-  b.levelShardsSpent = {};
 }
-finalState.ownedHeroes = {};
-finalState.heroShards = {};
-finalState.levelShardsSpent = {};
-finalState.seenEnemies = [];
-finalState.arenaTeams = freshState.arenaTeams;
-finalState.arenaDefenseLogs = [];
-finalState.arenaHistory = [];
-finalState.arenaRun = { ...freshState.arenaRun };
-if (finalState.tutorialStep === 0) finalState.tutorialStep = 1;
+if (!wipeAlreadyApplied) {
+  // One-time legacy wipe (save v5): snapshot removed heroes into
+  // legacyHeroes and refund their shards as Universal Shards instead of
+  // silently deleting progress. The flag below makes this run exactly
+  // once — future characters (char-16+) are never filtered out again.
+  const removedHeroes = Object.fromEntries(
+    Object.entries(finalState.ownedHeroes).filter(([id]) => !isRebuiltCharacter(id))
+  );
+  finalState.legacyHeroes = { ...(finalState.legacyHeroes ?? {}), ...removedHeroes };
+  const universal = { ...finalState.universalShards };
+  for (const [id, owned] of Object.entries(removedHeroes)) {
+    const rarity = (HERO_BY_ID[id]?.rarity ?? 'common') as Rarity;
+    const refund = Math.max(finalState.heroShards[id] ?? 0, owned.shards ?? 0)
+      + (finalState.levelShardsSpent[id] ?? 0);
+    if (refund > 0) universal[rarity] = (universal[rarity] ?? 0) + refund;
+  }
+  finalState.universalShards = universal;
+  const preservedCharacters = normalizeRoomStaff(
+    Object.fromEntries(Object.entries(finalState.ownedHeroes).filter(([id]) => isRebuiltCharacter(id)))
+  );
+  finalState.ownedHeroes = preservedCharacters;
+  finalState.heroShards = Object.fromEntries(
+    Object.entries(finalState.heroShards).filter(([id]) => isRebuiltCharacter(id))
+  );
+  finalState.levelShardsSpent = Object.fromEntries(
+    Object.entries(finalState.levelShardsSpent).filter(([id]) => isRebuiltCharacter(id))
+  );
+  for (const b of Object.values(finalState.branches)) {
+    b.heroLevels = Object.fromEntries(Object.entries(b.heroLevels ?? {}).filter(([id]) => isRebuiltCharacter(id)));
+    b.levelShardsSpent = Object.fromEntries(Object.entries(b.levelShardsSpent ?? {}).filter(([id]) => isRebuiltCharacter(id)));
+    for (const o of Object.values(preservedCharacters)) {
+      if (b.heroLevels[o.heroId] === undefined) b.heroLevels[o.heroId] = o.level;
+    }
+  }
+  finalState.seenEnemies = [];
+  finalState.arenaTeams = freshState.arenaTeams;
+  finalState.arenaDefenseLogs = [];
+  finalState.arenaHistory = [];
+  finalState.arenaRun = { ...freshState.arenaRun };
+  if (finalState.tutorialStep === 0) finalState.tutorialStep = 1;
+} else {
+  // Wipe already applied in a previous save: keep every owned hero
+  // (including future char-16+), only enforce one-person-per-room.
+  finalState.ownedHeroes = normalizeRoomStaff(finalState.ownedHeroes);
+}
+finalState.legacyWipeApplied = true;
+// --- Sanitize: pets + numeric fields (hand-edited/corrupt saves) ---
+{
+  const finiteNonNeg = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
+  finalState.cash = finiteNonNeg(finalState.cash);
+  finalState.gems = finiteNonNeg(finalState.gems);
+  for (const k of Object.keys(finalState.keys) as AuditChestTier[]) {
+    finalState.keys[k] = Math.floor(finiteNonNeg(finalState.keys[k]));
+  }
+  for (const r of Object.keys(finalState.universalShards) as Rarity[]) {
+    finalState.universalShards[r] = Math.floor(finiteNonNeg(finalState.universalShards[r]));
+  }
+  const knownPets = new Set(Object.keys(PET_BY_ID));
+  finalState.unlockedPets = [...new Set((finalState.unlockedPets ?? []).filter((id) => knownPets.has(id)))];
+  const unlockedSet = new Set<string>(finalState.unlockedPets);
+  const maxPets = finalState.vipLevel >= 5 ? 3 : 2;
+  for (const b of Object.values(finalState.branches)) {
+    b.equippedPets = [...new Set((b.equippedPets ?? []).filter((id) => knownPets.has(id) && unlockedSet.has(id)))].slice(0, maxPets);
+    b.cash = finiteNonNeg(b.cash);
+  }
+}
 return accruePassiveIncome(finalState, nowTs);
-          } catch {
+  } catch {
+    if (!fromBackup) {
+      // Never silently overwrite a broken save: stash the raw payload
+      // under _corrupt first, then fall back to the _backup copy.
+      try {
+        if (rawSave) localStorage.setItem(SAVE_CORRUPT_KEY, rawSave);
+      } catch { /* storage full/blocked: still try backup */ }
+      try {
+        if (localStorage.getItem(SAVE_BACKUP_KEY)) return loadSaveInternal(true);
+      } catch { /* fall through to fresh */ }
+    }
     return createInitialState(false);
   }
 }
 
 export default function App() {
   const [state, setState] = useState<GameState>(loadSavedState);
-  // At most 3 staff per room: keep the signature-led formation and return
-  // any extra assigned staff to the roster after hires/assignments.
+  // Exactly one staff member per room: return any extra assigned staff
+  // to the roster after hires/assignments or loading an older save.
   useEffect(() => {
     const normalized = normalizeRoomStaff(state.ownedHeroes);
     const changed = Object.values(state.ownedHeroes).some((o) => normalized[o.heroId]?.assignedRoomId !== o.assignedRoomId);
@@ -1180,6 +1290,13 @@ export default function App() {
     earlyCall: boolean;
     shredderCharges: number;
     waveGoldEstimate: number;
+    // Campaign waves (Bố 09/12/2026): choosing a stage sends stronger
+    // waves into the real company rooms — no formation screen.
+    kind: 'audit' | 'campaign';
+    enemyLevel: number;
+    stageNum: number;
+    stageCountry: CountryId;
+    unlockHeroId?: string;
   }>({
     active: false,
     pendingSubWaves: [],
@@ -1191,6 +1308,10 @@ export default function App() {
     earlyCall: false,
     shredderCharges: 1,
     waveGoldEstimate: 100,
+    kind: 'audit',
+    enemyLevel: 1,
+    stageNum: 0,
+    stageCountry: 'global' as CountryId,
   });
 
   const stateRef = useRef(state);
@@ -1226,18 +1347,31 @@ export default function App() {
     setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 2500);
   };
 
+  // Room-frame guard (07/12/2026, phase 2): rebuilt-character sprites
+  // are wide — measured visible half-width at room height 124px:
+  // #12 88, #13 76, #15 72, #10 69, #11 54, #08 52, #05/#09 50,
+  // #07 49, #03/#06/#14 44, #01/#04 40, #02 33 (from
+  // public/sprites/char-NN/office-facing-left.webp alpha bounds).
+  // Formation centres must stay inside the 460px room or the sprite
+  // paints over the gold frame into the next room (#10 overflow in
+  // Security, phase-1 QC). Other heroes default to 64px.
+  const ROOM_STAFF_HALF_WIDTH: Record<string, number> = {
+    'char-01': 40, 'char-02': 33, 'char-03': 44, 'char-04': 40, 'char-05': 50,
+    'char-06': 44, 'char-07': 49, 'char-08': 52, 'char-09': 50, 'char-10': 69,
+    'char-11': 54, 'char-12': 88, 'char-13': 76, 'char-14': 44, 'char-15': 72,
+  };
   // Sync live patrolling staff objects whenever ownedHeroes / rooms change.
   // Combat stats include passive bonuses (team aggregation) + pet ATK.
   useEffect(() => {
     const existingMap = new Map(staffSimsRef.current.map((s) => [s.heroId, s]));
     const nextList: LiveStaffSim[] = [];
-    const staffEntries = Object.values(state.ownedHeroes)
-      .filter((o) => o.assignedRoomId)
+    const assignedStaff = ROOMS.flatMap((r) => getAssignedStaffForRoom(r.id, state.ownedHeroes));
+    const staffEntries = assignedStaff
       .map((o) => ({ def: HERO_BY_ID[o.heroId], owned: o }))
       .filter((x): x is { def: HeroDef; owned: OwnedHero } => Boolean(x.def));
     const agg = aggregatePassives(staffEntries);
     const petAtkPct = getPetBonuses(state).atkPct;
-    for (const owned of Object.values(state.ownedHeroes)) {
+    for (const owned of assignedStaff) {
       if (!owned.assignedRoomId) continue;
       const roomDef = ROOM_BY_ID[owned.assignedRoomId];
       const heroDef = HERO_BY_ID[owned.heroId];
@@ -1267,7 +1401,7 @@ export default function App() {
           isSacrifice: heroDef.roomRole === 'sacrifice',
         });
       } else {
-        // Formation slot: up to 3 staff stand spread across the room floor
+        // Formation slot: the room's one staff member stands on the floor
         // (lead at the front line, the rest stepped back) instead of stacking.
         const slotInRoom = nextList.filter((s) => s.roomId === owned.assignedRoomId).length;
         nextList.push({
@@ -1312,9 +1446,9 @@ export default function App() {
         });
       }
     }
-    // Floor formation per room: up to 3 staff by role depth — tank/fighter
-    // front (toward the door), shooter/mage mid, support back. Nobody is
-    // fully hidden: same-tier members stagger in x and depth.
+    // Floor formation per room: one staff member at the classic post.
+    // (assignRoomFormation still spreads safely if data ever contains
+    // extras before normalization runs.)
     const byRoom = new Map<string, LiveStaffSim[]>();
     for (const s of nextList) {
       const arr = byRoom.get(s.roomId) ?? [];
@@ -1322,13 +1456,23 @@ export default function App() {
       byRoom.set(s.roomId, arr);
     }
     for (const arr of byRoom.values()) {
-      const slots = assignFormation(arr.map((s) => ({ role: HERO_BY_ID[s.heroId]?.role })), 348, 160, -1);
+      // Width-aware spread (08/12): centres spaced by each sprite's
+      // real half-width so nobody hides behind a teammate and nobody
+      // paints over the 460px frame — see assignRoomFormation.
+      const slots = assignRoomFormation(
+        arr.map((s) => ({
+          role: HERO_BY_ID[s.heroId]?.role,
+          halfWidth: ROOM_STAFF_HALF_WIDTH[s.heroId] ?? 64,
+        })),
+        ROOM_W
+      );
       arr.forEach((s, i) => {
-        s.homeX = slots[i].x;
+        const cx = slots[i].x;
+        s.homeX = cx;
         s.homeDepth = slots[i].depth;
-        s.patrolHomeX = slots[i].x;
+        s.patrolHomeX = cx;
         if (!existingMap.has(s.heroId)) {
-          s.x = slots[i].x;
+          s.x = cx;
           s.depth = slots[i].depth;
           s.y = roomFloorY(s.depth);
         }
@@ -1359,33 +1503,44 @@ export default function App() {
     }
   }, [enteredGame]);
 
-  // Autosave with Cloud Sync pulse + save on tab hide/close.
-  const saveNow = () => {
+  // Autosave (7s, only when state changed) with _backup rotation:
+  // the previous main save is copied to _backup before each overwrite,
+  // so a corrupt write never destroys the only copy. Save on hide/close.
+  const lastSavedStateRef = useRef<GameState | null>(null);
+  const saveNow = (force = false) => {
+    if (!force && lastSavedStateRef.current === stateRef.current) return;
     try {
       const snap = snapshotActive(stateRef.current);
-      localStorage.setItem(
-        SAVE_KEY,
-        JSON.stringify({
-          ...snap,
-          lastActiveTimestamp: Date.now(),
-          account: { ...snap.account, cloudStatus: 'saved', lastSyncAt: Date.now() },
-        })
-      );
+      const json = JSON.stringify({
+        ...snap,
+        lastActiveTimestamp: Date.now(),
+        account: { ...snap.account, cloudStatus: 'saved', lastSyncAt: Date.now() },
+      });
+      const prev = localStorage.getItem(SAVE_KEY);
+      if (prev && prev !== json) {
+        try {
+          JSON.parse(prev);
+          localStorage.setItem(SAVE_BACKUP_KEY, prev);
+        } catch { /* previous save already corrupt: keep older backup */ }
+      }
+      localStorage.setItem(SAVE_KEY, json);
+      lastSavedStateRef.current = stateRef.current;
     } catch {
       showToast(t(stateRef.current.language, 'err_save_failed'));
     }
   };
   useEffect(() => {
-    const saveTimer = setInterval(saveNow, 1500);
+    const saveTimer = setInterval(() => saveNow(), 7000);
     const onVis = () => {
-      if (document.visibilityState === 'hidden') saveNow();
+      if (document.visibilityState === 'hidden') saveNow(true);
     };
     document.addEventListener('visibilitychange', onVis);
-    window.addEventListener('beforeunload', saveNow);
+    const onUnload = () => saveNow(true);
+    window.addEventListener('beforeunload', onUnload);
     return () => {
       clearInterval(saveTimer);
       document.removeEventListener('visibilitychange', onVis);
-      window.removeEventListener('beforeunload', saveNow);
+      window.removeEventListener('beforeunload', onUnload);
     };
   }, []);
 
@@ -1478,11 +1633,10 @@ export default function App() {
   };
 
   const [waveActive, setWaveActive] = useState(false);
+  const [waveLabel, setWaveLabel] = useState('');
   const [shredderUsed, setShredderUsed] = useState(false);
 
   const launchAuditWave = (earlyCall = false) => {
-    // Enemies are wiped (07/12/2026): with no enemy definitions there is
-    // nothing to spawn — audit waves never start (scheduled or manual).
     if (ENEMIES.length === 0) return;
     const cur = stateRef.current;
     if (activeAuditWaveRef.current.active) return;
@@ -1504,7 +1658,12 @@ export default function App() {
       earlyCall,
       shredderCharges: 1,
       waveGoldEstimate: Math.max(60, Math.round(getCompanyIncomePerSec(cur) * 12)),
+      kind: 'audit',
+      enemyLevel: streakTarget,
+      stageNum: 0,
+      stageCountry: cur.activeCountry,
     };
+    setWaveLabel('');
     setWaveActive(true);
     setShredderUsed(false);
     sfx.skill();
@@ -1516,8 +1675,6 @@ export default function App() {
 
   const handleCallAuditNow = () => {
     if (activeAuditWaveRef.current.active) return;
-    // Enemies are wiped (07/12/2026): never charge the 10 gems for a wave
-    // that cannot spawn (the button is disabled too — this is the guard).
     if (ENEMIES.length === 0) return;
     if (state.gems < 10) {
       showToast(t(lang, 'err_insufficient_gems'));
@@ -1545,6 +1702,16 @@ export default function App() {
   // Income uses real elapsed time (background tabs keep accruing); combat
   // uses a clamped step so throttled timers cannot teleport actors.
   const lastTickRef = useRef(Date.now());
+  // Tick/render split (goi A): simulation still steps every 150ms in
+  // refs, but React state (rooms + clock) flushes at most once per
+  // second — ~85% fewer full-tree renders. roomsSimRef is the sim's
+  // source of truth between flushes; external room changes (collect,
+  // upgrade, branch switch) are adopted when state.rooms identity
+  // differs from both the sim copy and the last flushed copy.
+  const roomsSimRef = useRef<RoomState[] | null>(null);
+  const lastFlushedRoomsRef = useRef<RoomState[] | null>(null);
+  const lastUiFlushRef = useRef(0);
+  const lastNowMsRef = useRef(0);
   useEffect(() => {
     const interval = setInterval(() => {
       const cur = stateRef.current;
@@ -1554,7 +1721,13 @@ export default function App() {
       const incomeDt = Math.min(3600, elapsed);
       const dt = Math.min(0.3, Math.max(0.001, elapsed));
       const timeSec = performance.now() / 1000;
-      setNowMs(now);
+      if (now - lastNowMsRef.current >= 1000) {
+        lastNowMsRef.current = now;
+        setNowMs(now);
+      }
+      if (!roomsSimRef.current || (cur.rooms !== roomsSimRef.current && cur.rooms !== lastFlushedRoomsRef.current)) {
+        roomsSimRef.current = cur.rooms;
+      }
 
       // 1. Scheduled idle audits: first at 60s, then every 150s (VIP-shortened).
       //    Held back until at least one staff member is on duty.
@@ -1570,7 +1743,7 @@ export default function App() {
 
       // 2. Per-room production cycles + boss $1/s×CTF baseline → uncapped stored cash.
       const passiveMult = computePassiveIncomeMult(cur);
-      const nextRooms = cur.rooms.map((r, rIdx) => {
+      const nextRooms = (roomsSimRef.current ?? cur.rooms).map((r, rIdx) => {
         if (!r.unlocked) {
           roomRatesRef.current[rIdx] = 0;
           return r;
@@ -1625,6 +1798,8 @@ export default function App() {
         };
       });
 
+      roomsSimRef.current = nextRooms;
+
       // 3. Advance Room-by-Room Tax Audit Combat
       const waveCtrl = activeAuditWaveRef.current;
       const highestUnlockedIdx = cur.rooms.reduce((m, r, i) => (r.unlocked ? i : m), 0);
@@ -1639,8 +1814,8 @@ export default function App() {
 
         const spawnEnemy = (type: EnemyType, roomIndex: number, worldX: number, hpScale = 1) => {
           const eDef = ENEMY_BY_ID[type];
-          const elitePassive = eDef.isBoss ? undefined : rollElite(waveCtrl.streakTarget);
-          const stats = getEnemyStats(eDef.baseHp, eDef.baseAtk, Math.max(1, waveCtrl.streakTarget), cur.activeCountry, Boolean(elitePassive), eDef.isBoss);
+          const elitePassive = eDef.isBoss || waveCtrl.kind === 'campaign' ? undefined : rollElite(waveCtrl.streakTarget);
+          const stats = getEnemyStats(eDef.baseHp, eDef.baseAtk, Math.max(1, waveCtrl.enemyLevel), cur.activeCountry, Boolean(elitePassive), eDef.isBoss);
           const hp = Math.round(stats.hp * hpScale);
           waveCtrl.totalEnemyHp += hp;
           const lane = eDef.isBoss ? 1 : spawnLaneRef.current % ENEMY_LANES.length;
@@ -1671,7 +1846,7 @@ export default function App() {
             burnDps: 0,
             isBoss: Boolean(eDef.isBoss),
             isElite: Boolean(elitePassive),
-            gold: getEnemyGold(eDef.goldReward, Math.max(1, waveCtrl.streakTarget), cur.activeCountry, Boolean(elitePassive), eDef.isBoss),
+            gold: getEnemyGold(eDef.goldReward, Math.max(1, waveCtrl.enemyLevel), cur.activeCountry, Boolean(elitePassive), eDef.isBoss),
             mech: { ...freshMechanicState(type, hp, timeSec), elitePassive },
             tauntedBy: null,
           });
@@ -2366,7 +2541,44 @@ if (breachedCompany || winWave) {
   }
 
   const nextAuditAt = Date.now() + AUDIT_INTERVAL_SEC * 1000 * vipWaveWaitMult(cur.vipLevel);
-  if (winWave) {
+  if (waveCtrl.kind === 'campaign') {
+    // Campaign stage resolved in the real company (Bố 09/12/2026):
+    // rewards/progress keep the old stage data, no audit streak/chest.
+    const stageNum = waveCtrl.stageNum;
+    const stageCountry = waveCtrl.stageCountry;
+    if (winWave) {
+      sfx.victory();
+      const bonusCash = stageWinBonusGold(cur.playerLevel, stageCountry, stageNum === 10 || stageNum === 20, stageNum === 30);
+      showToast(lang === 'vi' ? `🏆 Thắng màn ${stageNum}! +${formatMoney(waveCtrl.goldEarned + bonusCash)}` : `🏆 Stage ${stageNum} cleared! +${formatMoney(waveCtrl.goldEarned + bonusCash)}`);
+      setState((p) => {
+        const curB = p.branches[stageCountry];
+        const firstClear = stageNum > curB.highestStageCleared;
+        let next: GameState = {
+          ...p,
+          cash: p.cash + waveCtrl.goldEarned + bonusCash,
+          branches: { ...p.branches, [stageCountry]: { ...curB, highestStageCleared: Math.max(curB.highestStageCleared, stageNum) } },
+        };
+        const minXp = Math.ceil(xpRequiredForLevel(next.playerLevel) * 0.05);
+        const difficulty = stageNum === 30 ? 'boss' : stageNum === 10 || stageNum === 20 ? 'elite' : stageNum % 5 === 0 ? 'hard' : 'normal';
+        next = grantXp(next, Math.max(minXp, stageXpReward(waveCtrl.kills, waveCtrl.totalEnemyHp, difficulty)));
+        next = bumpMission(next, 'm_stage', 1);
+        next = bumpDaily(next, 'kills', waveCtrl.kills);
+        next = grantBpActivity(next, 'wave');
+        if (firstClear && waveCtrl.unlockHeroId) {
+          const hero = HERO_BY_ID[waveCtrl.unlockHeroId];
+          if (hero) {
+            const shards = UNLOCK_SHARDS[hero.rarity];
+            next = { ...next, heroShards: { ...next.heroShards, [hero.id]: (next.heroShards[hero.id] ?? 0) + shards } };
+          }
+        }
+        return next;
+      });
+    } else {
+      sfx.defeat();
+      showToast(lang === 'vi' ? `💥 Thua màn ${stageNum} — địch tràn qua công ty!` : `💥 Stage ${stageNum} failed — the wave breached the company!`);
+      setState((p) => bumpDaily({ ...p, cash: p.cash + waveCtrl.goldEarned }, 'kills', waveCtrl.kills));
+    }
+  } else if (winWave) {
     sfx.victory();
     const tier = getScheduledChestTier(waveCtrl.streakTarget, waveCtrl.isMega);
     const bonusCash = stageWinBonusGold(cur.playerLevel, cur.activeCountry, waveCtrl.isMega, false);
@@ -2428,10 +2640,24 @@ if (breachedCompany || winWave) {
         .map((rg) => ({ ...rg, age: rg.age + dt, r: rg.r + dt * 65 }))
         .filter((rg) => rg.age < 0.45);
 
-      // Persist cycle progress + per-room stored cash
-      if (enteredGame) {
+      // Persist cycle progress + per-room stored cash — flushed to
+      // React at most 1x/second (sim copy lives in roomsSimRef).
+      if (enteredGame && now - lastUiFlushRef.current >= 1000) {
+        lastUiFlushRef.current = now;
+        lastFlushedRoomsRef.current = nextRooms;
         setState((prev) => {
-          let next: GameState = { ...prev, rooms: nextRooms };
+          // Preserve external room edits made since the sim snapshot
+          // (collect/upgrade) by only taking sim accrual fields when
+          // the room list was replaced underneath us.
+          const rooms = prev.rooms === lastFlushedRoomsRef.current || prev.rooms.length !== nextRooms.length
+            ? nextRooms
+            : prev.rooms.map((r, i) => ({
+                ...r,
+                cycleProgressSec: nextRooms[i].cycleProgressSec,
+                moneyBarAccrued: nextRooms[i].moneyBarAccrued,
+                storedCash: (r.storedCash ?? 0) < (nextRooms[i].storedCash ?? 0) * 0.5 ? (r.storedCash ?? 0) : nextRooms[i].storedCash,
+              }));
+          let next: GameState = { ...prev, rooms };
           // Every ~30s: daily systems, season rollovers, defense raids,
           // kept-company passive income, weekly Prestige mail.
           if (now - lastPassiveRef.current >= 30_000) {
@@ -2610,6 +2836,10 @@ if (breachedCompany || winWave) {
       showToast(t(lang, 'err_insufficient_cash'));
       return;
     }
+    const autoRoomOccupied = Boolean(
+      autoAssignRoom && autoAssignRoom !== 'gate' &&
+      Object.values(state.ownedHeroes).some((o) => o.assignedRoomId === autoAssignRoom)
+    );
     sfx.victory();
     setState((prev) => ({
       ...prev,
@@ -2622,15 +2852,23 @@ if (breachedCompany || winWave) {
           level: 1,
           stars: 1,
           shards: prev.heroShards[heroId] ?? 0,
-          assignedRoomId: autoAssignRoom && autoAssignRoom !== 'gate' ? autoAssignRoom : null,
+          assignedRoomId: autoAssignRoom && autoAssignRoom !== 'gate' && !autoRoomOccupied ? autoAssignRoom : null,
           equipment: {},
         },
       },
     }));
+    if (autoRoomOccupied) showToast(t(lang, 'roomOccupied'));
   };
 
   const handleAssignToRoom = (heroId: string, roomId: RoomId | null) => {
     if (roomId === 'gate') return; // the gate never holds staff
+    if (
+      roomId &&
+      Object.values(state.ownedHeroes).some((o) => o.heroId !== heroId && o.assignedRoomId === roomId)
+    ) {
+      showToast(t(lang, 'roomOccupied'));
+      return;
+    }
     setState((prev) => {
       const cur = prev.ownedHeroes[heroId];
       if (!cur) return prev;
@@ -2681,6 +2919,10 @@ if (breachedCompany || winWave) {
     const cashCost = heroUnlockCash(hero.rarity, hero.country);
     const gemCost = UNLOCK_GEMS[hero.rarity];
     if (payWith === 'cash' ? state.cash < cashCost : state.gems < gemCost) return;
+    const assignRoomOccupied = Boolean(
+      assignRoom && assignRoom !== 'gate' &&
+      Object.values(state.ownedHeroes).some((o) => o.assignedRoomId === assignRoom)
+    );
     sfx.victory();
     setState((prev) => {
       const spent = spendShards(prev, hero, shardsNeeded);
@@ -2699,12 +2941,13 @@ if (breachedCompany || winWave) {
             level: 1,
             stars: 1,
             shards: spent.heroShards[heroId] ?? 0,
-            assignedRoomId: assignRoom && assignRoom !== 'gate' ? assignRoom : null,
+            assignedRoomId: assignRoom && assignRoom !== 'gate' && !assignRoomOccupied ? assignRoom : null,
             equipment: {},
           },
         },
       };
     });
+    if (assignRoomOccupied) showToast(t(lang, 'roomOccupied'));
   };
 
   const handleLevelUpHero = (heroId: string, payWith: 'cash' | 'gems') => {
@@ -3180,31 +3423,59 @@ if (breachedCompany || winWave) {
   };
 
   const handleLaunchStage = (stage: StageDef) => {
-    // Enemies are wiped (07/12/2026): a campaign battle has nothing to
-    // fight — never launch (the modal's launch button is disabled too).
+    // Campaign = real waves in the company (Bố 09/12/2026): no formation
+    // screen, no BattleScreen. Picking a stage closes the board and sends
+    // stronger-than-normal waves through the real rooms; staff already
+    // placed in rooms (1 per room) defend in place.
     if (ENEMIES.length === 0) return;
+    if (activeAuditWaveRef.current.active) {
+      showToast(lang === 'vi' ? 'Đang có sóng địch trong công ty!' : 'A wave is already in the company!');
+      return;
+    }
     setActiveModal(null);
-    // Snapshot seen enemies BEFORE this stage teaches them, so the battle
-    // prep can still introduce genuinely new enemy types.
     setBattleSeenBefore(state.seenEnemies);
-    // Almanac learns every enemy type in the stage.
     const stageTypes = stageEnemyCounts(stage).map((e) => e.type);
     setState((p) => ({
       ...p,
       seenEnemies: Array.from(new Set([...p.seenEnemies, ...stageTypes])),
     }));
-    setActiveBattle({
-      mode: 'campaign',
-      country: stage.country,
-      title: `${COUNTRIES.find((c) => c.id === stage.country)?.flag} ${t(lang, 'stage')} ${stage.stageNum}: ${getStageDisplayName(stage, lang)}`,
+    activeAuditWaveRef.current = {
+      active: true,
+      // Company defense cap: stage wave budgets were tuned for the old
+      // formation battle; trim each wave so 9 room staff can hold it.
+      pendingSubWaves: stage.waves.map((w, idx) => {
+        const cap = 6 + Math.ceil(stage.stageNum / 2);
+        let total = w.enemies.reduce((a, e) => a + e.count, 0);
+        const enemies = w.enemies.map((e) => ({ ...e }));
+        while (total > cap) {
+          const biggest = enemies.reduce((m, e) => (e.count > m.count ? e : m), enemies[0]);
+          if (!biggest || biggest.count <= 1) break;
+          biggest.count -= 1;
+          total -= 1;
+        }
+        return { delay: idx === 0 ? 0.4 : idx * 7, enemies: enemies.filter((e) => e.count > 0) };
+      }),
+      isMega: Boolean(stage.isBoss),
+      streakTarget: stage.stageNum,
+      goldEarned: 0,
+      kills: 0,
+      totalEnemyHp: 0,
+      earlyCall: false,
+      shredderCharges: 1,
+      waveGoldEstimate: Math.max(60, Math.round(getCompanyIncomePerSec(stateRef.current) * 12)),
+      kind: 'campaign',
+      // Stage strength: count/budget comes from stage.waves; per-enemy
+      // level grows slower so late stages stay beatable with leveled staff.
+      enemyLevel: 1 + Math.floor((stage.stageNum - 1) / 2),
       stageNum: stage.stageNum,
-      slotsAvailable: stage.slotsAvailable,
-      waves: stage.waves,
-      enemyLevel: stage.stageNum,
-      rewardGold: stage.rewardGold,
-      rewardXp: stage.rewardXp,
+      stageCountry: stage.country,
       unlockHeroId: stage.unlockHeroId,
-    });
+    };
+    setWaveLabel(lang === 'vi' ? `⚔️ Chiến Dịch màn ${stage.stageNum} — sóng địch vào công ty!` : `⚔️ Campaign stage ${stage.stageNum} — wave incoming!`);
+    setWaveActive(true);
+    setShredderUsed(false);
+    sfx.skill();
+    showToast(lang === 'vi' ? `⚔️ Màn ${stage.stageNum}: địch tràn vào công ty, nhân viên giữ phòng!` : `⚔️ Stage ${stage.stageNum}: enemies are invading — hold the rooms!`);
   };
 
   const handleFinishBattle = (result: {
@@ -3635,7 +3906,18 @@ if (breachedCompany || winWave) {
 
   const handleSecretaryDone = (scriptId: string) => {
     setSecretaryScript(null);
-    setState((p) => ({ ...p, secretary: { ...p.secretary, seen: { ...p.secretary.seen, [scriptId]: true } } }));
+    // Unknown script ids (guard in SecretaryGuide) are deleted from `seen`,
+    // never marked seen — a strange key must not wedge the secretary queue
+    // or the offline popup behind it. Known ids prune any stale keys too.
+    setState((p) => ({
+      ...p,
+      secretary: {
+        ...p.secretary,
+        seen: isKnownSecretaryScript(scriptId)
+          ? { ...pruneSecretarySeen(p.secretary.seen), [scriptId]: true }
+          : pruneSecretarySeen(p.secretary.seen),
+      },
+    }));
   };
 
   const handleSecretarySkipAll = () => {
@@ -3980,7 +4262,7 @@ if (breachedCompany || winWave) {
       {waveActive && !activeBattle && (
         <div className="fixed top-16 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 pointer-events-none">
           <div className="bg-[#DC2626] border-2 border-[#09040F] rounded-[8px] shadow-[0_3px_0_#09040F] px-3 py-1 text-white font-display font-extrabold text-[20px] animate-pulse">
-            🧾 {t(lang, 'auditWaveLive')}
+            🧾 {waveLabel || t(lang, 'auditWaveLive')}
           </div>
           {shredderUsed && (
             <button
@@ -4060,6 +4342,7 @@ if (breachedCompany || winWave) {
           revengeTarget={arenaRevenge}
           onClearRevenge={() => setArenaRevenge(null)}
           onToggleChat={handleToggleArenaChat}
+          onAssignRoomHero={handleAssignToRoom}
         />
         </div>
       )}
@@ -4378,11 +4661,7 @@ if (breachedCompany || winWave) {
             .filter((r) => branch?.rooms.find((br) => br.id === r.id)?.unlocked)
             .map((r) => ({
               roomId: r.id,
-              heroIds: Object.values(state.ownedHeroes)
-                .filter((o) => o.assignedRoomId === r.id)
-                .sort((a, b) => (b.level ?? 1) - (a.level ?? 1))
-                .slice(0, 3)
-                .map((o) => o.heroId),
+              heroIds: getAssignedStaffForRoom(r.id, state.ownedHeroes).map((o) => o.heroId),
             }))}
           relics={state.relics as unknown as Record<string, number>}
           equippedPets={branch?.equippedPets ?? []}

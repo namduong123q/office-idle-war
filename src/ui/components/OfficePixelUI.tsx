@@ -137,7 +137,7 @@ export const OfficePixelPanel: React.FC<OfficePixelPanelProps> = ({
         <button
           onClick={onClose}
           aria-label="Đóng"
-          className="absolute -top-[14px] right-3 z-30 w-7 h-7 flex items-center justify-center bg-[#B8292F] hover:bg-[#D1343B] active:translate-y-[2px] text-white font-bold text-xs border-2 border-[#E2D6D5] cursor-pointer"
+          className="absolute -top-[14px] -right-[14px] z-30 w-10 h-10 flex items-center justify-center bg-[#B8292F] hover:bg-[#D1343B] active:translate-y-[2px] text-white font-bold text-base border-2 border-[#E2D6D5] cursor-pointer"
           style={{
             boxShadow: 'inset 0 2px 0 #E85D63, inset 0 -2px 0 #751418, 0 0 0 2px #140A0C',
           }}

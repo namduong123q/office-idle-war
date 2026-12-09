@@ -179,6 +179,11 @@ export function getGlyphTextures(): Map<GlyphKind, Texture> {
     drawGlyph(ctx, kind, cx, cy);
   });
   const base = Texture.from(canvas);
+  // Exception to the nearest law: these glyphs are soft radial
+  // gradients (lamp glow, flashes) drawn on canvas, not pixel art —
+  // nearest would band them into blocks when scaled up.
+  base.source.style.scaleMode = 'linear';
+  base.source.style.update();
   glyphs = new Map();
   KINDS.forEach((kind, i) => {
     const frame = new Rectangle((i % COLS) * CELL, Math.floor(i / COLS) * CELL, CELL, CELL);

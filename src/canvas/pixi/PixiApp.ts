@@ -6,7 +6,24 @@
 // refcounted with a short deferred destroy: a remount that re-acquires
 // the canvas within the grace window cancels the destroy.
 
-import { Application } from 'pixi.js';
+import { Application, TextureStyle } from 'pixi.js';
+
+/**
+ * Pixel-art sampling law (Gói A mục 2): every texture created/loaded
+ * after this module evaluates samples NEAREST, so the 920x620 room
+ * backdrops shown at 460x310 logic px (and every sprite strip) keep
+ * hard pixel edges instead of linear smear. This module is imported
+ * before atlas.ts by both stage components (PixiRooms/PixiBattle);
+ * atlas.ts and the mannequin loader also call this right before
+ * Assets.load, and force the style onto textures that were already
+ * cached, so no load path can slip in with the Pixi default 'linear'.
+ * Deliberate exceptions (soft radial glow, baked text) opt back into
+ * 'linear' at their own creation site.
+ */
+export function ensurePixelTextureDefaults(): void {
+  TextureStyle.defaultOptions.scaleMode = 'nearest';
+}
+ensurePixelTextureDefaults();
 
 function searchParams(): URLSearchParams {
   // Headless tooling (smoke/gen-test-save) stubs window without location.
@@ -44,6 +61,7 @@ function rendererKind(app: Application): 'webgpu' | 'webgl' | 'unknown' {
 
 async function createApp(canvas: HTMLCanvasElement): Promise<Application> {
   const forceWebGL = searchParams().get('renderer') === 'webgl';
+  ensurePixelTextureDefaults();
   const app = new Application();
   const parent = canvas.parentElement;
   const width = parent?.clientWidth || canvas.clientWidth || DESIGN_W;
@@ -55,12 +73,21 @@ async function createApp(canvas: HTMLCanvasElement): Promise<Application> {
     preference: forceWebGL ? 'webgl' : ['webgpu', 'webgl'],
     width,
     height,
-    resolution: Math.min(window.devicePixelRatio || 1, 2),
+    // Resolution capped at 1.5 (was 2): pixel art gains nothing from
+    // a denser buffer, and the fill-rate saving is real on phones.
+    resolution: Math.min(window.devicePixelRatio || 1, 1.5),
     autoDensity: true,
-    antialias: true,
+    // No MSAA + renderer-wide pixel rounding: hard pixel edges.
+    // (Per-object roundPixels can still override where needed.)
+    antialias: false,
+    roundPixels: true,
     background: 0x050507,
     powerPreference: 'high-performance',
   });
+  // Pixi ticker capped at 30fps (canvas side of Gói A mục 2; the
+  // React/sim tick is capped separately). Stepped 4-7fps sprite
+  // animation is time-based, so its cadence is unchanged.
+  app.ticker.maxFPS = 30;
   (app as unknown as { __rendererKind: string }).__rendererKind = rendererKind(app);
   return app;
 }
@@ -121,8 +148,8 @@ export function releasePixiApp(canvas: HTMLCanvasElement): void {
 /** Resize the renderer to the canvas's current CSS size. */
 export function resizePixiApp(app: Application, canvas: HTMLCanvasElement): void {
   const parent = canvas.parentElement;
-  const w = parent?.clientWidth || canvas.clientWidth || DESIGN_W;
-  const h = parent?.clientHeight || canvas.clientHeight || DESIGN_H;
+  const w = Math.round(parent?.clientWidth || canvas.clientWidth || DESIGN_W);
+  const h = Math.round(parent?.clientHeight || canvas.clientHeight || DESIGN_H);
   if (w > 0 && h > 0 && (app.screen.width !== w || app.screen.height !== h)) {
     app.renderer.resize(w, h);
   }

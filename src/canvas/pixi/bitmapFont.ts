@@ -39,6 +39,9 @@ export function ensureBitmapFonts(): Promise<boolean> {
           }),
           chars: [[' ', '~'], VN_CHARS],
           resolution: 2,
+          // Baked text stays linear (exception to the nearest law):
+          // glyphs are downscaled from the 2x atlas every frame.
+          textureStyle: { scaleMode: 'linear' },
         });
         installed = true;
         return true;

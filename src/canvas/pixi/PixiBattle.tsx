@@ -12,6 +12,7 @@ import {
   StageWave,
 } from '../../types/game';
 import {
+  ROOM_STAFF_CAP,
   formatMoney,
   getEnemyGold,
   getEnemyStats,
@@ -21,7 +22,7 @@ import { HEROES, HERO_BY_ID } from '../../data/heroes';
 import { ENEMY_BY_ID } from '../../data/enemies';
 import { COUNTRY_BY_ID, PET_BY_ID } from '../../data/countries';
 import { ROOM_BY_ID } from '../../data/rooms';
-import { t } from '../../utils/i18n';
+import { t, t as tr } from '../../utils/i18n'; // tr: alias for scopes where a local `t` (time) shadows the translator
 import {
   aggregatePassives,
   getHeroSkill,
@@ -239,7 +240,7 @@ interface PixiBattleProps {
   enemyLevel: number;
   stageNum?: number;
   isArena?: boolean;
-  /** Campaign room-by-room defense: ordered rooms with up to 3 staff each. */
+  /** Campaign room-by-room defense: ordered rooms with one staff member each. */
   roomStaffing?: { roomId: RoomId; heroIds: string[] }[];
   /** Prepare phase: which room the canvas preview shows. */
   previewRoomIdx?: number;
@@ -467,10 +468,11 @@ export const PixiBattle: React.FC<PixiBattleProps> = ({
       for (const f of Object.values(ENEMY_SPRITE_FOLDER)) slugs.add(f);
     }
     // Campaign: the defense is the company's rooms in order, each held by
-    // its own staff (max 3). Arena keeps the legacy placement team.
+    // its own staff (one person per room, ROOM_STAFF_CAP — owner rule
+    // 08/12/2026). Arena keeps the legacy placement team.
     const rooms: { roomId: RoomId; heroIds: string[] }[] =
       !isArena && roomStaffing && roomStaffing.length > 0
-        ? roomStaffing.map((r) => ({ roomId: r.roomId, heroIds: r.heroIds.slice(0, 3) }))
+        ? roomStaffing.map((r) => ({ roomId: r.roomId, heroIds: r.heroIds.slice(0, ROOM_STAFF_CAP) }))
         : [{ roomId: 'security' as RoomId, heroIds: placements.map((p) => p.heroId) }];
     const allStaffIds = rooms.flatMap((r) => r.heroIds);
     const placedHeroes = allStaffIds
@@ -974,7 +976,7 @@ export const PixiBattle: React.FC<PixiBattleProps> = ({
     st.spawnCount += 1;
     if (def.isBoss && !st.bossBannerShown) {
       st.bossBannerShown = true;
-      st.banner = lang === 'vi' ? '⚠ TRÙM XUẤT HIỆN!' : '⚠ BOSS INCOMING!';
+      st.banner = t(lang, 'bossIncoming');
       st.bannerUntil = st.time + 1.8;
       st.vfx.flash(st.time, '#7F1D1D', 0.25);
       st.vfx.addTrauma(0.5, -1, 0);
@@ -1085,14 +1087,10 @@ export const PixiBattle: React.FC<PixiBattleProps> = ({
     }
     const label =
       wave.flag === 'huge'
-        ? lang === 'vi'
-          ? 'ĐỢT KHỔNG LỒ!'
-          : 'HUGE WAVE!'
+        ? tr(lang, 'waveHuge')
         : wave.flag === 'final'
-        ? lang === 'vi'
-          ? 'ĐỢT CUỐI!'
-          : 'FINAL WAVE!'
-        : `${lang === 'vi' ? 'ĐỢT' : 'WAVE'} ${idx + 1}`;
+        ? tr(lang, 'waveFinal')
+        : `${tr(lang, 'waveWord').toUpperCase()} ${idx + 1}`;
     st.banner = label;
     st.bannerUntil = st.time + 1.6;
     if (wave.flag === 'huge' || wave.flag === 'final') { st.vfx.addTrauma(0.45, 0, 0); st.vfx.flash(st.time, '#7F1D1D', 0.2); }
@@ -1105,7 +1103,7 @@ export const PixiBattle: React.FC<PixiBattleProps> = ({
     st.shredderCharges -= 1;
     onShredderCharges?.(st.shredderCharges);
     sfx.victory();
-    st.banner = lang === 'vi' ? 'MÁY HỦY TÀI LIỆU!' : 'EMERGENCY SHREDDER!';
+    st.banner = t(lang, 'emergencyShredder');
     st.bannerUntil = st.time + 1.4;
     st.vfx.addTrauma(0.55, -1, 0);
     st.vfx.flash(st.time, '#FCA5A5', 0.14);
@@ -1801,7 +1799,7 @@ export const PixiBattle: React.FC<PixiBattleProps> = ({
       const h = u.charH;
       const castScale = casting ? 1.07 : 1;
 
-      uv.root.position.set(u.x + u.recoilX, baseY);
+      uv.root.position.set(Math.round(u.x + u.recoilX), Math.round(baseY)); // integer px
       uv.root.zIndex = u.depth * 1000 + u.x * 0.001;
       uv.view.container.position.set(0, flying ? -88 : 0);
       uv.view.container.scale.set(castScale, castScale * (1 + squash * 0.05));
@@ -2133,7 +2131,12 @@ export const PixiBattle: React.FC<PixiBattleProps> = ({
           const sh = app.screen.height;
           const scale = Math.max(0.4, Math.min(sw / PIXI_STAGE_W, sh / PIXI_STAGE_H, 1.6)) * shake.zoom;
           root.scale.set(scale, scale);
-          root.position.set((sw - PIXI_STAGE_W * scale) / 2 + shake.x * scale, sh - PIXI_STAGE_H * scale + shake.y * scale);
+          // Whole screen px (shake included): fractional stage offset
+          // smears every sprite off the pixel grid.
+          root.position.set(
+            Math.round((sw - PIXI_STAGE_W * scale) / 2 + shake.x * scale),
+            Math.round(sh - PIXI_STAGE_H * scale + shake.y * scale)
+          );
 
           // HP-bar layout: visible bars stagger upward so neighbours
           // never sit on top of each other (same rule as Canvas2D).
@@ -2161,7 +2164,7 @@ export const PixiBattle: React.FC<PixiBattleProps> = ({
             const rv = roomView(r);
             const holder = (rv as { holder?: Container }).holder!;
             holder.visible = true;
-            holder.position.x = roomOffset(r);
+            holder.position.x = Math.round(roomOffset(r));
             rv.backdrop.setParallax(roomOffset(r));
             rv.backdrop.tick(time);
             rv.backdrop.setShredderVisible(!isArena && r === st.camRoom && !inPrepare, st.shredderCharges);
@@ -2300,7 +2303,7 @@ export const PixiBattle: React.FC<PixiBattleProps> = ({
             markers.position.x = roomOffset(effRoom);
             const roomUnits = st.units.filter((u) => u.side === 'player' && u.roomIdx === effRoom);
             const preview = assignFormation(roomUnits.map((u) => ({ role: u.role })), 500, 236, -1);
-            for (let sIdx = 0; sIdx < 3; sIdx++) {
+            for (let sIdx = 0; sIdx < ROOM_STAFF_CAP; sIdx++) {
               const slotPos = preview[sIdx] ?? { x: 500 + sIdx * 118, depth: 0.5 };
               const y = floorY(slotPos.depth, FLOOR_BACK_Y, FLOOR_SPAN);
               markers.ellipse(slotPos.x, y + 4, 28, 9).stroke({ color: sIdx < roomUnits.length ? 0x34c759 : 0xffd23f, width: 3, cap: 'round' });
@@ -2446,7 +2449,7 @@ export const PixiBattle: React.FC<PixiBattleProps> = ({
       ref={canvasRef}
       onClick={handleClick}
       className="absolute inset-0 w-full h-full block touch-none"
-      aria-label={lang === 'vi' ? 'Sân đấu' : 'Battle stage'}
+      aria-label={t(lang, 'battleStageLabel')}
     />
   );
 };

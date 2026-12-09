@@ -994,7 +994,7 @@ function drawRoomBackgroundDecor(
     ctx.lineTo(propX + 10, propY - 28);
     ctx.lineTo(propX + 40, propY - 46);
     ctx.stroke();
-  } else if (def.id === 'vice_director') {
+  } else if (def.id === 'director') {
     // Final room: the Boss sits behind the grand desk (background figure,
     // not playable). The room falls when its guards fall.
     const bossX = rx + ROOM_W - 90;

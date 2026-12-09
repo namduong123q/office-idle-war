@@ -33,6 +33,7 @@ import { getHeroSkill, renderPassiveDesc, renderSkillDescSegments } from '../uti
 import { sheetBasicText, sheetTagline } from '../data/descriptions';
 import { RichText } from './RichText';
 import { getCountryName, getHeroLocalized, getRoleName, getRoomName, getRoomRoleName, t } from '../utils/i18n';
+import { heroIntroStripPath } from '../canvas/artManifest';
 import { GameIcon, HeroPixelPortrait, RarityShield, RoleTag, StatChip, TactileButton, WoodModal, rarityCardClass } from './ChunkyUI';
 import { sfx } from '../utils/sound';
 
@@ -128,6 +129,7 @@ export const RosterModal: React.FC<RosterModalProps> = ({
   const activeRoomDef = ROOM_BY_ID[activeRoomId];
   const activeAssigned = getAssignedStaffForRoom(activeRoomId, ownedHeroes);
   const activeCap = roomStaffCap(activeRoomDef, activeRoomLevel);
+  const activeRoomOccupied = activeAssigned.length >= activeCap && activeCap > 0;
   // Heroes wiped 07/12/2026: the first-hire card only exists while the
   // 'iron_gate' hero definition does — it returns with the roster rebuild.
   const needFirstGuard = Boolean(HERO_BY_ID['iron_gate']) && !ownedHeroes['iron_gate'];
@@ -289,16 +291,16 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                   }}
                   className={`p-2 flex flex-col justify-between gap-1.5 cursor-pointer hover:brightness-110 transition ${rarityCardClass(hero.rarity)} ${owned ? '' : 'opacity-90'}`}
                 >
-                  <div className="flex items-start gap-2">
-                    <HeroPixelPortrait hero={hero} size={40} locked={!owned} isNew={Boolean(owned && owned.level === 1)} goldGlow={Boolean(owned && isHighTier)} />
-                    <div className="flex-1 min-w-0 space-y-0.5">
-                      <div className="flex items-center gap-1">
+                  <div className="flex flex-col items-center gap-1 text-center">
+                    <HeroPixelPortrait hero={hero} size={56} locked={!owned} isNew={Boolean(owned && owned.level === 1)} goldGlow={Boolean(owned && isHighTier)} />
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center justify-center gap-1">
                         <span className="font-display font-bold text-[13px] text-[#F4ECFF] text-stroke-sm truncate leading-tight">
                           {hLoc.name}
                         </span>
                         {isSignature && <span className="text-[11px] text-[#FFD23F] shrink-0">★</span>}
                       </div>
-                      <div className="flex items-center gap-1 flex-wrap">
+                      <div className="flex items-center justify-center gap-1 flex-wrap">
                         <RoleTag role={hero.role} lang={lang} />
                         {owned && (
                           <span className="text-[11px] font-bold text-[#E9D5FF] tabular-nums">
@@ -308,9 +310,9 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                       </div>
                       <div className="text-[11px] text-[#B8A6D9] truncate leading-tight">
                         {stats ? (
-                          <span className="inline-flex items-center gap-2">
+                          <span className="inline-flex items-center justify-center gap-2">
                             <span>⚡{stats.power}</span>
-                            <span>{getRoomName(lang, hero.specialtyRoom, ROOM_BY_ID[hero.specialtyRoom]?.defaultName ?? '')}</span>
+                            <span>{owned?.assignedRoomId ? getRoomName(lang, owned.assignedRoomId, ROOM_BY_ID[owned.assignedRoomId]?.defaultName ?? '') : t(lang, 'available')}</span>
                           </span>
                         ) : (
                           <span>
@@ -325,8 +327,8 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                     <ShardChip heroId={hero.id} count={shardsOwned} size={20} />
                     {owned ? (
                       <TactileButton
-                        variant={inActiveRoom ? 'red' : 'green'}
-                        disabled={!inActiveRoom && activeAssigned.length >= activeCap && activeCap > 0}
+                        variant={inActiveRoom ? 'red' : activeRoomOccupied ? 'gray' : 'green'}
+                        disabled={activeCap === 0}
                         onClick={() => onAssignRoom(hero.id, inActiveRoom ? null : activeRoomId)}
                         className="!px-2 !py-0.5 !min-h-[26px] text-[11px] shrink-0"
                       >
@@ -473,25 +475,43 @@ export const RosterModal: React.FC<RosterModalProps> = ({
         const inActiveRoom = owned?.assignedRoomId === activeRoomId;
         const isSignature = hero.id === activeRoomDef.signatureHeroId;
         const hLoc = getHeroLocalized(lang, hero);
+        const introStrip = heroIntroStripPath(hero.id);
         const skill = getHeroSkill(hero);
         const skillSegments = renderSkillDescSegments(skill, lang);
 
         return (
-          <WoodModal title={hLoc.name} onClose={() => setInspectedHeroId(null)} maxWidth="max-w-lg" lang={lang}>
+          <WoodModal title={hLoc.name} onClose={() => setInspectedHeroId(null)} maxWidth="max-w-md" lang={lang}>
             <div className="space-y-2.5">
-              <div className="flex items-start gap-2.5">
-                <HeroPixelPortrait hero={hero} size={50} locked={!owned} isNew={Boolean(owned && owned.level === 1)} goldGlow={Boolean(owned && isHighTier)} />
-                <div className="flex-1 min-w-0 space-y-1">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <RoleTag role={hero.role} lang={lang} />
+              <div className="flex flex-col items-center gap-2 text-center">
+                {introStrip ? (
+                  <div className="w-[260px] h-[260px] overflow-hidden rounded-[10px] border-2 border-[#09040F] bg-[#160D24]">
+                    <img
+                      src={introStrip}
+                      alt=""
+                      draggable={false}
+                      style={{ width: '600%', height: '100%', maxWidth: 'none', imageRendering: 'pixelated' }}
+                      className="hero-intro-img"
+                    />
+                  </div>
+                ) : (
+                  <HeroPixelPortrait hero={hero} size={64} locked={!owned} isNew={Boolean(owned && owned.level === 1)} goldGlow={Boolean(owned && isHighTier)} />
+                )}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                    <span className="font-display font-bold text-[15px] text-[#F4ECFF] text-stroke-sm leading-tight">
+                      {hLoc.name}
+                    </span>
                     <RarityShield rarity={hero.rarity} size={16} />
                     {isSignature && <span className="text-[11px] font-bold text-[#FFD23F]">★ {t(lang, 'signatureWord')}</span>}
+                  </div>
+                  <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                    <RoleTag role={hero.role} lang={lang} />
                   </div>
                   <div className="text-[12px] text-[#B8A6D9]">
                     {getRoomName(lang, hero.specialtyRoom, ROOM_BY_ID[hero.specialtyRoom]?.defaultName ?? '')}
                     {owned && ` · Lv.${owned.level}/20 · ${'★'.repeat(owned.stars)}`}
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center justify-center gap-2">
                     <ShardChip heroId={hero.id} count={heroShards[hero.id] ?? 0} size={22} />
                     {!owned && unlockShardsNeeded > 0 && <span className="text-[12px] font-bold text-[#1CCAD8]">{shardsAvail}/{unlockShardsNeeded}</span>}
                   </div>
@@ -548,8 +568,8 @@ export const RosterModal: React.FC<RosterModalProps> = ({
                     <div className="space-y-2">
                       <div className="flex flex-wrap gap-1.5">
                         <TactileButton
-                          variant={inActiveRoom ? 'red' : 'green'}
-                          disabled={!inActiveRoom && activeAssigned.length >= activeCap && activeCap > 0}
+                          variant={inActiveRoom ? 'red' : activeRoomOccupied ? 'gray' : 'green'}
+                          disabled={activeCap === 0}
                           onClick={() => onAssignRoom(hero.id, inActiveRoom ? null : activeRoomId)}
                           className="!px-2.5 !py-1 text-[12px]"
                         >

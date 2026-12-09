@@ -173,9 +173,38 @@ const SHIRT_PALETTES = [
 ];
 const SKIN_PALETTES = ['#F9D2B4', '#F3C09A', '#E6A87C', '#FADAC3', '#C98A5F'];
 
-// WIPED 07/12/2026 (owner order): every hero definition removed — roster
-// is rebuilt from scratch later. Keep this array empty until then.
-const RAW_HEROES: RawHeroSpec[] = [];
+// REBUILD 07/12/2026 (owner order): characters #1–#15, registered as staff.
+// PLACEHOLDER until the owner decides the official unlock method:
+// all 15 share the SAME defaults — role brawler, rarity common, skill
+// label "X", stats from ROLE_BASE (no HERO_STATS entry) — no per-character
+// stats/skills invented. Display name "#N · X" (name + nameVi); heroNames.ts
+// has no entry for char-01..15, so getHeroLocalized falls back to these.
+// Specialty rooms rotate across the 9 indoor rooms (gate has no staff).
+const CHAR_SPECIALTY_ROOMS: RoomId[] = [
+  'security', 'reception', 'accounting', 'hr', 'sales',
+  'it', 'marketing', 'pantry', 'director',
+];
+const CHAR_HEROES: RawHeroSpec[] = Array.from({ length: 15 }, (_, i) => {
+  const n = i + 1;
+  return {
+    id: `char-${String(n).padStart(2, '0')}`,
+    name: `#${n} · X`,
+    nameVi: `#${n} · X`,
+    country: 'global',
+    role: 'brawler',
+    roomRole: 'fighter',
+    rarity: 'common',
+    specialtyRoom: CHAR_SPECIALTY_ROOMS[i % CHAR_SPECIALTY_ROOMS.length],
+    specialtyDesk: 'oak',
+    unlockLevel: 1,
+    baseCost: 0,
+    skillName: 'X',
+    skillNameVi: 'X',
+    appearance: {},
+  };
+});
+
+const RAW_HEROES: RawHeroSpec[] = [...CHAR_HEROES];
 
 export const HEROES: HeroDef[] = [...RAW_HEROES, ...EXTRA_HEROES].map((spec, idx) => {
   const base = ROLE_BASE[spec.role];

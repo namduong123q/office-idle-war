@@ -13,6 +13,21 @@
 
 import { Assets, Spritesheet, Texture } from 'pixi.js';
 import { assetUrl } from '../artManifest';
+import { ensurePixelTextureDefaults } from './PixiApp';
+
+// Nearest sampling must be the default BEFORE any Assets.load below
+// creates a texture source (see PixiApp.ensurePixelTextureDefaults).
+ensurePixelTextureDefaults();
+
+/** Force nearest on a texture that may have been cached/loaded before
+ *  the default was set (Assets cache hits keep their old style). */
+function forceNearest(tex: Texture): Texture {
+  if (tex.source.style.scaleMode !== 'nearest') {
+    tex.source.style.scaleMode = 'nearest';
+    tex.source.style.update();
+  }
+  return tex;
+}
 
 const textures = new Map<string, Texture>();
 let loadPromise: Promise<void> | null = null;
@@ -20,11 +35,12 @@ let loaded = false;
 
 function absorb(sheet: Spritesheet): void {
   for (const [name, tex] of Object.entries(sheet.textures)) {
-    textures.set(name, tex);
+    textures.set(name, forceNearest(tex));
   }
 }
 
 async function doLoad(): Promise<void> {
+  ensurePixelTextureDefaults();
   // Offline demo packaging (file://): fetch is blocked, so the demo
   // build embeds atlas pages as data URIs on window.__EMBEDDED_ATLAS__.
   const embedded = (globalThis as unknown as {
@@ -34,7 +50,7 @@ async function doLoad(): Promise<void> {
     for (const page of embedded) {
       // Assets.load awaits the image decode; Texture.from would hand
       // Spritesheet an unloaded texture and parse() would fail.
-      const texture = (await Assets.load(page.image)) as Texture;
+      const texture = forceNearest((await Assets.load(page.image)) as Texture);
       const sheet = new Spritesheet(
         texture,
         page.json as ConstructorParameters<typeof Spritesheet>[1],
@@ -74,10 +90,11 @@ async function doLoad(): Promise<void> {
 /** Load all atlas pages once. Safe to call repeatedly / concurrently. */
 export function loadAtlas(): Promise<void> {
   if (!loadPromise) {
-    loadPromise = doLoad().catch((err) => {
+    loadPromise = doLoad().catch(() => {
+      // Atlas is optional (loose textures are the fallback): never let
+      // a missing/failed atlas surface as an unhandled rejection.
       // Allow a later retry (e.g. transient network failure on device).
       loadPromise = null;
-      throw err;
     });
   }
   return loadPromise;
@@ -108,7 +125,8 @@ export async function loadTextureLoose(name: string): Promise<Texture | null> {
   const hit = textures.get(name);
   if (hit) return hit;
   try {
-    const tex = (await Assets.load(assetUrl(`/${name}`))) as Texture;
+    ensurePixelTextureDefaults();
+    const tex = forceNearest((await Assets.load(assetUrl(`/${name}`))) as Texture);
     if (tex) textures.set(name, tex);
     return tex ?? null;
   } catch {

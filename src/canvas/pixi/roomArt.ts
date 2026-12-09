@@ -366,7 +366,8 @@ function makeText(
     stroke: { color: INK, width: strokeW },
     align: 'center',
   });
-  const text = new Text({ text: str, style });
+  // Text exception to the nearest law (see bitmapFont.ts).
+  const text = new Text({ text: str, style, textureStyle: { scaleMode: 'linear' } });
   text.anchor.set(0.5, 0.5);
   if (maxWidth && text.width > maxWidth) {
     const fitted = Math.max(7, Math.floor((size * maxWidth) / text.width));
@@ -508,7 +509,11 @@ class RoomArtImpl implements RoomArt {
 
   /** Cache each static layer as one texture (1 draw call per layer). */
   finishStatic(): void {
-    const opts = { resolution: this.cacheResolution, antialias: true };
+    // Cached static layers (incl. the 920x620 backdrop at 460x310):
+    // nearest + no AA so the cache texture itself keeps hard pixels
+    // when the stage scales it. cacheResolution = renderer
+    // resolution, now capped at 1.5 in PixiApp.
+    const opts = { resolution: this.cacheResolution, antialias: false, scaleMode: 'nearest' as const };
     this.backC.cacheAsTexture(opts);
     this.frontC.cacheAsTexture(opts);
   }
@@ -534,7 +539,7 @@ class RoomArtImpl implements RoomArt {
     if (this.marketingC) this.marketingC.x = this.backC.x;
     if (this.pantryC) this.pantryC.x = this.backC.x;
     if (this.directorC) this.directorC.x = this.backC.x;
-    this.frontC.x = clamp(rel * 0.03, 4);
+    this.frontC.x = Math.round(clamp(rel * 0.03, 4)); // integer px: no sub-pixel smear
   }
 
   updateScenicDynamic(time: number, alertActive = false): void {
@@ -686,7 +691,7 @@ class RoomArtImpl implements RoomArt {
     this.securityPhoto = true;
     const sec = new Container();
     sec.label = 'security-scenic';
-    const sheet = getTexture('rooms/props/security_props_sheet.png');
+    const sheet = getTexture('rooms/props/security_props_sheet.webp');
     if (sheet) {
       for (const row of SECURITY_MON_ROWS) {
         for (const x of SECURITY_MON_COLS) {
@@ -774,7 +779,7 @@ class RoomArtImpl implements RoomArt {
     this.receptionPhoto = true;
     const rec = new Container();
     rec.label = 'reception-scenic';
-    const sheet = getTexture('rooms/props/receptionist_sheet.png');
+    const sheet = getTexture('rooms/props/receptionist_sheet.webp');
     if (sheet) {
       for (let i = 0; i < 4; i++) {
         this.receptionistFrames.push(
@@ -797,7 +802,7 @@ class RoomArtImpl implements RoomArt {
     // Desk-front strip over the receptionist: a pixel-exact slice of the
     // backdrop photo, so the seam is invisible and the desk truly hides
     // his lower body. Skipped when the texture failed to load.
-    const deskFront = getTexture('rooms/props/reception_desk_front.png');
+    const deskFront = getTexture('rooms/props/reception_desk_front.webp');
     if (deskFront) {
       const cover = new Sprite(deskFront);
       cover.label = 'reception-desk-front';
@@ -834,7 +839,7 @@ class RoomArtImpl implements RoomArt {
     this.salesPhoto = true;
     const sal = new Container();
     sal.label = 'sales-scenic';
-    const maleSheet = getTexture('rooms/props/sales_male_sheet.png');
+    const maleSheet = getTexture('rooms/props/sales_male_sheet.webp');
     if (maleSheet) {
       for (let i = 0; i < 4; i++) {
         this.salesMaleFrames.push(
@@ -842,7 +847,7 @@ class RoomArtImpl implements RoomArt {
         );
       }
     }
-    const femaleSheet = getTexture('rooms/props/sales_female_sheet.png');
+    const femaleSheet = getTexture('rooms/props/sales_female_sheet.webp');
     if (femaleSheet) {
       for (let i = 0; i < 4; i++) {
         this.salesFemaleFrames.push(
@@ -876,7 +881,7 @@ class RoomArtImpl implements RoomArt {
     // Desk-front strip over both staff: a pixel-exact slice of the
     // backdrop photo, so the seam is invisible and the desks truly hide
     // their lower bodies. Skipped when the texture failed to load.
-    const deskFront = getTexture('rooms/props/sales_desk_front.png');
+    const deskFront = getTexture('rooms/props/sales_desk_front.webp');
     if (deskFront) {
       const cover = new Sprite(deskFront);
       cover.label = 'sales-desk-front';
@@ -919,7 +924,7 @@ class RoomArtImpl implements RoomArt {
     this.accountingPhoto = true;
     const acc = new Container();
     acc.label = 'accounting-scenic';
-    const sheet = getTexture('rooms/props/accounting_staff_sheet.png');
+    const sheet = getTexture('rooms/props/accounting_staff_sheet.webp');
     if (sheet) {
       for (let i = 0; i < 4; i++) {
         this.accountingStaffFrames.push(
@@ -942,7 +947,7 @@ class RoomArtImpl implements RoomArt {
     // Desk-front strip over the accountant: a pixel-exact slice of the
     // backdrop photo, so the seam is invisible and the desk truly hides
     // his lower body. Skipped when the texture failed to load.
-    const deskFront = getTexture('rooms/props/accounting_desk_front.png');
+    const deskFront = getTexture('rooms/props/accounting_desk_front.webp');
     if (deskFront) {
       const cover = new Sprite(deskFront);
       cover.label = 'accounting-desk-front';
@@ -980,7 +985,7 @@ class RoomArtImpl implements RoomArt {
     this.hrPhoto = true;
     const hr = new Container();
     hr.label = 'hr-scenic';
-    const sheet = getTexture('rooms/props/hr_staff_sheet.png');
+    const sheet = getTexture('rooms/props/hr_staff_sheet.webp');
     if (sheet) {
       for (let i = 0; i < 4; i++) {
         this.hrStaffFrames.push(
@@ -1003,7 +1008,7 @@ class RoomArtImpl implements RoomArt {
     // Counter-front strip over the staffer: a pixel-exact slice of the
     // backdrop photo, so the seam is invisible and the counter truly
     // hides her lower body. Skipped when the texture failed to load.
-    const deskFront = getTexture('rooms/props/hr_desk_front.png');
+    const deskFront = getTexture('rooms/props/hr_desk_front.webp');
     if (deskFront) {
       const cover = new Sprite(deskFront);
       cover.label = 'hr-desk-front';
@@ -1041,7 +1046,7 @@ class RoomArtImpl implements RoomArt {
     this.itPhoto = true;
     const it = new Container();
     it.label = 'it-scenic';
-    const eng1Sheet = getTexture('rooms/props/it_1_sheet.png');
+    const eng1Sheet = getTexture('rooms/props/it_1_sheet.webp');
     if (eng1Sheet) {
       for (let i = 0; i < 4; i++) {
         this.itEng1Frames.push(
@@ -1049,7 +1054,7 @@ class RoomArtImpl implements RoomArt {
         );
       }
     }
-    const eng2Sheet = getTexture('rooms/props/it_2_sheet.png');
+    const eng2Sheet = getTexture('rooms/props/it_2_sheet.webp');
     if (eng2Sheet) {
       for (let i = 0; i < 4; i++) {
         this.itEng2Frames.push(
@@ -1117,7 +1122,7 @@ class RoomArtImpl implements RoomArt {
     this.marketingPhoto = true;
     const mkt = new Container();
     mkt.label = 'marketing-scenic';
-    const maleSheet = getTexture('rooms/props/mkt_male_sheet.png');
+    const maleSheet = getTexture('rooms/props/mkt_male_sheet.webp');
     if (maleSheet) {
       for (let i = 0; i < 4; i++) {
         this.mktMaleFrames.push(
@@ -1125,7 +1130,7 @@ class RoomArtImpl implements RoomArt {
         );
       }
     }
-    const femaleSheet = getTexture('rooms/props/mkt_female_sheet.png');
+    const femaleSheet = getTexture('rooms/props/mkt_female_sheet.webp');
     if (femaleSheet) {
       for (let i = 0; i < 4; i++) {
         this.mktFemaleFrames.push(
@@ -1133,7 +1138,7 @@ class RoomArtImpl implements RoomArt {
         );
       }
     }
-    const rightSheet = getTexture('rooms/props/mkt_right_sheet.png');
+    const rightSheet = getTexture('rooms/props/mkt_right_sheet.webp');
     if (rightSheet) {
       for (let i = 0; i < 4; i++) {
         this.mktRightFrames.push(
@@ -1180,7 +1185,7 @@ class RoomArtImpl implements RoomArt {
     // table truly hides their lower bodies. The right staffer sits
     // clear of the strip (x 50-180) and stays fully visible. Skipped
     // when the texture failed to load.
-    const deskFront = getTexture('rooms/props/marketing_desk_front.png');
+    const deskFront = getTexture('rooms/props/marketing_desk_front.webp');
     if (deskFront) {
       const cover = new Sprite(deskFront);
       cover.label = 'marketing-desk-front';
@@ -1225,7 +1230,7 @@ class RoomArtImpl implements RoomArt {
     this.pantryPhoto = true;
     const pan = new Container();
     pan.label = 'pantry-scenic';
-    const sheet = getTexture('rooms/props/pantry_staff_sheet.png');
+    const sheet = getTexture('rooms/props/pantry_staff_sheet.webp');
     if (sheet) {
       for (let i = 0; i < 4; i++) {
         this.pantryStaffFrames.push(
@@ -1276,7 +1281,7 @@ class RoomArtImpl implements RoomArt {
     this.directorPhoto = true;
     const dir = new Container();
     dir.label = 'director-scenic';
-    const sheet = getTexture('rooms/props/director_staff_sheet.png');
+    const sheet = getTexture('rooms/props/director_staff_sheet.webp');
     if (sheet) {
       for (let i = 0; i < 4; i++) {
         this.directorStaffFrames.push(
@@ -1299,7 +1304,7 @@ class RoomArtImpl implements RoomArt {
     // Desk-front strip over the CEO: a pixel-exact slice of the
     // backdrop photo, so the seam is invisible and the desk truly hides
     // his lower body. Skipped when the texture failed to load.
-    const deskFront = getTexture('rooms/props/director_desk_front.png');
+    const deskFront = getTexture('rooms/props/director_desk_front.webp');
     if (deskFront) {
       const cover = new Sprite(deskFront);
       cover.label = 'director-desk-front';
@@ -1346,7 +1351,7 @@ class RoomArtImpl implements RoomArt {
     street.addChild(mask);
     const frames: Texture[] = [];
     for (let i = 0; i < 8; i++) {
-      const t = getTexture(`rooms/props/walk_${i}.png`);
+      const t = getTexture(`rooms/props/walk_${i}.webp`);
       if (!t) break;
       frames.push(t);
     }
@@ -1641,22 +1646,25 @@ export function buildRoomArt(
   // floor and actors read as nearer planes).
   const bg = new Graphics();
   // Photo backdrops as the bottom-most layer of backC (fallback: code-drawn scenic).
-  const gatePhoto = def.id === 'gate' ? getTexture('rooms/gate_bg.png') : null;
-  const securityPhoto = def.id === 'security' ? getTexture('rooms/security_bg.png') : null;
-  const receptionPhoto = def.id === 'reception' ? getTexture('rooms/reception_bg.png') : null;
-  const salesPhoto = def.id === 'sales' ? getTexture('rooms/sales_bg.png') : null;
-  const accountingPhoto = def.id === 'accounting' ? getTexture('rooms/accounting_bg.png') : null;
-  const hrPhoto = def.id === 'hr' ? getTexture('rooms/hr_bg.png') : null;
-  const itPhoto = def.id === 'it' ? getTexture('rooms/it_bg.png') : null;
-  const marketingPhoto = def.id === 'marketing' ? getTexture('rooms/marketing_bg.png') : null;
-  const pantryPhoto = def.id === 'pantry' ? getTexture('rooms/pantry_bg.png') : null;
-  const directorPhoto = def.id === 'director' ? getTexture('rooms/director_bg.png') : null;
+  const gatePhoto = def.id === 'gate' ? getTexture('rooms/gate_bg.webp') : null;
+  const securityPhoto = def.id === 'security' ? getTexture('rooms/security_bg.webp') : null;
+  const receptionPhoto = def.id === 'reception' ? getTexture('rooms/reception_bg.webp') : null;
+  const salesPhoto = def.id === 'sales' ? getTexture('rooms/sales_bg.webp') : null;
+  const accountingPhoto = def.id === 'accounting' ? getTexture('rooms/accounting_bg.webp') : null;
+  const hrPhoto = def.id === 'hr' ? getTexture('rooms/hr_bg.webp') : null;
+  const itPhoto = def.id === 'it' ? getTexture('rooms/it_bg.webp') : null;
+  const marketingPhoto = def.id === 'marketing' ? getTexture('rooms/marketing_bg.webp') : null;
+  const pantryPhoto = def.id === 'pantry' ? getTexture('rooms/pantry_bg.webp') : null;
+  const directorPhoto = def.id === 'director' ? getTexture('rooms/director_bg.webp') : null;
   const backdropPhoto = gatePhoto ?? securityPhoto ?? receptionPhoto ?? salesPhoto ?? accountingPhoto ?? hrPhoto ?? itPhoto ?? marketingPhoto ?? pantryPhoto ?? directorPhoto;
   // Any indoor photo backdrop: code-drawn furniture / signature props
   // are skipped for these rooms (the photo already contains them).
   const anyIndoorPhoto = !!(securityPhoto || receptionPhoto || salesPhoto || accountingPhoto || hrPhoto || itPhoto || marketingPhoto || pantryPhoto || directorPhoto);
   if (backdropPhoto) {
     const photo = new Sprite(backdropPhoto);
+    // 920x620 source at exactly 460x310 logic px, integer origin.
+    photo.roundPixels = true;
+    photo.position.set(0, 0);
     photo.width = ROOM_W;
     photo.height = ROOM_H;
     art.addBack(photo);

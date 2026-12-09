@@ -157,7 +157,7 @@ function drawProps(wall: Graphics, floor: Graphics, roomId: string, dyn: Graphic
       g.roundRect(px + 10, 182, 130, 8, 3).fill({ color: 0xe5e7eb });
       g.roundRect(px + 10, 194, 90, 8, 3).fill({ color: 0xe5e7eb });
     }
-  } else if (roomId === 'vice_director') {
+  } else if (roomId === 'director') {
     g.roundRect(330, 56, 300, 140, 6).fill({ color: 0x16283f }).stroke(outline(3.5));
     g.roundRect(338, 64, 284, 124, 4).fill({ color: 0x1e3a5c });
     g.moveTo(480, 56).lineTo(480, 196).stroke({ color: 0x0b1220, width: 6, cap: 'round' });

@@ -195,6 +195,62 @@ export function assignFormation(
   return slots;
 }
 
+/**
+ * Home positions for staff inside one 460px room (owner QC 08/12):
+ * width-aware spread. The old fixed-step formation (frontX 348, +80px
+ * per rank) put the second member at x=428, and the room-frame clamp
+ * then dragged wide sprites (e.g. #10, half-width 69) back to x=387 —
+ * only ~39px from the front member, so half the body hid behind them.
+ * Here adjacent centres sit halfWidthA + halfWidthB + gap apart, the
+ * group is right-aligned inside the frame (staff hold the right side,
+ * front rank leftmost toward the door), and depths keep the template
+ * stagger. If a crowded room cannot fit at full spacing, the gaps
+ * compress (depth stagger still separates bodies) rather than anyone
+ * painting over the frame. A lone member keeps the classic post.
+ */
+export function assignRoomFormation(
+  members: { role?: RoleKey; halfWidth: number }[],
+  roomW: number
+): FormationSlot[] {
+  const slots: FormationSlot[] = new Array(members.length);
+  if (members.length === 0) return slots;
+  const order = members
+    .map((m, i) => ({ i, prio: rolePriority(m.role) }))
+    .sort((a, b) => a.prio - b.prio || a.i - b.i);
+  const depthOf = (rank: number) => {
+    const t = SLOT_TEMPLATES[Math.min(rank, SLOT_TEMPLATES.length - 1)];
+    const extra = Math.max(0, rank - (SLOT_TEMPLATES.length - 1));
+    return clampDepth(t.depth + extra * 0.04);
+  };
+  if (members.length === 1) {
+    const { i } = order[0];
+    slots[i] = { x: Math.min(348, roomW - 8 - members[i].halfWidth), depth: depthOf(0) };
+    return slots;
+  }
+  const GAP = 14;
+  const MARGIN = 8;
+  const halves = order.map(({ i }) => members[i].halfWidth);
+  let spacings = halves.slice(1).map((h, k) => halves[k] + h + GAP);
+  const totalWidth = () =>
+    halves[0] + spacings.reduce((a, b) => a + b, 0) + halves[halves.length - 1];
+  const avail = roomW - MARGIN * 2;
+  if (totalWidth() > avail) {
+    const fixed = halves[0] + halves[halves.length - 1];
+    const sum = spacings.reduce((a, b) => a + b, 0);
+    const scale = Math.max(0.3, (avail - fixed) / sum);
+    spacings = spacings.map((s) => s * scale);
+  }
+  let cursor = roomW - MARGIN - totalWidth() + halves[0];
+  order.forEach(({ i }, rank) => {
+    if (rank > 0) cursor += spacings[rank - 1];
+    slots[i] = {
+      x: Math.max(halves[rank] + 4, Math.min(roomW - halves[rank] - 4, cursor)),
+      depth: depthOf(rank),
+    };
+  });
+  return slots;
+}
+
 export function clampDepth(d: number): number {
   return Math.max(0.06, Math.min(0.94, d));
 }

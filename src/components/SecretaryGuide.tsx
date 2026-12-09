@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Language } from '../types/game';
-import { SECRETARY_POSE_EMOJI, SECRETARY_SCRIPTS } from '../data/secretary';
+import { SECRETARY_POSE_EMOJI, SECRETARY_SCRIPTS, isKnownSecretaryScript } from '../data/secretary';
 import { t } from '../utils/i18n';
 import { sfx } from '../utils/sound';
 import { TactileButton } from './ChunkyUI';
@@ -18,6 +18,16 @@ interface SecretaryGuideProps {
 export const SecretaryGuide: React.FC<SecretaryGuideProps> = ({ lang, scriptId, onDone, onSkipAll }) => {
   const lines = SECRETARY_SCRIPTS[scriptId] ?? [];
   const [idx, setIdx] = useState(0);
+  // Guard: an unknown script id must never wedge the queue. Rendering
+  // nothing while the parent still holds the id would block every later
+  // secretary script and the offline-earnings popup queued behind it, so
+  // hand it straight back through onDone — the parent clears the queue
+  // and prunes the strange key from `seen` (pruneSecretarySeen).
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
+  useEffect(() => {
+    if (!isKnownSecretaryScript(scriptId)) onDoneRef.current(scriptId);
+  }, [scriptId]);
   // Art hookup: pose artwork at /secretary/pose-<pose>.webp (Gemini); the
   // emoji placeholder shows until the file exists or if it fails to load.
   const [missingPoses, setMissingPoses] = useState<Record<string, boolean>>({});
@@ -87,9 +97,9 @@ export const SecretaryGuide: React.FC<SecretaryGuideProps> = ({ lang, scriptId, 
             onDone(scriptId);
           }}
           aria-label={t(lang, 'closeLabel')}
-          className="shrink-0 self-start m-1.5 w-8 h-8 bg-[#B71C1C] border-2 border-[#09040F] shadow-[0_2px_0_#09040F] text-white flex items-center justify-center cursor-pointer active:translate-y-0.5"
+          className="shrink-0 self-start m-1.5 w-10 h-10 bg-[#B71C1C] border-2 border-[#E2D6D5] shadow-[0_2px_0_#09040F] text-white flex items-center justify-center cursor-pointer active:translate-y-0.5"
         >
-          <X className="w-4 h-4 stroke-[3]" />
+          <X className="w-6 h-6 stroke-[4]" />
         </button>
       </div>
     </div>

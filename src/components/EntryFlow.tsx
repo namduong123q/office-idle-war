@@ -6,7 +6,7 @@ import {
 } from '../utils/i18n';
 import { SegmentedBar, SkullCoinIcon, TactileButton } from './ChunkyUI';
 import { AvatarPicker } from './AvatarPicker';
-import { Check, Cloud, Globe, Settings, ShieldAlert, UserCheck } from 'lucide-react';
+import { Check, Cloud, Globe, Settings, ShieldAlert, UserCheck, X } from 'lucide-react';
 import { sfx } from '../utils/sound';
 
 interface EntryFlowProps {
@@ -365,7 +365,8 @@ export const EntryFlow: React.FC<EntryFlowProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#090410]/95 p-3">
-      <div className="w-full max-w-sm max-h-[94dvh] overflow-y-auto parchment-scroll panel-angular p-3 sm:p-4 space-y-2.5 text-center">
+      <div className="relative w-full max-w-sm max-h-[94dvh] overflow-y-auto parchment-scroll panel-angular p-3 sm:p-4 space-y-2.5 text-center">
+        <button onClick={() => { onFinishIntro(); onReadyToPlay(); }} aria-label={t(lang, 'closeLabel')} className="absolute top-1.5 right-1.5 z-10 w-10 h-10 bg-[#B71C1C] border-2 border-[#E2D6D5] shadow-[0_2px_0_#09040F] text-white flex items-center justify-center cursor-pointer active:translate-y-0.5"><X className="w-6 h-6 stroke-[4]" /></button>
         <div className="text-[13px] font-display font-extrabold text-[#1CCAD8]">{slide.badge}</div>
         <h2 className="font-display font-extrabold text-lg text-[#FFD23F] text-stroke-dark">
           {slide.title}

@@ -17,7 +17,7 @@ import React, { useEffect, useState } from 'react';
    - Nút OK:     x 270-338, y 573-620 (69x48)
    - Nút CANCEL: x 354-444, y 573-620 (91x48)
    - Khoảng trống sạch giữa 2 nút: x 340-353 (không pixel đặc nào)
-   Dải nguồn đã lưu ở public/assets/ui/ui-buttons-strip.jpg =
+   Dải nguồn đã lưu ở public/assets/ui/ui-buttons-strip.webp =
    sheet x 262-451, y 565-627 (190x63, lề 8px quanh cả 2 nút).
    Mốc cắt giữa 2 nút lấy giữa khoảng trống: x sheet 346 -> tỉ lệ 84/190.
    Vùng chữ cháy (lõi trắng + viền tối, tọa độ trong từng ô cắt):
@@ -279,7 +279,7 @@ async function prepareSheetButtons(): Promise<SheetButtonFaces> {
   if (loadingPromise) return loadingPromise;
 
   loadingPromise = (async () => {
-    const img = await loadImage('/assets/ui/ui-buttons-strip.jpg');
+    const img = await loadImage('/assets/ui/ui-buttons-strip.webp');
     const w = img.width;
 
     // Mốc cắt đo thật: giữa khoảng trống sạch x 340-353 trên sheet gốc

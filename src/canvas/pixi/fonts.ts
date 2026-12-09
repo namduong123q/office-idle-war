@@ -58,6 +58,7 @@ export function ensureBattleFonts(): Promise<boolean> {
         chars: CHARS,
         resolution: 2,
         padding: 6,
+        textureStyle: { scaleMode: 'linear' }, // text exception, see bitmapFont.ts
       });
       BitmapFont.install({
         name: FONT_SCHOOL,
@@ -71,6 +72,7 @@ export function ensureBattleFonts(): Promise<boolean> {
         chars: CHARS,
         resolution: 2,
         padding: 6,
+        textureStyle: { scaleMode: 'linear' }, // text exception, see bitmapFont.ts
       });
       fontsReady = true;
     } catch (err) {
@@ -138,7 +140,7 @@ export function makeBattleText(font: string, size: number, tint = 0xffffff): Bat
     fill: '#ffffff',
     stroke: { color: '#09040F', width: 5, join: 'round' },
   });
-  const view = new Text({ text: '', style });
+  const view = new Text({ text: '', style, textureStyle: { scaleMode: 'linear' } });
   view.anchor.set(0.5);
   view.tint = tint;
   let lastSize = size;

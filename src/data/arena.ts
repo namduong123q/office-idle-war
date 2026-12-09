@@ -384,7 +384,7 @@ const ROLE_SYNERGY: { role: HeroRole; nameKey: string; descKey: string; apply: (
 
 /** Leadership (the Vice Director room, final room) counts as its own axis. */
 function roomKeyOf(hero: HeroDef): string {
-  return hero.specialtyRoom === 'vice_director' ? 'leadership' : hero.specialtyRoom;
+  return hero.specialtyRoom === 'director' ? 'leadership' : hero.specialtyRoom;
 }
 
 export function computeSynergies(mainHeroIds: string[]): { bonus: SynergyBonus; lines: SynergyLine[] } {

@@ -52,7 +52,32 @@ export const SECRETARY_SCRIPTS: Record<string, SecretaryLine[]> = {
   defeat: [{ pose: 'thinking', key: 'sec_defeat' }],
   warning_boss: [{ pose: 'warning', key: 'sec_warning_boss' }],
   low_hp: [{ pose: 'warning', key: 'sec_low_hp' }],
+  // Home-office audit wave: triggered when the inspectors arrive
+  // (audit_warning) and when the wave is repelled (audit_win).
+  audit_warning: [
+    { pose: 'warning', key: 'sec_audit_warning_1' },
+    { pose: 'explaining', key: 'sec_audit_warning_2' },
+  ],
+  audit_win: [
+    { pose: 'celebrating', key: 'sec_audit_win_1' },
+    { pose: 'explaining', key: 'sec_audit_win_2' },
+  ],
 };
+
+/** True only for script ids that actually exist in SECRETARY_SCRIPTS. */
+export function isKnownSecretaryScript(scriptId: string): boolean {
+  return (SECRETARY_SCRIPTS[scriptId]?.length ?? 0) > 0;
+}
+
+/**
+ * Drop unknown script ids from a saved `seen` record (renamed/removed
+ * scripts, typos in old saves). A strange key left behind can wedge the
+ * secretary queue — and everything queued behind it, like the offline
+ * earnings popup — so it is deleted rather than marked seen.
+ */
+export function pruneSecretarySeen(seen: Record<string, boolean>): Record<string, boolean> {
+  return Object.fromEntries(Object.entries(seen).filter(([id]) => isKnownSecretaryScript(id)));
+}
 
 export const SECRETARY_POSE_EMOJI: Record<SecretaryPose, string> = {
   greeting: '👋',

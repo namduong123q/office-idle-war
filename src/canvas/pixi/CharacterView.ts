@@ -42,6 +42,21 @@ export interface CharacterViewState {
   seed: number;
   /** Skill name shown in a pill above the caster; null hides it. */
   skillLabel: string | null;
+  /** Brief eye-blink cue (~120ms every ~3.4s, same cadence as the
+   *  Canvas2D renderer): the stage sets this only while the actor is
+   *  idling, never mid-attack/cast. */
+  blinking?: boolean;
+  /** Optional eye position for the blink cue, as fractions of
+   *  heightPx (dx from centre, dy above the feet). When absent the
+   *  legacy (-0.08h, -0.66h) calibrated for the old 1024x1200
+   *  sprites is used. */
+  blinkDx?: number;
+  blinkDy?: number;
+  /** True while the body texture is a frame of a hand-drawn motion
+   *  strip (idle/intro/celebrate for characters #1-#15): the strip
+   *  already carries the breathing, so the procedural breath/sway
+   *  in update() is skipped to avoid double-breathing. */
+  isMotionStrip?: boolean;
   isSpecialty: boolean;
   /** Warm lamp light reaching this actor, 0..1 (nearer lamp = brighter). */
   lightBoost: number;
@@ -225,6 +240,11 @@ export class SpriteCharacterView implements CharacterView {
   private pill = new Container();
   private pillBg = new Graphics();
   private pillText: BitmapText | null = null;
+  /** Eye-blink cue line, drawn once centred at the origin and
+   *  positioned over the eye in update() (same approximation as
+   *  the Canvas2D renderer: eye ~0.66 * height above the feet,
+   *  ~0.08 * height toward the facing side). */
+  private blinkG = new Graphics();
   private state: CharacterViewState | null = null;
   private textureToken = 0;
   private currentTextureName: string | null = null;
@@ -235,7 +255,12 @@ export class SpriteCharacterView implements CharacterView {
   constructor() {
     this.pill.addChild(this.pillBg);
     this.pill.visible = false;
-    this.body.addChild(this.placeholder);
+    this.blinkG
+      .moveTo(-3.5, 0)
+      .lineTo(3.5, 0)
+      .stroke({ width: 2, color: INK });
+    this.blinkG.visible = false;
+    this.body.addChild(this.placeholder, this.blinkG);
     this.container.addChild(this.body, this.pill);
   }
 
@@ -255,6 +280,7 @@ export class SpriteCharacterView implements CharacterView {
 
   private hideAllBodies(): void {
     this.placeholder.visible = false;
+    this.blinkG.visible = false;
     if (this.sprite) this.sprite.visible = false;
     if (this.flashSprite) this.flashSprite.visible = false;
     this.spriteReady = false;
@@ -274,6 +300,8 @@ export class SpriteCharacterView implements CharacterView {
     if (!this.sprite) {
       this.sprite = new Sprite(tex);
       this.flashSprite = new Sprite(tex);
+      this.sprite.roundPixels = true;
+      this.flashSprite.roundPixels = true;
       this.flashSprite.blendMode = 'add';
       this.flashSprite.visible = false;
       this.body.addChild(this.sprite, this.flashSprite);
@@ -403,12 +431,16 @@ export class SpriteCharacterView implements CharacterView {
     if (!s.knockedOut) {
       // Idle breathing scales the body from the feet point so the
       // feet stay planted on the floor lane; only the walk gait
-      // lifts the body (docs/room-floor-wall.md).
+      // lifts the body (docs/room-floor-wall.md). Motion strips
+      // (idle/intro/celebrate) already carry their own breathing,
+      // so the procedural breath/sway is skipped for them.
       bob = s.moving ? -Math.abs(Math.sin(time * 9 + seed)) * 3 : 0;
-      breath = s.moving ? 1 : 1 + Math.sin(time * 2.1 + seed) * 0.012;
-      sway = s.moving ? Math.sin(time * 9 + seed) * 0.03 : Math.sin(time * 1.7 + seed) * 0.012;
+      if (!s.isMotionStrip) {
+        breath = s.moving ? 1 : 1 + Math.sin(time * 2.1 + seed) * 0.012;
+        sway = s.moving ? Math.sin(time * 9 + seed) * 0.03 : Math.sin(time * 1.7 + seed) * 0.012;
+      }
     }
-    this.body.y = bob;
+    this.body.y = Math.round(bob); // integer px (stepped pixel motion)
     this.body.rotation = s.knockedOut && !this.sprite ? (s.flip ? 1.15 : -1.15) : sway;
     const castPulse = s.casting && !s.knockedOut ? 1 + Math.sin(time * 14 + seed) * 0.02 : 1;
     this.body.scale.set(castPulse, castPulse * breath);
@@ -428,6 +460,23 @@ export class SpriteCharacterView implements CharacterView {
     );
     if (this.sprite) this.sprite.tint = tint;
     this.placeholder.tint = tint;
+    // Eye-blink cue: a short dark line over the eye, shown only
+    // while the stage flags blinking (idle, ~120ms every ~3.4s).
+    // Hidden while knocked out or while a static pose is showing
+    // (the line belongs to the motion-strip idle, not to combat).
+    if (s.blinking && !s.knockedOut && s.isMotionStrip && this.spriteReady) {
+      const h = s.heightPx;
+      const dx = s.blinkDx ?? (s.flip ? 0.08 : -0.08);
+      const dy = s.blinkDy ?? 0.66;
+      this.blinkG.position.set(dx * h, -dy * h);
+      this.blinkG.visible = true;
+      // The sprite is added to `body` after blinkG in the display
+      // list, so bring the cue to the front or it hides behind the
+      // face (caught by the blink-burst QC probe, 07/12/2026).
+      this.body.addChild(this.blinkG);
+    } else {
+      this.blinkG.visible = false;
+    }
     if (this.pill.visible) {
       const ps = 1 + Math.sin(time * 10) * 0.04;
       this.pill.scale.set(ps, ps);

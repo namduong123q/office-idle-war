@@ -45,7 +45,7 @@ import {
   VIP_PERKS,
   vipGemsForProduct,
 } from '../data/shop';
-import { getHeroLocalized, RARITY_LABELS, t } from '../utils/i18n';
+import { getHeroLocalized, getRarityName, t } from '../utils/i18n';
 import {
   GameIcon,
   HeroPixelPortrait,
@@ -495,7 +495,7 @@ export const usePackOpening = (
                     </div>
                     <RoleTag role={currentHero.role} lang={lang} />
                     <span style={{ color: REVEAL_FRAME[currentCard.rarity].color }} className="text-[12px] font-display font-bold leading-tight">
-                      {currentCard.rarity === 'heroic' ? '★ ' : ''}{RARITY_LABELS[currentCard.rarity][lang === 'vi' ? 'vi' : 'en']}{currentCard.rarity === 'heroic' ? ' ★' : ''}
+                      {currentCard.rarity === 'heroic' ? '★ ' : ''}{getRarityName(lang, currentCard.rarity)}{currentCard.rarity === 'heroic' ? ' ★' : ''}
                     </span>
                     <StatChip icon="shard" value={`+${currentCard.shardsGained}`} label={currentCard.universal ? t(lang, 'universalShards') : t(lang, 'shardsLabel')} color="#1CCAD8" iconClass="w-4 h-4" textClass="text-[14px] font-display" />
                     <div className="w-full">
@@ -1213,10 +1213,19 @@ export const BillingSheet: React.FC<{
       onClick={onClose}
     >
       <div
-        className="w-full max-w-sm max-h-[94dvh] overflow-y-auto parchment-scroll panel-angular p-3.5 space-y-2.5"
+        className="relative w-full max-w-sm max-h-[min(88dvh,372px)] overflow-y-auto parchment-scroll panel-angular p-3.5 space-y-2.5"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-2 text-[#34D399] font-display font-bold text-[16px]">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t(lang, 'closeBtn')}
+          className="wood-modal-close absolute z-40 w-10 h-10 flex items-center justify-center text-white btn-3d cursor-pointer"
+          style={{ top: 6, right: 6 }}
+        >
+          <span className="font-display font-black text-[18px] leading-none">✕</span>
+        </button>
+        <div className="flex items-center gap-2 text-[#34D399] font-display font-bold text-[16px] pr-10">
           <ShieldCheck className="w-4 h-4" />
           <span>{t(lang, 'inAppCheckoutTitle')}</span>
         </div>

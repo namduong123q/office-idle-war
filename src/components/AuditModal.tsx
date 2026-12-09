@@ -249,12 +249,12 @@ export const AuditModal: React.FC<AuditModalProps> = ({
                   sfx.click();
                   onClearChestResult?.();
                 }}
-                className="wood-modal-close absolute -top-[14px] right-3 z-40 w-8 h-8 flex items-center justify-center text-white btn-3d cursor-pointer"
+                className="wood-modal-close absolute z-40 w-10 h-10 flex items-center justify-center text-white btn-3d cursor-pointer"
                 aria-label={t(lang, 'closeBtn')}
               >
                 <X className="w-5 h-5 stroke-[5]" />
               </button>
-              <div className="max-h-[92dvh] overflow-y-auto parchment-scroll p-4 pt-7 text-center space-y-2.5">
+              <div className="max-h-[min(88dvh,372px)] overflow-y-auto parchment-scroll p-4 pt-7 text-center space-y-2.5">
               {(() => {
                 const seq = chestResult.sequence;
                 const total = seq.length;

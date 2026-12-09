@@ -450,6 +450,8 @@ export interface ArenaDefenseLog {
 
 export interface GameState {
   saveVersion: number;
+  legacyWipeApplied?: boolean; // save v5: one-time legacy hero wipe already done
+  legacyHeroes?: Record<string, OwnedHero>; // snapshot of heroes removed by that wipe
   languageChosen: boolean;
   language: Language;
   introSeen: boolean;

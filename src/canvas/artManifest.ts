@@ -63,6 +63,22 @@ export const HERO_SPRITE_FOLDER: Record<string, string> = {
   steel_umbrella: 'truong-ve-si',
   aegis_director: 'shadow-executive',
   tea_cart: 'tea-cart',
+  // Rebuild 07/12/2026: characters #1–#15 (art in public/sprites/char-NN/).
+  'char-01': 'char-01',
+  'char-02': 'char-02',
+  'char-03': 'char-03',
+  'char-04': 'char-04',
+  'char-05': 'char-05',
+  'char-06': 'char-06',
+  'char-07': 'char-07',
+  'char-08': 'char-08',
+  'char-09': 'char-09',
+  'char-10': 'char-10',
+  'char-11': 'char-11',
+  'char-12': 'char-12',
+  'char-13': 'char-13',
+  'char-14': 'char-14',
+  'char-15': 'char-15',
 };
 
 // Enemy type → sprite folder. Types without art (team_leader,
@@ -123,6 +139,59 @@ export function petSpritePath(petId: string, pose: SpritePose = 'full-body'): st
 export function heroAvatarPath(heroId: string): string | null {
   const folder = HERO_SPRITE_FOLDER[heroId];
   return folder && hasSpritePose(folder, 'avatar') ? spritePath(folder, 'avatar') : null;
+}
+
+// Rebuild 07/12/2026: intro strip for characters #1–#15 — the 6-frame
+// intro.webp shipped with the character art (public/characters/char-NN/).
+// No display name is attached to the motion; the strip is shown as-is.
+export function heroIntroStripPath(heroId: string): string | null {
+  const folder = HERO_SPRITE_FOLDER[heroId];
+  if (!folder || !/^char-\d{2}$/.test(folder)) return null;
+  return assetUrl(`/characters//intro.webp`);
+}
+
+// Phase 2 (07/12/2026): eye position of each rebuilt character,
+// measured by eye from the idle-1 face sheet (frame 512x512, feet
+// y=451). Fractions of the room display height: dx = horizontal
+// offset of the visible (left) eye from the sprite centre, dy =
+// height of the eye above the feet. The procedural blink line in
+// CharacterView is drawn at (dx*h, -dy*h). The old generic factor
+// (-0.08h, -0.66h) was calibrated for the old 1024x1200 sprites and
+// lands ~15 screen px too high on these strips (on the brow, not
+// the eye) — measured 07/12/2026 via the blink-burst QC probe.
+export const CHAR_EYE: Record<string, { dx: number; dy: number }> = {
+  'char-01': { dx: -0.12, dy: 0.51 },
+  'char-02': { dx: -0.07, dy: 0.56 },
+  'char-03': { dx: -0.03, dy: 0.54 },
+  'char-04': { dx: 0.03, dy: 0.54 }, // winks in the art; open eye is right
+  'char-05': { dx: -0.06, dy: 0.56 },
+  'char-06': { dx: -0.07, dy: 0.52 },
+  'char-07': { dx: -0.06, dy: 0.52 },
+  'char-08': { dx: -0.08, dy: 0.51 },
+  'char-09': { dx: -0.08, dy: 0.49 },
+  'char-10': { dx: -0.06, dy: 0.42 }, // eyes already closed in the art
+  'char-11': { dx: -0.12, dy: 0.39 },
+  'char-12': { dx: -0.05, dy: 0.36 },
+  'char-13': { dx: -0.09, dy: 0.35 },
+  'char-14': { dx: -0.06, dy: 0.41 },
+  'char-15': { dx: -0.05, dy: 0.41 },
+};
+
+// Phase 2 (07/12/2026): per-frame motion poses for characters #1–#15 —
+// the 6-frame strips (idle/celebrate/intro) split into
+// public/sprites/char-NN/<action>-<1..6>.webp (see
+// scripts/split-char-strips.py). Returns null when the frame is not
+// in the sprite index, so callers fall back to the static pose.
+// No display name is attached to any motion (owner rule).
+export function heroMotionFramePath(
+  heroId: string,
+  action: 'idle' | 'intro' | 'celebrate',
+  frame: number
+): string | null {
+  const folder = HERO_SPRITE_FOLDER[heroId];
+  if (!folder || !/^char-\d{2}$/.test(folder)) return null;
+  const pose = `${action}-${frame}`;
+  return hasSpritePose(folder, pose) ? `sprites/${folder}/${pose}.webp` : null;
 }
 
 export function enemyAvatarPath(enemyType: string): string | null {

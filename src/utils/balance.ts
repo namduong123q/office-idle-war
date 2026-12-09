@@ -87,12 +87,12 @@ export function roomNotchProgress(level: number): {
   };
 }
 
-export const ROOM_STAFF_CAP = 3;
+export const ROOM_STAFF_CAP = 1;
 
 export function roomStaffCap(def: RoomDef, level: number): number {
   // The company gate is outdoor entrance space — nobody is ever stationed
-  // there (owner rule, 3 Dec). Staff only stand in the 8 indoor rooms,
-  // at most 3 per room (Chu 16:14 + 17:06, 3/12).
+  // there (owner rule, 3 Dec). Staff only stand in the 9 indoor rooms,
+  // exactly one person per room (owner rule, 08/12/2026).
   if (def.id === 'gate') return 0;
   return ROOM_STAFF_CAP;
 }
@@ -197,20 +197,18 @@ export function roomBatchUpgradePlan(
   return { levelsBought, totalCost, targetLevel, nextLevelCost, shortfall, atCap };
 }
 
-// Up to 3 staff per room (Chu 16:14 + 17:06, 3/12). The room's signature
-// hero leads the formation; the rest rank by level, then stars. Anyone
-// beyond the cap returns to the roster (unassigned) without being deleted.
-// Staff left in removed rooms (old saves) move to their fallback room first.
+// Exactly one staff member per room (owner rule, 08/12/2026). When an
+// old save contains extras, the first assigned person in record order
+// keeps the room and everyone else returns to the roster (unassigned)
+// without being deleted. Staff left in removed rooms move to their
+// fallback room first, then the same one-person rule applies there.
 export function pickRoomStaff(roomId: RoomId, assigned: OwnedHero[], ownedHeroes: Record<string, OwnedHero>): OwnedHero[] {
+  void ownedHeroes;
   if (roomId === 'gate') return []; // gate never holds staff
-  const def = ROOM_BY_ID[roomId];
-  const sorted = [...assigned].sort((a, b) => (b.level - a.level) || ((b.stars ?? 0) - (a.stars ?? 0)));
-  const sig = def ? sorted.find((o) => o.heroId === def.signatureHeroId) : undefined;
-  const ordered = sig ? [sig, ...sorted.filter((o) => o.heroId !== sig.heroId)] : sorted;
-  return ordered.slice(0, ROOM_STAFF_CAP);
+  return assigned.slice(0, ROOM_STAFF_CAP);
 }
 
-// The room's lead person (signature hero when present) — used for the
+// The room's only assigned person — used for the
 // room portrait / headline staff display.
 export function pickRoomPerson(roomId: RoomId, assigned: OwnedHero[], ownedHeroes: Record<string, OwnedHero>): OwnedHero | null {
   return pickRoomStaff(roomId, assigned, ownedHeroes)[0] ?? null;

@@ -156,7 +156,7 @@
   left: 50%;
   transform: translate(-50%, -50%);
   z-index: 40;
-  max-width: 88%;
+  max-width: calc(100% - 110px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -687,16 +687,17 @@ button, input, select, textarea { line-height: 1.2; }
    salmon/pink wash. The X glyph itself is thickened in ChunkyUI
    (Lucide stroke 5 at 20px). Ink outline rides in drop-shadow filters
    because clip-path (3px stepped corners) clips outer box-shadows. */
-.wood-modal-panel .wood-modal-close {
-  /* Position (Bố 07/12/2026): the X hangs FULLY OUTSIDE the panel's
-     top-right corner, detached — bottom edge 8px above the panel's
-     top edge, left edge 8px past the panel's right edge, so it never
-     touches the frame or the title plaque. bottom/left calc(100% + …)
-     keeps the 8px gap exact at every button size (30/32/36px). */
-  top: auto;
-  right: auto;
-  bottom: calc(100% + 8px);
-  left: calc(100% + 8px);
+.wood-modal-close {
+  /* Position (Bố 09/12/2026: bảng to không thấy X): the old fully-detached
+     placement (bottom/left calc(100% + 8px)) pushed the X off-screen on
+     every large panel (measured x=911-916, y=-18 on the 915x412 frame).
+     The X now straddles the panel's top-right corner — half in, half
+     out — always inside the viewport because panels are width-capped
+     with margin to spare. 40px touch target. */
+  top: -14px;
+  right: -14px;
+  bottom: auto;
+  left: auto;
   border-radius: 0 !important;
   border: 3px solid transparent !important;
   background:
@@ -707,7 +708,7 @@ button, input, select, textarea { line-height: 1.2; }
   clip-path: polygon(3px 0, calc(100% - 3px) 0, calc(100% - 3px) 1px, calc(100% - 2px) 1px, calc(100% - 2px) 2px, calc(100% - 1px) 2px, calc(100% - 1px) 3px, 100% 3px, 100% calc(100% - 3px), calc(100% - 1px) calc(100% - 3px), calc(100% - 1px) calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) calc(100% - 1px), calc(100% - 3px) calc(100% - 1px), calc(100% - 3px) 100%, 3px 100%, 3px calc(100% - 1px), 2px calc(100% - 1px), 2px calc(100% - 2px), 1px calc(100% - 2px), 1px calc(100% - 3px), 0 calc(100% - 3px), 0 3px, 1px 3px, 1px 2px, 2px 2px, 2px 1px, 3px 1px);
   filter: drop-shadow(1.5px 0 0 #0A0A0C) drop-shadow(-1.5px 0 0 #0A0A0C) drop-shadow(0 1.5px 0 #0A0A0C) drop-shadow(0 -1.5px 0 #0A0A0C) drop-shadow(0 3px 0 rgba(0, 0, 0, 0.45));
 }
-.wood-modal-panel .wood-modal-close:hover {
+.wood-modal-close:hover {
   filter: drop-shadow(1.5px 0 0 #0A0A0C) drop-shadow(-1.5px 0 0 #0A0A0C) drop-shadow(0 1.5px 0 #0A0A0C) drop-shadow(0 -1.5px 0 #0A0A0C) drop-shadow(0 3px 0 rgba(0, 0, 0, 0.45)) brightness(1.12) !important;
 }
 .rank-mat-bronze { background: linear-gradient(160deg, #D89A5B 0%, #A96A33 55%, #7C4A21 100%); }
@@ -764,10 +765,10 @@ button, input, select, textarea { line-height: 1.2; }
   .battle-prep { max-height: 40dvh !important; padding: 6px 8px !important; }
   .arena-stage { height: 210px !important; }
   .arena-support-btn { padding-top: 2px !important; padding-bottom: 2px !important; }
-  .wood-modal-wrap { padding: 22px 4px 4px !important; }
-  .wood-modal-panel { max-height: 96dvh !important; }
+  .wood-modal-wrap { padding: 20px 16px 10px !important; }
+  .wood-modal-panel { max-height: min(88dvh, 372px) !important; }
   .wood-nameplate { padding-top: 4px !important; padding-bottom: 4px !important; }
-  .wood-modal-close { width: 30px !important; height: 30px !important; }
+  .wood-modal-close { width: 40px !important; height: 40px !important; }
   .wood-modal-body { padding: 20px 10px 10px !important; }
   .tactile-btn { min-height: 32px !important; padding: 4px 10px !important; font-size: 13px !important; }
 }
@@ -777,3 +778,9 @@ button, input, select, textarea { line-height: 1.2; }
    interpolation — 3 hard steps), retriggered per newly flipped card. */
 @keyframes chestFlipIn { 0% { transform: scaleX(0.12); } 55% { transform: scaleX(1.14); } 100% { transform: scaleX(1); } }
 .chest-flip-in { animation: chestFlipIn 0.18s steps(3, end) both; }
+
+/* Character intro strip (rebuild 07/12/2026): a 6-frame 3072x512 strip
+   shown 600% wide inside a square frame; stepped 6-frame loop, 130ms per
+   frame (0.78s total) — hard pixel steps, no smooth interpolation. */
+@keyframes hero-intro-play { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+.hero-intro-img { animation: hero-intro-play 0.78s steps(6) infinite; }

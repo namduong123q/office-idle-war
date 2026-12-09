@@ -138,8 +138,8 @@ async function prepareAll11Trophies(): Promise<string[]> {
 
   loadingPromise = (async () => {
     const [img1, img2] = await Promise.all([
-      loadImage('/assets/ui/trophies-part1.jpg'),
-      loadImage('/assets/ui/trophies-part2.jpg'),
+      loadImage('/assets/ui/trophies-part1.webp'),
+      loadImage('/assets/ui/trophies-part2.webp'),
     ]);
 
     const result: string[] = [];
