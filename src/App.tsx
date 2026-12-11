@@ -227,8 +227,68 @@ function freshBranchFields() {
   };
 }
 
+// PLACEHOLDER (07/12/2026): characters #1–#15 start as owned starter
+// staff (level 1, 1 star) until the owner decides the official unlock
+// method (free / shards / hire). Owner rule 08/12/2026: exactly one
+// person per room, so #1–#9 take the 9 indoor rooms in order and
+// #10–#15 start owned but unassigned in the roster/library.
+const STARTER_ROOM_BY_HERO: Partial<Record<string, RoomId>> = {
+  'char-01': 'security',
+  'char-02': 'reception',
+  'char-03': 'accounting',
+  'char-04': 'hr',
+  'char-05': 'sales',
+  'char-06': 'it',
+  'char-07': 'marketing',
+  'char-08': 'pantry',
+  'char-09': 'director',
+};
+
+/**
+ * Guarantee the 15 starter heroes exist (10/12/2026: preview save had
+ * 0/15 heroes, so hero #1 never showed in Security). Fresh saves seed
+ * through here; loaded saves backfill only the missing starters at
+ * Lv1/1 star — existing heroes keep level/stars/shards/equipment and
+ * nobody is displaced: a starter takes its room only while that room
+ * is empty. Cash/progress are untouched.
+ */
+export function ensureStarterHeroes(
+  ownedHeroes: Record<string, OwnedHero>
+): Record<string, OwnedHero> {
+  const next = { ...ownedHeroes };
+  const occupiedRooms = new Set(
+    Object.values(next).map((o) => o.assignedRoomId).filter(Boolean)
+  );
+  for (const h of HEROES) {
+    if (!h.id.startsWith('char-')) continue;
+    const targetRoom = STARTER_ROOM_BY_HERO[h.id] ?? null;
+    const existing = next[h.id];
+    if (!existing) {
+      const assignedRoomId =
+        targetRoom && !occupiedRooms.has(targetRoom) ? targetRoom : null;
+      next[h.id] = {
+        heroId: h.id,
+        level: 1,
+        stars: 1,
+        shards: 0,
+        assignedRoomId,
+        equipment: {},
+      };
+      if (assignedRoomId) occupiedRooms.add(assignedRoomId);
+    } else if (
+      !existing.assignedRoomId &&
+      targetRoom &&
+      !occupiedRooms.has(targetRoom)
+    ) {
+      next[h.id] = { ...existing, assignedRoomId: targetRoom };
+      occupiedRooms.add(targetRoom);
+    }
+  }
+  return next;
+}
+
 export function createInitialState(testMode: boolean, lang: Language = detectDeviceLanguage()): GameState {
-  const ownedHeroes: Record<string, OwnedHero> = {};
+  let ownedHeroes: Record<string, OwnedHero> = {};
   if (testMode) {
     const indoorRooms = ROOMS.filter((r) => r.id !== 'gate');
     HEROES.forEach((h, idx) => {
@@ -247,34 +307,7 @@ export function createInitialState(testMode: boolean, lang: Language = detectDev
     });
   }
 
-  // PLACEHOLDER (07/12/2026): characters #1–#15 start as owned starter
-  // staff (level 1, 1 star) until the owner decides the official unlock
-  // method (free / shards / hire). Owner rule 08/12/2026: exactly one
-  // person per room, so #1–#9 take the 9 indoor rooms in order and
-  // #10–#15 start owned but unassigned in the roster/library.
-  const starterRoomByHero: Partial<Record<string, RoomId>> = {
-    'char-01': 'security',
-    'char-02': 'reception',
-    'char-03': 'accounting',
-    'char-04': 'hr',
-    'char-05': 'sales',
-    'char-06': 'it',
-    'char-07': 'marketing',
-    'char-08': 'pantry',
-    'char-09': 'director',
-  };
-  for (const h of HEROES) {
-    if (h.id.startsWith('char-') && !ownedHeroes[h.id]) {
-      ownedHeroes[h.id] = {
-        heroId: h.id,
-        level: 1,
-        stars: 1,
-        shards: 0,
-        assignedRoomId: starterRoomByHero[h.id] ?? null,
-        equipment: {},
-      };
-    }
-  }
+  ownedHeroes = ensureStarterHeroes(ownedHeroes);
 
   const rooms = createDefaultRooms().map((r, idx) =>
     testMode
@@ -1159,6 +1192,17 @@ if (!wipeAlreadyApplied) {
   finalState.ownedHeroes = normalizeRoomStaff(finalState.ownedHeroes);
 }
 finalState.legacyWipeApplied = true;
+// --- Starter backfill (10/12/2026): saves created/wiped before the
+// starter seed (preview showed Nhân sự 0/15, hero #1 missing from
+// Security) get the missing char-01..15 at Lv1, #1–#9 into their
+// rooms while empty. Existing progress/cash untouched.
+finalState.ownedHeroes = normalizeRoomStaff(ensureStarterHeroes(finalState.ownedHeroes));
+for (const b of Object.values(finalState.branches)) {
+  b.heroLevels = b.heroLevels ?? {};
+  for (const o of Object.values(finalState.ownedHeroes)) {
+    if (b.heroLevels[o.heroId] === undefined) b.heroLevels[o.heroId] = o.level;
+  }
+}
 // --- Sanitize: pets + numeric fields (hand-edited/corrupt saves) ---
 {
   const finiteNonNeg = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
